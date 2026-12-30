@@ -99,7 +99,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     private suspend fun portrait(art: BannerArt?): Portrait {
         if (art == null) return Portrait()
         val game = graph.library.entries.first().find { it.game.title == art.title }?.game
-        return Portrait(art.title, jpeg(art.art(graph.covers, game), 1200, 800, 84, whole = true) ?: throw SocialException(Trouble.OFFLINE))
+        return Portrait(art.title, jpeg(art.art(graph.covers, game), 1200, 800, 84, whole = true) ?: throw SocialException(Trouble.OFFLINE), art.spot)
     }
     fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
     fun forgetProblem() = social.forgetProblem()

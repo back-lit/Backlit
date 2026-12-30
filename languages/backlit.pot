@@ -5181,10 +5181,6 @@ msgid "Banner"
 msgstr ""
 
 #: ProfileForm.kt
-msgid "Choose a banner"
-msgstr ""
-
-#: ProfileForm.kt
 msgid "Add a game first"
 msgstr ""
 
@@ -5238,6 +5234,34 @@ msgstr ""
 
 #: ProfileForm.kt
 msgid "No art found for this game"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Drag to move, pinch to zoom"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Move left"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Move right"
+msgstr ""
+
+#: ProfileForm.kt QueueScreen.kt
+msgid "Move up"
+msgstr ""
+
+#: ProfileForm.kt QueueScreen.kt
+msgid "Move down"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Zoom in"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Zoom out"
 msgstr ""
 
 #. {1} is at
@@ -5368,14 +5392,6 @@ msgstr ""
 
 #: QueueScreen.kt
 msgid "Your order"
-msgstr ""
-
-#: QueueScreen.kt
-msgid "Move up"
-msgstr ""
-
-#: QueueScreen.kt
-msgid "Move down"
 msgstr ""
 
 #: QueueScreen.kt
@@ -7851,13 +7867,9 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "The game you're playing now fills the top of your library, with its hours, Log and the timer. Swipe it for the next one. Your shelves sit right below, above bigger covers."
+msgid "Your banner can be placed now. In Edit profile, drag it to where you like it and pinch to zoom in. Other people see it the same way."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Your profile is centered: banner, picture, bio, your four best games and the hours of the last two weeks. Edit and share are at the top."
-msgstr ""
-
-#: CHANGELOG.md
-msgid "The sign-in page has a wall of moving covers. It stands still if animations are off on your phone."
+msgid "The game you're playing fills the top of your library, with your shelves and covers right below. Your profile is centered, and the sign-in page has a wall of moving covers."
 msgstr ""

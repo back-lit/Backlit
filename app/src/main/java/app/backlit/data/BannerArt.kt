@@ -4,14 +4,22 @@ import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Art of one game that stands at the top of the user's profile. [picture] is an address, or the name of a file among the covers. */
+/** Which part of a picture shows, in percent. [x] and [y] say how far along the hidden part it is, and [zoom] how much larger than needed the picture is. */
 @Serializable
-data class BannerArt(val title: String, val picture: String) {
+data class Spot(val x: Int = 50, val y: Int = 50, val zoom: Int = 100) {
+    /** The same within what makes sense, whoever wrote it. */
+    fun tidy() = Spot(x.coerceIn(0, 100), y.coerceIn(0, 100), zoom.coerceIn(100, MOST))
+    companion object { const val MOST = 250 }
+}
+
+/** Art of one game that stands at the top of the user's profile. [picture] is an address, the name of a file among the covers, or empty for what the game itself shows. */
+@Serializable
+data class BannerArt(val title: String, val picture: String, val spot: Spot = Spot()) {
     /** What to show, best first. The game itself steps in when the picture is gone. */
     fun art(covers: Covers, game: Game?): GameArt {
         val own = game?.let(covers::art) ?: artOf(title, null)
-        val chosen = if (picture.startsWith("https://")) picture else covers.file(picture).takeIf(File::exists)
-        return GameArt(listOfNotNull(chosen) + own.covers, listOfNotNull(chosen) + own.scenes)
+        val chosen = if (picture.isEmpty()) null else if (picture.startsWith("https://")) picture else covers.file(picture).takeIf(File::exists)
+        return GameArt(listOfNotNull(chosen) + own.covers, listOfNotNull(chosen) + own.scenes, spot = spot.tidy())
     }
 
     companion object { fun of(text: String?): BannerArt? = if (text.isNullOrEmpty()) null else try { Json.decodeFromString<BannerArt>(text) } catch (e: IllegalArgumentException) { null } }

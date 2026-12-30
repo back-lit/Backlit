@@ -47,7 +47,12 @@ internal fun Banner(art: GameArt, aside: Boolean = false, gone: () -> Float) {
             translationY = -gone()
             alpha = if (gone() >= size.height) 0f else 1f
             compositingStrategy = CompositingStrategy.Offscreen
-        }.drawWithContent {
+        }.melting(dark, aside), 1080, spot = art.spot,
+    )
+}
+
+/** A banner runs out into the room below it. */
+internal fun Modifier.melting(dark: Boolean, aside: Boolean = false) = drawWithContent {
             drawContent()
             fun left(alpha: Float) = Color.Black.copy(alpha = alpha)
             drawRect(
@@ -57,8 +62,6 @@ internal fun Banner(art: GameArt, aside: Boolean = false, gone: () -> Float) {
             )
             // The title is light over the art, so the left side fades within the margin before it.
             if (aside) drawRect(Brush.horizontalGradient(0f to left(0f), .035f to left(1f), .8f to left(1f), 1f to left(0f)), blendMode = BlendMode.DstIn)
-        }, 1080,
-    )
 }
 
 internal val BANNER = 264.dp

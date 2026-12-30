@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import app.backlit.data.Spot
+import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.BiasAlignment
 import android.graphics.Bitmap
 import androidx.collection.LruCache
 import androidx.compose.foundation.background
@@ -70,7 +74,7 @@ fun rememberShowing(pictures: List<Any>) = remember(pictures) { Showing(pictures
 
 /** [size] is the longest side worth decoding, or null to follow the space on screen. */
 @Composable
-fun Picture(showing: Showing, modifier: Modifier = Modifier, size: Int? = null, readable: Boolean = false, alignment: Alignment = Alignment.Center) {
+fun Picture(showing: Showing, modifier: Modifier = Modifier, size: Int? = null, readable: Boolean = false, alignment: Alignment = Alignment.Center, spot: Spot? = null, seen: ((Size) -> Unit)? = null) {
     val picture = showing.picture
     val dark = Backlit.colors.dark
     val context = LocalContext.current
@@ -80,7 +84,13 @@ fun Picture(showing: Showing, modifier: Modifier = Modifier, size: Int? = null, 
             if (readable) allowHardware(false).transformations(ReadableTint(dark))
         }.build()
     }
-    AsyncImage(request, null, modifier, alignment = alignment, contentScale = ContentScale.Crop, onError = { showing.failed(picture, it.result.throwable) })
+    AsyncImage(request, null, modifier, alignment = if (spot == null) alignment else BiasAlignment(spot.x / 50f - 1, spot.y / 50f - 1), contentScale = if (spot == null || spot.zoom == 100) ContentScale.Crop else remember(spot.zoom) { Closer(spot.zoom / 100f) },
+        onSuccess = { seen?.invoke(it.painter.intrinsicSize) }, onError = { showing.failed(picture, it.result.throwable) })
+}
+
+/** Fills the space, and then some. */
+private class Closer(private val by: Float) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size) = ContentScale.Crop.computeScaleFactor(srcSize, dstSize).let { ScaleFactor(it.scaleX * by, it.scaleY * by) }
 }
 
 private val known = LruCache<Any, Hues>(200)

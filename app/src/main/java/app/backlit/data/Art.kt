@@ -36,7 +36,7 @@ import kotlin.math.roundToInt
  * [covers] are tall and may carry the title. [scenes] are for large areas and carry no logo where there is a choice.
  * [boxes] are for one large tall area: box art at its full size, then the scenes.
  */
-data class GameArt(val covers: List<Any>, val scenes: List<Any>, val boxes: List<Any> = scenes)
+data class GameArt(val covers: List<Any>, val scenes: List<Any>, val boxes: List<Any> = scenes, val spot: Spot? = null)
 
 /** True for box art. Every other picture needs the title written on it when it stands alone. */
 fun carriesTitle(picture: Any): Boolean = picture is String && (isSteamBox(picture) || "steamgriddb.com" in picture)

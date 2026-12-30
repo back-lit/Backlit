@@ -1,5 +1,8 @@
 package app.backlit.social
 
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import app.backlit.data.Spot
 import app.backlit.mark
 import app.backlit.tr
 import java.text.BreakIterator
@@ -41,7 +44,7 @@ enum class Audience(val english: String, val englishUnder: String) {
 
 /** A game in a shared list. [cover] is the name of a picture on the server of whoever shared it. */
 @Serializable
-data class Listed(val title: String, val year: Int? = null, val tenths: Int? = null, val cover: String? = null)
+data class Listed(val title: String, val year: Int? = null, val tenths: Int? = null, val cover: String? = null, val spot: Spot? = null)
 
 /** Something shared, by the user or by someone else. */
 @Serializable
@@ -186,10 +189,17 @@ private fun listed(from: JsonObject, name: String, most: Int) = from.all(name).t
 @Serializable data class Intro(val bio: String = "", val banner: Listed? = null) { companion object { const val BIO = 300 } }
 
 /** A new banner: the game it is from and the picture, or neither to go back to the best game. */
-class Portrait(val title: String = "", val jpeg: ByteArray? = null)
+class Portrait(val title: String = "", val jpeg: ByteArray? = null, val spot: Spot = Spot())
+
+/** Whole numbers, as records hold no others. */
+private fun spotOf(b: JsonObject): Spot? {
+    fun part(name: String) = (b[name] as? JsonPrimitive)?.intOrNull
+    return if (part("x") == null && part("y") == null && part("zoom") == null) null else Spot(part("x") ?: 50, part("y") ?: 50, part("zoom") ?: 100).tidy()
+}
+internal fun JsonObject.at(spot: Spot) = if (spot == Spot()) this else JsonObject(this + mapOf("x" to JsonPrimitive(spot.x), "y" to JsonPrimitive(spot.y), "zoom" to JsonPrimitive(spot.zoom)))
 
 internal fun introOf(value: JsonObject): Intro? = reading {
-    val art = value["banner"].obj()?.let { b -> tidy(b.text("title"), 200).ifEmpty { null }?.let { title -> picture(b["cover"])?.let { Listed(title, cover = it) } } }
+    val art = value["banner"].obj()?.let { b -> tidy(b.text("title"), 200).ifEmpty { null }?.let { title -> picture(b["cover"])?.let { Listed(title, cover = it, spot = spotOf(b)) } } }
     Intro(tidy(value.text("bio"), Intro.BIO, lines = true), art).takeIf { it != Intro() }
 }
 

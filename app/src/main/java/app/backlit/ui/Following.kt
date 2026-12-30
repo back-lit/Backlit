@@ -128,7 +128,7 @@ internal fun artOf(model: BacklitViewModel, mine: OwnGames, title: String, cover
 
 /** The banner someone chose, or null until it has been fetched. */
 @Composable
-internal fun shownBanner(model: BacklitViewModel, banner: Listed, by: String): GameArt? = rememberFile(model, banner.cover, by, false)?.let { file -> remember(file) { GameArt(listOf(file), listOf(file)) } }
+internal fun shownBanner(model: BacklitViewModel, banner: Listed, by: String): GameArt? = rememberFile(model, banner.cover, by, false)?.let { file -> remember(file, banner.spot) { GameArt(listOf(file), listOf(file), spot = banner.spot) } }
 
 /** Shown once the sign-in has run out. Reading goes on without it. */
 @Composable

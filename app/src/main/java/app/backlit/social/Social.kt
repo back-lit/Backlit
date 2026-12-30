@@ -436,7 +436,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         writeFront(front) {
             if (icon != null) put("icon", icon)
             if (bio != null) put("bio", tidy(bio, Intro.BIO, lines = true))
-            if (banner != null) { if (art == null) remove("banner") else put("banner", gameOf(banner.title, null, null, art)) }
+            if (banner != null) { if (art == null) remove("banner") else put("banner", gameOf(banner.title, null, null, art).at(banner.spot)) }
         }
     }
 

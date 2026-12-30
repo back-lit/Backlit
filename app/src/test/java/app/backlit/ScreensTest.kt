@@ -56,7 +56,7 @@ abstract class Renders(private val look: Look) {
             app.settings.setLastPlatform("PC")
             app.settings.setWelcomed(welcomed)
             app.settings.setTab("")
-            app.settings.setView(LibraryView.SMALL); app.settings.setOrder("")
+            app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
             app.settings.setRoom(RoomChoice.LAMPS)
             app.settings.setLight(LightChoice.SLATE)
             app.settings.setSpark(false)

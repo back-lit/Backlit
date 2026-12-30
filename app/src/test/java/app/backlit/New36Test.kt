@@ -39,6 +39,22 @@ class New36Test : SocialScreens(Look.DARK) {
         until("back to the best game") { front()["banner"] == null && front()["bio"] == null && saved().banner == null }
     }
 
+    @Test fun `a banner is dragged into place, and others see it there`() = joined {
+        fun part(name: String) = (front()["banner"] as? kotlinx.serialization.json.JsonObject)?.get(name)?.toString()?.toInt()
+        fun spot() = saved().banner?.spot
+        tab("Profile"); waitFor("@robin.bsky.social"); edit(); pick("Tunic")
+        val frame = ui.onNode(hasContentDescription("Banner") and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+        frame.performTouchInput { pinch(center - androidx.compose.ui.geometry.Offset(40f, 0f), center - androidx.compose.ui.geometry.Offset(140f, 0f), center + androidx.compose.ui.geometry.Offset(40f, 0f), center + androidx.compose.ui.geometry.Offset(140f, 0f)) }; ui.waitForIdle(); shoot("banner-closer")
+        frame.performTouchInput { swipe(center, center - androidx.compose.ui.geometry.Offset(width * .1f, height * .15f), 400) }; ui.waitForIdle(); shoot("banner-moved")
+        save(); until("sent") { part("zoom") != null && spot() != null }
+        val kept = spot()!!; assertTrue("$kept", kept.zoom > 100 && kept.x > 50 && kept.y > 50); assertEquals(listOf(kept.x, kept.y, kept.zoom), listOf(part("x"), part("y"), part("zoom")))
+        ui.waitForIdle(); shoot("profile-placed"); runBlocking { app.social.visit(net.me) }; assertEquals(kept, app.social.state.value.known.fronts[net.me]?.banner?.spot)
+        // The best game can be placed too, and is then the one that was chosen.
+        edit(); ui.onNodeWithText("Use my best game").press(ui); ui.waitForIdle()
+        ui.runOnIdle { frame.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Zoom in" }.action() }; ui.waitForIdle(); save()
+        until("the best game, closer") { spot()?.zoom == 120 && saved().banner?.picture == "" && part("zoom") == 120 }
+    }
+
     @Test fun `the banner and bio of someone else are theirs`() = joined {
         val ada = net.did("Mira"); net.put(ada, net.client.profile, "self", kotlinx.serialization.json.buildJsonObject { put("icon", kotlinx.serialization.json.JsonPrimitive("fox")); put("bio", kotlinx.serialization.json.JsonPrimitive("Plays everything twice")) })
         runBlocking { app.social.visit(ada) }; assertEquals("Plays everything twice", app.social.state.value.known.fronts[ada]?.bio)

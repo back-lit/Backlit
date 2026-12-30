@@ -2,6 +2,12 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.7.1
+
+Your banner can be placed now. In Edit profile, drag it to where you like it and pinch to zoom in. Other people see it the same way.
+
+The game you're playing fills the top of your library, with your shelves and covers right below. Your profile is centered, and the sign-in page has a wall of moving covers.
+
 ## 3.7
 
 The game you're playing now fills the top of your library, with its hours, Log and the timer. Swipe it for the next one. Your shelves sit right below, above bigger covers.

@@ -51,7 +51,7 @@ class FlowTest {
         app.settings.setPhoneReadTo(0)
         app.settings.setWelcomed(true)
         app.settings.setTab("")
-        app.settings.setView(LibraryView.SMALL); app.settings.setOrder("")
+        app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
         app.settings.setRoom(RoomChoice.LAMPS)
         app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
         Extra.entries.forEach { app.settings.setShown(it, true) }
