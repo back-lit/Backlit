@@ -527,6 +527,15 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     private fun idOf(title: String) = runBlocking { app.library.entries.first().first { it.game.title == title }.game.id }
     private fun JsonObject.said(name: String) = (this[name] as? JsonPrimitive)?.content
 
+    @Test fun `a score changed while the last one is on its way is not lost`() = joined {
+        val celeste = idOf("Celeste")
+        gameOf("Celeste"); ui.onNode(clicks("Edit your review")).press(ui); waitFor("Counts in the average"); ui.onNodeWithText("Save").performClick(); until("rated") { own().size == 1 }
+        net.slow = 2_000; val before = net.arriving
+        runBlocking { app.library.rate(celeste, 60) }; until("under way") { net.arriving > before }
+        runBlocking { app.library.rate(celeste, 65) }; until("the second one") { own().values.single().said("score") == "65" }
+        net.slow = 0; until("settled") { app.social.state.value.known.owed.isEmpty() }; assertEquals("65", own().values.single().said("score"))
+    }
+
     @Test fun `a score is public only after the user said so, and there is one of it for each game`() = joined {
         val celeste = idOf("Celeste"); val hades = idOf("Hades")
         runBlocking { app.library.rate(hades, 77) }; repeat(20) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }
@@ -543,7 +552,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertEquals(key, own().keys.single()); assertEquals("backlit:score/91", own().values.single().said("scored")); assertEquals(first.said("createdAt"), own().values.single().said("createdAt")); assertEquals("The choice about spoilers stays", "true", own().values.single().said("spoilers"))
 
         // The choice holds for the next game too, where it is the first score
-        val fresh = runBlocking { app.library.add(Game(title = "Sable", shelf = Shelf.BACKLOG), "PC", 0) }; repeat(20) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }
+        val fresh = runBlocking { app.library.add(Game(title = "Sable", shelf = Shelf.BACKLOG), "PC", 0) }; repeat(20) { Thread.sleep(50); ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }
         runBlocking { app.library.rate(fresh, 70) }; until("next") { own().values.any { it.said("scored") == "backlit:score/70" } }
         runBlocking { app.library.rate(hades, 78) }; repeat(20) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }
         assertEquals("A score from before that was never shared stays here", 2, own().size)

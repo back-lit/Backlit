@@ -127,6 +127,8 @@ data class PhoneState(val allowed: Boolean = false, val apps: List<InstalledApp>
 
 private const val SYNC_EVERY = 60 * 60 * 1000L
 private const val UPDATE_EVERY = 6 * 3_600_000L
+/** Pulling the feed down again and again asks GitHub once in this time. */
+private const val UPDATE_PULLED = 5 * 60_000L
 
 /** A short message at the bottom of the screen, with an undo when there is something to undo. */
 class Message(val text: String, val undo: (suspend () -> Unit)?, val label: String) {
@@ -751,6 +753,18 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if (saved.updates && System.currentTimeMillis() - saved.updateCheckedAt > UPDATE_EVERY) graph.updater.check()
         // Left while it was loading.
         if (graph.updater.state.value.ready != null && graph.shown == 0) UpdateJob.left(graph)
+    }
+
+    /** Home was pulled down: what others shared, and with it a new version of Backlit. */
+    fun refreshHome() = run {
+        social.refresh(force = true)
+        val saved = settings.values.first()
+        val before = update.value
+        if (!updates || !saved.updates || before.busy || System.currentTimeMillis() - saved.updateCheckedAt <= UPDATE_PULLED) return@run
+        graph.updater.check()
+        val version = update.value.ready?.takeIf { it != before.ready } ?: return@run
+        // Where Android asks first, Home has a card for it.
+        if (!updateNeedsTap(saved)) outbox.send(Message(tr("Backlit {1} is now available", version), { graph.updater.installNow() }, tr("Install now")))
     }
 
     /** Runs each time the app comes to the front. */

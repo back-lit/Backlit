@@ -161,12 +161,19 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
     /** Brings online what changed on this phone. What does not get through waits for the next time. */
     private suspend fun settle() = turn.withLock {
-        for ((id, first) in state.value.known.owed) {
+        games@ for ((id, new) in state.value.known.owed) {
             if (id in writing.value) continue
-            val entry = graph.library.entry(id)
-            val now = entry?.let { state.value.rated(it.game.title) }
-            val to = if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first }
-            if (entry != null && to != null && to != Seen.PHONE) try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
+            var entry = graph.library.entry(id)
+            while (entry != null) {
+                val first = new || state.value.known.owed[id] == true
+                val now = state.value.rated(entry.game.title)
+                val to = (if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first })?.takeIf { it != Seen.PHONE } ?: break
+                try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
+                // Changed on this phone while it was on its way.
+                val sent = entry
+                entry = graph.library.entry(id)?.takeIf { said(it) != said(sent) }
+                if (entry != null && id in writing.value) continue@games
+            }
             social.paid(id)
         }
         social.keepOwed()
@@ -183,7 +190,11 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     /** What the user decided about one rating, which is also what happens with the next ones. */
     fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false) = scope.launch {
         social.setRates(to)
-        turn.withLock { try { bring(entry, to, spoilers); social.paid(entry.game.id) } catch (e: SocialException) {
+        turn.withLock { try {
+            bring(entry, to, spoilers); social.paid(entry.game.id)
+            // Changed on this phone while it was on its way.
+            if (to != Seen.PHONE && graph.library.entry(entry.game.id)?.let { said(it) != said(entry) } == true) social.owe(mapOf(entry.game.id to true))
+        } catch (e: SocialException) {
             // Taking something back must not wait in silence.
             if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true))
             say(Message(wordsFor(e.trouble)))

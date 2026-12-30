@@ -32,6 +32,9 @@ class FakeNet(private val app: TestApp) {
     val asked = CopyOnWriteArrayList<String>()
     val sent = CopyOnWriteArrayList<Pair<String, String>>()
     val bskyFollows = CopyOnWriteArrayList<String>()
+    /** How long a record takes to arrive, in milliseconds. */
+    @Volatile var slow = 0L
+    @Volatile var arriving = 0
     @Volatile var refuse: Pair<String, Int>? = null
     private var next = 0
     /** The most the index names at once. */
@@ -129,7 +132,7 @@ class FakeNet(private val app: TestApp) {
             "com.atproto.repo.listRecords" -> buildJsonObject { put("records", JsonArray(rows(arg("repo"), arg("collection"), "at://${arg("repo")}").take(arg("limit").toInt()))) }
             "com.atproto.repo.getRecord" -> box(arg("repo"))["${arg("collection")}/${arg("rkey")}"]?.let { buildJsonObject { put("uri", "at://x"); put("cid", "bafy"); put("value", it) } }
             "com.atproto.repo.createRecord" -> written("at://${said("repo")}", said("repo"), "z%05d".format(next++))
-            "com.atproto.repo.putRecord" -> written("at://${said("repo")}", said("repo"), said("rkey"))
+            "com.atproto.repo.putRecord" -> { arriving++; Thread.sleep(slow); written("at://${said("repo")}", said("repo"), said("rkey")) }
             "com.atproto.repo.deleteRecord" -> { box(said("repo")).remove("${said("collection")}/${said("rkey")}"); JsonObject(emptyMap()) }
             "com.atproto.repo.applyWrites" -> { sent["writes"]!!.jsonArray.map { it.jsonObject }.forEach { box(said("repo")).remove("${it["collection"]!!.jsonPrimitive.content}/${it["rkey"]!!.jsonPrimitive.content}") }; JsonObject(emptyMap()) }
             "com.atproto.repo.uploadBlob" -> buildJsonObject { put("blob", blob("up${next++}")) }

@@ -149,6 +149,25 @@ class UpdatesTest : Renders(Look.DARK) {
         open(before = { meanwhile { app.settings.setUpdates(false) } }) { ui.atHome(); ui.waitUntil(5_000) { ui.waitForIdle(); jobs.getPendingJob(UpdateJob.DAILY) == null } }
     }
 
+    @Test fun `pulling the feed down looks too, but not every time`() {
+        val android = Android(app); app.updates = { updater(android) }; tag = "v3.3"; val net = FakeNet(app)
+        fun looks() = asked.count { it == "/latest" }
+        fun pull() { val read = app.social.state.value.known.readAt; ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > read && !app.social.state.value.busy } }
+        val lately = System.currentTimeMillis() - 60_000
+        try {
+            open(before = { net.neighbourhood(); net.joined(); meanwhile { app.settings.setUpdateCheckedAt(lately) } }) {
+                ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 && !app.social.state.value.busy }
+                assertEquals("Looked a minute ago", 0, looks()); pull(); assertEquals(0, looks())
+                meanwhile { app.settings.setUpdateCheckedAt(lately - 600_000) }; pull(); ui.waitUntil(5_000) { looks() == 1 && !app.updater.state.value.busy }
+                ui.waitForIdle(); ui.onAllNodesWithText("is now available", substring = true).assertCountEquals(0)
+                meanwhile { app.settings.setUpdateCheckedAt(lately - 600_000); app.settings.setUpdates(false) }; pull(); assertEquals("Turned off", 1, looks())
+                meanwhile { app.settings.setUpdates(true) }; tag = "v3.4"; pull(); waitFor("Backlit 3.4 is now available"); shoot("update-pulled")
+                assertTrue("Not under the user's hands", android.installed.isEmpty())
+                ui.onNodeWithText("Install now").performClick(); ui.waitUntil(5_000) { android.installed == listOf("3.4" to true) }
+            }
+        } finally { net.stop() }
+    }
+
     private fun settings() { ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Search settings"); ui.onNode(hasSetTextAction()).performTextInput("new release"); waitFor("Update by itself") }
 
     @Test fun `settings show the version, look for a new one and install it`() {

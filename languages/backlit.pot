@@ -445,6 +445,15 @@ msgstr ""
 msgid "GitHub did not answer. Try again later"
 msgstr ""
 
+#. {1} is version
+#: BacklitViewModel.kt
+msgid "Backlit {1} is now available"
+msgstr ""
+
+#: BacklitViewModel.kt
+msgid "Install now"
+msgstr ""
+
 #. {1} is games(gained)
 #: BacklitViewModel.kt
 msgid "Play time added for {1} on this phone"
@@ -6236,7 +6245,7 @@ msgid "Update by itself"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Looks for a new version once a day"
+msgid "Checks once a day, and when you refresh Home"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -7811,13 +7820,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Save the lists others share. Tap a game in a list to open its page."
+msgid "Refreshing Home also checks for a new version of Backlit."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Mute a person or a game in the menu of a post."
+msgid "A score you change while the last one is still being sent now reaches others too."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Backlit can be translated now. The page on GitHub says how."
+msgid "New since 3.4: save lists others share, and mute a person or a game."
 msgstr ""

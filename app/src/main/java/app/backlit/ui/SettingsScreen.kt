@@ -263,7 +263,7 @@ internal val FAILED = mark("Android could not install it. Try again, or download
 @Composable
 private fun Updates(model: BacklitViewModel, saved: Preferences, update: UpdateState) = Slab(Modifier.fillMaxWidth()) {
     val ready = update.ready
-    SwitchRow(tr("Update by itself"), saved.updates, { model.setUpdates(it) }, under = tr("Looks for a new version once a day"))
+    SwitchRow(tr("Update by itself"), saved.updates, { model.setUpdates(it) }, under = tr("Checks once a day, and when you refresh Home"))
     Muted(
         when {
             update.busy -> tr("Looking for a new version.")

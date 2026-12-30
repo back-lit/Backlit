@@ -102,7 +102,7 @@ fun HomeScreen(
     val list = rememberLazyListState()
     OnAgain(Tab.HOME) { list.toTop() }
     val page = @Composable { LazyColumn(Modifier.fillMaxSize(), list, tabPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) { own(); library(); feed() } }
-    if (people.joined) PullToRefreshBox(people.busy && people.known.readAt > 0, { model.social.refresh(force = true) }, Modifier.fillMaxSize()) { page() } else page()
+    if (people.joined) PullToRefreshBox(people.busy && people.known.readAt > 0, model::refreshHome, Modifier.fillMaxSize()) { page() } else page()
 }
 
 /** What of the feed is shown, with the page's buttons at its end. Where that is too narrow, or the letters are large, the choice has a line of its own. */

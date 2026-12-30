@@ -7,7 +7,7 @@ No account needed. You can sign in with Bluesky if you want to share ratings and
 ## Install
 Download the APK from [Releases](https://github.com/back-lit/Backlit/releases) or from [the Backlit page](https://back-lit.github.io/backlit/), then open it on your phone. It needs Android 8 or newer.
 
-From version 3.3 on, Backlit updates itself. It checks GitHub once a day and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under Updates.
+From version 3.3 on, Backlit updates itself. It checks GitHub once a day and when you refresh Home, and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under Updates.
 
 ## Connect your services
 All of these are optional, and you set them up in Settings. Your keys stay on your phone.
