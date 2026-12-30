@@ -92,7 +92,7 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
                     item { Chip(month == 0, { month = 0 }, "All of $year", small = true) }
                     items(months) { m -> Chip(month == m, { month = m }, monthName(m), small = true) }
                 } }
-                if (cards.isEmpty()) Empty("Nothing in $name", "Logged sessions and finished games make up the recap.", Modifier.padding(16.dp))
+                if (cards.isEmpty()) Empty("Nothing in $name", "", Modifier.padding(16.dp))
                 else {
                     HorizontalPager(pages, Modifier.weight(1f).padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, key = { cards[it] }) { at ->
                         val card = cards[at]

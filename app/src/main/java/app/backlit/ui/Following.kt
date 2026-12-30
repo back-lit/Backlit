@@ -127,7 +127,7 @@ internal fun artOf(model: BacklitViewModel, mine: OwnGames, title: String, cover
 @Composable
 internal fun Ended(model: BacklitViewModel, people: SocialState) = Slab(Modifier.fillMaxWidth()) {
     SectionTitle("Your Bluesky sign-in has ended")
-    Muted("You can still read here. Sign in again to share, comment and follow.", Modifier.padding(top = 4.dp, bottom = 16.dp))
+    Muted("Sign in again to share, comment and follow.", Modifier.padding(top = 4.dp, bottom = 16.dp))
     MainButton(if (people.joining) "Opening Bluesky" else "Sign in again", { model.social.join(people.me?.handle?.ifEmpty { null } ?: people.known.me) }, Modifier.fillMaxWidth(), !people.joining)
     people.joinProblem?.let { Muted(wordsFor(it), Modifier.padding(top = 12.dp)) }
 }
@@ -445,7 +445,7 @@ private fun ReplyRow(model: BacklitViewModel, people: SocialState, reply: Reply,
     else PersonMenu(model, people, people.person(reply.by), null) {}
     if (asking) {
         val under = people.under(reply).size
-        AskDelete("Delete your comment?", if (under == 0) "It is deleted for everyone, and cannot be undone." else "It disappears for everyone, along with the ${if (under == 1) "reply" else "$under replies"} to it. This cannot be undone.", { asking = false }) { model.social.remove(reply) }
+        AskDelete("Delete your comment?", (if (under == 0) "" else if (under == 1) "The reply to it goes too. " else "$under replies to it go too. ") + "This cannot be undone.", { asking = false }) { model.social.remove(reply) }
     }
 }
 
@@ -459,7 +459,7 @@ private fun AskDelete(title: String, text: String, leave: () -> Unit, delete: ()
 
 @Composable
 private fun DeletePost(model: BacklitViewModel, post: Post, leave: () -> Unit, gone: () -> Unit) =
-    AskDelete("Delete this post?", "It disappears for everyone, along with its likes and comments. " + (if (post.bluesky != null) "The post on Bluesky is deleted too. " else "") + "This cannot be undone, but the game stays in your library.", leave) { model.social.remove(post, gone) }
+    AskDelete("Delete this post?", "Its likes and comments go too" + (if (post.bluesky != null) ", and so does the post on Bluesky" else "") + ". This cannot be undone.", leave) { model.social.remove(post, gone) }
 
 /** What can be done about someone or their share: take it back when it is the user's own, or else report and block. */
 @Composable
@@ -493,7 +493,7 @@ internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Pe
         Text(if (post == null) "Report ${person.short}" else "Report this post", style = Backlit.currentTitle)
         Muted("This goes to Bluesky\u2019s moderators with your handle. ${person.short} is not told.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Reason.entries.forEach { Chip(reason == it, { reason = it }, it.label, role = Role.RadioButton) } }
-        OutlinedTextField(words, { words = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Anything they should know, if you like") }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, maxLines = 5)
+        OutlinedTextField(words, { words = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Details (optional)") }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, maxLines = 5)
         MainButton("Send report", { reason?.let { model.social.report(person, it, words, post) }; leave() }, Modifier.fillMaxWidth(), reason != null)
     }
 }
@@ -505,7 +505,7 @@ private fun EditPost(model: BacklitViewModel, post: Post, leave: () -> Unit) {
     var spoilers by rememberSaveable { mutableStateOf(post.spoilers) }
     var busy by remember { mutableStateOf(false) }
     Text("Edit post", style = Backlit.currentTitle)
-    Muted("${post.title}. Likes and comments stay." + if (post.bluesky != null) " The copy on Bluesky cannot be changed and stays as it was." else "")
+    Muted(post.title + if (post.bluesky != null) ". The copy on Bluesky stays as it was." else "")
     OutlinedTextField(
         words, { words = it.take(MOST_WORDS) }, Modifier.fillMaxWidth(), label = { Text("Your words") }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, minLines = 3, maxLines = 10,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

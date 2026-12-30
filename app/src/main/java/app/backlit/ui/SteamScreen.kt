@@ -52,7 +52,7 @@ fun SteamSettings(model: BacklitViewModel, saved: Preferences, openSteam: () -> 
         if (saved.steamConnected && !again) {
             val on = Instant.ofEpochMilli(saved.steamSyncedAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
             Muted(
-                "New play time is added to your diary about once an hour, and when you open Backlit. " +
+                "Syncs about once an hour. " +
                     if (saved.steamSyncedAt == 0L) "Not synced yet." else "Last synced: ${day(on).replaceFirstChar(Char::lowercase)}.",
                 Modifier.padding(bottom = 16.dp),
             )
@@ -68,8 +68,8 @@ fun SteamSettings(model: BacklitViewModel, saved: Preferences, openSteam: () -> 
             var key by rememberSaveable { mutableStateOf("") }
             var profile by rememberSaveable { mutableStateOf(saved.steamId) }
             Muted(
-                if (again) "${explain(saved.steamTrouble!!)}. Your games and hours stay as they are, and what you played meanwhile is added." else
-                "Bring in your Steam games and hours, and log new play time on its own. Your profile's game details must be public. The key stays on this phone.",
+                if (again) "${explain(saved.steamTrouble!!)}. Missed play time is added later." else
+                "Adds your Steam games and hours, and logs new play time. Your profile's game details must be public. The key stays on this phone.",
                 Modifier,
             )
             TextLink("Get a key at steamcommunity.com/dev/apikey", "https://steamcommunity.com/dev/apikey")

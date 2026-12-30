@@ -64,7 +64,7 @@ internal fun ActivityScreen(model: BacklitViewModel, open: (String) -> Unit, bac
         Glow()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().statusBarsPadding()) {
             Box(Modifier.padding(horizontal = 20.dp)) { PageHeader("Activity", back) }
-            if (all.isEmpty()) Box(Modifier.padding(horizontal = 20.dp)) { Empty("Nothing yet", "Likes and comments on what you share, and people who follow you, are listed here.") }
+            if (all.isEmpty()) Box(Modifier.padding(horizontal = 20.dp)) { Empty("Nothing yet", "Likes, comments and new followers show up here.") }
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp)) {
                 items(all, key = { it.key }) { one -> Line(people, one, one.found > before) { open(if (one.what == What.FOLLOWED) "person/${one.by.first()}" else "post/${Uri.encode(one.about)}") } }
                 item { Box(Modifier.navigationBarsPadding()) }

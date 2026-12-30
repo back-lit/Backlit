@@ -63,7 +63,7 @@ fun AllSeriesScreen(model: BacklitViewModel, state: AppState, openSeries: (Strin
         Glow()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { PageHeader("Series", back) }
-            if (all.isEmpty()) item { Empty("No series yet", "Games that belong together are found on their own. You can also name a series yourself under Edit details on a game.") { MainButton("Back", back) } }
+            if (all.isEmpty()) item { Empty("No series yet", "Series are found on their own. You can also name one under Edit details on a game.") { MainButton("Back", back) } }
             items(all, key = { it.name.lowercase() }) { series ->
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp), onClick = { openSeries(series.name) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

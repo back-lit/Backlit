@@ -179,7 +179,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                         }
                         GameTab.LOG -> {
                             if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, openSheet, inner)
-                            else Muted(state.preferences.countedBy(shown)?.let { "Nothing logged yet. What you play is listed here once ${it.removePrefix("From ")} has counted it." } ?: "Nothing logged yet. Each session you log is listed here.", inner.padding(horizontal = 20.dp), Backlit.body)
+                            else Muted(if (state.preferences.countedBy(shown) != null) "Nothing logged yet. Your play time is added on its own." else "Nothing logged yet", inner.padding(horizontal = 20.dp), Backlit.body)
                         }
                         GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
                         GameTab.ACHIEVEMENTS -> Achievements(live, service ?: "Steam", { tries++ }, inner.padding(horizontal = 20.dp))

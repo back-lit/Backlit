@@ -57,7 +57,7 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
                     end()
                     Muted("${all.size}")
                 }
-                Muted(about, Modifier.padding(top = 2.dp), Backlit.meta)
+                if (about.isNotEmpty()) Muted(about, Modifier.padding(top = 2.dp), Backlit.meta)
             }
         }
         items(if (title in whole) all else all.take(FEW), key = key) { Box(Modifier.animateItem(tween(180), Springs.slide, tween(120))) { row(it) } }
@@ -69,18 +69,18 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { PageHeader("Tidy up", back) }
-            if (left.count == 0) item { Empty("Nothing to tidy up", "Every game has a cover and a platform, and every entry has its day.") { MainButton("Back", back) } }
+            if (left.count == 0) item { Empty("Nothing to tidy up", "") { MainButton("Back", back) } }
             if (left.twice > 0) item(key = "twice") {
-                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow("Games here twice", "${left.twice}", { open("twins") }, under = "Combine them, or say they are two games") }
+                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow("Games here twice", "${left.twice}", { open("twins") }) }
             }
-            part("Unknown days", "Your phone could not reach the service in between, so these could be from any of the days shown", left.unsure, { "s${it.second.id}" }) { (entry, session) ->
+            part("Unknown days", "These could be from any of the days shown", left.unsure, { "s${it.second.id}" }) { (entry, session) ->
                 Unsure(model, entry, session) { openSheet(Sheet(Sheet.Kind.SESSION, session.id)) }
             }
             part("No finish date", "They count for no year until they have one", left.endless, { "p${it.second.playthrough.id}" }) { (entry, play) -> Endless(model, entry, play) { openSheet(Sheet(Sheet.Kind.PLAYTHROUGH, play.playthrough.id)) } }
-            part("No platform", "What you play them on, for filters and statistics", left.placeless, { "c${it.game.id}" }, end = { if (left.placeless.size > 1) Pill("Set for all", { several = true }) }) {
+            part("No platform", "", left.placeless, { "c${it.game.id}" }, end = { if (left.placeless.size > 1) Pill("Set for all", { several = true }) }) {
                 GameRow(model, it, it.game.shelf.label, end = { Icon(Icons.Next, null, Modifier.size(20.dp)) }) { openSheet(Sheet(Sheet.Kind.COPY, it.game.id)) }
             }
-            part("No cover", if (state.preferences.gridKey.isEmpty()) "Choose a picture, or connect box art in Settings to have more found" else "None was found, so choose one", left.coverless, { "v${it.game.id}" }) {
+            part("No cover", if (state.preferences.gridKey.isEmpty()) "Connect box art in Settings to have more found" else "", left.coverless, { "v${it.game.id}" }) {
                 GameRow(model, it, it.game.year?.toString(), end = { Icon(Icons.Next, null, Modifier.size(20.dp)) }) { openSheet(Sheet(Sheet.Kind.COVER, it.game.id)) }
             }
         }

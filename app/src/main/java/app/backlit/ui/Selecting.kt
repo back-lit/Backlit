@@ -107,7 +107,7 @@ internal fun MoveForm(games: List<GameEntry>, move: (Shelf) -> Unit) {
             }
         }
     }
-    Muted("Games moved to Finished or Dropped get no date. You can add one in the log on a game's page.", style = Backlit.meta)
+    Muted("Games moved to Finished or Dropped get no date.", style = Backlit.meta)
 }
 
 /** One platform and one kind of copy for all of them. What is not chosen stays as it is on each game. */
@@ -120,7 +120,7 @@ internal fun CopyForSeveral(games: List<GameEntry>, save: (String?, Ownership?) 
     Options(Platform.entries.map { Triple(it.label, iconOf(it.usual), platform == it) }) { i -> platform = Platform.entries[i].takeIf { it != platform } }
     SectionTitle("Owned as", Modifier.padding(top = 8.dp))
     Options(Ownership.entries.map { Triple(it.label, iconOf(it), ownership == it) }) { i -> ownership = Ownership.entries[i].takeIf { it != ownership } }
-    Muted("What you leave open stays as it is on each game", style = Backlit.meta)
+    Muted("What you leave open stays as it is", style = Backlit.meta)
     MainButton("Save", { save(platform?.usual, ownership) }, Modifier.fillMaxWidth(), platform != null || ownership != null)
 }
 
@@ -143,7 +143,7 @@ internal fun ListsForSeveral(games: List<GameEntry>, state: AppState, save: (Set
             }, name, count = here.takeIf { it in 1 until games.size && name !in on && name !in off })
         }
     }
-    if (names.any { name -> games.count { name in it.game.listNames } in 1 until games.size }) Muted("A number is how many of these games are on that list now", style = Backlit.meta)
+    if (names.any { name -> games.count { name in it.game.listNames } in 1 until games.size }) Muted("The number is how many of these are on the list", style = Backlit.meta)
     OutlinedTextField(
         fresh, { fresh = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("New list") }, singleLine = true,
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),

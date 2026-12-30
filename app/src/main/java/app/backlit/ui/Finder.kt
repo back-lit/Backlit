@@ -215,8 +215,8 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         if (series > 0) { OpenRow("Series", if (series == 1) "1 series" else "$series series", { go("series") }); Line() }
         OpenRow("New smart list", null, { finder.open = false; finder.shaping = 0 }, under = "Such as not played, under 10 hours, on Switch")
         Line()
-        OpenRow("Select several games", null, { leave(); model.choose(emptySet()) }, under = "To move, list, edit or delete them together")
-        if (untidy > 0) { Line(); OpenRow("Tidy up", "$untidy", { go("tidy") }, under = "Missing covers, platforms, finish dates and days") }
+        OpenRow("Select several games", null, { leave(); model.choose(emptySet()) })
+        if (untidy > 0) { Line(); OpenRow("Tidy up", "$untidy", { go("tidy") }, under = "Missing covers, platforms and dates") }
         if (finder.shelf == Shelf.BACKLOG && here.isNotEmpty()) { Line(); OpenRow("Remove all backlog games", null, { leave(); model.emptyBacklog() }) }
     }
 }

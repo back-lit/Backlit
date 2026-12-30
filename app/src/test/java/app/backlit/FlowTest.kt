@@ -237,7 +237,7 @@ class FlowTest {
             waitFor("Turn on usage access")
             app.phone.on = true
             scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
-            waitFor("Usage access is on")
+            waitFor("Pick the games to count")
             ui.onNode(hasText("Add games")).press(ui)
             waitFor("Find in 1 game")
             tap("Show all apps")
@@ -405,8 +405,8 @@ class FlowTest {
             ui.onNodeWithContentDescription("Settings").performClick()
             tap("Look")
             waitFor("Ratings and progress")
-            ui.onNode(hasText("Each game\u2019s colour")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Each game\u2019s colour") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(hasText("Each game\u2019s color")).press(ui)
+            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Each game\u2019s color") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(true, saved().spark)
             ui.onNode(hasText("Graphite")).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Ratings and progress")).fetchSemanticsNodes().isEmpty() }
@@ -991,7 +991,7 @@ class FlowTest {
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
             waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
-            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("Habits, taste and ranking appear here")
+            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("More appears here")
             ui.onAllNodes(hasText("Challenges")).assertCountEquals(0)
             ui.onAllNodes(hasText("Your awards")).assertCountEquals(0); back(); waitFor("Search your notes")
             ui.toLibrary(); ui.onAllNodes(hasText("Fez") and hasClickAction()).onFirst().performClick(); waitFor("Your log")
@@ -1061,7 +1061,7 @@ class FlowTest {
     @Test fun `a row can be pushed aside to log or move its game`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()); app.settings.setView(LibraryView.LIST) }
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Swipe a game right")
+            ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Swipe right to")
             fun push(title: String, by: Float) = ui.onAllNodes(hasText(title) and hasClickAction()).onLast().performTouchInput { swipe(center, Offset(center.x + by * density, center.y), 300) }
             push("Balatro", 40f); ui.waitForIdle(); ui.onAllNodes(hasText("Save session")).assertCountEquals(0)
             push("Balatro", 110f); waitFor("Save session"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()

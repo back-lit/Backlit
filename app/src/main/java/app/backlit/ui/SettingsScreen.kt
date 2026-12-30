@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
+import app.backlit.BuildConfig
+import app.backlit.UpdateState
 import app.backlit.Reminder
 import app.backlit.data.Change
 import app.backlit.data.Covers
@@ -102,6 +104,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     val context = LocalContext.current
     val changes by model.changes.collectAsStateWithLifecycle(emptyList())
     val counted = state.entries.count { it.game.phonePackage != null }
+    val update by model.update.collectAsStateWithLifecycle()
     val untidy = remember(state.entries) { Untidy(state.entries).count }
     var find by rememberSaveable { mutableStateOf("") }
     var folded by rememberSaveable { mutableStateOf(ArrayList<String>()) }
@@ -153,7 +156,8 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
             Setting("Tidy up", if (untidy > 0) "$untidy" else null, "duplicates twice merge combine missing covers finish dates platforms unknown days", { open("tidy") }).takeIf { state.entries.isNotEmpty() },
             Setting("Delete games", null, "remove backlog library everything clear") { Removing(model, state) },
         ),
-        "Backlit" to listOf(
+        "Backlit" to listOfNotNull(
+            if (model.updates) Setting("Updates", update.ready?.let { "$it is ready" } ?: BuildConfig.VERSION_NAME, "version new release install download automatic github") { Updates(model, saved, update) } else null,
             Setting("Take the tour again", null, "help welcome start introduction", { open("tour") }),
             Setting("Credits and privacy", null, "about rawg igdb isthereanydeal licence data tracking") { Credits() },
         ),
@@ -232,7 +236,7 @@ private fun Connect(model: BacklitViewModel, state: AppState, to: Connection, op
 @Composable
 private fun Shown(model: BacklitViewModel, state: AppState) = Slab(Modifier.fillMaxWidth()) {
     Extra.entries.forEach { extra -> SwitchRow(extra.label, state.preferences.shows(extra), { model.setShown(extra, it) }, under = extra.about) }
-    Muted("Turning one off takes it out of every screen and deletes nothing. Turn it on again and all you saved is back. Challenges appear once three games are finished.", Modifier.padding(top = 8.dp), Backlit.meta)
+    Muted("Turning one off hides it and deletes nothing. Challenges appear once three games are finished.", Modifier.padding(top = 8.dp), Backlit.meta)
 }
 
 @Composable
@@ -246,11 +250,32 @@ private fun Alerts(model: BacklitViewModel, state: AppState) = Slab(Modifier.fil
     SwitchRow("Recap of the last month", state.preferences.monthly && allowed, { on -> if (!on) model.setMonthly(false) else ask { yes -> allowed = yes; if (yes) model.setMonthly(true) else model.tellBlocked() } }, under = "On the 1st, if you played something")
 }
 
+internal const val FAILED = "Android could not install it. Try again, or download it from back-lit.github.io/backlit."
+
+@Composable
+private fun Updates(model: BacklitViewModel, saved: Preferences, update: UpdateState) = Slab(Modifier.fillMaxWidth()) {
+    val ready = update.ready
+    SwitchRow("Update by itself", saved.updates, { model.setUpdates(it) }, under = "Looks for a new version once a day")
+    Muted(
+        when {
+            update.busy -> "Looking for a new version."
+            ready != null && update.failed -> FAILED
+            ready != null && (model.updateNeedsTap(saved) || !saved.updates) -> "Backlit closes for a moment to install it."
+            ready != null -> "Installs once you leave Backlit."
+            saved.updateCheckedAt > 0 -> "This is the newest version. Last checked: ${ago(saved.updateCheckedAt)}."
+            else -> "Not checked yet."
+        },
+        Modifier.padding(top = 4.dp, bottom = 16.dp),
+    )
+    if (ready != null) QuietButton("Install $ready", model::installUpdate, Modifier.fillMaxWidth(), enabled = !update.busy)
+    else QuietButton("Check now", model::checkForUpdate, Modifier.fillMaxWidth(), enabled = !update.busy)
+}
+
 /** What was done lately, by the user or by a sync, newest first. */
 @Composable
 private fun Changes(model: BacklitViewModel, changes: List<Change>) = Slab(Modifier.fillMaxWidth()) {
     var most by rememberSaveable { mutableIntStateOf(10) }
-    if (changes.isEmpty()) Muted("What you or a sync changes in your library is listed here for 30 days, and each change can be undone.")
+    if (changes.isEmpty()) Muted("Changes by you or a sync stay here for 30 days and can be undone.")
     changes.take(most).forEach { change ->
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -303,7 +328,7 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     val pickImport = { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle("Your whole library")
-        Muted("Everything is stored on this phone and nowhere else. Export a copy before changing phones. Your keys are not included.", Modifier.padding(top = 2.dp, bottom = 12.dp))
+        Muted("Export a copy before changing phones. Your keys are not included.", Modifier.padding(top = 2.dp, bottom = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuietButton("Export", { exporter.launch("backlit-${LocalDate.now()}.json") }, Modifier.weight(1f), state.entries.isNotEmpty())
             QuietButton("Import", { if (state.entries.isEmpty()) pickImport() else askImport = true }, Modifier.weight(1f))
@@ -311,7 +336,7 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     }
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle("Spreadsheet")
-        Muted("A table for Excel or Google Sheets. Import adds games from one, also from other trackers: the first row names the columns, and one of them is the title.", Modifier.padding(top = 2.dp, bottom = 12.dp))
+        Muted("For Excel, Google Sheets and other trackers. To import, the first row must name the columns, one of them Title.", Modifier.padding(top = 2.dp, bottom = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuietButton("Export", { tableOut.launch("backlit-${LocalDate.now()}.csv") }, Modifier.weight(1f), state.entries.isNotEmpty())
             QuietButton("Import", { tableIn.launch(TABLES) }, Modifier.weight(1f))
@@ -320,7 +345,7 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     if (askImport) AlertDialog(
         { askImport = false },
         title = { Text("Replace your library?") },
-        text = { Text("Importing removes the ${if (state.entries.size == 1) "game" else "${state.entries.size} games"} here now and puts the file's games in their place. Export first if you want to keep them.") },
+        text = { Text("The file replaces the ${if (state.entries.size == 1) "game" else "${state.entries.size} games"} here now. Export first to keep ${if (state.entries.size == 1) "it" else "them"}.") },
         confirmButton = { TextButton({ askImport = false; pickImport() }) { Text("Choose a file", color = Backlit.colors.ink) } },
         dismissButton = { TextButton({ askImport = false }) { Text("Cancel", color = Backlit.colors.ink) } },
     )
@@ -340,7 +365,7 @@ private fun Removing(model: BacklitViewModel, state: AppState) = Slab(Modifier.f
         text = {
             Text(
                 "This removes ${if (state.entries.size == 1) "your game" else "all ${state.entries.size} games"}, with every session, rating, review and list. " +
-                    "You can undo it for a few seconds, and after that only an export or backup brings it back. Settings and connections stay.",
+                    "After a few seconds, only an export or backup brings ${if (state.entries.size == 1) "it" else "them"} back.",
             )
         },
         confirmButton = { TextButton({ askDelete = false; model.deleteLibrary() }) { Text("Delete everything", color = Backlit.colors.ink) } },
@@ -353,17 +378,16 @@ private fun Credits() {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle("What leaves this phone")
         Muted(
-            "Backlit needs no account and has no ads or tracking. Your scores, reviews and hours stay here. To find descriptions, screenshots, covers, lengths and prices it asks Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal about each game. " +
-                "They get the title or store number, and for the App Store and for prices your country. What you type into the search goes to Steam, the App Store and the databases you connected. " +
-                "Steam, Xbox through OpenXBL and RetroAchievements are asked about your own account only once you connect them. A barcode you scan goes to UPCitemdb as a number, never as a photo. If you sign in with Bluesky on your profile, what you share, like, reply to and follow in Backlit is kept on your Bluesky server, where anyone who looks can read it unless it is for friends only. Constellation, a public index, is asked who replied. Without joining, none of them is asked anything. If Backlit ever closes by itself, the report of it goes only to who you send it to.",
+            "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected. " +
+                "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Constellation, a public index, is asked who replied. Once a day Backlit asks GitHub for a newer version, unless you turn that off under Updates.",
             Modifier.padding(top = 6.dp),
         )
     }
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
         SectionTitle("Credits")
-        Muted("Game search comes from Steam, the App Store and RAWG. From RAWG also come some descriptions, pictures, genres, release days, average play times and other players' scores.", Modifier.padding(top = 6.dp))
+        Muted("Game search comes from Steam, the App Store and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG.", Modifier.padding(top = 6.dp))
         TextLink("Visit rawg.io", "https://rawg.io")
-        Muted("Times to beat and one of the scores come from IGDB, which also knows the studios behind console games. Metacritic scores and prices come from the Steam store, and prices in other stores from IsThereAnyDeal.")
+        Muted("Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam and IsThereAnyDeal.")
         TextLink("Visit isthereanydeal.com", "https://isthereanydeal.com")
         TextLink("Visit igdb.com", "https://www.igdb.com")
         Muted("Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License.", Modifier.padding(bottom = 12.dp))
@@ -378,7 +402,7 @@ private fun Background(model: BacklitViewModel, state: AppState) {
     val own = rememberHues(lead?.let { model.covers.art(it.game) }) ?: Hues.House
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(top = 20.dp, bottom = 8.dp)) {
         SectionTitle("Background light", Modifier.padding(horizontal = 20.dp))
-        Muted("Each game lights its own pages, or one colour lights them all.", Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp))
+        Muted("Each game lights its own pages, or one color lights them all.", Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp))
         Column(Modifier.selectableGroup().padding(horizontal = 12.dp)) {
             LightChoice.entries.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
@@ -407,14 +431,14 @@ private fun Background(model: BacklitViewModel, state: AppState) {
             SectionTitle("Ratings and progress", Modifier.padding(start = 20.dp, top = 12.dp))
             FlowRow(Modifier.selectableGroup().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
                 Chip(!state.preferences.spark, { model.setSpark(false) }, if (c.dark) "White" else "Black", small = true, role = Role.RadioButton)
-                Chip(state.preferences.spark, { model.setSpark(true) }, "Each game\u2019s colour", small = true, role = Role.RadioButton)
+                Chip(state.preferences.spark, { model.setSpark(true) }, "Each game\u2019s color", small = true, role = Role.RadioButton)
             }
         }
         SectionTitle("Effect", Modifier.padding(start = 20.dp, top = 12.dp))
         FlowRow(Modifier.selectableGroup().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
             RoomChoice.entries.forEach { Chip(state.preferences.room == it, { model.setRoom(it) }, it.label, small = true) }
         }
-        if (state.preferences.room != RoomChoice.LAMPS) Muted("It keeps moving while Backlit is open, which uses more battery. It holds still in Battery Saver", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Backlit.meta)
+        if (state.preferences.room != RoomChoice.LAMPS) Muted("Uses more battery. Holds still in Battery Saver", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Backlit.meta)
         SwitchRow("Move with the phone", state.preferences.moves, { model.setMoves(it) }, Modifier.padding(horizontal = 20.dp))
     }
 }
@@ -428,9 +452,9 @@ private fun BackupFile(model: BacklitViewModel, saved: Preferences) {
         SectionTitle("Backup to Google Drive")
         Muted(
             when {
-                !on -> "Writes your library over one file every week. Choose Drive in the list of places that opens, and save the file there."
-                saved.fileFailed -> "The file could not be written. It may have been moved or deleted, so choose a new one."
-                saved.fileBackedUpAt == 0L -> "On. The file is written once your library has a game in it."
+                !on -> "Saves to one file every week. Choose Drive in the list that opens."
+                saved.fileFailed -> "The file could not be written. Choose a new one."
+                saved.fileBackedUpAt == 0L -> "On. Starts with your first game."
                 else -> "On. Last written: ${day(Instant.ofEpochMilli(saved.fileBackedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase)}."
             },
             Modifier.padding(top = 6.dp, bottom = 16.dp),
@@ -450,9 +474,9 @@ private fun Backups(model: BacklitViewModel, saved: Preferences) {
         SectionTitle("Backup to a folder")
         Muted(
             when {
-                !on -> "Saves an export once a week to a folder you choose, and keeps the newest five."
+                !on -> "Saves a copy every week and keeps the newest five."
                 saved.backupFailed -> "The last backup could not be written. Choose the folder again."
-                saved.backedUpAt == 0L -> "On. The first backup is written once your library has a game in it."
+                saved.backedUpAt == 0L -> "On. Starts with your first game."
                 else -> "On. Last backup: ${day(Instant.ofEpochMilli(saved.backedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase)}."
             },
             Modifier.padding(top = 6.dp, bottom = 16.dp),
@@ -466,7 +490,7 @@ private fun Backups(model: BacklitViewModel, saved: Preferences) {
 
 @Composable
 private fun GameSearch(model: BacklitViewModel, saved: String) = KeySlab(
-    "Search looks through Steam and the App Store without a key. With a free key from RAWG, a games database, it finds console games too. The key stays on this phone.",
+    "A free key from RAWG, a games database, adds console games to the search. It stays on this phone.",
     "Get a key at rawg.io/apidocs", "https://rawg.io/apidocs", "RAWG", "Console games are found now", saved, model::checkKey, model::setKey,
 )
 
@@ -479,7 +503,7 @@ private fun TimeToBeat(model: BacklitViewModel, saved: Preferences) {
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Slab(Modifier.fillMaxWidth()) {
-        Muted("IGDB says how long a game takes: the story, with extras, and everything. It belongs to Twitch, so its free key is made there. It stays on this phone.")
+        Muted("IGDB knows how long games take. It belongs to Twitch, so its free key is made there. It stays on this phone.")
         listOf(
             "Sign in with a Twitch account that has two factor login on",
             "Register an application with any name, http://localhost as its redirect address, and Application Integration as its category",
@@ -522,14 +546,14 @@ private fun TimeToBeat(model: BacklitViewModel, saved: Preferences) {
 
 @Composable
 private fun BoxArt(model: BacklitViewModel, saved: String) = KeySlab(
-    "SteamGridDB has tall covers for most games. With a free key, missing and wide covers are replaced, and Change cover has more to offer. Covers you chose stay.",
+    "A free key replaces missing and wide covers, and adds more under Change cover. Covers you chose stay.",
     "Get a key in your SteamGridDB preferences", "https://www.steamgriddb.com/profile/preferences/api", "SteamGridDB", "Covers are on their way",
     saved, model::checkGridKey, model::setGridKey,
 )
 
 @Composable
 private fun OtherStores(model: BacklitViewModel, saved: String) = KeySlab(
-    "IsThereAnyDeal compares the stores that sell PC games. With a free key, the prices on your wishlist are the lowest of them, and Backlit tells you about their sales too.",
+    "With a free key, your wishlist shows the lowest price across PC stores, and you hear about their sales too.",
     "Get a key at isthereanydeal.com", "https://isthereanydeal.com/apps/my/", "IsThereAnyDeal", "Prices are on their way", saved, model::checkDealKey, model::setDealKey,
 )
 

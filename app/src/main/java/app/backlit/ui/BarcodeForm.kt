@@ -43,12 +43,12 @@ internal fun BarcodeForm(model: BacklitViewModel, entries: List<GameEntry>, open
         val here = entries.find { it.game.barcode == number }
         if (here != null) open(here.game.id) else try {
             val product = model.product(number)
-            if (product == null) problem = "Nobody has listed this barcode yet. Search for the game by its title instead" else found(number, product.title, product.platform)
+            if (product == null) problem = "This barcode is not listed. Search by title instead" else found(number, product.title, product.platform)
         } catch (e: LinkException) {
             problem = when (e.problem) {
-                LinkProblem.LIMIT -> "The free lookup allows about 100 barcodes a day. Try again tomorrow, or search by title"
-                LinkProblem.OFFLINE -> "No connection. Check your internet connection"
-                else -> "The barcode lookup is not responding. Search for the game by its title instead"
+                LinkProblem.LIMIT -> "No more barcode lookups today. Search by title instead"
+                LinkProblem.OFFLINE -> "Check your internet connection"
+                else -> "The barcode lookup is not responding. Search by title instead"
             }
         }
         busy = false
@@ -59,10 +59,10 @@ internal fun BarcodeForm(model: BacklitViewModel, entries: List<GameEntry>, open
             busy = true
             val number = model.barcodeIn(photo)
             busy = false
-            if (number == null) problem = "No barcode found in the photo. Hold the phone closer, with the bars level, or type the number" else { code = number; look(number) }
+            if (number == null) problem = "No barcode found. Hold the phone closer, or type the number" else { code = number; look(number) }
         }
     }
-    SheetTitle("Scan a box", "The barcode is on the back of the case")
+    SheetTitle("Scan a box")
     MainButton(if (busy) "Looking it up" else "Take a photo of the barcode", {
         problem = null
         try { camera.launch(photo) } catch (e: ActivityNotFoundException) { problem = "This phone has no camera app. Type the number under the bars" }
@@ -75,5 +75,5 @@ internal fun BarcodeForm(model: BacklitViewModel, entries: List<GameEntry>, open
     )
     problem?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.secondary) }
     QuietButton("Look it up", { look(code) }, Modifier.fillMaxWidth(), right && !busy)
-    Muted("The photo is read on this phone and deleted. Only the number goes to UPCitemdb, a list of products.", style = Backlit.meta)
+    Muted("The photo never leaves this phone. Only the number goes to UPCitemdb.", style = Backlit.meta)
 }

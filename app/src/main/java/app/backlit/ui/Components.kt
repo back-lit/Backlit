@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -366,7 +367,8 @@ private fun Block(fill: Float, modifier: Modifier) {
 fun Empty(title: String, text: String, modifier: Modifier = Modifier, actions: @Composable ColumnScope.() -> Unit = {}) {
     Slab(modifier.fillMaxWidth(), padding = PaddingValues(24.dp)) {
         Text(title, style = Backlit.currentTitle)
-        Muted(text, Modifier.padding(top = 8.dp, bottom = 20.dp).widthIn(max = 420.dp), Backlit.body)
+        if (text.isNotEmpty()) Muted(text, Modifier.padding(top = 8.dp).widthIn(max = 420.dp), Backlit.body)
+        Spacer(Modifier.height(20.dp))
         actions()
     }
 }

@@ -312,7 +312,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         look(); runBlocking { app.social.open(post) }; val state = { app.social.state.value }
         assertEquals(4, state().replies(post.uri).size); assertEquals(setOf(hers, mine.uri), state().under(first).map { it.uri }.toSet()); assertTrue(state().activity.any { it.reply?.uri == hers })
         tab("Profile"); waitFor("Statistics"); ui.onAllNodesWithText("The one with the wind", substring = true).onFirst().press(ui); waitFor("Which chapter?")
-        ui.onAllNodesWithContentDescription("Delete your comment").onFirst().press(ui); waitFor("along with the 2 replies"); shoot("social-delete-thread"); ui.onNodeWithText("Delete").performClick()
+        ui.onAllNodesWithContentDescription("Delete your comment").onFirst().press(ui); waitFor("2 replies to it go too"); shoot("social-delete-thread"); ui.onNodeWithText("Delete").performClick()
         ui.waitUntil(5_000) { ui.waitForIdle(); state().replies(post.uri).size == 1 }
         assertTrue("The user's own answer further down is deleted too", net.records[net.me]!!.none { it.key.startsWith(net.client.reply) })
         assertTrue("Nobody can delete what is on someone else's server", net.records[mira]!!.any { it.key.startsWith(net.client.reply) })
@@ -340,7 +340,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     @Test fun `a post is edited where it stands, and keeps its likes and comments`() = joined {
         shares(); val post = mine("Celeste"); val mira = net.did("Mira"); net.like(mira, post.uri); net.say(mira, post.uri, "Lovely", 3); look()
         tab("Profile"); waitFor("Statistics"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Lovely", substring = true)); ui.onAllNodesWithText("Lovely", substring = true).onFirst().press(ui); waitFor("Add comment...")
-        ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onAllNodesWithText("Send a link").assertCountEquals(if (BuildConfig.SIGN_IN_PAGE.isEmpty()) 0 else 1); ui.onNodeWithText("Edit post").performClick(); waitFor("Likes and comments stay"); ui.onNodeWithText("Save changes").assertIsNotEnabled()
+        ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onAllNodesWithText("Send a link").assertCountEquals(if (BuildConfig.SIGN_IN_PAGE.isEmpty()) 0 else 1); ui.onNodeWithText("Edit post").performClick(); waitFor("Save changes"); ui.onNodeWithText("Save changes").assertIsNotEnabled()
         ui.onNode(hasSetTextAction() and hasText("Your words")).performTextInput("Second thoughts"); ui.onNodeWithText("Has spoilers").performClick(); shoot("social-edit"); ui.onNodeWithText("Save changes").performClick()
         ui.waitUntil(5_000) { ui.waitForIdle(); mine("Celeste").words == "Second thoughts" }; waitFor("edited")
         val kept = net.records[net.me]!!.entries.single { post.key in it.key }.value; assertEquals("true", kept["spoilers"].toString()); assertTrue("cover and the rest stay", "game" in kept && "createdAt" in kept)
@@ -495,7 +495,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         joined {
             toFeed(); waitFor("Mira finished and rated it 9.2"); val state = app.social.state.value
             assertEquals("fox", state.person(net.did("Mira")).icon); assertNotNull(Faces.of("fox")); assertNull("One from a later version is a letter here", Faces.of("from-a-later-version"))
-            tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("Follows your picture on Bluesky"); shoot("profile-picture")
+            tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("follows your Bluesky picture"); shoot("profile-picture")
             ui.onNodeWithContentDescription("Owl").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
             ui.waitUntil(5_000) { ui.waitForIdle(); app.social.state.value.me?.icon == "owl" }; shoot("profile-owl")
             ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "owl" }
@@ -504,7 +504,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `someone without an account has a picture too`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
-        ui.atHome(); tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("Only on this phone, unless you sign in one day")
+        ui.atHome(); tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("Only on this phone until you sign in")
         ui.onNodeWithContentDescription("Rocket").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
         assertTrue("${net.asked}", net.asked.isEmpty())
     }

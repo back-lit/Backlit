@@ -205,7 +205,7 @@ fun ProfileScreen(
             )
             Line()
             OpenRow("Statistics", "${hours(inYear)} in $year", { open("stats") }, under = partsOf(state).joinToString(", ") { it.label }.takeIf { partsOf(state).size > 1 }.orEmpty())
-            if (unsure > 0) { Line(); OpenRow("Settle unknown days", "$unsure", { open("tidy") }, under = "Entries that could be from more than one day") }
+            if (unsure > 0) { Line(); OpenRow("Settle unknown days", "$unsure", { open("tidy") }) }
         }
     }
     val monthButton = @Composable { modifier: Modifier, total: Boolean ->
@@ -255,7 +255,7 @@ fun ProfileScreen(
                 part("who") { face() }
                 if (state.entries.isNotEmpty()) part("numbers", if (people.joined) 12.dp else 4.dp) { numbers() }
             }
-            if (days.isEmpty()) part("none", 12.dp) { Empty("No entries yet", if (people.joined) "Every session you log, every game you finish and every post you share is listed here by day." else "Every session you log and every game you finish is listed here by day.") }
+            if (days.isEmpty()) part("none", 12.dp) { Empty("No entries yet", if (people.joined) "Sessions, finished games and posts show up here." else "Sessions and finished games show up here.") }
             else {
                 if (!wide) {
                     part("month", 12.dp) { monthButton(Modifier.fillMaxWidth(), true) }

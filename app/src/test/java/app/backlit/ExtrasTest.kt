@@ -464,7 +464,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun notices25() {
         open(before = { untidy(); meanwhile { app.settings.connectSteam("k", "7"); app.settings.setSteamTrouble(SteamProblem.KEY_REFUSED) } }) {
-            waitFor("Steam stopped"); shoot("v-stopped"); ui.onNodeWithText("Fix it").performClick(); waitFor("Your games and hours stay"); waitFor("Steam key"); shoot("v-stopped-fix")
+            waitFor("Steam stopped"); shoot("v-stopped"); ui.onNodeWithText("Fix it").performClick(); waitFor("Missed play time is added later"); waitFor("Steam key"); shoot("v-stopped-fix")
         }
         meanwhile { app.settings.disconnectSteam() }
     }

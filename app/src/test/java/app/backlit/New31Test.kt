@@ -29,7 +29,7 @@ class New31Test : Renders(Look.DARK) {
     private fun selected(name: String) = ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription(name) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `the app opens on the tab used last`() {
-        open { ui.atHome(); selected("Home"); ui.toLibrary(); ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.tab() }.isNotEmpty() } }
+        open { ui.atHome(); selected("Home"); ui.toLibrary(); ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.tab() } == "LIBRARY" } }
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { waitFor("Find in your library"); selected("Library") }
         meanwhile { app.settings.setTab("SOMETHING_OLD") }
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { ui.atHome(); selected("Home") }

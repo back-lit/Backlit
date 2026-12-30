@@ -63,7 +63,7 @@ internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long
             parts()
             val again = @Composable { if (state.preferences.shows(Extra.SECOND)) SecondThoughts(model, state, Modifier.padding(top = 12.dp)) }
             if (average == null || taste.rated.size < 3) again()
-            if (average == null || taste.rated.size < 3) Empty("Not enough scores yet", "Rate at least three games to see which genres, platforms and lengths you like best.") { MainButton("Back", back) }
+            if (average == null || taste.rated.size < 3) Empty("Not enough scores yet", "Rate at least three games first.") { MainButton("Back", back) }
             else {
                 Column(Modifier.padding(top = 12.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
                     Text(score(average), Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
@@ -127,7 +127,7 @@ private fun Differences(model: BacklitViewModel, taste: Taste, hasKey: Boolean, 
     SectionTitle("You and other players", Modifier.padding(top = 12.dp))
     val lean = taste.lean
     if (lean == null) {
-        Muted(if (hasKey) "No comparison yet. Scores from other players are looked up on their own, and only games that at least $ENOUGH_VOTES of them rated count" else "Add the free game search key in Settings to compare your scores with other players'", Modifier, Backlit.body)
+        Muted(if (hasKey) "No comparison yet. Only games that at least $ENOUGH_VOTES players rated count" else "Add the free game search key in Settings to compare with other players", Modifier, Backlit.body)
         return
     }
     Muted(
@@ -157,8 +157,7 @@ private fun Differences(model: BacklitViewModel, taste: Taste, hasKey: Boolean, 
     }
     Muted(
         listOfNotNull(
-            "IGDB is the average of its players, out of 100".takeIf { "IGDB" in taste.sources },
-            "RAWG players choose one of four words instead of a number, so its scores are rougher".takeIf { "RAWG" in taste.sources },
+            "RAWG players choose one of four words, so its scores are rougher".takeIf { "RAWG" in taste.sources },
             "Only games that at least $ENOUGH_VOTES players rated are compared",
         ).joinToString(". "),
         Modifier, Backlit.meta,

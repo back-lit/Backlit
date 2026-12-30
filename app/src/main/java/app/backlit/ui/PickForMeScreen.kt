@@ -62,7 +62,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
             Arrangement.spacedBy(12.dp),
         ) {
             PageHeader("Pick for me", back)
-            if (backlog.isEmpty()) Empty("Your backlog is empty", "Games you mean to play go there. Once there are a few, Backlit can choose between them.") { MainButton("Back", back) }
+            if (backlog.isEmpty()) Empty("Your backlog is empty", "Add a few games and Backlit can choose between them.") { MainButton("Back", back) }
             else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Only what the backlog can answer.
@@ -71,7 +71,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
                     val paces = Pace.entries.filter { p -> backlog.any { it.game.pace == p } }
                     if (paces.isNotEmpty()) Strip(8.dp) { items(paces) { p -> Chip(pace == p, { pace = if (pace == p) null else p; at = 0 }, "${p.label} pace", small = true) } }
                 }
-                if (pick == null) Empty("Nothing fits", "None of the ${backlog.size} games in your backlog is like this.") {
+                if (pick == null) Empty("Nothing fits", "") {
                     MainButton("Show any game", { room = Room.ANY; mood = Mood.ANY; pace = null; at = 0 })
                 } else AnimatedContent(
                     pick, contentKey = { it.entry.game.id }, label = "pick",

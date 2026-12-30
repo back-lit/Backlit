@@ -41,9 +41,9 @@ fun PhoneSettings(model: BacklitViewModel, state: AppState, openPhone: () -> Uni
         if (phone.allowed) {
             Muted(
                 when (counted) {
-                    0 -> "Usage access is on. Pick the games to count."
-                    1 -> "Play time for 1 game goes into your diary by itself."
-                    else -> "Play time for $counted games goes into your diary by itself."
+                    0 -> "Pick the games to count."
+                    1 -> "1 game counted"
+                    else -> "$counted games counted"
                 },
                 Modifier.padding(bottom = 16.dp),
             )
@@ -53,13 +53,13 @@ fun PhoneSettings(model: BacklitViewModel, state: AppState, openPhone: () -> Uni
             }
         } else {
             Muted(
-                (if (counted > 0) "Usage access is off, so play time is not being counted. " else "") +
-                    "Android can tell Backlit how long each game was open. Turn on usage access for Backlit, then pick your games. Only those are kept, and nothing leaves the phone.",
+                (if (counted > 0) "Play time is not being counted. " else "") +
+                    "Turn on usage access, then pick your games. Only their play time is kept, and it never leaves the phone.",
                 Modifier.padding(bottom = 16.dp),
             )
             QuietButton("Turn on usage access", { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.fillMaxWidth())
             Muted(
-                "If Android calls it a restricted setting, open App info, tap the menu at the top right and choose Allow restricted settings. Then try again.",
+                "If Android calls it a restricted setting, open App info, tap the menu at the top right and choose Allow restricted settings.",
                 Modifier.padding(top = 12.dp, bottom = 12.dp), Backlit.meta,
             )
             QuietButton("App info", { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")) }, Modifier.fillMaxWidth())
@@ -80,7 +80,7 @@ fun PhoneScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
         }
     }
     PickScreen(
-        "Add from this phone", items, "No more games found. Some are not labelled as games, so try showing all apps.", back, add = model::addFromPhone,
+        "Add from this phone", items, "No more games found. Try showing all apps.", back, add = model::addFromPhone,
         chips = { Chip(everything, { everything = !everything }, "Show all apps") },
     )
 }

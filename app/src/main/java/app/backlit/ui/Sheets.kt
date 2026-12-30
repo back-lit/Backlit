@@ -201,7 +201,7 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     }
     if (session?.since != null) Column {
         SectionTitle("Which day was it?")
-        Muted("${session.source.removePrefix("From ")} could not be read in between, so it can be any of these. Tap the right one, or leave it open.", Modifier.padding(top = 2.dp, bottom = 4.dp))
+        Muted("It could be any of these days. Tap the right one, or leave it open.", Modifier.padding(top = 2.dp, bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (session.since..session.playedOn).toList().takeLast(7).forEach { d -> Chip(certain && on == d, { on = d; certain = true }, day(d), small = true, role = Role.RadioButton) }
         }
@@ -453,9 +453,9 @@ private fun MoreDetails(game: Game, open: (Sheet.Kind) -> Unit) = Column(Modifie
     Line()
     OpenRow(if (game.links.isEmpty()) "Add a link" else "Edit links", game.linkList.size.takeIf { it > 0 }?.toString(), { open(Sheet.Kind.LINKS) })
     Line()
-    OpenRow("Wrong game? Match it", null, { open(Sheet.Kind.MATCH) }, under = "Choose the right one from the game databases")
+    OpenRow("Wrong game? Match it", null, { open(Sheet.Kind.MATCH) })
     Line()
-    OpenRow("Combine with another game", null, { open(Sheet.Kind.MERGE) }, under = "When the same game is here twice")
+    OpenRow("Combine with another game", null, { open(Sheet.Kind.MERGE) })
     Line()
     OpenRow("Belongs to another game", null, { open(Sheet.Kind.PARENT) }, under = "For an expansion or add-on")
 }

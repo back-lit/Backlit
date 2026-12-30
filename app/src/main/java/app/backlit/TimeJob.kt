@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Every hour: asks Steam and Xbox for their totals. They do not say when the time was played, only when a game
@@ -39,7 +40,7 @@ class TimeJob : JobService() {
         private const val EVERY = 3_600_000L
 
         /** Reads both totals, then asks about an evening that is over. */
-        suspend fun read(app: BacklitApp) {
+        suspend fun read(app: BacklitApp) = app.quiet.withLock {
             var gained = 0
             var playing: Long? = null
             // Without an answer nobody knows whether the game is over, so the question waits.

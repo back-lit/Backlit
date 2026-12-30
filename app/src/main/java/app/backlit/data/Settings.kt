@@ -121,6 +121,13 @@ data class Preferences(
     val dealKey: String = "",
     /** The game a widget shows, by the widget's number. One that is not here follows the current game. */
     val widgets: Map<Int, Long> = emptyMap(),
+    /** Backlit installs newer versions of itself. */
+    val updates: Boolean = true,
+    val updateCheckedAt: Long = 0,
+    /** A version Android did not install without a question. */
+    val updateAsks: String = "",
+    /** A version the user does not want to hear about on Home. */
+    val updateLater: String = "",
 ) {
     /** The services that will not add time again until the user does something, or that have been silent for days. */
     fun stopped(now: Long = System.currentTimeMillis()): List<Stopped> = listOfNotNull(
@@ -210,6 +217,10 @@ class Settings(private val context: Context) {
     private val monthTold = stringPreferencesKey("month_told")
     private val dealKey = stringPreferencesKey("deal_key")
     private val widgets = stringSetPreferencesKey("widgets")
+    private val updates = booleanPreferencesKey("updates")
+    private val updateCheckedAt = longPreferencesKey("update_checked_at")
+    private val updateAsks = stringPreferencesKey("update_asks")
+    private val updateLater = stringPreferencesKey("update_later")
 
     val values: Flow<Preferences> = context.store.data.map { p ->
         Preferences(
@@ -259,6 +270,10 @@ class Settings(private val context: Context) {
             monthTold = p[monthTold].orEmpty(),
             dealKey = p[dealKey].orEmpty(),
             widgets = p[widgets].orEmpty().mapNotNull { line -> line.split(":").let { (it[0].toIntOrNull() ?: return@mapNotNull null) to (it.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null) } }.toMap(),
+            updates = p[updates] ?: true,
+            updateCheckedAt = p[updateCheckedAt] ?: 0,
+            updateAsks = p[updateAsks].orEmpty(),
+            updateLater = p[updateLater].orEmpty(),
         )
     }
 
@@ -413,6 +428,11 @@ class Settings(private val context: Context) {
 
     suspend fun setMonthTold(month: String) = set(monthTold, month)
     suspend fun setDealKey(value: String) = set(dealKey, value.trim())
+
+    suspend fun setUpdates(value: Boolean) { context.store.edit { it[updates] = value } }
+    suspend fun setUpdateCheckedAt(value: Long) { context.store.edit { it[updateCheckedAt] = value } }
+    suspend fun setUpdateAsks(version: String) = set(updateAsks, version)
+    suspend fun setUpdateLater(version: String) = set(updateLater, version)
 
     /** Null lets the widget follow the current game again. */
     suspend fun setWidget(widget: Int, gameId: Long?) {

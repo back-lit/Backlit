@@ -52,7 +52,7 @@ internal fun Checklist(model: BacklitViewModel, entry: GameEntry, openSheet: (Sh
     val groups = StepKind.entries.map { kind -> kind to entry.steps.filter { it.kind == kind }.sortedBy { it.id } }.filter { it.second.isNotEmpty() }
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
         AddStep(model, entry.game.id, entry.steps.maxByOrNull { it.id }?.kind ?: StepKind.QUEST)
-        if (groups.isEmpty()) Muted("Keep what you still want to do in this game here. A boss counts your tries, and a set counts what you found.", Modifier, Backlit.body)
+        if (groups.isEmpty()) Muted("A boss counts your tries, and a set counts what you found.", Modifier, Backlit.body)
         groups.forEach { (kind, steps) ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

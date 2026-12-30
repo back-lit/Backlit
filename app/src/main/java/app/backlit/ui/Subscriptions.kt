@@ -80,7 +80,7 @@ internal fun Subscriptions(model: BacklitViewModel, state: AppState, year: Int, 
         }
         if (year == 0 && state.subscriptions.size < Service.entries.size) Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { editing = "" }) {
             Text(if (all.isEmpty()) "Is a subscription worth it?" else "Add another", style = Backlit.item)
-            if (all.isEmpty()) Muted("Add what Game Pass or another one costs, and see it against the hours you play through it", Modifier.padding(top = 2.dp), Backlit.meta)
+            if (all.isEmpty()) Muted("Compare what Game Pass or another one costs with the hours you play", Modifier.padding(top = 2.dp), Backlit.meta)
         }
     }
 }
@@ -98,7 +98,7 @@ private fun SubscriptionForm(at: Subscription?, free: List<Service>, entries: Li
     val cost = cents(price)
     val wrong = price.isNotBlank() && cost == null
     val backwards = until.let { it != null && it < since }
-    SheetTitle(if (at == null) "Add a subscription" else at.service.label, "Only games marked as played through it count")
+    SheetTitle(if (at == null) "Add a subscription" else at.service.label)
     if (at == null) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { free.forEach { s -> Chip(service == s, { service = s }, s.label, small = true, role = Role.RadioButton) } }
     OutlinedTextField(
         price, { price = it.take(9) }, Modifier.fillMaxWidth(), label = { Text("Price") }, singleLine = true, isError = wrong,
@@ -114,7 +114,7 @@ private fun SubscriptionForm(at: Subscription?, free: List<Service>, entries: Li
         DateField("Ended", until, { until = it }, clearable = true)
         if (backwards) Text("It cannot end before it began", Modifier.padding(top = 4.dp), Backlit.colors.ink, style = Backlit.meta)
     }
-    Muted("To mark a game, tap its platform on the game's page and choose Subscription.", style = Backlit.meta)
+    Muted("Only games marked as Subscription count. To mark one, tap its platform on the game's page.", style = Backlit.meta)
     MainButton("Save", { save(Subscription(service, cost!!, yearly, since, until)) }, Modifier.fillMaxWidth(), cost != null && !backwards)
     if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remove subscription", color = Backlit.colors.ink) }
 }

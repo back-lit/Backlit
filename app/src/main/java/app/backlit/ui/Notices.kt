@@ -19,16 +19,18 @@ import java.time.ZoneId
 sealed interface Notice {
     data object Crashed : Notice
     data class Silent(val what: Stopped) : Notice
+    data class NewVersion(val version: String, val failed: Boolean) : Notice
     data class NoBackup(val games: Int) : Notice
 }
 
 /** How many games make a library worth a backup. */
 const val WORTH_A_BACKUP = 10
 
-/** What cannot wait comes first: a crash, then a sync that stopped, then the offer of a backup, which is made once. */
-fun noticeFor(saved: Preferences, games: Int, crashed: Boolean, now: Long = System.currentTimeMillis()): Notice? = when {
+/** What cannot wait comes first: a crash, then a sync that stopped, then a new version that needs a tap, then the offer of a backup, which is made once. */
+fun noticeFor(saved: Preferences, games: Int, crashed: Boolean, now: Long = System.currentTimeMillis(), waits: Notice.NewVersion? = null): Notice? = when {
     crashed -> Notice.Crashed
     saved.stopped(now).isNotEmpty() -> Notice.Silent(saved.stopped(now).first())
+    waits != null && saved.updates && saved.updateLater != waits.version -> waits
     games >= WORTH_A_BACKUP && !saved.backupAsked && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty() -> Notice.NoBackup(games)
     else -> null
 }
@@ -42,7 +44,7 @@ fun reasonFor(what: Stopped): String {
         "PRIVATE" -> "Your game details on Steam are private"
         else -> since?.let { "No answer since ${fullDay(it)}" } ?: "No answer yet"
     }
-    return if (what.service == "RetroAchievements") why else "$why. What you play meanwhile is added once it works again."
+    return if (what.service == "RetroAchievements") why else "$why. Missed play time is added later."
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -92,9 +92,9 @@ fun About(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
 @Composable
 fun Trouble(why: Why, again: () -> Unit, match: () -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
     Muted(when (why) {
-        Why.OFFLINE -> "No description yet. The game stores could not be reached, so check your connection"
-        Why.SILENT -> "No description yet. The game stores are not answering right now"
-        Why.REFUSED -> "No description yet. Your game search key was refused, and Settings is where to change it"
+        Why.OFFLINE -> "The game stores could not be reached. Check your connection"
+        Why.SILENT -> "The game stores are not answering"
+        Why.REFUSED -> "Your game search key was refused. Change it in Settings"
         Why.UNKNOWN -> "No store knows a game with this title"
     }, style = Backlit.body)
     if (why == Why.UNKNOWN) Pill("Find the right game", match, Modifier.padding(top = 4.dp)) else Pill("Try again", again, Modifier.padding(top = 4.dp))
@@ -220,7 +220,7 @@ fun CoverForm(model: BacklitViewModel, entry: GameEntry, hasKey: Boolean, leave:
             CoverChoiceGrid(model, game, community, choices, leave)
         }
         val note = found?.problem ?: when {
-            !hasKey -> "Add a free SteamGridDB key in Settings to choose from more covers."
+            !hasKey -> "Add a SteamGridDB key in Settings for more covers."
             choices.isEmpty() -> "No covers found under this title. Check its spelling, or use a photo."
             else -> null
         }

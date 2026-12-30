@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Once a day: reads play time and writes the weekly backup if it is due. Android forgets which app was on screen
@@ -24,22 +25,24 @@ class DailyJob : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         val app = application as BacklitApp
         scope.launch {
-            app.sync.phone()
-            try {
-                app.sync.steam()
-            } catch (e: SteamException) {
-                // Offline or refused. The next read catches up, and Settings shows the problem when opened.
+            app.quiet.withLock {
+                app.sync.phone()
+                try {
+                    app.sync.steam()
+                } catch (e: SteamException) {
+                    // Offline or refused. The next read catches up, and Settings shows the problem when opened.
+                }
+                try { app.sync.xbox() } catch (e: LinkException) { /* The same. */ }
+                try { app.sync.retro() } catch (e: LinkException) { /* The same. */ }
+                app.autoBackup.runIfDue()
+                app.sync.releases()
+                app.sync.prices()
+                app.lookups.gather()
+                Reminder.run(app)
+                Reminder.news(app)
+                Reminder.month(app)
+                HomeWidget.refresh(app)
             }
-            try { app.sync.xbox() } catch (e: LinkException) { /* The same. */ }
-            try { app.sync.retro() } catch (e: LinkException) { /* The same. */ }
-            app.autoBackup.runIfDue()
-            app.sync.releases()
-            app.sync.prices()
-            app.lookups.gather()
-            Reminder.run(app)
-            Reminder.news(app)
-            Reminder.month(app)
-            HomeWidget.refresh(app)
             jobFinished(params, false)
         }
         return true

@@ -68,6 +68,9 @@ class TestApp : BacklitApp() {
     override val deals by lazy { Deals(dealsUrl) }
     override val barcodes by lazy { Barcodes(linksUrl) }
     override val phone = FakePhone(this)
+    /** Off, as in every build that is not a release. UpdatesTest puts one here that asks a stand-in for GitHub. */
+    var updates: () -> Updater = { Updater(this, on = false) }
+    override val updater by lazy { updates() }
     var netUrl = "http://localhost:1"
     override val social by lazy { Social(this, Hosts(netUrl, netUrl, listOf(netUrl), netUrl, netUrl, local = true), Client(""), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     override val database by lazy {

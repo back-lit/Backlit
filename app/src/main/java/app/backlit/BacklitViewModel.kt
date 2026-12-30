@@ -125,6 +125,7 @@ data class LinkState<T>(val busy: Boolean = false, val problem: LinkProblem? = n
 data class PhoneState(val allowed: Boolean = false, val apps: List<InstalledApp>? = null, val links: Boolean = true)
 
 private const val SYNC_EVERY = 60 * 60 * 1000L
+private const val UPDATE_EVERY = 6 * 3_600_000L
 
 /** A short message at the bottom of the screen, with an undo when there is something to undo. */
 class Message(val text: String, val undo: (suspend () -> Unit)?, val label: String) {
@@ -612,7 +613,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A reminder was wanted and Android will not show it. */
     fun tellBlocked() = run {
-        outbox.send(Message("Android blocks notifications from Backlit. Allow them in the phone's settings to be reminded"))
+        outbox.send(Message("Allow notifications for Backlit in the phone's settings"))
     }
 
     fun delete(gameId: Long, session: Session) = run { outbox.send(Message("Session deleted", undoable(gameId, title(gameId), "Session deleted, ${exactly(session.minutes)}") { library.deleteSession(session) })) }
@@ -713,6 +714,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
                 saved.steamConnected || saved.xboxConnected || saved.retroConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
             }.distinctUntilChanged().collect { DailyJob.schedule(graph, it) }
         }
+        run { settings.values.map { it.updates && updates }.distinctUntilChanged().collect { UpdateJob.schedule(graph, it) } }
         run { settings.values.map { it.steamConnected || it.xboxConnected }.distinctUntilChanged().collect { TimeJob.schedule(graph, it) } }
         run {
             withContext(Dispatchers.IO) {
@@ -726,8 +728,30 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Newer versions of Backlit
+
+    val updates get() = graph.updater.on
+    val update get() = graph.updater.state
+    fun updateNeedsTap(saved: Preferences) = graph.updater.needsTap(saved)
+    fun setUpdates(on: Boolean) = run { settings.setUpdates(on); if (on) lookForUpdate() }
+    fun installUpdate() = run { graph.updater.installNow() }
+    fun updateLater(version: String) = run { settings.setUpdateLater(version) }
+
+    fun checkForUpdate() = run {
+        if (graph.updater.check() == Updater.Answer.SILENT) outbox.send(Message("GitHub did not answer. Try again later"))
+    }
+
+    private suspend fun lookForUpdate() {
+        graph.updater.load()
+        val saved = settings.values.first()
+        if (saved.updates && System.currentTimeMillis() - saved.updateCheckedAt > UPDATE_EVERY) graph.updater.check()
+        // Left while it was loading.
+        if (graph.updater.state.value.ready != null && graph.shown == 0) UpdateJob.left(graph)
+    }
+
     /** Runs each time the app comes to the front. */
     fun onOpen() = run {
+        if (updates) run { lookForUpdate() }
         phoneNow.value = phoneNow.value.copy(allowed = graph.phone.allowed(), links = graph.phone.links())
         val gained = graph.sync.phone()
         if (gained > 0) outbox.send(Message("Play time added for ${games(gained)} on this phone"))

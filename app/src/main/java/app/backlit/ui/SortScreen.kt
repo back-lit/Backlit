@@ -56,7 +56,7 @@ fun SortScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
             PageHeader(if (entry == null) "Sort games" else "${queue.size} to sort", back) {
                 if (done.isNotEmpty()) TextButton(model::undoSort, Modifier.heightIn(min = 48.dp)) { Text("Undo last", color = Backlit.colors.ink) }
             }
-            if (entry == null) Empty("All sorted", "Your imported games are on the right shelves.") { MainButton("Done", back) }
+            if (entry == null) Empty("All sorted", "") { MainButton("Done", back) }
             else key(entry.game.id) { SortCard(model, entry) }
             Box(Modifier.size(24.dp))
         }

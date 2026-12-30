@@ -45,7 +45,7 @@ fun ReleasesScreen(model: BacklitViewModel, state: AppState, openGame: (Long, St
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item { PageHeader("Release calendar", back) }
             if (next == null && seen.out.isEmpty() && seen.undated.isEmpty()) {
-                item { Empty("Nothing to wait for", "Put games that are not out yet on your wishlist, and they line up here by the day they come out.") { MainButton("Back", back) } }
+                item { Empty("Nothing to wait for", "Games on your wishlist that are not out yet line up here.") { MainButton("Back", back) } }
                 return@LazyColumn
             }
             item {

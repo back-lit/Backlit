@@ -11,6 +11,10 @@
     <!-- Asked for only when the user wants to be told about a release day or a sale, to be asked about an evening, or keeps time on a session. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- For newer versions of Backlit itself, and nothing else. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -91,6 +95,13 @@
             android:name=".TimeJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".UpdateAnswer"
+            android:exported="false" />
         <receiver
             android:name=".Reminder"
             android:exported="false">

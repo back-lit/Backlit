@@ -7,6 +7,8 @@ No account needed. You can sign in with Bluesky if you want to share ratings and
 ## Install
 Download the APK from [Releases](https://github.com/back-lit/Backlit/releases) or from [the Backlit page](https://back-lit.github.io/backlit/), then open it on your phone. It needs Android 8 or newer.
 
+From version 3.3 on, Backlit updates itself. It checks GitHub once a day and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under Updates.
+
 ## Connect your services
 All of these are optional, and you set them up in Settings. Your keys stay on your phone.
 
@@ -48,7 +50,7 @@ Without a signing key in `signing/`, the build uses a debug key.
 
 **Releases:** GitHub builds and publishes one when the version in `app/build.gradle.kts` changes on `main`. It needs the secret `SIGNING_KEY`, a base64 zip of `backlit.jks` and `keystore.properties`.
 
-**Publishing your own version:** use your own signing key and put its fingerprint in `site/make.py`. Then run `python3 site/make.py https://yourname.github.io/backlit`, upload what it puts in `site/upload/` (hidden files too) to your GitHub Pages repository, and add the line it prints to `gradle.properties`. Bluesky sign-in and shared links depend on that page.
+**Publishing your own version:** use your own signing key and put its fingerprint in `site/make.py`. Then run `python3 site/make.py https://yourname.github.io/backlit`, upload what it puts in `site/upload/` (hidden files too) to your GitHub Pages repository, and add the line it prints to `gradle.properties`. Set `backlit.releases` there to your own repository, or leave it empty to turn off updates. Bluesky sign-in and shared links depend on that page.
 
 The web app is in `site/page/`, and the visual design is described in `BRAND.md`.
 

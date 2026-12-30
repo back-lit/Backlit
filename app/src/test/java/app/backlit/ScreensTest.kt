@@ -435,7 +435,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         open(full = false) {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Games on this phone")
-            ui.onNodeWithText("Games on this phone").press(ui); waitFor("Usage access is on"); shoot("settings-phone")
+            ui.onNodeWithText("Games on this phone").press(ui); waitFor("Pick the games to count"); shoot("settings-phone")
             ui.onNodeWithText("Add games").press(ui)
             waitFor("Monument"); ui.onNodeWithText("Pick played").performClick(); shoot("phone")
             ui.onNodeWithText("Add 2 games").performClick()

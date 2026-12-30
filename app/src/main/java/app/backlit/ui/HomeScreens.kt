@@ -150,14 +150,18 @@ internal fun Lead(model: BacklitViewModel, state: AppState, entry: GameEntry, he
 
 @Composable
 internal fun NoticeOf(model: BacklitViewModel, notice: Notice, open: (String) -> Unit, modifier: Modifier) = when (notice) {
-    Notice.Crashed -> NoticeCard("Backlit closed by itself", "A report says where in the code it happened. Your games, notes and keys are not in it, and it goes only to who you send it to.", modifier) {
+    Notice.Crashed -> NoticeCard("Backlit closed by itself", "A report helps to fix it. Your games, notes and keys are not in it.", modifier) {
         Pill("Send the report", model::sendCrash)
         Pill("No thanks", model::dropCrash, does = "Delete the report")
     }
     is Notice.Silent -> NoticeCard("${notice.what.service} stopped syncing", reasonFor(notice.what), modifier) {
         Pill("Fix it", { open("connect/" + when (notice.what.service) { "Steam" -> Connection.STEAM; "Xbox" -> Connection.XBOX; else -> Connection.RETRO }.name) }, does = "Open the ${notice.what.service} settings")
     }
-    is Notice.NoBackup -> NoticeCard("${notice.games} games and no backup", "They are only on this phone. Backlit can save a copy every week, to Google Drive or a folder.", modifier) {
+    is Notice.NewVersion -> NoticeCard("Backlit ${notice.version} is ready", if (notice.failed) FAILED else "Backlit closes for a moment to install it.", modifier) {
+        Pill("Install", model::installUpdate, does = "Install Backlit ${notice.version}")
+        Pill("Not now", { model.updateLater(notice.version) })
+    }
+    is Notice.NoBackup -> NoticeCard("${notice.games} games and no backup", "Save a copy every week, to Google Drive or a folder.", modifier) {
         Pill("Set up a backup", { model.backupAsked(); open("backup") })
         Pill("Not now", model::backupAsked)
     }
@@ -304,7 +308,7 @@ internal fun LibraryScreen(
         val gear = @Composable { RoundAction(Icons.Settings, "Settings", openSettings) }
         if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { TopLine(null) { gear() } }
         if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Empty("Your shelves are empty", "Add games you are playing, have finished, or mean to get to.") { MainButton("Add a game", openAdd) }
+            Empty("Your shelves are empty", "") { MainButton("Add a game", openAdd) }
         } else {
             val now = shelf == null && filter == null && find.isBlank() && !selecting && state.playing.isNotEmpty()
             if (now) item(key = "now", span = { GridItemSpan(maxLineSpan) }) {
@@ -338,7 +342,6 @@ internal fun LibraryScreen(
             if (pairs > 0 && shelf == null && filter == null) item(span = { GridItemSpan(maxLineSpan) }) {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("twins") }) {
                     Text(if (pairs == 1) "1 game may be here twice" else "$pairs games may be here twice", style = Backlit.item)
-                    Muted("Combine them, or say they are two games", Modifier.padding(top = 2.dp), Backlit.meta)
                 }
             }
             if (shelf == Shelf.BACKLOG && state.seen.any { it.game.shelf == Shelf.BACKLOG }) item(span = { GridItemSpan(maxLineSpan) }) { Ahead(state, open) }
@@ -348,7 +351,7 @@ internal fun LibraryScreen(
                 Muted(when {
                     find.isNotBlank() -> "No games match \"${find.trim()}\""
                     filter != null -> "No games match these filters"
-                    shelf == Shelf.WISHLIST -> "Nothing on your wishlist yet. Add a game that is not out, and Backlit can remind you when it is"
+                    shelf == Shelf.WISHLIST -> "Nothing on your wishlist yet"
                     else -> "Nothing in ${shelf?.label} yet"
                 }, Modifier.padding(vertical = 12.dp), Backlit.body)
             }
@@ -369,7 +372,7 @@ internal fun LibraryScreen(
             if (view == LibraryView.LIST) Box(settles) { push(entry) { LibraryRow(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
             else LibraryTile(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), settles, { hold(entry.game.id) }) { openHere(entry.game.id) }
         }
-        if (shown.isNotEmpty() && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(if (view == LibraryView.LIST || shelf == Shelf.WISHLIST) "Swipe a game right to ${if (shelf == Shelf.WISHLIST) "say you have it" else "play or log it"}, or left to move it" else "Hold a game to log, rate or move it", Modifier.padding(top = 8.dp), Backlit.meta) }
+        if (shown.isNotEmpty() && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(if (view == LibraryView.LIST || shelf == Shelf.WISHLIST) "Swipe right to ${if (shelf == Shelf.WISHLIST) "say you have it" else "play or log"}, left to move" else "Hold a game to log, rate or move it", Modifier.padding(top = 8.dp), Backlit.meta) }
     }
 }
 

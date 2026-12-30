@@ -126,7 +126,7 @@ internal fun YearPart(
                     )
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
                         if (review.played.isNotEmpty()) Column(Modifier.fillMaxWidth().acrylic()) {
-                            OpenRow("Recap", null, { open("recap/$year/0") }, under = "The year or a month, card by card")
+                            OpenRow("Recap", null, { open("recap/$year/0") })
                             if (state.preferences.shows(Extra.AWARDS)) {
                                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = c.line)
                                 OpenRow("Your awards", null, { open("awards/$year") }, under = "Game, story, art and soundtrack of the year")
@@ -134,11 +134,11 @@ internal fun YearPart(
                         }
                         if (year == now && goal == 0) Slab(Modifier.fillMaxWidth(), onClick = { setting = true }) {
                             SectionTitle("Goal")
-                            Muted("Set how many games you want to finish this year", Modifier.padding(top = 4.dp), Backlit.body)
+                            Muted("Choose how many games to finish this year", Modifier.padding(top = 4.dp), Backlit.body)
                         }
                         if (state.ready(Extra.CHALLENGES)) ChallengesPart(model, state, year)
-                        if (!complete) Muted("Habits, taste and ranking appear here too, once you have logged three days and scored three games.", Modifier.padding(4.dp), Backlit.meta)
-                        Muted("Hours count logged sessions. Time you entered as already played has no date, so it is left out.", Modifier.padding(4.dp), Backlit.meta)
+                        if (!complete) Muted("More appears here once you have logged three days and scored three games.", Modifier.padding(4.dp), Backlit.meta)
+                        Muted("Hours count logged sessions only.", Modifier.padding(4.dp), Backlit.meta)
                     }
                 }
             }

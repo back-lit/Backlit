@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -133,7 +134,7 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
             Arrangement.spacedBy(12.dp),
         ) {
             PageHeader("Your awards", back)
-            if (years.isEmpty()) Empty("No games to choose from yet", "Once you have played something, you can name your own game of the year here.") { MainButton("Back", back) }
+            if (years.isEmpty()) Empty("No games to choose from yet", "Play something first, then name your game of the year.") { MainButton("Back", back) }
             else {
                 if (years.size > 1) Strip(8.dp) { items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) } }
                 // The main award is shown as large as it is. The others are lines under it.
@@ -144,7 +145,7 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
                     QuietButton("Change", { choosing = AwardKind.GAME }, Modifier.padding(top = 16.dp))
                 } else Slab(Modifier.fillMaxWidth(), padding = PaddingValues(24.dp)) {
                     Text("${AwardKind.GAME.label} $year", style = Backlit.currentTitle)
-                    Muted("Which one stood above the rest?", Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
+                    Spacer(Modifier.height(16.dp))
                     MainButton("Choose the game", { choosing = AwardKind.GAME })
                 }
                 Column(Modifier.padding(top = 4.dp)) {

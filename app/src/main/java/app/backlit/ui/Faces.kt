@@ -114,7 +114,7 @@ internal fun FacePicker(model: BacklitViewModel, people: SocialState, kept: Stri
     ) { face() }
     Column(Modifier.fillMaxWidth()) {
         SectionTitle("Your picture")
-        Muted(if (me != null) if (me.icon == null) "Follows your picture on Bluesky. Pick one here to use another on Backlit only" else "Used on Backlit instead of your Bluesky picture. The first one follows Bluesky again" else "Only on this phone, unless you sign in one day", Modifier.padding(top = 4.dp, bottom = 16.dp))
+        Muted(if (me != null) "Shown on Backlit only. The first one follows your Bluesky picture" else "Only on this phone until you sign in", Modifier.padding(top = 4.dp, bottom = 16.dp))
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp), maxItemsInEachRow = 5) {
             choice("", if (me == null) "No picture" else if (me.avatar != null) "Your Bluesky picture" else "Your initial") { if (me != null) Face(me.copy(icon = null), 50) else Box(Modifier.size(50.dp).clip(CircleShape).background(Color(0xFF4A5468)), Alignment.Center) { Icon(Icons.Person, null, tint = Color(0xFFF7F1E6)) } }
             Faces.all.forEach { picture -> choice(picture.id, picture.label) { FaceOf(picture, 50) } }

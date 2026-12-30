@@ -60,7 +60,7 @@ internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, preferences: P
         if (find != game.title) delay(500)
         value = model.matches(find.trim())
     }
-    SheetTitle("Which game is this?", "Your title, score, notes and hours stay. The cover, description, lengths and other scores are read again")
+    SheetTitle("Which game is this?", "Your title, score, notes and hours stay")
     SearchField(find, { find = it }, "Title", Modifier.fillMaxWidth())
     val seen = found
     Column {
@@ -79,7 +79,7 @@ internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, preferences: P
             }
         }
     }
-    if (!preferences.igdbReady && preferences.rawgKey.isBlank()) Muted("Only Steam is searched now. For console games, connect a game database in Settings.", style = Backlit.meta)
+    if (!preferences.igdbReady && preferences.rawgKey.isBlank()) Muted("For console games, connect a game database in Settings.", style = Backlit.meta)
     if (game.steamAppId != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Hours come from Steam", style = Backlit.item)
@@ -116,8 +116,8 @@ fun TwinsScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { PageHeader("Here twice", back) }
-            if (pairs.isEmpty()) item { Empty("Nothing is here twice", "Backlit compares titles, and leaves out words that only name an edition. You can also combine two games from the menu on a game's page.") { MainButton("Back", back) } }
-            else item { Muted("The same game under two titles. Combining adds up the hours and keeps every note.", Modifier.padding(bottom = 4.dp), Backlit.body) }
+            if (pairs.isEmpty()) item { Empty("Nothing is here twice", "You can also combine two games from the menu on a game's page.") { MainButton("Back", back) } }
+            else item { Muted("Combining adds up the hours and keeps every note.", Modifier.padding(bottom = 4.dp), Backlit.body) }
             items(pairs, key = { "${it.keep.game.id}-${it.other.game.id}" }) { (keep, other) ->
                 Slab(Modifier.fillMaxWidth().animateItem(tween(180), Springs.slide, tween(120)), padding = PaddingValues(16.dp)) {
                     listOf(keep, other).forEach { Side(model, it) }

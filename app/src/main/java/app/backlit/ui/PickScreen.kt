@@ -52,7 +52,7 @@ fun PickScreen(
     add: (Set<String>) -> Unit,
     problem: (@Composable ColumnScope.() -> Unit)? = null,
     chips: @Composable () -> Unit = {},
-    note: String = "Games from the last two weeks go to Playing, the rest to Backlog. Hours come with them.",
+    note: String = "Games from the last two weeks go to Playing, the rest to Backlog.",
 ) {
     var find by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
@@ -107,7 +107,7 @@ fun PickScreen(
             }
         }
         if (!items.isNullOrEmpty()) Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Muted(note, Modifier.padding(bottom = 12.dp), Backlit.meta)
+            if (note.isNotEmpty()) Muted(note, Modifier.padding(bottom = 12.dp), Backlit.meta)
             MainButton(
                 when (chosen.size) { 0 -> "Pick games to add"; 1 -> "Add 1 game"; else -> "Add ${chosen.size} games" },
                 { add(chosen); picked = ArrayList(); back() }, Modifier.fillMaxWidth(), chosen.isNotEmpty(),

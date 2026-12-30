@@ -41,7 +41,7 @@ private fun explain(problem: LinkProblem, service: String, limit: String) = when
     LinkProblem.SERVER -> "$service did not answer as expected. Try again in a few minutes"
 }
 
-private fun explainXbox(problem: LinkProblem) = explain(problem, "OpenXBL", "OpenXBL's free plan allows about 150 questions an hour. Try again later")
+private fun explainXbox(problem: LinkProblem) = explain(problem, "OpenXBL", "OpenXBL is limiting requests. Try again in an hour")
 private fun explainRetro(problem: LinkProblem) = if (problem == LinkProblem.SERVER) "RetroAchievements did not accept that name and key" else explain(problem, "RetroAchievements", "RetroAchievements is limiting questions. Try again in a few minutes")
 
 private fun synced(at: Long) = if (at == 0L) "Not synced yet." else "Last synced: ${day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase)}."
@@ -74,11 +74,11 @@ private fun KeyField(label: String, value: String, secret: Boolean, change: (Str
 fun XboxSettings(model: BacklitViewModel, saved: Preferences, add: () -> Unit) {
     val xbox by model.xbox.collectAsStateWithLifecycle()
     val again = saved.xboxConnected && saved.xboxTrouble == LinkProblem.KEY_REFUSED
-    if (saved.xboxConnected && !again) Linked("New play time is added to your diary about once an hour, and when you open Backlit. ${synced(saved.xboxSyncedAt)}", xbox.busy, xbox.problem?.let(::explainXbox), model::syncXbox, add, model::disconnectXbox)
+    if (saved.xboxConnected && !again) Linked("Syncs about once an hour. ${synced(saved.xboxSyncedAt)}", xbox.busy, xbox.problem?.let(::explainXbox), model::syncXbox, add, model::disconnectXbox)
     else Slab(Modifier.fillMaxWidth()) {
         var key by rememberSaveable { mutableStateOf("") }
-        if (again) Muted("${explainXbox(LinkProblem.KEY_REFUSED)}, or get a new one. Your games and hours stay as they are.")
-        else Muted("Bring in your Xbox games, with hours for the games that report them. Microsoft gives apps like this no way to read them, so it goes through OpenXBL, a separate service you sign in to with your Microsoft account. The key it gives you is free and stays on this phone.")
+        if (again) Muted("${explainXbox(LinkProblem.KEY_REFUSED)}, or get a new one.")
+        else Muted("Adds your Xbox games, with hours where Xbox has them. This goes through OpenXBL, a separate service you sign in to with your Microsoft account. Its key is free and stays on this phone.")
         TextLink("Get a key at xbl.io", "https://xbl.io")
         KeyField("OpenXBL key", key, true) { key = it }
         xbox.problem?.let { Say(explainXbox(it)) }
@@ -91,12 +91,12 @@ fun XboxSettings(model: BacklitViewModel, saved: Preferences, add: () -> Unit) {
 fun RetroSettings(model: BacklitViewModel, saved: Preferences, add: () -> Unit) {
     val retro by model.retro.collectAsStateWithLifecycle()
     val again = saved.retroConnected && saved.retroTrouble == LinkProblem.KEY_REFUSED
-    if (saved.retroConnected && !again) Linked("Achievements of the retro games you play are read once a day, and when you open Backlit. ${synced(saved.retroSyncedAt)}", retro.busy, retro.problem?.let(::explainRetro), model::syncRetro, add, model::disconnectRetro)
+    if (saved.retroConnected && !again) Linked("Syncs once a day. ${synced(saved.retroSyncedAt)}", retro.busy, retro.problem?.let(::explainRetro), model::syncRetro, add, model::disconnectRetro)
     else Slab(Modifier.fillMaxWidth()) {
         var name by rememberSaveable { mutableStateOf(saved.retroName) }
         var key by rememberSaveable { mutableStateOf("") }
-        if (again) Muted("${explainRetro(LinkProblem.KEY_REFUSED)}, or get a new one. Your games stay as they are.")
-        else Muted("Bring in the retro games you played lately, with the achievements you earned. RetroAchievements does not share hours. The key is free, on your settings page there, and stays on this phone.")
+        if (again) Muted("${explainRetro(LinkProblem.KEY_REFUSED)}, or get a new one.")
+        else Muted("Adds the retro games you played lately and your achievements, without hours. The key is free and stays on this phone.")
         TextLink("Open your RetroAchievements settings", "https://retroachievements.org/settings")
         KeyField("User name", name, false) { name = it }
         KeyField("Web API key", key, true) { key = it }
@@ -136,7 +136,7 @@ fun RetroScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
         "Add retro games", items, "Every retro game you played lately is already in your library", back,
         add = { keys -> model.addFromRetro(retro.games.orEmpty().filter { "${it.id}" in keys }) },
         problem = retro.problem?.let { problem -> { Say(explainRetro(problem)); MainButton("Try again", model::syncRetro, Modifier.fillMaxWidth()) } },
-        note = "Games from the last two weeks go to Playing, the rest to Backlog. They come without hours.",
+        note = "Games from the last two weeks go to Playing, the rest to Backlog.",
     )
 }
 
@@ -148,9 +148,9 @@ fun WishesScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     val games = remember(wishes.games, state.entries) { wishes.games?.filter { state.entries.having(Game(title = it.title, priceId = it.appId)) == null } }
     PickScreen(
         "Steam wishlist", games?.map { PickItem("${it.appId}", it.title, "", it.coverUrl, true) },
-        if (wishes.games.isNullOrEmpty()) "Steam shows no wishlist for you. If you have one, open Edit profile in Steam, then Privacy settings, and set your profile to Public" else "Every game on your Steam wishlist is already in your library", back,
+        if (wishes.games.isNullOrEmpty()) "Steam shows no wishlist. If you have one, open Edit profile in Steam, then Privacy settings, and set your profile to Public" else "Every game on your Steam wishlist is already in your library", back,
         add = { keys -> model.addWishes(games.orEmpty().filter { "${it.appId}" in keys }) },
-        note = "In the order of your list on Steam. They go to your wishlist here.",
+        note = "",
         problem = wishes.problem?.let { problem -> { Say(explain(problem, "Steam", "Steam is limiting questions. Try again in a few minutes")); MainButton("Try again", model::loadWishes, Modifier.fillMaxWidth()) } },
     )
 }

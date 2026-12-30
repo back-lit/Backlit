@@ -79,12 +79,12 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
         }
         if (person.about.isNotEmpty()) Text(person.about, Modifier.padding(top = 16.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
         if (!own) Box(Modifier.padding(top = 16.dp)) { if (did in people.known.blocked) QuietButton("Unblock", { model.social.unblock(did) }) else FollowButton(model, people, person) }
-        if (people.known.hidden(did)) { Muted("You blocked ${person.short}, so nothing of theirs shows here", Modifier.padding(top = 24.dp), Backlit.body); return@Page }
+        if (people.known.hidden(did)) { Muted("You blocked ${person.short}", Modifier.padding(top = 24.dp), Backlit.body); return@Page }
         if (own) Slab(Modifier.fillMaxWidth().padding(top = 24.dp), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
             val busy by model.social.publishing.collectAsStateWithLifecycle()
-            SwitchRow("Public shelves", if (busy) shown == null else shown != null, { if (people.signedIn) model.social.setPublic(it) }, under = if (busy) "Putting them up to date" else if (shown != null) "Anyone can see your shelves, goal and favorites here" else "Show your shelves, goal and favorites on this page")
+            SwitchRow("Public shelves", if (busy) shown == null else shown != null, { if (people.signedIn) model.social.setPublic(it) }, under = if (busy) "Updating" else "Lets anyone see your shelves, goal and favorites")
         }
-        if (posts.isEmpty() && shown == null) { Muted(if (own) "What you share shows up here. Open a game and choose Share in its menu." else "Nothing shared yet", Modifier.padding(top = 32.dp), Backlit.body); return@Page }
+        if (posts.isEmpty() && shown == null) { Muted(if (own) "Nothing shared yet. To share a game, open its menu." else "Nothing shared yet", Modifier.padding(top = 32.dp), Backlit.body); return@Page }
 
         if (shown != null && shown.favorites.isNotEmpty()) FavoritesShown(model, mine, did, shown.favorites)
         if (best.size >= 2) {
@@ -101,7 +101,6 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
             ))
             if (scored.size >= 3) Spread(spreadOf(scored.map { it.tenths!! }), null, Modifier.padding(top = 20.dp))
         }
-        if (games.isNotEmpty()) Muted(if (own) "Counted from what you shared" else "Counted from what ${person.short} shared", Modifier.padding(top = 8.dp), Backlit.meta)
 
         if (!own) Together(model, state, person, posts)
 
@@ -197,7 +196,7 @@ fun FindPeopleScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -
                     if (now.fromBluesky.isEmpty() && now.followedBy == null) Muted("Nobody you follow on Bluesky uses Backlit yet", style = Backlit.body)
                     if (now.fromBluesky.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { SectionTitle("Already on your Bluesky", Modifier.weight(1f)); Muted("${now.fromBluesky.size}") }
-                        Muted("Following someone here stays in Backlit", Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        Muted("Follows here stay in Backlit", Modifier.padding(top = 4.dp, bottom = 8.dp))
                         now.fromBluesky.forEachIndexed { i, one -> if (i > 0) HorizontalDivider(color = Backlit.colors.line); PersonRow(model, people, one, true, open) }
                     }
                     now.followedBy?.let { (who, theirs) ->
@@ -289,7 +288,7 @@ fun JoinScreen(model: BacklitViewModel, state: AppState, joined: () -> Unit, bac
         )
         MainButton(if (people.joining) "Opening Bluesky" else "Continue on Bluesky", { go() }, Modifier.fillMaxWidth().padding(top = 16.dp), handle.isNotBlank() && !people.joining)
         TextButton({ model.social.join(null) }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), !people.joining) { Text("Create a free account", color = Backlit.colors.ink) }
-        Muted("Everything else in Backlit works without an account. A sign-in lasts about two weeks.", Modifier.padding(top = 8.dp), Backlit.meta)
+        Muted("Everything else works without an account.", Modifier.padding(top = 8.dp), Backlit.meta)
     }
 }
 
@@ -303,7 +302,7 @@ internal fun ColumnScope.SocialSettings(model: BacklitViewModel, people: SocialS
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { open("person/${me.did}") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Face(me, 48); Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item); Muted(me.at) }; Icon(Icons.Next, null, tint = Backlit.colors.muted)
         }
-        Muted(if (people.known.friendsWork == false) "Your Bluesky server does not offer friends-only posts yet." else "You follow ${people.known.follows.size} on Backlit. " + (people.known.friends.size.let { if (it == 1) "One of them follows" else "$it of them follow" }) + " you back and can see what you share with friends.", Modifier.padding(top = 12.dp, bottom = 16.dp))
+        Muted(if (people.known.friendsWork == false) "Your Bluesky server does not offer friends-only posts yet." else "You follow ${people.known.follows.size}, and ${people.known.friends.size.let { if (it == 0) "none follow" else if (it == 1) "1 follows" else "$it follow" }} you back.", Modifier.padding(top = 12.dp, bottom = 16.dp))
         QuietButton("Sign out", { model.social.leave(false) {} }, Modifier.fillMaxWidth())
         QuietButton("Delete what I shared and sign out", { asking = true }, Modifier.fillMaxWidth().padding(top = 8.dp), people.signedIn)
     }
@@ -313,7 +312,7 @@ internal fun ColumnScope.SocialSettings(model: BacklitViewModel, people: SocialS
     }
     if (asking) AlertDialog(
         { asking = false }, title = { Text("Delete what you shared?") },
-        text = { Text("This deletes every post, comment, like and follow you made in Backlit, and cannot be undone. Posts you also made on Bluesky stay there. Your library on this phone is not touched.") },
+        text = { Text("Every post, comment, like and follow you made in Backlit goes. This cannot be undone. Your library and posts on Bluesky stay.") },
         confirmButton = { TextButton({ asking = false; model.social.leave(true) {} }) { Text("Delete and sign out", color = Backlit.colors.ink) } },
         dismissButton = { TextButton({ asking = false }) { Text("Cancel", color = Backlit.colors.ink) } },
     )

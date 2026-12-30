@@ -21,12 +21,14 @@ android {
         applicationId = "app.backlit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "3.2"
+        versionCode = 27
+        versionName = "3.3"
         // The page that tells Bluesky about this app, such as https://name.github.io/backlit/oauth-client-metadata.json.
         // Set it in gradle.properties as backlit.page. Without it Bluesky signs people in as it does for apps being tried out.
         val page = providers.gradleProperty("backlit.page").getOrElse("").trim()
         buildConfigField("String", "SIGN_IN_PAGE", "\"$page\"")
+        // Where the app looks for newer versions of itself: a GitHub repository, set in gradle.properties as backlit.releases. Without it the app never looks.
+        buildConfigField("String", "RELEASES", "\"${providers.gradleProperty("backlit.releases").getOrElse("").trim()}\"")
         manifestPlaceholders["signInScheme"] = if (page.isEmpty()) "app.backlit" else page.removePrefix("https://").substringBefore("/").split(".").reversed().joinToString(".")
         // Where links to posts and people lead: the folder that page is in.
         manifestPlaceholders["linked"] = "${page.isNotEmpty()}"

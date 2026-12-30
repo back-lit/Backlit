@@ -95,13 +95,13 @@ private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long,
         ) {
             PageHeader("Statistics", back)
             parts()
-            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty("Nothing to count yet", "Log a few sessions to see where, when and how long you play.") { MainButton("Back", back) }
+            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty("Nothing to count yet", "Log a few sessions first.") { MainButton("Back", back) }
             else {
                 if (years.size > 1) Strip(8.dp) {
                     item { Chip(year == 0, { year = 0 }, "All time", small = true) }
                     items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) }
                 }
-                if (seen.minutes == 0) Muted(if (year > 0) "Nothing logged in $year" else "No sessions logged yet. Hours from before logging have no days.", Modifier.padding(4.dp), Backlit.body)
+                if (seen.minutes == 0) Muted(if (year > 0) "Nothing logged in $year" else "No sessions logged yet", Modifier.padding(4.dp), Backlit.body)
                 else {
                     Weekdays(seen)
                     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {

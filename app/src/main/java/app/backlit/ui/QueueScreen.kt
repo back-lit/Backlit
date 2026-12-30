@@ -85,8 +85,8 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
             item { PageHeader("Up next", back) }
             if (seen.games > 0) item { Outlook(seen) }
             if (order.isEmpty()) item {
-                if (rest.isEmpty()) Empty("Your backlog is empty", "Games you mean to play go there. Then you can put them in order here.") { MainButton("Back", back) }
-                else Muted("Nothing is lined up yet. Add games from your backlog below, and drag them into the order you want to play them.", Modifier.padding(bottom = 8.dp), Backlit.body)
+                if (rest.isEmpty()) Empty("Your backlog is empty", "Add games to it, then put them in order here.") { MainButton("Back", back) }
+                else Muted("Add games from your backlog below, then drag them into order.", Modifier.padding(bottom = 8.dp), Backlit.body)
             } else item { SectionTitle("Your order", Modifier.padding(top = 8.dp, bottom = 4.dp)) }
             itemsIndexed(order, key = { _, e -> e.game.id }) { i, entry ->
                 val id = entry.game.id
@@ -141,7 +141,7 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
 private fun Outlook(seen: Forecast) = Column(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
     if (seen.guess == null) {
         Numeral("${seen.games}", if (seen.games == 1) "game to go" else "games to go", 64)
-        Muted("How long they take is not known yet. Lengths are looked up on their own, and you can type one in under Edit details.", Modifier.padding(top = 8.dp), Backlit.body)
+        Muted("Their lengths are not known yet. You can type one in under Edit details.", Modifier.padding(top = 8.dp), Backlit.body)
         return@Column
     }
     Numeral("${(seen.minutes + 30) / 60}", "hours to go", 64)
@@ -154,7 +154,7 @@ private fun Outlook(seen: Forecast) = Column(Modifier.padding(top = 12.dp, botto
         Modifier.padding(top = 8.dp), style = Backlit.body,
     )
     Muted(
-        "Your backlog and the games on the go, ${if (seen.games == 1) "1 game" else "${seen.games} games"}" +
+        "${if (seen.games == 1) "1 game" else "${seen.games} games"} in Backlog and Playing" +
             if (seen.unknown > 0) ". ${if (seen.unknown == 1) "1 has" else "${seen.unknown} have"} no known length and ${if (seen.unknown == 1) "counts" else "count"} as ${hours(seen.guess)}" else "",
         Modifier.padding(top = 4.dp), Backlit.meta,
     )

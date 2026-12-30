@@ -101,7 +101,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                 SearchState.Loading -> item {
                     Waiting("Searching", wait, Modifier.fillMaxWidth()) { FaintGames() }
                 }
-                is SearchState.Nothing -> item { Notice("No games found", if (s.hits.onlyStores) "Only Steam and the App Store were searched. Check the spelling, or add the game manually." else "Check the spelling, or add the game manually.") }
+                is SearchState.Nothing -> item { Notice("No games found", if (s.hits.onlyStores) "Only Steam and the App Store were searched. Check the spelling." else "Check the spelling.") }
                 is SearchState.Results -> items(s.hits.all, key = { it.key }) { found ->
                     val game = found.game
                     val existing = remember(state.entries, found) { state.entries.having(game)?.game?.id }
@@ -120,8 +120,8 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                     }
                 }
                 is SearchState.Problem -> item {
-                    if (s.problem == RawgProblem.OFFLINE) Notice("No connection", "Check your internet connection and try again, or add the game manually.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
-                    else Notice("Search is not responding", "The problem is not on your phone. Try again in a few minutes, or add the game manually.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
+                    if (s.problem == RawgProblem.OFFLINE) Notice("No connection", "Check your internet connection.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
+                    else Notice("Search is not responding", "Try again in a few minutes.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
                 }
             }
             val hits = when (val s = search) { is SearchState.Results -> s.hits; is SearchState.Nothing -> s.hits; else -> null }
@@ -135,7 +135,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                         else -> "RAWG is not responding"
                     },
                     null, openSettings, Modifier.acrylic(),
-                    under = if (hits.refused == null) "Steam and the App Store were searched. A free key adds games made for consoles only" else "These results come from ${if (hits.onlyStores) "Steam and the App Store" else "IGDB and the stores"} instead",
+                    under = if (hits.refused == null) "A free key adds them to the search" else "Results from ${if (hits.onlyStores) "Steam and the App Store" else "IGDB and the stores"}",
                 )
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }

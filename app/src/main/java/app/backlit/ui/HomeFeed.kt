@@ -44,7 +44,9 @@ fun HomeScreen(
     val play = remember { !model.entrancePlayed }
     LaunchedEffect(Unit) { model.entrancePlayed = true }
     val crash by model.crash.collectAsStateWithLifecycle()
-    val notice = noticeFor(state.preferences, state.entries.size, crash != null)
+    val update by model.update.collectAsStateWithLifecycle()
+    val waits = update.ready?.takeIf { model.updateNeedsTap(state.preferences) }?.let { Notice.NewVersion(it, update.failed) }
+    val notice = noticeFor(state.preferences, state.entries.size, crash != null, waits = waits)
     // One question at a time.
     val asked = if (notice == null && state.preferences.shows(Extra.QUIET)) state.seen.quiet(today).firstOrNull { it.entry.game.id != state.preferences.timer?.gameId } else null
     val memories = remember(state.entries, state.preferences.hidden, today) { if (state.preferences.shows(Extra.MEMORIES)) state.entries.memories(LocalDate.ofEpochDay(today)) else emptyList() }
@@ -69,10 +71,10 @@ fun HomeScreen(
         if (people.joined) return
         if (wishes.isNotEmpty()) item(key = "wishes") { Wishes(model, wishes, today, { openGame(it, "home") }, fits.padding(top = if (first == "wishes") 0.dp else 8.dp).then(entrance(play, 120)), endOf("wishes")) }
         if (backlog > 0) item(key = "ahead") { NextUp(model, state, { openGame(it, "home") }, open, fits.padding(top = if (first == "ahead") 0.dp else 8.dp).then(entrance(play, 120)), endOf("ahead")) }
-        if (state.entries.isEmpty()) item(key = "none") { Empty("Your shelves are empty", "Add a game you are playing, have finished, or mean to get to.", fits.then(entrance(play, 60))) { MainButton("Add a game", openAdd) } }
+        if (state.entries.isEmpty()) item(key = "none") { Empty("Your shelves are empty", "", fits.then(entrance(play, 60))) { MainButton("Add a game", openAdd) } }
         // Someone with nothing to wait for and nothing to look back on yet.
         else if (backlog == 0 && wishes.isEmpty() && memories.isEmpty() && notice == null && asked == null) item(key = "none") {
-            Empty("Nothing new today", "Sales on your wishlist, what to play next and what you did on this day show up here. The games you are playing are in your Library.", fits.then(entrance(play, 60))) { MainButton("Open the Library", openLibrary) }
+            Empty("Nothing new today", "Wishlist sales, what to play next and memories show up here.", fits.then(entrance(play, 60))) { MainButton("Open the Library", openLibrary) }
         }
     }
     val wait = rememberWait()
@@ -80,11 +82,11 @@ fun HomeScreen(
         if (!people.joined) return
         val feed = people.feed
         if (!people.signedIn) item(key = "ended") { Box(fits) { Ended(model, people) } }
-        else if (people.trouble == Trouble.OFFLINE && !people.busy) item(key = "trouble") { Muted("Not all of Bluesky answered, so something may be missing. Pull down to try again.", fits) }
+        else if (people.trouble == Trouble.OFFLINE && !people.busy) item(key = "trouble") { Muted("Some posts may be missing. Pull down to try again.", fits) }
         if (feed.isEmpty()) item(key = "empty") {
             if (people.busy) Waiting("Looking for what is new", wait, fits.fillMaxWidth().padding(top = 8.dp)) { FaintPosts() }
-            else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty("Nothing shared yet", "What people share shows up here. To share a game yourself, open its menu.", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
-            else Empty("Nobody to follow yet", "See who you know from Bluesky, or invite a friend.", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
+            else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty("Nothing shared yet", "To share a game, open its menu.", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
+            else Empty("Nobody to follow yet", "", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
         }
         items(bundled(feed), { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else PostCard(model, people, mine, some.first, open) } }
         if (people.known.everyone && people.known.next != null && feed.isNotEmpty()) item(key = "more") {

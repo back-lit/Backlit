@@ -160,7 +160,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                             MainButton("Save", { finish(save = true) })
                         }
                         // Said until the choice was made once.
-                        if (people.known.rates == null) Muted("Or friends only, or just this phone. It keeps your last choice.", Modifier.padding(top = 8.dp, start = 8.dp), Backlit.meta)
+                        if (people.known.rates == null) Muted("You can also keep it to friends or this phone.", Modifier.padding(top = 8.dp, start = 8.dp), Backlit.meta)
                 }
                 }
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

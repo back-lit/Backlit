@@ -110,7 +110,7 @@ internal fun ParentForm(model: BacklitViewModel, game: Game, entries: List<GameE
             .sortedWith(compareByDescending<GameEntry> { e -> e.game.title.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).count { it in words } }.thenBy { it.game.title.lowercase() })
     }
     val shown = all.filter { it.game.title.contains(find.trim(), ignoreCase = true) }.take(8)
-    SheetTitle("Belongs to", "${game.title} then sits with its main game in your library")
+    SheetTitle("Belongs to")
     if (all.size > 8) SearchField(find, { find = it }, "Find the main game", Modifier.fillMaxWidth())
     Column {
         shown.forEach { entry -> GameRow(model, entry, null, entry.game.id == game.parentId) { choose(entry.game.id) } }
@@ -146,7 +146,7 @@ internal fun CopyFacts(game: Game, ownership: Ownership?, change: (Game) -> Unit
         SectionTitle("Subscription", Modifier.padding(top = 8.dp))
         FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { Service.entries.forEach { s -> Chip(game.service == s, { change(game.copy(service = if (game.service == s) null else s)) }, s.label, small = true, role = Role.RadioButton) } }
         DateField("Leaves on", game.leavesOn, { change(game.copy(leavesOn = it)) }, clearable = true, future = true)
-        Muted("Services announce which games leave. With the day filled in, Backlit reminds you a week before.", style = Backlit.meta)
+        Muted("You get a reminder a week before.", style = Backlit.meta)
         return
     }
     if (ownership == Ownership.DISC) {
