@@ -7860,7 +7860,7 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Signing out or deleting Backlit loses nothing now. Sign in again and your posts, saved lists and blocked people are back, and your posts can bring your games and scores back too."
+msgid "Signing out loses nothing now. Sign in again and your posts, saved lists and blocked people are back. After deleting Backlit, your posts can bring back your games and scores."
 msgstr ""
 
 #: CHANGELOG.md
