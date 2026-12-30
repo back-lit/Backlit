@@ -19,10 +19,7 @@ fun ComposeTestRule.toLibrary() {
 
 /** From Home to the shelf where the game being played has everything. */
 fun ComposeTestRule.toPlaying() {
-    val way = SemanticsMatcher("leads to what is being played") { node -> SemanticsActions.OnClick in node.config && node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Details" || it.text.matches(Regex("All [0-9]+")) } }
-    toLibrary()
-    waitUntil(8_000) { onAllNodes(way).fetchSemanticsNodes().isNotEmpty() }
-    waitForIdle(); onAllNodes(way).onFirst().performClick()
-    waitUntil(8_000) { onAllNodes(hasContentDescription("Find in your library", substring = true) or hasText("Find in your library", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    toLibrary(); bar("Playing")
+    onAllNodes(hasText("Playing", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
     waitForIdle()
 }

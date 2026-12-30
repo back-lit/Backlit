@@ -1,5 +1,7 @@
 package app.backlit
 
+import app.backlit.data.Shelf
+import app.backlit.data.Game
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.semantics.SemanticsActions
@@ -38,10 +40,11 @@ class New31Test : Renders(Look.DARK) {
     private fun offset() = ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
 
     @Test fun `the filter bar goes away on the way down and comes back on the way up`() = open {
+        meanwhile { repeat(24) { app.library.add(Game(title = "Shelf filler $it", shelf = Shelf.BACKLOG)) } }
         ui.toLibrary(); val bar = { ui.onAllNodes(hasContentDescription("Sort and filter")).fetchSemanticsNodes().size }
-        assertEquals(1, bar()); shoot("bar-there")
-        repeat(2) { offset().performTouchInput { swipeUp(centerY * 1.5f, centerY * .6f, 400) } }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 0 }; shoot("bar-away")
-        offset().performTouchInput { swipeDown(centerY * .7f, centerY * 1.3f, 400) }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 1 }
+        assertEquals("The shelves stand above the games", 1, bar()); shoot("bar-there")
+        repeat(3) { offset().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 400) } }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 0 }; shoot("bar-away")
+        offset().performTouchInput { swipeDown(centerY * .7f, centerY * 1.3f, 400) }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 1 }; shoot("bar-back")
     }
 
     @Test fun `settings offer to open links here only where the browser takes them`() {
@@ -63,7 +66,7 @@ class New31Test : Renders(Look.DARK) {
 
     @Test fun `a game that has a score shows it in one line, and Change opens the slider`() = open {
         val slider = { ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasContentDescription("Your rating")).fetchSemanticsNodes().size }
-        ui.toLibrary(); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options"); ui.waitForIdle(); shoot("game-scored"); assertEquals(0, slider())
+        ui.toLibrary(); ui.cover("Celeste").performClick(); waitFor("More options"); ui.waitForIdle(); shoot("game-scored"); assertEquals(0, slider())
         ui.rescore(); assertEquals(1, slider())
     }
 }

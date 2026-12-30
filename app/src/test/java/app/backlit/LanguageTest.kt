@@ -83,7 +83,7 @@ class LanguageTest : Renders(Look.DARK) {
         open(before = { Language.use(Locale.GERMANY, words) }) {
             waitFor("[Line up"); ui.mainClock.advanceTimeBy(1_000); page("home")
             go("Library"); waitFor("Celeste"); page("library")
-            ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("[More options"); page("game"); go("Back")
+            ui.cover("Celeste").performClick(); waitFor("[More options"); page("game"); go("Back")
             ui.waitForIdle(); go("Profile"); ui.waitForIdle(); page("profile")
             go("Settings"); waitFor("[Look"); page("settings"); go("Back"); ui.waitForIdle()
             go("Add a game"); waitFor("[Search by title"); page("add")

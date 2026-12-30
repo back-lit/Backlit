@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.7
+
+The game you're playing now fills the top of your library, with its hours, Log and the timer. Swipe it for the next one. Your shelves sit right below, above bigger covers.
+
+Your profile is centered: banner, picture, bio, your four best games and the hours of the last two weeks. Edit and share are at the top.
+
+The sign-in page has a wall of moving covers. It stands still if animations are off on your phone.
+
 ## 3.6
 
 Edit profile changes your banner, bio and picture in one place. Pick any game for the banner, then the art you like. Without a choice it stays your best game.

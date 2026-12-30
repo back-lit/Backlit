@@ -51,6 +51,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Text
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.data.Device
@@ -105,6 +111,10 @@ internal class Finder(
     var shaping by shaping
     /** Whether the bar has made way for the games. Scrolling on moves it away and scrolling back brings it again. */
     var away by mutableStateOf(false)
+    /** Whether the page shows the shelves itself, at their own place above the games. */
+    var inPage by mutableStateOf(true)
+    /** Whether the bar above the tabs is there: once the shelves have scrolled away, and for typing. */
+    val barred get() = finding || !inPage && !away
     val makesWay = object : NestedScrollConnection {
         private var run = 0f
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -152,23 +162,41 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
         SearchField(finder.find, { finder.find = it }, tr("Title"), Modifier.weight(1f).focusRequester(focus), stop)
         return@Row
     }
+    IconAction(Icons.Search, tr("Find in your library"), { finder.finding = true })
+    Shelves(state, finder) { on, choose, label, count -> Chip(on, choose, label, count = count, small = true) }
+}
+
+/** The shelves as plain words above the games. */
+@Composable
+internal fun ShelfTabs(state: AppState, finder: Finder, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Shelves(state, finder, 20.dp) { on, choose, label, count ->
+        val c = Backlit.colors
+        Box(
+            Modifier.heightIn(min = 48.dp).selectable(on, role = Role.Checkbox, onClick = choose).drawBehind { if (on) drawRect(c.ink, Offset(0f, size.height - 6.dp.toPx()), Size(size.width, 2.dp.toPx())) },
+            Alignment.Center,
+        ) { Text("$label $count", color = if (on) c.ink else c.muted, style = if (on) Backlit.item else Backlit.body, maxLines = 1) }
+    }
+}
+
+/** Every shelf and list that has something in it, and the way to all the other filters. */
+@Composable
+private fun RowScope.Shelves(state: AppState, finder: Finder, gap: Dp = 8.dp, one: @Composable (Boolean, () -> Unit, String, Int) -> Unit) {
     val here = remember(state.seen, finder.shelf, finder.device) { finder.here(state) }
     val lists = remember(here) { allLists(here) }
     // The chosen shelf comes fully into view, with a bit of the one before it.
     val row = rememberLazyListState()
     val peek = with(LocalDensity.current) { 56.dp.roundToPx() }
     LaunchedEffect(finder.shelf) { row.animateScrollToItem(finder.shelf?.let { it.ordinal + 1 } ?: 0, if (finder.shelf == null) 0 else -peek) }
-    IconAction(Icons.Search, tr("Find in your library"), { finder.finding = true })
-    LazyRow(Modifier.weight(1f).keepsSwipe().softEdges { row.canScrollBackward to row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        item { Chip(finder.shelf == null && finder.smart == null, { finder.shelf = null; finder.smart = null }, tr("All"), count = state.seen.size, small = true) }
+    LazyRow(Modifier.weight(1f).keepsSwipe().softEdges { row.canScrollBackward to row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        item { one(finder.shelf == null && finder.smart == null, { finder.shelf = null; finder.smart = null }, tr("All"), state.seen.size) }
         items(Shelf.entries) { s ->
-            Chip(finder.shelf == s, { finder.shelf = if (finder.shelf == s) null else s; finder.smart = null }, s.label, count = state.seen.count { it.game.shelf == s }, small = true)
+            one(finder.shelf == s, { finder.shelf = if (finder.shelf == s) null else s; finder.smart = null }, s.label, state.seen.count { it.game.shelf == s })
         }
         if (lists.isNotEmpty() || state.smartLists.isNotEmpty()) item { Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 28.dp).background(Backlit.colors.line)) }
         items(state.smartLists, key = { "smart-${it.id}" }) { l ->
-            Chip(finder.smart == l.id, { finder.pick(l) }, l.name, count = state.seen.count(l::has), small = true)
+            one(finder.smart == l.id, { finder.pick(l) }, l.name, state.seen.count(l::has))
         }
-        items(lists) { l -> Chip(finder.list == l, { finder.choose(list = l.takeIf { finder.list != it }) }, l, count = here.count { l in it.game.listNames }, small = true) }
+        items(lists) { l -> one(finder.list == l, { finder.choose(list = l.takeIf { finder.list != it }) }, l, here.count { l in it.game.listNames }) }
     }
     val narrowed = finder.automatic != null || finder.device != null
     Box {

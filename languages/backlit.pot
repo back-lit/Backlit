@@ -661,7 +661,7 @@ msgstr ""
 msgid "Add a note"
 msgstr ""
 
-#: HomeWidget.kt GameScreen.kt HomeScreens.kt QuickSheet.kt
+#: HomeWidget.kt GameScreen.kt QuickSheet.kt Sheets.kt
 msgid "Log session"
 msgstr ""
 
@@ -2627,7 +2627,7 @@ msgstr ""
 msgid "Date added"
 msgstr ""
 
-#: Finder.kt
+#: Finder.kt HomeScreens.kt
 msgid "Find in your library"
 msgstr ""
 
@@ -3996,12 +3996,9 @@ msgstr ""
 msgid "Hold a game to log, rate or move it"
 msgstr ""
 
-#: HomeScreens.kt
-msgctxt "With: All {n}"
-msgid "Details"
-msgid_plural "All {n}"
-msgstr[0] ""
-msgstr[1] ""
+#: HomeScreens.kt QuickSheet.kt
+msgid "Log"
+msgstr ""
 
 #: HomeScreens.kt
 msgid "Also playing"
@@ -4751,10 +4748,6 @@ msgid "Nothing shared yet. To share a game, open its menu."
 msgstr ""
 
 #: People.kt
-msgid "Highest scores"
-msgstr ""
-
-#: People.kt
 msgctxt "With: ratings"
 msgid "rating"
 msgid_plural "ratings"
@@ -4768,7 +4761,7 @@ msgid_plural "reviews"
 msgstr[0] ""
 msgstr[1] ""
 
-#: People.kt ProfileScreen.kt
+#: People.kt
 msgid "average score"
 msgstr ""
 
@@ -4865,20 +4858,16 @@ msgstr ""
 msgid "{1}, not on Backlit"
 msgstr ""
 
-#: People.kt TourScreen.kt
-msgid "Sign in"
-msgstr ""
-
-#: People.kt
-msgid "See your page as others do"
-msgstr ""
-
 #: People.kt
 msgid "Sign in or sign up"
 msgstr ""
 
 #: People.kt
 msgid "Optional. Share games and see what others play"
+msgstr ""
+
+#: People.kt
+msgid "See your page as others do"
 msgstr ""
 
 #: People.kt
@@ -5224,6 +5213,14 @@ msgid "Your initial"
 msgstr ""
 
 #: ProfileForm.kt
+msgid "Favorites"
+msgstr ""
+
+#: ProfileForm.kt
+msgid "Your best scores. Games in a list named Favorites take their place."
+msgstr ""
+
+#: ProfileForm.kt
 msgid "Bio"
 msgstr ""
 
@@ -5249,24 +5246,20 @@ msgstr ""
 msgid "Picture {1} of {2}"
 msgstr ""
 
-#: ProfileScreen.kt
-msgid "hours played"
-msgstr ""
-
-#: ProfileScreen.kt
-msgid "minutes played"
-msgstr ""
-
 #: ProfileScreen.kt StatisticsScreen.kt TasteScreen.kt YearScreen.kt
 msgid "Statistics"
 msgstr ""
 
-#. {1} is hours(inYear)
-#. {2} is year
-#. {1} is unit
-#. {2} is name(shown, TextStyle.FULL_STANDALONE)
-#: ProfileScreen.kt YearScreen.kt
-msgid "{1} in {2}"
+#. {1} is finished
+#. {1} is series.finished
+#: ProfileScreen.kt SeriesScreen.kt
+msgid "{1} finished"
+msgstr ""
+
+#. {1} is score(scores.average().roundToInt())
+#. {1} is score(it)
+#: ProfileScreen.kt SeriesScreen.kt
+msgid "{1} on average"
 msgstr ""
 
 #: ProfileScreen.kt
@@ -5295,7 +5288,7 @@ msgid "Bring back"
 msgstr ""
 
 #: ProfileScreen.kt
-msgid "Your best scores. Games in a list named Favorites take their place."
+msgid "Share your profile"
 msgstr ""
 
 #: ProfileScreen.kt
@@ -5312,6 +5305,10 @@ msgstr ""
 
 #: ProfileScreen.kt
 msgid "Sessions and finished games show up here."
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "Last two weeks"
 msgstr ""
 
 #: ProfileScreen.kt
@@ -5467,10 +5464,6 @@ msgstr ""
 
 #: QuickSheet.kt
 msgid "Not said"
-msgstr ""
-
-#: QuickSheet.kt
-msgid "Log"
 msgstr ""
 
 #: QuickSheet.kt
@@ -5663,10 +5656,6 @@ msgstr ""
 
 #: Ratings.kt
 msgid "Shelves"
-msgstr ""
-
-#: Ratings.kt
-msgid "Favorites"
 msgstr ""
 
 #: Ratings.kt
@@ -5957,11 +5946,6 @@ msgstr ""
 msgid "None of your games belong to this series now."
 msgstr ""
 
-#. {1} is score(it)
-#: SeriesScreen.kt
-msgid "{1} on average"
-msgstr ""
-
 #: SeriesScreen.kt
 msgid "Next in the series"
 msgstr ""
@@ -5986,11 +5970,6 @@ msgstr ""
 #. {1} is part.title
 #: SeriesScreen.kt
 msgid "Add {1} to your wishlist"
-msgstr ""
-
-#. {1} is series.finished
-#: SeriesScreen.kt
-msgid "{1} finished"
 msgstr ""
 
 #: SettingsScreen.kt TourScreen.kt
@@ -7628,6 +7607,10 @@ msgid "Brings back what you had"
 msgstr ""
 
 #: TourScreen.kt
+msgid "Sign in"
+msgstr ""
+
+#: TourScreen.kt
 msgid "Sign in with Bluesky"
 msgstr ""
 
@@ -7821,6 +7804,12 @@ msgstr ""
 msgid "hours"
 msgstr ""
 
+#. {1} is unit
+#. {2} is name(shown, TextStyle.FULL_STANDALONE)
+#: YearScreen.kt
+msgid "{1} in {2}"
+msgstr ""
+
 #: YearScreen.kt
 msgid "still to come"
 msgstr ""
@@ -7862,13 +7851,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Edit profile changes your banner, bio and picture in one place. Pick any game for the banner, then the art you like. Without a choice it stays your best game."
+msgid "The game you're playing now fills the top of your library, with its hours, Log and the timer. Swipe it for the next one. Your shelves sit right below, above bigger covers."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Change a score without starting the game over. It goes out as a new post, and the old one keeps its likes and comments. Play again is a button of its own."
+msgid "Your profile is centered: banner, picture, bio, your four best games and the hours of the last two weeks. Edit and share are at the top."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Signing in takes one button, goals and challenges are one list, and large libraries are faster. Adding games from Xbox, this phone or a wishlist can be undone."
+msgid "The sign-in page has a wall of moving covers. It stands still if animations are off on your phone."
 msgstr ""

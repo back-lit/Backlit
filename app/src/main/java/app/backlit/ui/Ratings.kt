@@ -278,12 +278,7 @@ internal fun ShelvesShown(model: BacklitViewModel, mine: OwnGames, did: String, 
 /** Four covers with their scores, side by side. */
 @Composable
 internal fun FavoritesShown(model: BacklitViewModel, mine: OwnGames, did: String, games: List<Listed>) {
-    SectionTitle(tr("Favorites"), Modifier.padding(top = 32.dp, bottom = 12.dp))
-    val across = coversAcross()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { games.chunked(across).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        row.forEach { game -> Cover(artOf(model, mine, game.title, game.cover, did), game.title, 16.dp, Modifier.weight(1f).aspectRatio(2 / 3f).semantics { text = AnnotatedString(game.title) }, titled = true, badge = game.tenths?.let(::score)) }
-        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
-    } } }
+    Fan(games.take(4).map { FanCard(artOf(model, mine, it.title, it.cover, did), it.title, it.tenths) }, Modifier.padding(top = 20.dp))
 }
 
 /** With large text a title needs a wider cover, or its words break in the middle. */

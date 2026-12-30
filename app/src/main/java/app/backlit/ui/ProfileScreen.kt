@@ -203,21 +203,19 @@ fun ProfileScreen(
     var choosing by rememberSaveable { mutableStateOf(false) }
 
     val numbers = @Composable {
-        Column(Modifier.fillMaxWidth().acrylic()) {
-            val year = LocalDate.now().year
-            val inYear = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) }?.minutes ?: 0
-            val scores = remember(state.entries) { state.entries.mapNotNull { it.game.tenths } }
-            Figures(
-                listOf(
-                    "${state.entries.count { it.game.shelf == Shelf.FINISHED }}" to tr("finished"), hoursAndUnit(state.entries.sumOf { it.minutes }).let { (value, unit) -> value to if (unit == "h") tr("hours played") else tr("minutes played") },
-                    (if (scores.isEmpty()) null else score(scores.average().roundToInt())) to tr("average score"),
-                ),
-                Modifier.padding(20.dp),
-            )
-            Line()
-            OpenRow(tr("Statistics"), tr("{1} in {2}", hours(inYear), year), { open("stats") }, under = partsOf(state).joinToString(", ") { it.label }.takeIf { partsOf(state).size > 1 }.orEmpty())
-            if (people.saved.isNotEmpty()) { Line(); OpenRow(tr("Saved lists"), "${people.saved.size}", { open("lists") }) }
-            if (unsure > 0) { Line(); OpenRow(tr("Settle unknown days"), "$unsure", { open("tidy") }) }
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            TwoWeeks(days, today, { open("stats") }) { goTo(it, slowly = true) }
+            Column(Modifier.fillMaxWidth().acrylic()) {
+                val scores = remember(state.entries) { state.entries.mapNotNull { it.game.tenths } }
+                val finished = state.entries.count { it.game.shelf == Shelf.FINISHED }
+                val played = state.entries.sumOf { it.minutes }
+                OpenRow(
+                    tr("Statistics"), null, { open("stats") },
+                    under = joinDetails(if (finished > 0) tr("{1} finished", finished) else null, if (played > 0) hours(played) else null, if (scores.isEmpty()) null else tr("{1} on average", score(scores.average().roundToInt()))),
+                )
+                if (people.saved.isNotEmpty()) { Line(); OpenRow(tr("Saved lists"), "${people.saved.size}", { open("lists") }) }
+                if (unsure > 0) { Line(); OpenRow(tr("Settle unknown days"), "$unsure", { open("tidy") }) }
+            }
         }
     }
     val monthButton = @Composable { modifier: Modifier, total: Boolean ->
@@ -250,29 +248,27 @@ fun ProfileScreen(
     }
     // While the picture is behind the buttons, they are lit for a picture.
     val onArt by remember(art != null, wide) { derivedStateOf { art != null && gone() < with(density) { 96.dp.toPx() } } }
-    // With nothing in the library, who it is stands at the very top.
-    val bare = art == null && days.isEmpty()
     val back = @Composable {
         NoticeCard(tr("{1} from your posts", SocialModel.what(missing)), tr("Scores, reviews and hours come back. Your play log is only in a backup.")) {
             Pill(tr("Bring back"), { model.social.bringBack(missing) }); Pill(tr("Not now"), { model.social.dismissMissing() })
         }
     }
     val face = @Composable {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
-                val edit = @Composable { Pill(tr("Edit profile"), { editing = true }) }
-                if (art != null) Box(Modifier.fillMaxWidth().heightIn(min = ABOVE), Alignment.BottomEnd) { edit() }
-                if (!bare) WhoAmI(model, people, state.preferences.face, { editing = true }, open)
-                if (art == null) edit()
-            }
-            if (best.size > 1) FavoriteRow(model, best) { openGame(it, "profile") }
-            if (best.size > 1 && state.entries.favored().isEmpty()) Muted(tr("Your best scores. Games in a list named Favorites take their place."), style = Backlit.meta)
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
+            if (art != null) Spacer(Modifier.height(ABOVE - 20.dp))
+            WhoAmI(model, people, state.preferences.face, art != null, { editing = true }, open)
+            if (best.isNotEmpty()) Fan(best.map { entry -> FanCard(model.covers.art(entry.game), entry.game.title, entry.game.tenths, Modifier.travels("profile-${entry.game.id}")) { openGame(entry.game.id, "profile") } })
         }
     }
+    val link = people.me?.let(model.social::linkTo)
     val header = @Composable {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Crossfade(inDiary, Modifier.weight(1f), tween(160, easing = EnterEasing), "title") { deep ->
-                if (deep) monthButton(Modifier, false) else if (bare) WhoAmI(model, people, state.preferences.face, { editing = true }, open) else Spacer(Modifier.height(48.dp))
+                if (deep) monthButton(Modifier, false)
+                else Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp)) {
+                    RoundAction(Icons.Pen, tr("Edit profile"), { editing = true }, onArt = onArt)
+                    if (link != null) RoundAction(Icons.Share, tr("Share your profile"), { model.social.send(link) }, onArt = onArt)
+                }
             }
             if (days.isNotEmpty()) RoundAction(Icons.Search, tr("Search your notes"), { open("notes") }, onArt = onArt)
             RoundAction(Icons.Settings, tr("Settings"), openSettings, onArt = onArt)
@@ -284,7 +280,7 @@ fun ProfileScreen(
             if (!wide) {
                 part("who") { face() }
                 if (!missing.none) part("back", 12.dp) { back() }
-                if (state.entries.isNotEmpty()) part("numbers", if (people.joined) 12.dp else 4.dp) { numbers() }
+                if (state.entries.isNotEmpty()) part("numbers", 12.dp) { numbers() }
             }
             if (worked == null) Unit
             else if (days.isEmpty()) part("none", 12.dp) { Empty(tr("No entries yet"), if (people.joined) tr("Sessions, finished games and posts show up here.") else tr("Sessions and finished games show up here.")) }
@@ -338,6 +334,36 @@ private fun nameOf(month: YearMonth) = month.format(monthName).replaceFirstChar(
 private fun Heading(text: String, minutes: Int, style: androidx.compose.ui.text.TextStyle, modifier: Modifier) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     Text(text, Modifier.weight(1f).alignByBaseline().semantics { heading() }, style = style)
     if (minutes > 0) Muted(hours(minutes), Modifier.alignByBaseline())
+}
+
+/** Slate lends no light of its own, so the bars bring a warm one. */
+private fun barsOf(c: Smoke) = if (!c.slate) c.edge else if (c.dark) Color(0xFFE5AC55) else Color(0xFFB87414)
+
+/** The hours of the last fourteen days, side by side. A tap on a day that has some leads to it, and the line above to everything else. */
+@Composable
+private fun TwoWeeks(days: Map<Long, DiaryDay>, today: Long, all: () -> Unit, pick: (Long) -> Unit) {
+    val span = (today - 13)..today
+    val minutes = span.map { days[it]?.minutes ?: 0 }
+    val sum = minutes.sum()
+    if (sum == 0) return
+    val most = max(minutes.max(), 60)
+    Column {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Statistics"), role = Role.Button, onClick = all).heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(tr("Last two weeks"), Modifier.weight(1f).semantics { heading() }, style = Backlit.section); Muted(hours(sum))
+        }
+        Row(Modifier.fillMaxWidth().height(64.dp), Arrangement.spacedBy(4.dp)) {
+            span.forEachIndexed { i, on ->
+                val here = minutes[i]
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().then(
+                        if (days[on] == null) Modifier.clearAndSetSemantics {}
+                        else Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { pick(on) }.semantics { contentDescription = joinDetails(LocalDate.ofEpochDay(on).format(dayName), if (here > 0) hours(here) else null) },
+                    ),
+                    Alignment.BottomCenter,
+                ) { Box(Modifier.fillMaxWidth().height(12.dp + 52.dp * (here / most.toFloat())).clip(RoundedCornerShape(6.dp)).background(if (here > 0) barsOf(Backlit.colors).copy(alpha = .45f + .55f * here / most) else shadeOf(0, true, Backlit.colors))) }
+            }
+        }
+    }
 }
 
 /** What scrolls under the bar above fades out first. */

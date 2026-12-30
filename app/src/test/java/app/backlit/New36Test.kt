@@ -24,7 +24,7 @@ class New36Test : SocialScreens(Look.DARK) {
     private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(9_000) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${app.social.state.value.trouble}", e) }
     private fun saved() = meanwhile { app.settings.values.first() }
     private fun front() = net.records[net.me]?.get("${net.client.profile}/self") ?: kotlinx.serialization.json.JsonObject(emptyMap())
-    private fun edit() { ui.onNode(hasText("Edit profile")).press(ui); waitFor("Banner") }
+    private fun edit() { ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).press(ui); waitFor("Banner") }
     private fun save() = ui.onNode(hasText("Save") and hasClickAction()).press(ui)
     private fun pick(game: String) { ui.onNode(hasText("Choose a game") and hasClickAction()).press(ui); waitFor("Hollow Knight"); ui.onAllNodes(hasText(game) and hasClickAction()).onLast().press(ui); waitFor("Picture 1 of"); shoot("banner-art"); ui.onNodeWithContentDescription("Picture 1 of", substring = true).press(ui); waitFor("Use my best game") }
 
@@ -51,7 +51,7 @@ class New36Test : SocialScreens(Look.DARK) {
         net.put(net.me, net.client.share, "old", recordOf(SocialModel.draftOf(first, true, true, false, rating = true), net.client.share, null, emptyList(), null, System.currentTimeMillis() - 5 * 86_400_000L, true))
         until("known") { renew(); mine().singleOrNull()?.rating == true }
         fun change(to: Float) { ui.onNode(hasText("Change your rating") and hasClickAction()).press(ui); waitFor("Review (optional)"); ui.score(to) }
-        ui.toLibrary(); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("Play again"); shoot("game-36"); change(7f); shoot("rate-again")
+        ui.toLibrary(); ui.cover("Celeste").performClick(); waitFor("Play again"); shoot("game-36"); change(7f); shoot("rate-again")
         ui.onNode(hasText("Post") and hasClickAction()).press(ui); until("a second post") { mine().size == 2 && mine().count { it.rating } == 1 }
         assertEquals("changed the score from 8.5 to 7.0", mine().first().did); assertTrue(mine().first().rating); assertEquals("What stood there stays, and no longer counts", 85 to false, mine().last().let { it.tenths to it.rating })
         assertEquals(1, net.records[net.me]!!.values.count { "\"rating\":true" in it.toString() })
@@ -78,7 +78,7 @@ class New36Test : SocialScreens(Look.DARK) {
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun `a score can be given with the keyboard`() = open {
-        ui.toLibrary(); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options"); ui.rescore()
+        ui.toLibrary(); ui.cover("Celeste").performClick(); waitFor("More options"); ui.rescore()
         val bar = ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)); bar.performScrollTo(); bar.requestFocus()
         fun now() = (bar.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current * 10).let(Math::round)
         bar.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Seven) }; until("seven") { now() == 70 }

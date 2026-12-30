@@ -303,7 +303,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                         if (people.joined) ShareOnlineScreen(model, people, entry, open, back) else ShareScreen(model, entry, back)
                     }
                     composable("card/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack -> ShareScreen(model, state.entry(stack.arguments?.getLong("id") ?: 0), back) }
-                    composable("join") { JoinScreen(model, state, { if (!nav.popBackStack("home", false)) back() }, back) }
+                    composable("join") { JoinScreen(model, { if (!nav.popBackStack("home", false)) back() }, back) }
                     composable("activity") { ActivityScreen(model, open, back) }
                     composable("people") { FindPeopleScreen(model, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
@@ -435,10 +435,10 @@ fun Home(
         }
         // How much of the library is on the screen. Its bar comes and goes with it.
         val near by remember { derivedStateOf { state.seen.isNotEmpty() && abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) < .6f } }
-        val here by animateFloatAsState(if (finder.away && !finder.finding) 0f else 1f, Springs.settle, label = "bar")
+        val here by animateFloatAsState(if (finder.barred) 1f else 0f, Springs.settle, label = "bar")
         fun nearness() = if (state.seen.isEmpty()) 0f else here.coerceIn(0f, 1f) * (1 - abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) / .6f).coerceIn(0f, 1f)
         val lifts by rememberUpdatedState(lift)
-        val barred = near && !(finder.away && !finder.finding)
+        val barred = near && finder.barred
         LaunchedEffect(near) { if (!near) finder.away = false }
         LaunchedEffect(barred) { lifts(barred) }
         DisposableEffect(Unit) { onDispose { lifts(false) } }

@@ -29,7 +29,7 @@ abstract class SocialScreens(look: Look) : Renders(look) {
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
     protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
     protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished and rated it 9.2"); block() }
-    protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.onAllNodes(hasContentDescription(title, substring = true) or hasText(title)).onFirst().press(ui); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
+    protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.cover(title).performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
     protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
 }
@@ -181,7 +181,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
 
     @Test fun `a page with shelves`() = inTown {
         ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Mira ", substring = true)); ui.onAllNodes(hasText("Mira ", substring = true) and hasClickAction()).onFirst().press(ui); waitFor("Playing goal"); shoot("r-person")
-        ui.onNodeWithText("Favorites").performScrollTo(); ui.onRoot().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 600) }; ui.waitForIdle(); shoot("r-person-more")
+        ui.onNodeWithText("Playing goal", substring = true).performScrollTo(); ui.onRoot().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 600) }; ui.waitForIdle(); shoot("r-person-more")
         ui.onNode(hasText("Want to play") and hasClickAction()).performScrollTo().press(ui); waitFor("Citizen Sleeper"); shoot("r-shelf")
     }
 
@@ -190,7 +190,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
         ui.onRoot().performTouchInput { swipeUp(centerY * 1.6f, centerY * .4f, 600) }; ui.waitForIdle(); shoot("r-find-more")
     }
 
-    @Test fun `the library starts with what is being played`() = open { ui.atHome(); shoot("home-quiet"); ui.toLibrary(); waitFor("Playing now"); shoot("library-now") }
+    @Test fun `the library starts with what is being played`() = open { ui.atHome(); shoot("home-quiet"); ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).assertIsDisplayed(); shoot("library-now") }
 }
 
 class DarkSocialTest : SocialRenders(Look.DARK) {
@@ -498,7 +498,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         joined {
             toFeed(); waitFor("Mira finished and rated it 9.2"); val state = app.social.state.value
             assertEquals("fox", state.person(net.did("Mira")).icon); assertNotNull(Faces.of("fox")); assertNull("One from a later version is a letter here", Faces.of("from-a-later-version"))
-            tab("Profile"); ui.onNode(hasText("Edit profile")).performClick(); waitFor("Only in Backlit"); shoot("profile-edit")
+            tab("Profile"); ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).performClick(); waitFor("Only in Backlit"); shoot("profile-edit")
             ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Owl")); ui.onNodeWithContentDescription("Owl").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
             ui.waitUntil(5_000) { ui.waitForIdle(); app.social.state.value.me?.icon == "owl" }; shoot("profile-owl")
             ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "owl" }
@@ -507,7 +507,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `someone without an account has a picture too`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
-        ui.atHome(); tab("Profile"); ui.onNode(hasText("Edit profile")).performClick(); waitFor("Only on this phone until you sign in")
+        ui.atHome(); tab("Profile"); ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).performClick(); waitFor("Only on this phone until you sign in")
         ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Rocket")); ui.onNodeWithContentDescription("Rocket").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
         assertTrue("${net.asked}", net.asked.isEmpty())
     }

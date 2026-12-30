@@ -121,7 +121,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun game() = open {
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick()
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
+        ui.cover("Celeste").performClick()
         waitFor("More options"); shoot("game")
         ui.onNode(hasText("Your log")).press(ui)
         waitFor("Second playthrough"); shoot("game-log")
@@ -191,7 +191,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithText("Large covers").performClick(); show(LibraryView.LARGE); shoot("library-large")
         ui.onNodeWithContentDescription("Sort and filter").performClick(); waitFor("Show as")
         ui.onNode(hasText("List") and hasClickAction()).press(ui); show(LibraryView.LIST); shoot("library-list")
-        ui.onAllNodes(hasText("Hollow Knight") and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        ui.cover("Hollow Knight").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
         waitFor("Shelf"); shoot("quick")
     }
 
@@ -236,7 +236,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
                 ))
             }
             ui.atHome(); ui.toLibrary()
-            ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("game-full")
+            ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("game-full")
             fun up(times: Int) = repeat(times) { ui.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * .75f), androidx.compose.ui.geometry.Offset(centerX, height * .25f), 600) }; ui.waitForIdle() }
             up(1); shoot("game-full-2"); up(1); shoot("game-full-3"); up(3); shoot("game-full-4")
             ui.onNode(hasText("Achievements")).performClick(); waitFor("Hotshot"); shoot("game-achievements")
@@ -277,7 +277,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         meanwhile { app.settings.setLight(LightChoice.VIOLET) }
         ui.atHome(); shoot("violet-playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("violet-library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("violet-game")
+        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("violet-game")
     }
 
     /** The light of each game, which was the only one before Slate. */
@@ -285,7 +285,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         meanwhile { app.settings.setLight(LightChoice.GAME) }
         ui.atHome(); shoot("own-playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("own-library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("own-game")
+        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("own-game")
     }
 
     /** Slate with each game's accent on its ratings. */
@@ -293,7 +293,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         meanwhile { app.settings.setSpark(true) }
         ui.atHome(); shoot("spark-playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        ui.cover("Celeste").performClick(); waitFor("More options")
         ui.rescore(); ui.onNodeWithContentDescription("Your rating").performScrollTo(); shoot("spark-game")
     }
 
@@ -385,7 +385,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.bar("Wishlist 4")
-        ui.onNodeWithText("Wishlist 4").performClick(); waitFor("Silksong"); shoot("wishlist")
+        ui.onNodeWithText("Wishlist 4").performClick(); ui.cover("Hollow Knight: Silksong"); shoot("wishlist")
         ui.onNodeWithContentDescription("Reminder set, change it").press(ui); waitFor("Remind me"); shoot("release")
         androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
         ui.onNode(hasText("Hollow Knight: Silksong") and hasClickAction()).performClick(); waitFor("More options"); shoot("wishlist-game")
@@ -403,7 +403,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun sharing() = open {
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNodeWithContentDescription("More options").performClick(); waitFor("Share"); shoot("game-menu-played")
         ui.onNodeWithText("Edit details").performClick(); waitFor("Usual length"); shoot("details")
         androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
@@ -420,10 +420,10 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.diary(); waitFor("Your picture 1 of 3"); shoot("diary-moments")
         ui.onNodeWithContentDescription("Your picture 1 of 3").press(ui); waitFor("Close"); shoot("moment")
         ui.onNodeWithContentDescription("Close").performClick(); ui.waitForIdle()
-        ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("Edit session"); shoot("session-moments")
+        ui.cover("Outer Wilds").performClick(); waitFor("Edit session"); shoot("session-moments")
         androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
         ui.onNodeWithContentDescription("Home").performClick(); ui.atHome(); ui.toLibrary()
-        ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        ui.cover("Outer Wilds").performClick(); waitFor("More options")
         ui.onNode(hasText("Your log")).press(ui); waitFor("Story")
         ui.onNodeWithText("Story").press(ui); waitFor("Your picture 1 of 3"); ui.onNodeWithContentDescription("Your picture 1 of 3").performScrollTo(); shoot("game-moments")
     }
@@ -432,7 +432,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         meanwhile { app.library.all().forEachIndexed { i, e -> app.library.setLists(e.game.id, listOf("Co-op", "Cozy").take(i % 3)) } }
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.bar("Cozy"); shoot("library-lists")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
+        ui.cover("Celeste").performClick()
         waitFor("More options")
         ui.onNode(hasText("Other") and hasClickAction()).press(ui); waitFor("Lists"); shoot("game-lists")
         ui.onNode(hasText("Lists", substring = true)).performClick(); waitFor("New list"); shoot("lists")
@@ -478,7 +478,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun review() = open {
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Celeste")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui)
         waitFor("Done"); shoot("review")
     }
@@ -488,7 +488,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         open {
             meanwhile { app.library.all().first().let { app.library.update(it.game.copy(coverFile = "glare.png")) } }
             ui.atHome(); ui.toLibrary()
-            ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+            ui.cover("Outer Wilds").performClick(); waitFor("More options")
             ui.onNode(hasText("Write a review") and hasClickAction()).press(ui)
             waitFor("What stayed"); shoot("review-empty")
         }
@@ -529,7 +529,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         }
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Celeste")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
+        ui.cover("Celeste").performClick()
         waitFor("More options"); shoot("about-played")
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Find in your library")
@@ -581,7 +581,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         }
         ui.atHome(); shoot("icon-playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("icon-library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("icon-game")
+        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("icon-game")
         ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Done"); shoot("icon-review")
     }
 

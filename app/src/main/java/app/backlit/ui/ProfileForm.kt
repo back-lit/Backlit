@@ -102,6 +102,10 @@ internal fun ColumnScope.ProfileForm(model: BacklitViewModel, state: AppState, p
                     }
                 }
             }
+            if (state.entries.isNotEmpty() && state.entries.favored().isEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Favorites"), Modifier.semantics { heading() }, style = Backlit.item)
+                Muted(tr("Your best scores. Games in a list named Favorites take their place."))
+            }
             if (me != null) OutlinedTextField(
                 bio, { bio = it.take(Intro.BIO) }, Modifier.fillMaxWidth(), label = { Text(tr("Bio")) }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, minLines = 2, maxLines = 6,
                 supportingText = { Text(tr("Only in Backlit. Left empty, it shows your Bluesky bio")) }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),

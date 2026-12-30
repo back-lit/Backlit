@@ -93,7 +93,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun page() = full {
         ui.atHome(); ui.toLibrary()
-        ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("n-game")
+        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("n-game")
         ui.onNode(hasText("Checklist")).press(ui); waitFor("Quantum Moon"); shoot("n-checklist")
         ui.onNode(hasText("The anglerfish") and hasClickAction() and !isToggleable()).press(ui); waitFor("The winning try"); shoot("n-boss")
         Espresso.pressBack(); ui.waitForIdle()
@@ -105,7 +105,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun verdict() = full {
         ui.atHome(); desc("Library").performClick()
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNode(hasText("Challenging", substring = true)).performScrollTo(); up(); shoot("n-verdict"); up(-1)
         ui.onNode(hasText("Challenging", substring = true) and hasClickAction()).press(ui); waitFor("How it feels"); shoot("n-parts")
     }
@@ -141,9 +141,9 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun choosing() = full {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); shoot("n-held")
+        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); shoot("n-held")
         ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected")
-        listOf("Hades", "Balatro").forEach { ui.onNode(hasText(it) and hasClickAction()).performClick() }; waitFor("3 games selected"); shoot("n-select")
+        listOf("Hades", "Balatro").forEach { ui.cover(it).performClick() }; waitFor("3 games selected"); shoot("n-select")
         ui.onNode(hasText("Move") and hasClickAction()).performClick(); waitFor("Move 3 games"); shoot("n-select-move"); Espresso.pressBack(); ui.waitForIdle()
         ui.onNode(hasText("Lists") and hasClickAction()).performClick(); waitFor("New list"); shoot("n-select-lists"); Espresso.pressBack(); ui.waitForIdle()
         meanwhile { app.settings.setView(LibraryView.LIST) }; ui.waitForIdle(); shoot("n-select-list")
@@ -332,9 +332,9 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         fun page(title: String, name: String) {
             desc("Library").performClick(); waitFor("Profile")
             ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction())
-            ui.onAllNodes(hasText(title) and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick); waitFor("More options"); shoot("r-$name"); up(); shoot("r-$name-2"); back(); waitFor("Profile")
+            ui.cover(title).performSemanticsAction(SemanticsActions.OnClick); waitFor("More options"); shoot("r-$name"); up(); shoot("r-$name-2"); back(); waitFor("Profile")
         }
-        shelf("All"); waitFor("Last played"); page("Trails in the Sky 2nd Chapter", "playing"); page("Celeste", "finished"); page("Resident Evil 4", "backlog"); page("Hollow Knight: Silksong", "wish")
+        shelf("All"); page("Trails in the Sky 2nd Chapter", "playing"); page("Celeste", "finished"); page("Resident Evil 4", "backlog"); page("Hollow Knight: Silksong", "wish")
     }
 
     /** Evenings that were felt, one that nobody can place, and what a sync did. */
@@ -476,7 +476,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun several25() = open(before = ::tidy) {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected"); shoot("v-select")
+        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected"); shoot("v-select")
         ui.onNode(hasText("Edit") and hasClickAction()).performClick(); waitFor("Disc or cartridge"); shoot("v-edit-several")
     }
 
@@ -535,7 +535,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         org.junit.Assert.assertFalse("It goes by itself", there())
         ui.mainClock.autoAdvance = true; waitFor("Library"); shoot("aurora-playing-now")
         shelf("All"); shoot("aurora-library")
-        ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick(); waitFor("More options"); shoot("aurora-game")
+        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("aurora-game")
     }
 
     /** The faint shapes that hold a place, and a score halfway between two others. */

@@ -67,7 +67,7 @@ class FlowTest {
 
     private fun tap(text: String) {
         waitFor(text)
-        ui.onNode(hasText(text) and hasClickAction()).performClick()
+        ui.onNode(hasText(text) and hasClickAction()).let { if (it.scrolls()) it.press(ui) else it.performClick() }
     }
 
     /** A tap ends the moment a finished game gets. */
@@ -99,7 +99,7 @@ class FlowTest {
             ui.atHome()
 
             // Two taps from the Library.
-            ui.toLibrary(); ui.onNodeWithContentDescription("Log session").performClick()
+            ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).performClick()
             waitFor("Save session")
             ui.onNode(hasText("Save session")).press(ui)
             waitFor("Session logged")
@@ -298,7 +298,8 @@ class FlowTest {
             ui.atHome()
             ui.onRoot().performTouchInput { swipeLeft() }
             waitFor("Find in your library")
-            ui.onRoot().performTouchInput { swipeLeft() }
+            // Above, a swipe turns to the next game being played.
+            ui.onRoot().performTouchInput { swipe(Offset(width * .9f, height * .75f), Offset(width * .1f, height * .75f), 200) }
             waitFor("Search your notes")
             ui.onRoot().performTouchInput { swipeRight() }
             waitFor("Find in your library")
@@ -827,13 +828,13 @@ class FlowTest {
             ui.onNodeWithContentDescription("Pause").performClick(); waitFor("Resume")
             meanwhile { app.settings.setTimer(timer()!!.copy(spent = 50 * 60_000L)) }
             waitFor("50:00")
-            ui.onNodeWithContentDescription("Stop and log").performClick(); waitFor("Throw this time away")
+            ui.onNodeWithText("Stop and log").performClick(); waitFor("Throw this time away")
             type("Where you left off (optional)", "At the Vessel")
             ui.onNode(hasText("Save session")).press(ui)
             waitFor("Session logged")
             assertEquals(50, only().minutes)
             assertNull(timer())
-            waitFor("At the Vessel")
+            ui.toPlaying(); waitFor("At the Vessel")
             waitFor("about 19")
         }
     }
@@ -1066,7 +1067,7 @@ class FlowTest {
         meanwhile { app.library.replaceAll(app.sampleLibrary()); app.settings.setView(LibraryView.LIST) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-            fun push(title: String, by: Float) = ui.onAllNodes(hasText(title) and hasClickAction()).onLast().performTouchInput { swipe(center, Offset(center.x + by * density, center.y), 300) }
+            fun push(title: String, by: Float) = ui.cover(title).performTouchInput { swipe(center, Offset(center.x + by * density, center.y), 300) }
             push("Balatro", 40f); ui.waitForIdle(); ui.onAllNodes(hasText("Save session")).assertCountEquals(0)
             push("Balatro", 110f); waitFor("Save session"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             push("Balatro", -110f); waitFor("Shelf"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()

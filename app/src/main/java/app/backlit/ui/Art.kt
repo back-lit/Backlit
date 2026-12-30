@@ -125,7 +125,7 @@ fun LightOf(art: GameArt?, own: Boolean = false, content: @Composable () -> Unit
  * [badge] is a score or a shelf, and [small] is for thumbnails. Says nothing to a screen reader: whatever holds it does.
  */
 @Composable
-fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier, titled: Boolean = false, badge: String? = null, small: Boolean = false) {
+fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier, titled: Boolean = false, badge: String? = null, small: Boolean = false, badgeAt: Alignment = Alignment.BottomEnd) {
     val showing = rememberShowing(remember(art, small) { if (small) art.covers.map { if (it is MadeArt) it.copy(use = MadeArt.Use.ROW) else it } else art.covers })
     Box(modifier.clip(RoundedCornerShape(corner)).background(Backlit.colors.sheet).clearAndSetSemantics {}) {
         Picture(showing, Modifier.fillMaxSize())
@@ -136,7 +136,7 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
             GameTitle(title, COVER_TITLE, Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) 12.dp else 40.dp), color = OnShade, isHeading = false)
         }
         if (badge != null) Box(
-            Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141014).copy(alpha = .74f))
+            Modifier.align(badgeAt).padding(6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141014).copy(alpha = .74f))
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         ) { Text(badge, color = OnShade, style = Backlit.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(600)), maxLines = 1) }
     }

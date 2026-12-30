@@ -77,6 +77,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.backlit.data.Mode
+import androidx.compose.foundation.layout.fillMaxHeight
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.BuildConfig
@@ -318,53 +329,64 @@ internal fun LibraryScreen(
     // At the top of the page, or when everything fits on it, the bar is always there.
     LaunchedEffect(grid) { snapshotFlow { grid.canScrollBackward }.collect { if (!it) finder.away = false } }
 
+    // What is being played has the stage, whatever is listed under it. Its own shelf shows more of it.
+    val staged = state.playing.isNotEmpty() && shelf != Shelf.PLAYING && !finding && !selecting
+    val around = tabPadding(selecting = selecting, bar = state.seen.isNotEmpty())
+    val room = PaddingValues(start = GAP, end = GAP, top = if (staged) 0.dp else around.calculateTopPadding(), bottom = around.calculateBottomPadding())
+    val brim = with(LocalDensity.current) { WindowInsets.systemBars.getTop(this) }
+    LaunchedEffect(grid, brim) { snapshotFlow { grid.layoutInfo.let { l -> l.visibleItemsInfo.isEmpty() || l.visibleItemsInfo.any { it.key == SHELVES && it.offset.y - l.viewportStartOffset + it.size.height / 2 > brim } } }.collect { finder.inPage = it } }
+
     LazyVerticalGrid(
-        GridCells.Adaptive((if (view == LibraryView.LARGE) 152.dp else 96.dp) + if (railed) 24.dp else 0.dp), Modifier.fillMaxSize().nestedScroll(finder.makesWay), grid, contentPadding = tabPadding(selecting = selecting, bar = state.seen.isNotEmpty()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        GridCells.Adaptive((if (view == LibraryView.LARGE) 160.dp else 112.dp) + if (railed) 24.dp else 0.dp), Modifier.fillMaxSize().nestedScroll(finder.makesWay), grid, contentPadding = room,
+        horizontalArrangement = Arrangement.spacedBy(GAP), verticalArrangement = Arrangement.spacedBy(GAP),
     ) {
-        val gear = @Composable { RoundAction(Icons.Settings, tr("Settings"), openSettings) }
-        if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { TopLine(null) { gear() } }
-        if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+        val buttons = @Composable { onArt: Boolean ->
+            if (state.seen.isNotEmpty()) RoundAction(Icons.Search, tr("Find in your library"), { finder.finding = true }, onArt = onArt)
+            RoundAction(Icons.Settings, tr("Settings"), openSettings, onArt = onArt)
+        }
+        if (state.seen.isEmpty()) across { TopLine(null) { buttons(false) } }
+        if (state.seen.isEmpty()) across {
             Empty(tr("Your shelves are empty"), "") { MainButton(tr("Add a game"), openAdd) }
         } else {
-            val now = shelf == null && filter == null && find.isBlank() && !selecting && state.playing.isNotEmpty()
-            if (now) item(key = "now", span = { GridItemSpan(maxLineSpan) }) {
-                PlayingStrip(model, state, openGame, openSheet, gear) { finder.all(); finder.shelf = Shelf.PLAYING }
+            if (staged) item(key = "stage", span = { GridItemSpan(maxLineSpan) }) {
+                Stage(model, state, { id -> model.around = state.playing.map { it.game.id }; openGame(id, "playing") }, openSheet) { buttons(true) }
             }
             // The line that names what is listed. It stands at the top of the page when nothing else does.
             val line: LazyGridScope.() -> Unit = {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    TopLine(filter ?: if (playing.isNotEmpty()) tr("Playing now") else if (shelf == Shelf.WISHLIST) tr("Release day") else order.label) {
+                across {
+                    TopLine(filter ?: if (staged) shelf?.label else if (playing.isNotEmpty()) tr("Playing now") else if (shelf == Shelf.WISHLIST) tr("Release day") else order.label) {
                         if (selecting) {
                             val ids = shown.map { it.game.id }
                             val all = ids.isNotEmpty() && chosen.orEmpty().containsAll(ids)
-                            TextButton({ model.choose(if (all) chosen.orEmpty() - ids.toSet() else chosen.orEmpty() + ids) }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp), shown.isNotEmpty()) { Text(if (all) tr("Select none") else tr("Select all"), color = Backlit.colors.ink, style = Backlit.nav) }
+                            TextButton({ model.choose(if (all) chosen.orEmpty() - ids.toSet() else chosen.orEmpty() + ids) }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp), shown.isNotEmpty()) { Text(if (all) tr("Select none") else tr("Select all"), color = Backlit.colors.ink, style = Backlit.nav) }
                         }
                         else (filter ?: shelf?.label)?.takeIf { shown.isNotEmpty() }?.let { name -> IconAction(Icons.Share, tr("Share this list"), { model.sharing = name to shown.map { it.game.id }; open("sharelist") }) }
                         if (selecting) Unit
-                        else if (smartList != null) TextButton({ finder.shaping = smartList.id }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Edit list"), color = Backlit.colors.ink, style = Backlit.nav) }
-                        else if (filter != null) TextButton({ finder.all() }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Show every game"), color = Backlit.colors.ink, style = Backlit.nav) }
-                        if (!now) gear()
+                        else if (smartList != null) TextButton({ finder.shaping = smartList.id }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Edit list"), color = Backlit.colors.ink, style = Backlit.nav) }
+                        else if (filter != null) TextButton({ finder.all() }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Show every game"), color = Backlit.colors.ink, style = Backlit.nav) }
+                        if (!staged) buttons(false)
                     }
                 }
             }
-            if (!now) line()
+            if (!staged) line()
+            if (!finding) item(key = SHELVES, span = { GridItemSpan(maxLineSpan) }) { ShelfTabs(state, finder, Modifier.padding(start = SIDE, end = 4.dp, bottom = 4.dp)) }
+            // Under the stage the whole library needs no name.
+            if (staged && (filter != null || shelf != null && shown.isNotEmpty())) line()
             val toSort = toSort(state.seen).size
-            if (toSort > 0 && (shelf == null || shelf == Shelf.BACKLOG)) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (toSort > 0 && (shelf == null || shelf == Shelf.BACKLOG)) across {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("sort") }) {
                     Text(trn(toSort, "1 played game to sort", "{n} played games to sort"), style = Backlit.item)
                     Muted(tr("Mark them finished or dropped, and rate them"), Modifier.padding(top = 2.dp), Backlit.meta)
                 }
             }
-            if (pairs > 0 && shelf == null && filter == null) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (pairs > 0 && shelf == null && filter == null) across {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("twins") }) {
                     Text(trn(pairs, "1 game may be here twice", "{n} games may be here twice"), style = Backlit.item)
                 }
             }
-            if (shelf == Shelf.BACKLOG && state.seen.any { it.game.shelf == Shelf.BACKLOG }) item(span = { GridItemSpan(maxLineSpan) }) { Ahead(state, open) }
-            if (shelf == Shelf.WISHLIST && state.seen.any { it.game.shelf == Shelf.WISHLIST }) item(span = { GridItemSpan(maxLineSpan) }) { Awaited(model, state, open) }
-            if (now) line()
-            if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (shelf == Shelf.BACKLOG && state.seen.any { it.game.shelf == Shelf.BACKLOG }) across { Ahead(state, open) }
+            if (shelf == Shelf.WISHLIST && state.seen.any { it.game.shelf == Shelf.WISHLIST }) across { Awaited(model, state, open) }
+            if (shown.isEmpty()) across {
                 Muted(when {
                     find.isNotBlank() -> tr("No games match \"{1}\"", find.trim())
                     filter != null -> tr("No games match these filters")
@@ -373,7 +395,7 @@ internal fun LibraryScreen(
                 }, Modifier.padding(vertical = 12.dp), Backlit.body)
             }
             // Said until it is done for the first time.
-            else if (!state.preferences.handled && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            else if (!state.preferences.handled && !selecting && playing.isEmpty()) across {
                 Muted(if (shelf == Shelf.WISHLIST) tr("Swipe right to say you have it, left to move") else if (view == LibraryView.LIST) tr("Swipe right to play or log, left to move") else tr("Hold a game to log, rate or move it"), style = Backlit.meta)
             }
         }
@@ -384,67 +406,104 @@ internal fun LibraryScreen(
             val now = chosen
             if (now != null) model.choose(if (id in now) now - id else now + id) else { model.around = shown.map { it.game.id }; openGame(id, "library") }
         }
-        if (playing.isNotEmpty()) item(key = "playing", span = { GridItemSpan(maxLineSpan) }) {
+        if (playing.isNotEmpty()) across("playing") {
             PlayingPart(model, state, playing, { id -> model.around = playing.map { it.game.id }; openGame(id, "playing") }, { openSheet(Sheet(Sheet.Kind.HELD, it)) }, openSheet, open)
         }
-        else if (shelf == Shelf.WISHLIST) items(shown, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> push(entry) { WishRow(model, entry, chosen?.contains(entry.game.id), { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() }
+        else if (shelf == Shelf.WISHLIST) items(shown, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { push(entry) { WishRow(model, entry, chosen?.contains(entry.game.id), { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() } }
         else items(shown, key = { it.game.id }, span = { GridItemSpan(if (view == LibraryView.LIST) maxLineSpan else 1) }) { entry ->
             val settles = Modifier.animateItem(tween(180), Springs.slide, tween(120))
-            if (view == LibraryView.LIST) Box(settles) { push(entry) { LibraryRow(model, entry, places[entry.game.id], behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
+            if (view == LibraryView.LIST) Box(settles.padding(horizontal = SIDE, vertical = GAP)) { push(entry) { LibraryRow(model, entry, places[entry.game.id], behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
             else LibraryTile(model, entry, places[entry.game.id], behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), settles, { hold(entry.game.id) }) { openHere(entry.game.id) }
         }
     }
 }
 
-/** What is being played, on top of the whole library. A swipe goes through them, and the shelf itself has the rest. */
+/** Covers stand close, and reach nearly to the edges. */
+private val GAP = 4.dp
+/** What is not a cover keeps the margin of every other page. */
+private val SIDE = 16.dp
+private const val SHELVES = "shelves"
+
+/** Something as wide as the page, with its margin and with more room around it than covers have. */
+private fun LazyGridScope.across(key: Any? = null, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { content() } }
+
+/** What is being played, from edge to edge on top of the library. A swipe goes through the games, and the two things done most are on it: the log and the timer. */
 @Composable
-private fun PlayingStrip(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, openSheet: (Sheet) -> Unit, end: @Composable () -> Unit, all: () -> Unit) {
+private fun Stage(model: BacklitViewModel, state: AppState, open: (Long) -> Unit, openSheet: (Sheet) -> Unit, end: @Composable () -> Unit) {
     val playing = state.playing
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        TopLine(tr("Playing now")) {
-            TextButton(all, Modifier.heightIn(min = 48.dp)) { Text(trn(playing.size, "Details", "All {n}"), color = Backlit.colors.ink, style = Backlit.nav) }
-            end()
-        }
-        val open = { id: Long -> model.around = playing.map { it.game.id }; openGame(id, "playing") }
-        if (twoPanes) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            playing.take(3).forEach { NowCard(model, state, it, { open(it.game.id) }, openSheet, Modifier.weight(1f, fill = playing.size > 1).widthIn(max = if (playing.size == 1) 560.dp else Dp.Infinity)) }
-        } else Strip(12.dp) {
-            items(playing, { it.game.id }) { entry -> NowCard(model, state, entry, { open(entry.game.id) }, openSheet, Modifier.fillParentMaxWidth(if (playing.size == 1) 1f else .86f)) }
+    val pages = rememberPagerState { playing.size }
+    val large = LocalDensity.current.fontScale > 1.15f
+    val high = (window.height * .56f).coerceIn(340.dp, 520.dp) + if (large) 72.dp else 0.dp
+    Box(
+        Modifier.layout { stage, room ->
+            // Past the margin the covers keep.
+            val out = GAP.roundToPx()
+            val placed = stage.measure(room.copy(minWidth = 0, maxWidth = room.maxWidth + out * 2))
+            layout(room.maxWidth, placed.height) { placed.place(-out, 0) }
+        }.fillMaxWidth().height(high),
+    ) {
+        HorizontalPager(pages, Modifier.fillMaxSize().keepsSwipe(), key = { playing.getOrNull(it)?.game?.id ?: it }) { page -> playing.getOrNull(page)?.let { Scene(model, state, it, playing.size > 1, { open(it.game.id) }, openSheet) } }
+        Row(Modifier.align(Alignment.TopEnd).padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 12.dp, end = 20.dp), Arrangement.spacedBy(8.dp)) { end() }
+        if (playing.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp).height(48.dp).clearAndSetSemantics {}, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            // Never more dots than fit beside the buttons.
+            val from = (pages.currentPage - 2).coerceIn(0, (playing.size - DOTS).coerceAtLeast(0))
+            for (i in from until minOf(playing.size, from + DOTS)) {
+                val wide by animateDpAsState(if (i == pages.currentPage) 16.dp else 6.dp, label = "dot")
+                Box(Modifier.size(wide, 6.dp).clip(CircleShape).background(OnShade.copy(alpha = if (i == pages.currentPage) 1f else .4f)))
+            }
         }
     }
 }
 
-/** A game being played, with the two things done most: the timer and the log. The rest is one tap away, on its page. */
+private const val DOTS = 5
+
+/** One game on the stage. In the dark its picture runs out into the room, and in the light it ends in a round edge, as white words need a dark ground. */
 @Composable
-private fun NowCard(model: BacklitViewModel, state: AppState, entry: GameEntry, open: () -> Unit, openSheet: (Sheet) -> Unit, modifier: Modifier) {
+private fun Scene(model: BacklitViewModel, state: AppState, entry: GameEntry, dots: Boolean, open: () -> Unit, openSheet: (Sheet) -> Unit) {
     val game = entry.game
+    val dark = Backlit.colors.dark
     val touch = remember { MutableInteractionSource() }
     val timer = state.preferences.timer?.takeIf { it.gameId == game.id }
     val counted = state.preferences.countedBy(entry) != null
     val start = rememberStartTimer(model)
     val log = { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }
-    val corner = RoundedCornerShape(CARD)
-    Box(modifier.pressScale(touch).heightIn(min = 224.dp).clip(corner).opens(touch, { openSheet(Sheet(Sheet.Kind.QUICK, game.id)) }, open = open), Alignment.BottomStart) {
+    val shape = if (dark) RectangleShape else RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    Box(Modifier.fillMaxSize().clip(shape).opens(touch, { openSheet(Sheet(Sheet.Kind.QUICK, game.id)) }, open = open), Alignment.BottomStart) {
         val scenes = model.covers.art(game).scenes
-        Picture(rememberShowing(remember(scenes) { scenes.map { if (it is MadeArt) it.copy(use = MadeArt.Use.WIDE) else it } }), Modifier.travels("playing-${game.id}").matchParentSize().clip(corner), 1080)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(.2f to Color.Transparent, .6f to Shade.copy(alpha = .62f), 1f to Shade.copy(alpha = .9f))))
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 72.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
-            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
-                GameTitle(game.title, listOf(26, 22, 19), maxLines = 3, color = OnShade, isHeading = false)
+        Picture(
+            rememberShowing(remember(scenes) { scenes.map { if (it is MadeArt) it.copy(use = MadeArt.Use.WIDE) else it } }),
+            Modifier.travels("playing-${game.id}").fillMaxSize().then(
+                if (dark) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                    drawContent()
+                    fun left(alpha: Float) = Color.Black.copy(alpha = alpha)
+                    drawRect(Brush.verticalGradient(0f to left(.86f), .2f to left(1f), .5f to left(.72f), .78f to left(.24f), 1f to left(0f)), blendMode = BlendMode.DstIn)
+                } else Modifier.drawWithContent { drawContent(); drawRect(Brush.verticalGradient(.3f to Color.Transparent, .65f to Shade.copy(alpha = .66f), 1f to Shade.copy(alpha = .94f))) },
+            ), 1080, alignment = Alignment.TopCenter,
+        )
+        OnArt {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                GameTitle(game.title, listOf(38, 32, 26), Modifier.padding(end = 40.dp), maxLines = 3, color = OnShade, isHeading = false)
                 val minutes = entry.current?.minutes ?: 0
-                Text(
-                    if (timer != null) clock(rememberMillis(timer)).let { if (timer.paused) tr("Paused at {1}", it) else it }
-                    else joinDetails(if (minutes > 0) hours(minutes) else tr("Just started"), game.status?.label?.within(), entry.timeLeft?.let { tr("about {1} left", hours(it / 60 * 60 + if (it < 60) it else 0)) }),
-                    Modifier.padding(top = 2.dp), Color(0xFFE9E4E1), style = if (timer != null) Backlit.item else Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                entry.lastNote?.note?.let { Text(it, Modifier.padding(top = 2.dp), OnShade, style = Backlit.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            if (timer != null) {
-                if (timer.paused) RoundAction(Icons.Play, tr("Resume"), { start(game.id) }, onArt = true) else RoundAction(Icons.Pause, tr("Pause"), model::pauseTimer, onArt = true)
-                RoundAction(Icons.Check, tr("Stop and log"), { model.pauseTimer(); log() }, onArt = true)
-            } else {
-                if (!counted) RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, onArt = true)
-                RoundAction(Icons.Add, if (counted) tr("Add a note") else tr("Log session"), log, onArt = true)
+                // How far it is: by the hours it usually takes, or else by what the user said.
+                val whole = game.lengthHours?.takeIf { game.status != Mode.ENDLESS && minutes < it * 60 }
+                val part = game.progress?.div(100f) ?: whole?.let { minutes / (it * 60f) }
+                Row(Modifier.padding(top = 12.dp).heightIn(min = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    if (timer == null && part != null && minutes > 0) Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(OnShade.copy(alpha = .22f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(part.coerceIn(0f, 1f)).background(OnShade)) }
+                    Text(
+                        if (timer != null) clock(rememberMillis(timer)).let { if (timer.paused) tr("Paused at {1}", it) else it }
+                        else if (minutes == 0) tr("Just started") else if (whole != null) tr("{1} of {2}", hours(minutes), hours(whole * 60)) else hours(minutes),
+                        color = OnShade, style = Backlit.nav,
+                    )
+                }
+                Row(Modifier.padding(top = 12.dp, end = if (dots) 60.dp else 0.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    if (timer != null) {
+                        MainButton(tr("Stop and log"), { model.pauseTimer(); log() }, Modifier.weight(1f), icon = Icons.Check)
+                        if (timer.paused) RoundAction(Icons.Play, tr("Resume"), { start(game.id) }, onArt = true) else RoundAction(Icons.Pause, tr("Pause"), model::pauseTimer, onArt = true)
+                    } else {
+                        MainButton(if (counted) tr("Add a note") else tr("Log"), log, Modifier.weight(1f), icon = Icons.Add)
+                        if (!counted) RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, onArt = true)
+                    }
+                }
             }
         }
     }
@@ -502,9 +561,9 @@ private fun LibraryTile(model: BacklitViewModel, entry: GameEntry, place: Int?, 
     val game = entry.game
     val touch = remember { MutableInteractionSource() }
     Cover(
-        model.covers.art(game), game.title, 18.dp,
-        modifier.travels("library-${game.id}").pressScale(touch).fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(18.dp))
-            .marked(chosen, 18.dp).opens(touch, hold, chosen, onClick)
+        model.covers.art(game), game.title, 8.dp,
+        modifier.travels("library-${game.id}").pressScale(touch).fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))
+            .marked(chosen, 8.dp).opens(touch, hold, chosen, onClick)
             .semantics {
                 text = AnnotatedString(game.title)
                 stateDescription = (if (chosen == null) "" else (if (chosen) tr("Selected") else tr("Not selected")) + ", ") + (game.tenths?.let { tr("{1}, rated {2} out of 10", game.shelf.label, score(it)) } ?: game.shelf.label)
