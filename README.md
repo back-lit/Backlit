@@ -57,9 +57,19 @@ The page of this app is at `https://back-lit.github.io/backlit/`, and `gradle.pr
 
     python3 site/make.py https://yourname.github.io/backlit
 
-This writes `site/upload/`. Its content goes into a public GitHub repository called `yourname.github.io`, hidden files too, with Pages turned on for its main branch. Then add the line it prints to `gradle.properties` and build again. Shares made before stay under the old name, so delete them from the app first. Changing the address later has the same effect.
+This writes `site/upload/` from `site/page/`, together with the app if it stands in `dist/`. Its content goes into a public GitHub repository called `yourname.github.io`, hidden files too, with Pages turned on for its main branch. Then add the line it prints to `gradle.properties` and build again. Shares made before stay under the old name, so delete them from the app first. Changing the address later has the same effect.
 
 That page also makes **links** work. With it, the menu of a post or a person has "Send a link". The link shows the post in any browser, and on a phone with Backlit it opens in the app. Android does that by itself, because of `.well-known/assetlinks.json` at the very top of the address. If it did not check that file, Settings shows "Open links in Backlit", which leads to the switch. Where a browser gets the link first, the page asks for the app once, and its button stays for browsers that refuse. Posts for friends have no link.
+
+### The web app
+The same page is Backlit for the browser: https://back-lit.github.io/backlit/. It has the social half of the app, with the same posts, and needs no server of its own either.
+
+- **Without an account:** everything shared, people, their pages, and each game with its average and reviews.
+- **Signed in with Bluesky:** likes, comments, replies, following, activity, your picture, reporting, and deleting what you shared.
+- **Only in the app:** the library, the log, imports, and sharing or rating a game. Friends-only posts stay in the app too.
+- **What it may do:** Bluesky shows what the page asks for. It cannot post to Bluesky or write shares. The sign-in is kept in the browser with a key that no script can read, and only the page's own script runs. Blocking on the web counts for that browser.
+
+`site/page/` holds its source, without any packages. `node site/check.js` checks that it tells games apart the way the app does.
 
 ## Your data
 Everything is on the phone unless you share it, and Android's cloud backup is off for this app. Turn on the weekly backup in Settings, to a folder or to a file in Google Drive, or use Export, to keep a copy.

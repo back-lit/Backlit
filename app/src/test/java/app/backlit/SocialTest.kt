@@ -451,12 +451,20 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     @Test fun `the page for Bluesky says the same as the app`() {
         val script = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "site/make.py") }.first { it.exists() }
         val copy = java.io.File(app.cacheDir, "site/make.py").apply { parentFile!!.mkdirs(); writeText(script.readText()) }
+        java.io.File(script.parentFile, "page").copyRecursively(java.io.File(copy.parentFile, "page"), overwrite = true)
+        java.io.File(script.parentFile.parentFile, "app/build.gradle.kts").copyTo(java.io.File(app.cacheDir, "app/build.gradle.kts"), overwrite = true)
         val run = ProcessBuilder("python3", copy.path, "https://someone.github.io/backlit").redirectErrorStream(true).start()
         val said = run.inputStream.bufferedReader().readText(); assertEquals(said, 0, run.waitFor())
         val client = Client("https://someone.github.io/backlit/oauth-client-metadata.json")
         val page = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(copy.parentFile, "upload/backlit/oauth-client-metadata.json").readText()).toString()
         assertTrue("The page itself", java.io.File(copy.parentFile, "upload/backlit/index.html").exists()); assertTrue("What only counts at the top, and what makes GitHub serve it", java.io.File(copy.parentFile, "upload/.well-known/assetlinks.json").exists() && java.io.File(copy.parentFile, "upload/.nojekyll").exists())
         assertTrue(page, "\"client_id\":\"${client.id(true)}\"" in page && "\"scope\":\"${client.scope(true)}\"" in page && "\"${client.scheme}:${Client.BACK}\"" in page && client.page in said)
+    }
+
+    @Test fun theWebAppTakesTitlesForTheSameGameAsTheAppDoes() {
+        val file = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "site/titles.json") }.first { it.exists() }
+        val titles = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(file.readText())
+        assertEquals(titles.toString(), titles.mapValues { core(it.key) }.toString())
     }
 
     @Test fun `the profile has the diary for everyone and the shares of whoever joined`() = joined {

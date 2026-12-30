@@ -1,5 +1,5 @@
-"""Writes the app's page on the web: what tells Bluesky about Backlit, and what shows a shared post to people without the app. Run it with the address it will be on."""
-import base64, hashlib, json, pathlib, re, sys
+"""Writes the app's page on the web: what tells Bluesky about Backlit, and the web app, which also shows what people share by link. Run it with the address it will be on."""
+import base64, hashlib, json, pathlib, re, shutil, sys
 
 if len(sys.argv) != 2 or not re.fullmatch(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*/?", sys.argv[1]):
     sys.exit("Usage: python3 site/make.py https://yourname.github.io/backlit")
@@ -13,6 +13,12 @@ scope = ("atproto " + " ".join(f"repo:{root}.{kind}" for kind in ("profile", "sh
          + " repo:app.bsky.feed.post?action=create&action=delete blob:image/* rpc:com.atproto.moderation.createReport?aud=*"
          + f" space:{root}.friends?authority=*&collection={root}.share&collection={root}.like&collection={root}.reply&manage=create&manage=update&manage=delete")
 
+# The web app has no library, so all it may touch is what it needs: follows, likes, comments, the picture, and taking back what was shared.
+# It cannot post to Bluesky, and it does not reach what is for friends only.
+web = home + "/web-client-metadata.json"
+web_scope = ("atproto " + " ".join(f"repo:{root}.{kind}" for kind in ("profile", "follow", "like", "reply")) + f" repo:{root}.share?action=delete"
+             + " repo:app.bsky.feed.post?action=delete rpc:com.atproto.moderation.createReport?aud=*")
+
 # The fingerprint of the key that signs the app. Not a secret: it is in every copy of the app.
 SIGNED = "BF:5B:04:AE:B8:65:0D:4A:7B:07:03:BA:E6:1E:85:12:29:18:A6:E2:7A:6C:70:CB:16:0C:14:EB:A4:99:04:C2"
 
@@ -25,84 +31,36 @@ out.mkdir(parents=True, exist_ok=True)
     "redirect_uris": [owner + ":/back"], "scope": scope, "grant_types": ["authorization_code", "refresh_token"],
     "response_types": ["code"], "token_endpoint_auth_method": "none", "dpop_bound_access_tokens": True,
 }, indent=2) + "\n")
-script = r"""
-'use strict'
-const ROOT = '%ROOT%', SCHEME = '%SCHEME%', DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9-]+(\.[a-z0-9-]+)+)$/, KEY = /^[A-Za-z0-9._:~-]{1,512}$/
-const DID_WORDS = { finished: 'finished', started: 'is playing', dropped: 'dropped', planned: 'wants to play', wished: 'wants to get', list: 'made a list', goal: 'reached a goal' }
-const box = document.getElementById('shared'), about = document.getElementById('about')
-// Everything that people wrote goes in as text, never as part of the page.
-const add = (tag, text, name) => { const e = document.createElement(tag); e.textContent = text; if (name) e.className = name; box.append(e); return e }
-const get = async url => { const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error(r.status); return r.json() }
-const cut = (x, n) => typeof x === 'string' ? x.slice(0, n) : ''
-const show = async () => {
-  const asked = new URLSearchParams(location.search)
-  const [did, key] = asked.has('post') ? asked.get('post').split('/') : [asked.get('person')]
-  if (!DID.test(did || '') || asked.has('post') && (!KEY.test(key || '') || key === '.' || key === '..')) return
-  about.hidden = true; box.hidden = false
-  const app = SCHEME + ':/open?' + (key ? 'post=' + did + '/' + key : 'person=' + did), way = performance.getEntriesByType('navigation')[0]
-  // Whoever has the app goes straight there. Without it, nothing happens. Coming back or reloading means they want the page.
-  if (/Android/.test(navigator.userAgent) && way && way.type === 'navigate') location.href = app
-  const wait = add('p', 'One moment')
-  const name = await get('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(did)).then(p => cut(p.displayName, 64) || cut(p.handle, 253)).catch(() => 'Someone')
-  try {
-    if (!key) { wait.remove(); add('h1', name); add('p', 'shares the games they play on Backlit.') }
-    else {
-      const doc = await get(did.startsWith('did:plc:') ? 'https://plc.directory/' + did : 'https://' + did.slice(8) + '/.well-known/did.json')
-      const home = new URL(doc.service.find(s => s.id.endsWith('#atproto_pds')).serviceEndpoint)
-      if (home.protocol !== 'https:') throw Error('Not safe')
-      const ask = q => home.origin + '/xrpc/com.atproto.' + q
-      const { value } = await get(ask('repo.getRecord?repo=' + encodeURIComponent(did) + '&collection=' + ROOT + '.share&rkey=' + encodeURIComponent(key)))
-      const thing = value.game || value.list || value.goal || {}, score = Number.isInteger(value.score) && value.score >= 10 && value.score <= 100 ? (value.score / 10).toFixed(1) : ''
-      const rated = score && 'rated it ' + score, did_ = DID_WORDS[value.kind] || 'shared'
-      wait.remove()
-      add('p', name + ' ' + (value.rating ? rated || 'reviewed' : rated && value.game ? did_ + ' and ' + rated : did_), 'who')
-      const art = value.cover && value.cover.ref && value.cover.ref.$link
-      if (/^[a-z0-9]{20,100}$/.test(art || '')) { const i = add('img', ''); i.alt = ''; i.src = ask('sync.getBlob?did=' + encodeURIComponent(did) + '&cid=' + art) }
-      add('h1', cut(thing.title || thing.name, 200) || (thing.year ? 'The goal for ' + Number(thing.year) : 'A game'))
-      if (thing.studio) add('p', 'by ' + cut(thing.studio, 80))
-      if (value.text && value.spoilers) { const b = add('button', 'Show the review, it has spoilers'); b.onclick = () => { b.replaceWith(Object.assign(document.createElement('p'), { textContent: cut(value.text, 3000), className: 'words' })) } }
-      else if (value.text) add('p', cut(value.text, 3000), 'words')
-    }
-  } catch (e) { wait.remove(); add('h1', 'This post is not there any more'); add('p', 'It was deleted, or its server does not answer right now.') }
-  const open = add('a', 'Open in Backlit', 'open'); open.href = app
-  add('p', 'Backlit is a game log for Android. This button does nothing without it.', 'small')
+(out / "web-client-metadata.json").write_text(json.dumps({
+    "client_id": web, "client_name": "Backlit", "client_uri": home + "/", "logo_uri": home + "/icon.png", "application_type": "web",
+    "redirect_uris": [home + "/"], "scope": web_scope, "grant_types": ["authorization_code", "refresh_token"],
+    "response_types": ["code"], "token_endpoint_auth_method": "none", "dpop_bound_access_tokens": True,
+}, indent=2) + "\n")
+places = {
+    "client": web, "back": home + "/", "scope": web_scope, "home": "https://bsky.social", "book": "https://public.api.bsky.app", "plc": "https://plc.directory",
+    "links": "https://constellation.microcosm.blue", "relays": ["https://relay1.us-east.bsky.network", "https://bsky.network"],
+    "moderation": "did:plc:ar7c4by46qjdydhdevvrndac#atproto_labeler",
 }
-show()
-""".replace("%ROOT%", root).replace("%SCHEME%", owner)
+# The page itself, with the look of the app. Only the script written here may run on it.
+parts = pathlib.Path(__file__).parent / "page"
+project = pathlib.Path(__file__).parent.parent
+version = re.search(r'versionName = "([^"]+)"', (project / "app" / "build.gradle.kts").read_text())[1]
+apk = f"Backlit-{version}.apk"
+if (project / "dist" / apk).exists():
+    for old in out.glob("Backlit-*.apk"): old.unlink()
+    shutil.copy(project / "dist" / apk, out)
+size = f"{(out / apk).stat().st_size / 1e6:.1f} MB" if (out / apk).exists() else "under 5 MB"
+script = (parts / "script.js").read_text().replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%APK%", apk).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
 allowed = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-(out / "index.html").write_text("""<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%ALLOWED%'; style-src 'unsafe-inline'; img-src https:; connect-src https:; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<title>Backlit, a game log for Android</title>
-<style>
-body { margin: 0; min-height: 100vh; display: grid; align-content: center; padding: 32px; box-sizing: border-box; background: #0b0c0e; color: #f3f4f6; font: 18px/1.5 system-ui, sans-serif }
-main { width: 100%; max-width: 34rem; margin: 0 auto }
-[hidden] { display: none }
-h1 { font-weight: 300; font-size: 44px; line-height: 1.1; margin: 0 0 16px; overflow-wrap: anywhere }
-p { color: #b4b8c0; margin: 0 0 12px }
-img { display: block; width: 160px; border-radius: 16px; margin: 0 0 24px }
-.who { color: #f3f4f6; margin-bottom: 24px }
-.words { color: #f3f4f6; white-space: pre-wrap; overflow-wrap: anywhere; margin: 16px 0 }
-.small { font-size: 14px }
-.open, button { display: inline-block; box-sizing: border-box; min-height: 48px; padding: 12px 24px; border-radius: 24px; font: inherit; line-height: 24px; text-decoration: none; border: 0; cursor: pointer }
-.open { background: #f3f4f6; color: #0b0c0e; margin: 24px 0 16px }
-button { background: #1d1f24; color: #f3f4f6; margin: 8px 0 }
-:focus-visible { outline: 2px solid #f3f4f6; outline-offset: 3px }
-</style>
-<main>
-<div id="about">
-<h1>Backlit</h1>
-<p>A private log of the games you play on Android. It needs no account.</p>
-<p>If you like, sign in with Bluesky to share games and see what friends play. Nothing is posted to Bluesky unless you say so.</p>
-</div>
-<div id="shared" hidden></div>
-</main>
-<script>%SCRIPT%</script>
-</html>
-""".replace("%ALLOWED%", allowed).replace("%SCRIPT%", script))
+words = {"%ALLOWED%": allowed, "%APK%": apk, "%VERSION%": version, "%SIZE%": size, "%SOURCE%": "https://github.com/back-lit/Backlit", "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
+text = (parts / "index.html").read_text()
+for name, value in words.items(): text = text.replace(name, value)
+(out / "index.html").write_text(text)
+for file in (*parts.glob("*.woff2"), parts / "icon.png"): shutil.copy(file, out)
+(out / "app.webmanifest").write_text(json.dumps({
+    "name": "Backlit", "short_name": "Backlit", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#090a0c", "theme_color": "#090a0c",
+    "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+}, indent=2) + "\n")
 # Lets Android open links in the app at once, without the page in between. It only counts at the very top of a web address.
 (top / ".well-known").mkdir(exist_ok=True)
 (top / ".well-known" / "assetlinks.json").write_text(json.dumps([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {

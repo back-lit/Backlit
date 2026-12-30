@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%ALLOWED%'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https:; manifest-src 'self'; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Rate the games you play, see what others think of them, and keep a private log on your phone.">
+<meta name="theme-color" content="#090a0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6e8ec" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="app.webmanifest">
+<title>Backlit, a game log for Android</title>
+<style>%STYLE%</style>
+<a class="skip button" href="#main">Skip to the page</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="light" aria-hidden="true"></div>
+<header>
+<button id="back" class="round" aria-label="Back" hidden></button>
+<a class="brand" href="./"><svg viewBox="30 25 48 58" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M42 29h24a8 8 0 0 1 8 8v34a8 8 0 0 1-8 8H42a8 8 0 0 1-8-8V37a8 8 0 0 1 8-8z"/><path fill="currentColor" d="M41 58h5.500v13H41zM48.250 58h5.500v13h-5.500z"/><path fill="currentColor" opacity=".45" d="M55.500 58H61v13h-5.500z"/><path fill="currentColor" opacity=".3" d="M62.750 58h4.500v13h-4.500z"/></svg>Backlit</a>
+<a id="open" class="button slight quiet" href="%APK%" download>Get the app</a>
+</header>
+<section id="hello">
+<div>
+<h1>A private log of the games you play</h1>
+<p>Rate what you finish, keep notes on every session, and see what your year looked like. It runs on Android and needs no account.</p>
+<p>Sign in with Bluesky if you like, in the app or here, to see what friends play and tell them what you think.</p>
+<a class="button" href="%APK%" download>Get Backlit for Android</a>
+<p class="small muted fine">Version %VERSION%, %SIZE%, for Android 8 or newer. Android asks once whether your browser may install apps.</p>
+</div>
+<div class="phones"><img data-src="library.webp" width="390" height="844" alt="The library in Backlit, with the games being played at the top"><img data-src="profile.webp" width="390" height="844" alt="A profile in Backlit, with favorite games and the hours played"></div>
+</section>
+<main id="main" tabindex="-1"></main>
+<footer><div class="in small muted"><p>Backlit is a game log for Android. It needs no account, and what you do not share stays on your phone.</p><p><a href="%SOURCE%">Source code</a></p></div></footer>
+<nav id="dock" aria-label="Pages"><a href="./" data-tab="home">Home</a><a href="?show=you" data-tab="you">Profile</a></nav>
+<div id="toast" role="status"></div>
+<noscript><p class="nothing">Shared games are read from Bluesky by a script, so this page needs JavaScript to show them.</p></noscript>
+<script>%SCRIPT%</script>
+</html>
