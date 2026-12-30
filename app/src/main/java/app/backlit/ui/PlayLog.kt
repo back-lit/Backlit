@@ -35,14 +35,15 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.Feel
 import app.backlit.data.GameEntry
 import app.backlit.data.Session
+import app.backlit.data.Gap
 
 /** The log of one game. Once there is something to read or look at in it, the same time can be read back as a story. */
 @Composable
-fun LogPart(model: BacklitViewModel, entry: GameEntry, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(16.dp)) {
+fun LogPart(model: BacklitViewModel, entry: GameEntry, gap: Gap?, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(16.dp)) {
     val told = entry.playthroughs.any { p -> p.sessions.any { it.note.isNotBlank() || it.photoFiles.isNotEmpty() } }
     var story by rememberSaveable { mutableStateOf(false) }
     if (told) Segments(listOf(tr("Sessions"), tr("Story")), if (story) 1 else 0, { story = it == 1 }, Modifier.padding(horizontal = 20.dp))
-    if (told && story) Story(model, entry, open) else PlayLog(entry, open, Modifier.padding(horizontal = 20.dp))
+    if (told && story) Story(model, entry, open) else PlayLog(entry, gap, { model.catchUp(entry) }, open, Modifier.padding(horizontal = 20.dp))
 }
 
 /** What the user wrote and kept, from the first day to the last. */
@@ -88,13 +89,17 @@ private fun Feelings(sessions: List<Session>) {
 fun told(s: Session): String = listOfNotNull(s.feel?.label, s.note.ifBlank { null }).joinToString(": ")
 
 /** The day of an entry, or the days it can have been. */
-fun span(s: Session): String = if (s.since == null) day(s.playedOn) else tr("{1} to {2}", day(s.since), day(s.playedOn).replaceFirstChar(Char::lowercase))
+fun span(s: Session): String = if (s.since == null) day(s.playedOn) else tr("{1} to {2}", day(s.since), day(s.playedOn).midway())
 
 /** All the time in one game: each playthrough, newest first, with the sessions that make it up. */
 @Composable
-private fun PlayLog(entry: GameEntry, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Slab(modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+private fun PlayLog(entry: GameEntry, gap: Gap?, catchUp: () -> Unit, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Slab(modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
     if (entry.minutes > 0) hoursAndUnit(entry.minutes).let { (value, unit) -> Numeral(value, tr("{1} played", unit), 44) }
     else Muted(tr("No time logged yet"), style = Backlit.body)
+    if (gap != null) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Muted(tr("{1} counts {2}", gap.service, hours(gap.total)), Modifier.weight(1f))
+        Pill(tr("Add {1}", hours(gap.minutes)), catchUp)
+    }
     val several = entry.playthroughs.size > 1
     entry.playthroughs.sortedByDescending { it.playthrough.id }.forEach { item ->
         val p = item.playthrough

@@ -93,7 +93,7 @@ class Reminder : BroadcastReceiver() {
             app.settings.setMonthTold("$last")
             if (recap.minutes == 0) return@withLock
             val games = recap.most.size
-            val open = Intent(app, MainActivity::class.java).setAction("$last").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.RECAP, "$last")
+            val open = Inside.own(app, Intent(app, MainActivity::class.java)).setAction("$last").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.RECAP, "$last")
             show(
                 app, "month", "months", tr("Your month"), 0, tr("Your {1} in games", last.month.getDisplayName(TextStyle.FULL_STANDALONE, Language.locale)),
                 recap.most.first().first.game.title.let { most -> trn(games, "{1} in {2}", "{1} in {n} games, most of it in {2}", hours(recap.minutes), most) },
@@ -113,7 +113,7 @@ class Reminder : BroadcastReceiver() {
 
         /** Opens a game's page. Codes under 1000 belong to the widgets and the timer. */
         fun opens(context: Context, id: Long): PendingIntent {
-            val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.OPEN, id)
+            val open = Inside.own(context, Intent(context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.OPEN, id)
             return PendingIntent.getActivity(context, 1000 + id.toInt(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
     }

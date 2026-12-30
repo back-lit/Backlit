@@ -67,7 +67,7 @@ class NetTest {
         mira.social.share(Draft(Kind.STARTED, "Secret game"), Audience.FRIENDS)
 
         // Whoever is followed by nobody is still in Everyone, with the picture they chose, and not in Following
-        mira.social.setIcon("fox"); assertEquals("fox", mira.s.me!!.icon); kit.social.refresh(force = true)
+        mira.social.present("fox"); assertEquals("fox", mira.s.me!!.icon); kit.social.refresh(force = true)
         assertEquals(listOf("Rainy days", "Celeste"), kit.s.everyone.filter { it.by == mira.did }.map { it.title }); assertTrue(kit.s.following.isEmpty()); assertEquals("The mark led to both public shares and not to the one for friends", setOf(open.uri, posted.uri), kit.s.known.wall); assertEquals("fox", kit.s.person(mira.did).icon)
         kit.social.setEveryone(false); assertTrue(kit.s.feed.isEmpty()); assertFalse(kit.open().state.value.known.everyone)
 
@@ -198,7 +198,7 @@ class NetTest {
         cleo.social.visit(ada.did)
         val seen = cleo.s.known.pages.getValue(ada.did); assertEquals(Goal(2026, 12, 6), seen.goal); assertEquals(listOf("Tunic"), seen.shelves.single().games.map { it.title })
         assertTrue(cleo.social.picture(seen.favorites.single().cover!!, ada.did, false)!!.length() > 100)
-        ada.social.setIcon("fox"); clock += 11 * 60_000; cleo.social.visit(ada.did); assertEquals("A new picture leaves the page alone", 6, cleo.s.known.pages.getValue(ada.did).goal!!.done)
+        ada.social.present("fox"); clock += 11 * 60_000; cleo.social.visit(ada.did); assertEquals("A new picture leaves the page alone", 6, cleo.s.known.pages.getValue(ada.did).goal!!.done)
         ada.social.publish(null); clock += 11 * 60_000; cleo.social.visit(ada.did); assertNull(cleo.s.known.pages[ada.did])
     }
 }

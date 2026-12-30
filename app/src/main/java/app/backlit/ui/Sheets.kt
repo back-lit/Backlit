@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.mark
-import app.backlit.tr
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -49,6 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.PlayTimer
@@ -77,6 +79,9 @@ import app.backlit.data.Session
 import app.backlit.data.Shelf
 import app.backlit.data.Steam
 import app.backlit.data.noted
+import app.backlit.dates
+import app.backlit.mark
+import app.backlit.tr
 import java.time.LocalDate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -119,7 +124,8 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Shee
                         { model.delete(entry.game.id, session); leave() },
                     )
                 }
-                Sheet.Kind.FINISH -> FinishForm(entry) { on, score, review -> model.finish(entry.game.id, on, score, review); leave() }
+                Sheet.Kind.FINISH -> FinishForm(entry, model.drafts) { on, score, review -> model.finish(entry.game.id, on, score, review); leave() }
+                Sheet.Kind.RATE -> RateForm(model, entry) { score, review -> model.rethink(entry, score, review); leave() }
                 Sheet.Kind.START -> StartForm(entry, state) { model.start(entry.game.id, it); leave() }
                 Sheet.Kind.PLAYTHROUGH -> PlaythroughForm(
                     entry, sheet.id,
@@ -228,7 +234,7 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
             }
             MinutesField(otherMinutes, true, minutes - 1) { otherMinutes = it }
             DateField(tr("Other day"), other, { otherDay = it ?: (on - 1) })
-            Muted(if (other == on) tr("Choose a day that is not the same as the one above") else if (away != null) tr("{1} stay on {2}", exactly(minutes - otherMinutes), day(on).replaceFirstChar(Char::lowercase)) else tr("Nothing would be left on the first day"), Modifier.padding(top = 8.dp))
+            Muted(if (other == on) tr("Choose a day that is not the same as the one above") else if (away != null) tr("{1} stay on {2}", exactly(minutes - otherMinutes), day(on).midway()) else tr("Nothing would be left on the first day"), Modifier.padding(top = 8.dp))
         }
     }
     FeelField(feel) { feel = it }
@@ -241,21 +247,33 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
         val made = (session ?: Session(playthroughId = 0, playedOn = on, minutes = minutes))
             .copy(playedOn = on, minutes = minutes, note = note, photos = photos.joinToString("\n"), feel = feel, since = session?.since.takeIf { !certain })
         save(made, away)
-    }, Modifier.fillMaxWidth(), enabled = otherDay == null || away != null)
+    }, Modifier.fillMaxWidth(), enabled = (otherDay == null || away != null) && (minutes > 0 || session?.minutes == 0))
     if (timer != null) TextButton(forget, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Throw this time away"), color = Backlit.colors.ink) }
     if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete session"), color = Backlit.colors.ink) }
 }
 
 /** A length of time with a step down and a step up. [of] tells two of them apart for a screen reader. */
 @Composable
-private fun MinutesField(minutes: Int, other: Boolean, most: Int, change: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+private fun MinutesField(minutes: Int, other: Boolean, most: Int, change: (Int) -> Unit) {
+    var typing by rememberSaveable { mutableStateOf(false) }
+    if (typing) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        // Ninety minutes turn into an hour and a half on their own.
+        NumberField(tr("Hours"), minutes / 60, 2, Modifier.weight(1f).focusRequester(focus)) { change((it * 60 + minutes % 60).coerceIn(0, most.coerceAtLeast(1))) }
+        NumberField(tr("Minutes"), minutes % 60, 2, Modifier.weight(1f)) { change((minutes / 60 * 60 + it).coerceIn(0, most.coerceAtLeast(1))) }
+    } else Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     IconAction(Icons.Minus, if (other) tr("15 minutes less on the other day") else tr("15 minutes less"), { change((minutes - 15).coerceAtLeast(minOf(5, minutes))) })
     Text(
-        exactly(minutes), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        exactly(minutes), Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = tr("Type the time")) { typing = true }.semantics { liveRegion = LiveRegionMode.Polite },
         style = Backlit.numeral(if (other) 28 else 44), textAlign = TextAlign.Center,
     )
     IconAction(Icons.Add, if (other) tr("15 minutes more on the other day") else tr("15 minutes more"), { change((if (minutes < 15) 15 else minutes + 15).coerceAtMost(most.coerceAtLeast(1))) })
+    }
 }
+
+/** A game about to be finished, as far as its sheet was filled in. */
+data class FinishDraft(val on: Long?, val tenths: Int?, val review: String)
 
 /** One tap, and the same tap again takes it back. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -304,18 +322,45 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
 }
 
 @Composable
-private fun FinishForm(entry: GameEntry, save: (Long, Int?, String) -> Unit) {
-    var on by rememberSaveable { mutableLongStateOf(today()) }
-    var score by rememberSaveable { mutableStateOf(entry.game.tenths) }
-    var review by rememberSaveable { mutableStateOf(entry.game.review) }
+private fun FinishForm(entry: GameEntry, drafts: MutableMap<Long, FinishDraft>, save: (Long?, Int?, String) -> Unit) {
+    // A sheet is easily swiped away. What was typed is there when it opens again.
+    val draft = remember { drafts[entry.game.id] }
+    var on by rememberSaveable { mutableStateOf<Long?>(if (draft != null) draft.on else today()) }
+    var score by rememberSaveable { mutableStateOf(if (draft != null) draft.tenths else entry.game.tenths) }
+    var review by rememberSaveable { mutableStateOf(draft?.review ?: entry.game.review) }
+    val now = FinishDraft(on, score, review)
+    LaunchedEffect(now) { if (now != FinishDraft(today(), entry.game.tenths, entry.game.review)) drafts[entry.game.id] = now else drafts.remove(entry.game.id) }
     SheetTitle(tr("Finish {1}", entry.game.title), entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) })
-    DateField(tr("Finished"), on, { on = it ?: today() })
+    DateField(tr("Finished"), on, { on = it }, clearable = true)
     RatingField(score, { score = it }, entry.game.id)
     OutlinedTextField(
         review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
     MainButton(tr("Move to Finished"), { save(on, score, review) }, Modifier.fillMaxWidth())
+}
+
+/** Another score, with what there is to say about it. */
+@Composable
+private fun RateForm(model: BacklitViewModel, entry: GameEntry, save: (Int?, String) -> Unit) {
+    val game = entry.game
+    val people by model.social.state.collectAsStateWithLifecycle()
+    var score by rememberSaveable { mutableStateOf(game.tenths) }
+    var review by rememberSaveable { mutableStateOf(game.review) }
+    SheetTitle(game.title)
+    Column {
+        RatingField(score, { score = it }, game.id)
+        // What it was before, once the user has changed their mind about it.
+        val all = entry.opinions.sortedBy { it.id }
+        val past = all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) }
+        if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
+    }
+    OutlinedTextField(
+        review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
+        shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+    )
+    val seen = score != null && model.social.posts(people, game.title)
+    MainButton(if (seen) tr("Post") else tr("Save"), { save(score, review) }, Modifier.fillMaxWidth(), score != game.tenths || review.trim() != game.review)
 }
 
 @Composable

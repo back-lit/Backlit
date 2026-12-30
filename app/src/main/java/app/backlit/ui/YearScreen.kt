@@ -96,10 +96,9 @@ internal fun YearPart(
 ) {
     val now = LocalDate.now().year
     var year by rememberSaveable { mutableIntStateOf(now) }
-    var setting by rememberSaveable { mutableStateOf(false) }
-    val years = remember(state.entries, state.challenges) { (YearReview.years(state.entries) + state.challenges.map { it.year }).distinct().sortedDescending() }
-    val review = remember(state.entries, year) { YearReview(state.entries, year) }
-    val goal = state.preferences.goal
+    var awarding by rememberSaveable { mutableStateOf(false) }
+    val years = remember(state.entries, state.challenges) { (YearReview.years(state.entries) + state.challenges.map { it.year } + state.entries.flatMap { e -> e.awards.map { it.year } }).distinct().sortedDescending() }
+    val review = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) } ?: return Unready(back, parts)
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
 
@@ -108,7 +107,7 @@ internal fun YearPart(
         Box(Modifier.fillMaxSize()) {
             Glow()
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.widthIn(max = 600.dp).padding(bottom = 32.dp)) {
+                Column(Modifier.widthIn(max = pageWidth).padding(bottom = 32.dp)) {
                     PageHeader(tr("Statistics"), back, Modifier.padding(horizontal = 20.dp)) {
                         if (review.played.isNotEmpty()) RoundAction(Icons.Share, tr("Share this year"), {
                             scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "$year") }
@@ -118,8 +117,9 @@ internal fun YearPart(
                         parts()
                         if (years.size > 1) Strip(8.dp) { items(years) { y -> Chip(year == y, { year = y }, "$y", small = true, role = Role.RadioButton) } }
                     }
+                    Halves(0.dp) {
                     Poster(
-                        model, review, goal.takeIf { year == now } ?: 0, { setting = true }, { openGame(it, "year") },
+                        model, review, { openGame(it, "year") },
                         // The picture that is shared gets the light of the room behind it.
                         Modifier.drawWithContent {
                             layer.record { glow(c); this@drawWithContent.drawContent() }
@@ -131,38 +131,25 @@ internal fun YearPart(
                             OpenRow(tr("Recap"), null, { open("recap/$year/0") })
                             if (state.preferences.shows(Extra.AWARDS)) {
                                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = c.line)
-                                OpenRow(tr("Your awards"), null, { open("awards/$year") }, under = tr("Game, story, art and soundtrack of the year"))
+                                OpenRow(tr("Your awards"), null, { awarding = true }, under = tr("Game, story, art and soundtrack of the year"))
                             }
                         }
-                        if (year == now && goal == 0) Slab(Modifier.fillMaxWidth(), onClick = { setting = true }) {
-                            SectionTitle(tr("Goal"))
-                            Muted(tr("Choose how many games to finish this year"), Modifier.padding(top = 4.dp), Backlit.body)
-                        }
-                        if (state.ready(Extra.CHALLENGES)) ChallengesPart(model, state, year)
+                        GoalsPart(model, state, year, review.finishes)
                         if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
                         Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
+                    }
                     }
                 }
             }
         }
     }
 
-    if (setting) LightOf(review.mostPlayed?.let { model.covers.art(it.game) }) { SheetFrame({ setting = false }) { leave ->
-        var games by rememberSaveable { mutableIntStateOf(if (goal > 0) goal else 12) }
-        SheetTitle(tr("Goal for each year"), tr("How many games you want to finish"))
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconAction(Icons.Minus, tr("One less"), { games = (games - 1).coerceAtLeast(1) })
-            Text("$games", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.numeral(44), textAlign = TextAlign.Center)
-            IconAction(Icons.Add, tr("One more"), { games = (games + 1).coerceAtMost(365) })
-        }
-        MainButton(tr("Save goal"), { model.setGoal(games); leave() }, Modifier.fillMaxWidth())
-        if (goal > 0) QuietButton(tr("Remove goal"), { model.setGoal(0); leave() }, Modifier.fillMaxWidth())
-    } }
+    if (awarding) LightOf(review.mostPlayed?.let { model.covers.art(it.game) }) { SheetFrame({ awarding = false }) { AwardsForm(model, state, year) } }
 }
 
 /** The part that is shared as an image, so what is on screen is exactly what gets sent. */
 @Composable
-private fun Poster(model: BacklitViewModel, review: YearReview, goal: Int, editGoal: () -> Unit, openGame: (Long) -> Unit, modifier: Modifier) {
+private fun Poster(model: BacklitViewModel, review: YearReview, openGame: (Long) -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
         if (review.played.isEmpty()) {
             Text("${review.year}", style = Backlit.numeral(88))
@@ -175,7 +162,6 @@ private fun Poster(model: BacklitViewModel, review: YearReview, goal: Int, editG
             }
             if (review.minutes > 0 || review.finishes > 0) Months(review)
         }
-        if (goal > 0) Goal(review.finishes, goal, review.year, editGoal)
         if (review.played.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Figure("${review.daysPlayed}", trn(review.daysPlayed, "day played", "days played"), Modifier.weight(1f))
@@ -285,16 +271,4 @@ private fun DrawScope.line(c: Smoke, values: List<Int>, last: Int, shown: Int, g
 private fun Figure(value: String, label: String, modifier: Modifier) = Slab(modifier.semantics(mergeDescendants = true) {}) {
     Text(value, style = Backlit.numeral(44))
     Muted(label, Modifier.padding(top = 4.dp))
-}
-
-/** How much of the year's goal is done. */
-@Composable
-private fun Goal(finished: Int, goal: Int, year: Int, edit: () -> Unit) = Slab(Modifier.fillMaxWidth(), onClick = edit) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Muted(tr("Goal for {1}", year))
-            Text(tr("{1} of {2} finished", finished, goal), Modifier.padding(top = 4.dp), style = Backlit.currentTitle.copy(fontWeight = FontWeight(400)))
-        }
-        Ring(finished / goal.toFloat(), 72.dp, 7.dp) { Text("${finished * 100 / goal}%", style = Backlit.item) }
-    }
 }

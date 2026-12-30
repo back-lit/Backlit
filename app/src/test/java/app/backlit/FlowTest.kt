@@ -51,7 +51,7 @@ class FlowTest {
         app.settings.setPhoneReadTo(0)
         app.settings.setWelcomed(true)
         app.settings.setTab("")
-        app.settings.setView(LibraryView.SMALL)
+        app.settings.setView(LibraryView.SMALL); app.settings.setOrder("")
         app.settings.setRoom(RoomChoice.LAMPS)
         app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
         Extra.entries.forEach { app.settings.setShown(it, true) }
@@ -88,10 +88,13 @@ class FlowTest {
             waitFor("Add to Playing")
             type("Platform", "PC")
             ui.onNode(hasText("Add to Playing")).press(ui)
+            // The search stays, for whoever adds several, and the game is one tap away.
+            waitFor("Outer Wilds added"); tap("Open")
             waitFor("More options")
             assertEquals("PC", only().current!!.playthrough.platform)
             ui.onAllNodes(hasText("playthrough", substring = true)).assertCountEquals(0)
 
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search by title")
             ui.onNodeWithContentDescription("Back").performClick()
             ui.atHome()
 
@@ -127,7 +130,7 @@ class FlowTest {
             ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasStateDescription("Finished, rated 8.5 out of 10")).fetchSemanticsNodes().isNotEmpty() }
             ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick()
-            waitFor("Start a new playthrough")
+            waitFor("Play again")
             ui.onNodeWithContentDescription("More options").performClick()
             tap("Delete game")
             waitFor("Outer Wilds deleted")
@@ -176,10 +179,12 @@ class FlowTest {
             tap("TUNIC")
             tap("Backlog")
             tap("Add to Backlog")
+            waitFor("TUNIC added"); tap("Open")
             waitFor("More options")
             ui.onAllNodes(hasText("RAWG", substring = true)).assertCountEquals(0)
             assertEquals(Shelf.BACKLOG, only().game.shelf)
             assertEquals(5L, only().game.rawgId)
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search by title")
             ui.onNodeWithContentDescription("Back").performClick()
             ui.atHome(); waitFor("From your backlog")
             ui.onNodeWithContentDescription("Add a game").performClick()
@@ -300,14 +305,14 @@ class FlowTest {
             ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
             waitFor("More options")
             fun tenths() = meanwhile { app.library.all() }.single { it.game.title == "Celeste" }.game.tenths
-            ui.rescore(); ui.onNodeWithContentDescription("A tenth higher").press(ui)
+            ui.rescore(); ui.onNodeWithContentDescription("A tenth higher").press(ui); assertEquals("Nothing until it is saved", 85, tenths()); ui.keep()
             ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 86 }
             // 73 of the row's 100 steps along.
-            ui.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * .725f, centerY)) }
+            ui.rescore(); ui.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * .725f, centerY)) }; ui.keep()
             ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 73 }
-            ui.onNodeWithContentDescription("Your rating").performTouchInput { swipe(Offset(width * .1f, centerY), Offset(width * .915f, centerY), 400) }
+            ui.rescore(); ui.onNodeWithContentDescription("Your rating").performTouchInput { swipe(Offset(width * .1f, centerY), Offset(width * .915f, centerY), 400) }; ui.keep()
             ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 92 }
-            ui.onNodeWithContentDescription("Clear your rating").performClick()
+            ui.rescore(); ui.onNodeWithContentDescription("Clear your rating").performClick(); ui.keep()
             ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == null }
         }
     }
@@ -339,7 +344,7 @@ class FlowTest {
     @Test fun `a reminder opens its game`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         val tunic = meanwhile { app.library.all() }.single { it.game.title == "Tunic" }.game.id
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, tunic)).use { waitFor("More options"); waitFor("Tunic") }
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, tunic))).use { waitFor("More options"); waitFor("Tunic") }
     }
 
     @Test fun `make a list, set a goal, then delete the library and undo`() {
@@ -366,12 +371,12 @@ class FlowTest {
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
-            waitFor("Goal")
-            ui.onNode(hasText("Goal") and hasClickAction()).press(ui)
+            waitFor("Goals")
+            ui.onNode(hasText("New goal") and hasClickAction()).press(ui)
             waitFor("Save goal")
-            ui.onNodeWithContentDescription("One more").performClick()
+            ui.onNodeWithContentDescription("One more, Games").performClick()
             tap("Save goal")
-            waitFor("of 13 finished")
+            waitFor("Finish 13 games in"); waitFor("of 13")
             ui.onNodeWithContentDescription("Back").press(ui)
 
             waitFor("Profile")
@@ -487,7 +492,7 @@ class FlowTest {
     @Test fun `the widget opens straight into logging its game`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         val balatro = meanwhile { app.library.all() }.single { it.game.title == "Balatro" }.game.id
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.LOG, balatro)).use {
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.LOG, balatro))).use {
             waitFor("Save session")
             ui.onNode(hasText("Save session")).press(ui)
             waitFor("Session logged")
@@ -600,7 +605,7 @@ class FlowTest {
             type("Search", "Zelda on my old console")
             waitFor("Nothing found under this title")
             ui.onNode(hasText("Add Zelda on my old console")).performClick()
-            waitFor("game on the go")
+            waitFor("game in progress")
             tap("Next")
             waitFor("1 of 3")
             ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
@@ -646,9 +651,9 @@ class FlowTest {
             cover("Portal").performClick()
             tap("Next")
             // Played these two weeks, so it is taken to be on the go until the user says otherwise.
-            waitFor("game on the go")
+            waitFor("game in progress")
             cover("Tunic").performClick()
-            waitFor("games on the go")
+            waitFor("games in progress")
             tap("Next")
             waitFor("1 of 1")
             tap("Open your library")
@@ -668,7 +673,7 @@ class FlowTest {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         fun game(title: String) = meanwhile { app.library.all() }.single { it.game.title == title }
         val wilds = game("Outer Wilds").game.id
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, wilds)).use {
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, wilds))).use {
             waitFor("Set progress")
             ui.onNode(hasText("Playing") and hasClickAction() and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, true)).assertIsDisplayed()
             tap("Set progress")
@@ -723,7 +728,7 @@ class FlowTest {
             app.settings.connectSteam("k", "76561190000000001"); app.settings.setSteamSyncedAt(System.currentTimeMillis())
             app.library.add(Game(title = "Outer Wilds", shelf = Shelf.PLAYING, steamAppId = 753640), "PC")
         }
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id)).use {
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id))).use {
             waitFor("playing on Steam right now")
             waitFor("1,092")
             ui.onNode(hasText("Achievements")).press(ui)
@@ -758,10 +763,9 @@ class FlowTest {
                 ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
                 waitFor("Shelf")
                 val score = 40 + view.ordinal * 10
-                ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-                    .performSemanticsAction(SemanticsActions.SetProgress) { it(score / 10f) }
+                ui.onNode((hasText("Your rating") or hasText("Change your rating")) and hasClickAction()).press(ui); waitFor("Review (optional)")
+                ui.score(score / 10f); ui.keep()
                 ui.waitUntil(5_000) { ui.waitForIdle(); celeste().game.tenths == score }
-                androidx.test.espresso.Espresso.pressBack()
                 ui.waitForIdle()
             }
             ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
@@ -776,7 +780,7 @@ class FlowTest {
         val id = meanwhile { app.library.add(Game(title = "Silksong", shelf = Shelf.WISHLIST, releasedOn = today + 74), "") }
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         fun game() = meanwhile { app.library.entry(id)!! }.game
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id)).use {
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id))).use {
             waitFor("74")
             ui.onNode(hasText("Remind me that morning")).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); game().remind }
@@ -789,7 +793,7 @@ class FlowTest {
 
     @Test fun `a length typed in by hand stays, and is one tap from HowLongToBeat`() {
         val id = meanwhile { app.library.add(Game(title = "Baldur's Gate 3", shelf = Shelf.BACKLOG, typicalHours = 40, rawgId = 1), "") }
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id)).use {
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id))).use {
             waitFor("Usually")
             waitFor("40")
             ui.onNodeWithContentDescription("More options").performClick()
@@ -918,12 +922,12 @@ class FlowTest {
         meanwhile { app.library.add(Game(title = "Fez", shelf = Shelf.PLAYING), "PC").let { app.library.logSession(it, java.time.LocalDate.now().toEpochDay(), 240, ""); app.library.endCurrent(it, PlayState.FINISHED, java.time.LocalDate.now().toEpochDay()) } }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Home"); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
-            ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("New challenge"); ui.onNode(hasText("New challenge") and hasClickAction()).press(ui); waitFor("Finish 5 games under 10 hours")
-            ui.onNode(hasText("Save challenge")).press(ui); waitFor("1 of 5")
-            ui.onNode(hasText("Your awards") and hasClickAction()).press(ui); tap("Choose the game"); waitFor("Games you played in")
+            ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("New goal"); ui.onNode(hasText("New goal") and hasClickAction()).press(ui); waitFor("Save goal"); ui.onNode(hasText("Finish short games") and hasClickAction()).press(ui)
+            ui.onNode(hasText("Save goal")).press(ui); waitFor("1 of 5")
+            ui.onNode(hasText("Your awards") and hasClickAction()).press(ui); tap("Game of the year"); waitFor("Games you played in")
             ui.onAllNodes(hasText("Fez") and hasClickAction()).onLast().performClick()
             until { game("Fez").awards.singleOrNull()?.kind == AwardKind.GAME }
-            waitFor("Change")
+            waitFor("Best soundtrack")
         }
     }
 
@@ -992,7 +996,7 @@ class FlowTest {
             waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("More appears here")
-            ui.onAllNodes(hasText("Challenges")).assertCountEquals(0)
+            ui.onAllNodes(hasText("under 10 hours", substring = true)).assertCountEquals(0)
             ui.onAllNodes(hasText("Your awards")).assertCountEquals(0); back(); waitFor("Search your notes")
             ui.toLibrary(); ui.onAllNodes(hasText("Fez") and hasClickAction()).onFirst().performClick(); waitFor("Your log")
             listOf("Checklist", "Your verdict").forEach { ui.onAllNodes(hasText(it)).assertCountEquals(0) }
@@ -1030,7 +1034,7 @@ class FlowTest {
 
     @Test fun `a shared title can be looked for in the search`() {
         meanwhile { app.settings.setRawgKey("k") }
-        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.FIND, "Tunic")).use { waitFor("Add a game"); waitFor("Tunic") }
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.FIND, "Tunic"))).use { waitFor("Add a game"); waitFor("Tunic") }
     }
 
     @Test fun `type a barcode and add the game it names`() {
@@ -1054,14 +1058,14 @@ class FlowTest {
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
             ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).performClick(); tap("Celeste"); waitFor("More options")
             ui.onNode(hasText("Your log")).performClick(); waitFor("Second playthrough")
-            tap("Start a new playthrough"); waitFor("Platform")
+            tap("Play again"); waitFor("Platform")
         }
     }
 
     @Test fun `a row can be pushed aside to log or move its game`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()); app.settings.setView(LibraryView.LIST) }
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Swipe right to")
+            ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
             fun push(title: String, by: Float) = ui.onAllNodes(hasText(title) and hasClickAction()).onLast().performTouchInput { swipe(center, Offset(center.x + by * density, center.y), 300) }
             push("Balatro", 40f); ui.waitForIdle(); ui.onAllNodes(hasText("Save session")).assertCountEquals(0)
             push("Balatro", 110f); waitFor("Save session"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()

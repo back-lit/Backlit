@@ -42,6 +42,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.crossfade
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.launch
 
 open class BacklitApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: Context) = pictures(context).crossfade(240).build()
@@ -82,8 +83,9 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Crash.watch(this)
         Language.choose(this)
+        warm()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) { if (shown++ == 0) UpdateJob.back(this@BacklitApp) }
+            override fun onActivityStarted(activity: Activity) { if (shown++ == 0) { looked.set(0); UpdateJob.back(this@BacklitApp) } }
             override fun onActivityStopped(activity: Activity) { if (--shown == 0) left = SystemClock.elapsedRealtime(); if (shown == 0 && following) vault.left(); if (shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityResumed(activity: Activity) {}
@@ -92,6 +94,9 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
             override fun onActivityDestroyed(activity: Activity) {}
         })
     }
+
+    /** Reads the saved posts while the first page is still being set up, as that takes a moment for whoever has many. */
+    protected open fun warm() { if (java.io.File(filesDir, "social/known.json").exists()) CoroutineScope(Dispatchers.IO).launch { social } }
 
     override fun onConfigurationChanged(now: Configuration) {
         super.onConfigurationChanged(now)
@@ -105,6 +110,18 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     /** Whether nobody has looked at the app for long enough to come back from a browser or a file list that it opened. */
     val away get() = shown == 0 && SystemClock.elapsedRealtime() - left >= UpdateJob.AWAY - 5_000
 
+    /** Set while the daily job reads. */
+    @Volatile var daily = false
+    private val looked = java.util.concurrent.atomic.AtomicInteger()
+    private val network get() = getSystemService(android.net.ConnectivityManager::class.java)
+    open val online get() = network.activeNetwork != null
+
+    /**
+     * Whether to go on filling in games that nobody has opened. That stops with the app out of sight, and the next start goes on. Where data is
+     * counted it comes to a few games each time the app is opened, and the daily job leaves them be.
+     */
+    open fun mayLook(): Boolean = if (network.isActiveNetworkMetered) shown > 0 && looked.incrementAndGet() <= COUNTED else shown > 0 || daily
+
     /** Held by whatever writes in the background, so that no update closes the app in the middle of it. */
     val quiet = Mutex()
     /** The same for an export, which must not have to wait for the daily job. */
@@ -115,8 +132,10 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
 
     /** One change to the timer at a time, whether from the app, the lock screen or a widget. */
     val timing = Mutex()
-    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom) }
+    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook) }
     val search by lazy { Search(settings, rawg, igdb, steamStore, appStore) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore) }
     val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, retro, steamStore, deals) }
+
+    private companion object { /** How many games are asked about at a time on a connection that is paid for by use. */ const val COUNTED = 40 }
 }

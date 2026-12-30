@@ -107,10 +107,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.runtime.mutableIntStateOf
 
 /** A bottom sheet, by kind and record. Saved as text so a rotation keeps it open. */
 data class Sheet(val kind: Kind, val id: Long) {
-    enum class Kind { LOG, SESSION, FINISH, START, PLAYTHROUGH, DETAILS, LISTS, COVER, RELEASE, QUICK, HELD, PROGRESS, COPY, DROP, PARTS, PARENT, STEP, MATCH, MERGE, LINKS }
+    enum class Kind { LOG, SESSION, FINISH, START, PLAYTHROUGH, DETAILS, LISTS, COVER, RELEASE, QUICK, HELD, PROGRESS, COPY, DROP, PARTS, PARENT, STEP, MATCH, MERGE, LINKS, RATE }
 
     companion object {
         val Saver = Saver<Sheet?, String>(
@@ -145,9 +147,10 @@ fun Modifier.travels(key: String): Modifier {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Root(model: BacklitViewModel, state: AppState) {
+fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
+    val at by nav.currentBackStackEntryAsState()
     // The library has a second bar above the tabs, and messages make room for it.
     var lifted by remember { mutableStateOf(false) }
     var sheet by rememberSaveable(stateSaver = Sheet.Saver) { mutableStateOf(null) }
@@ -221,11 +224,12 @@ fun Root(model: BacklitViewModel, state: AppState) {
     val lead = state.playing.firstOrNull() ?: state.entries.firstOrNull()
     val scores = remember(state.seen, state.preferences.hidden) { if (state.preferences.shows(Extra.NEARBY)) Scores(state.seen, model.covers) else null }
     val seen = remember { LastLight() }
-    val clock = remember { RoomClock() }
+    val covered = remember { mutableIntStateOf(0) }
     val room = LocalRoom.current
     LaunchedEffect(room) { if (room != RoomChoice.LAMPS && moving()) clock.run() }
-    LightOf(lead?.let { model.covers.art(it.game) }) { CompositionLocalProvider(LocalScores provides scores, LocalLastLight provides seen, LocalRoomClock provides clock) { Box(Modifier.fillMaxSize().touches(seen, clock).nestedScroll(clock)) {
-        Glow()
+    LightOf(lead?.let { model.covers.art(it.game) }) { CompositionLocalProvider(LocalScores provides scores, LocalLastLight provides seen, LocalRoomClock provides clock, LocalCovered provides covered) { Box(Modifier.fillMaxSize().touches(seen, clock).nestedScroll(clock)) {
+        // Pages that bring a room of their own hide this one, so it is not drawn as well.
+        if (covered.intValue == 0) CompositionLocalProvider(LocalCovered provides null) { Glow() }
         SharedTransitionLayout {
             CompositionLocalProvider(LocalShared provides this) {
                 NavHost(
@@ -266,8 +270,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                                 GameScreen(
                                     model, state, state.entry(shown), openGame, from, if (ids.size > 1) tr("{1} of {2}", page + 1, ids.size) else null,
                                     openReview = { open("review/$shown") }, open = open, openShare = { open("share/$shown") }, openSeries = { open("series/${Uri.encode(it)}") }, openSheet = { sheet = it },
-                                    // From a pick or the ranking, the way back leads there.
-                                    back = { if (from in setOf("pick", "ranking", "taste", "year", "queue", "stats", "awards", "series", "volume", "releases", "tidy", "notes", "shelf")) back() else nav.popBackStack("home", false) },
+                                    back = back,
                                 )
                             }
                         }
@@ -337,9 +340,8 @@ fun Root(model: BacklitViewModel, state: AppState) {
                     }
                     composable("releases") { ReleasesScreen(model, state, openGame, { sheet = it }, back) }
                     composable("sort") { SortScreen(model, state, back = back) }
-                    composable("queue") { QueueScreen(model, state, openGame, back) }
-                    composable("stats") { StatisticsScreen(model, state, openGame, open, back) }
-                    composable("awards/{year}", listOf(navArgument("year") { type = NavType.IntType })) { stack -> AwardsScreen(model, state, stack.arguments?.getInt("year") ?: 0, openGame, back) }
+                    composable("queue") { QueueScreen(model, state, openGame, { open("pick") }, back) }
+                    composable("stats") { StatisticsScreen(model, state, openGame, open, { model.showRanking(); nav.popBackStack("home", false) }, back) }
                     composable("recap/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
                         RecapScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
                     }
@@ -350,7 +352,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (choosing) 156.dp else if (railed) 16.dp else 88.dp).padding(bottom = if (lifted) 60.dp else 0.dp)) {
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (choosing) 156.dp else if (railed && at?.destination?.route == "home") 16.dp else 88.dp).padding(bottom = if (lifted) 60.dp else 0.dp)) {
             Snackbar(
                 it, shape = RoundedCornerShape(20.dp),
                 containerColor = Backlit.colors.ink, contentColor = Backlit.colors.ground,
@@ -409,8 +411,16 @@ fun Home(
     val again = remember { MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val go = { tab: Tab -> if (pages.settledPage == tabs.indexOf(tab)) again.tryEmit(tab); model.choose(null); dock.leaveFor(tabs.indexOf(tab)); scope.launch { pages.animateScrollToPage(tabs.indexOf(tab), animationSpec = Springs.scroll) }; Unit }
     val rail = railed
+    val ranking by model.rankingRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(ranking) {
+        if (!ranking) return@LaunchedEffect
+        model.rankingRequest.value = false
+        finder.all(); finder.shelf = null; finder.finding = false; finder.find = ""
+        pages.scrollToPage(tabs.indexOf(Tab.LIBRARY))
+    }
 
-    CompositionLocalProvider(LocalAgain provides again) { Box(Modifier.fillMaxSize()) {
+    val below = remember { RoomBelow() }
+    CompositionLocalProvider(LocalAgain provides again, LocalRoomBelow provides below) { Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behindGlass(behind).hazeSource(haze)) {
             Glow()
             HorizontalPager(pages, Modifier.fillMaxSize().then(if (rail) Modifier.windowInsetsPadding(SIDES).padding(start = 88.dp) else Modifier), userScrollEnabled = chosen == null) { page ->
@@ -419,7 +429,7 @@ fun Home(
                     null -> Unit
                     Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openAdd, openSettings, open) { finder.shelf = null; go(Tab.LIBRARY) }
                     Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openAdd, openSettings, openSheet, open)
-                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open)
+                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
                 } }
             }
         }

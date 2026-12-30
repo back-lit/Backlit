@@ -99,6 +99,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 
 /** The one card: a flat pane of smoked glass with no line around it. The rim of light belongs to the glass that floats. */
 @Composable
@@ -125,7 +138,9 @@ fun Slab(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Inside a pane there is no second one. What was in it stands on the first.
-    if (LocalInPane.current) return Column(modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp), content = content)
+    // Rows that keep their own distance from the sides do so in there as well.
+    val sides = if (padding.calculateLeftPadding(LayoutDirection.Ltr) == 0.dp) 0.dp else 20.dp
+    if (LocalInPane.current) return Column(modifier.padding(start = sides, end = sides, top = 4.dp, bottom = 16.dp), content = content)
     val touch = remember { MutableInteractionSource() }
     Column(
         modifier
@@ -175,6 +190,12 @@ fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
 fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     IconButton(onClick, modifier.size(48.dp), enabled) { Icon(icon, label, tint = if (enabled) Backlit.colors.ink else Backlit.colors.muted.copy(alpha = .4f)) }
 }
+
+/** Buttons side by side. Where large text would break a word, the next one goes on a line of its own. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Buttons(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) =
+    FlowRow(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), content = content)
 
 /** An icon on a round piece of glass. On a picture it is dark enough to hold its icon over anything. */
 @Composable
@@ -246,9 +267,9 @@ fun Segments(labels: List<String>, chosen: Int, choose: (Int) -> Unit, modifier:
 
 /** Title row of a page that was opened from another. */
 @Composable
-fun PageHeader(title: String, back: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+fun PageHeader(title: String, back: () -> Unit, modifier: Modifier = Modifier, onArt: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        RoundAction(Icons.Back, tr("Back"), back)
+        RoundAction(Icons.Back, tr("Back"), back, onArt = onArt)
         Text(title, Modifier.weight(1f).semantics { heading() }, style = Backlit.currentTitle.copy(fontWeight = FontWeight(400)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         actions()
     }
@@ -294,6 +315,8 @@ fun RatingBlocks(tenths: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Mo
     val shown = dragged ?: tenths ?: 0
     val change by rememberUpdatedState(onChange)
     val say by rememberUpdatedState(onDrag)
+    var focused by remember { mutableStateOf(false) }
+    val ring = Backlit.colors.ink
 
     fun valueAt(x: Float, width: Int): Int {
         val along = if (rtl) width - x else x
@@ -304,6 +327,23 @@ fun RatingBlocks(tenths: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Mo
         modifier
             .fillMaxWidth()
             .height(48.dp)
+            // By keyboard: arrows go in halves, with Shift in tenths, and a digit is a score.
+            .onKeyEvent { key ->
+                val now = tenths ?: 0
+                val by = if (key.isShiftPressed) 1 else 5
+                val next = when (key.key) {
+                    Key.DirectionRight -> now + if (rtl) -by else by
+                    Key.DirectionLeft -> now + if (rtl) by else -by
+                    Key.Delete, Key.Backspace -> 0
+                    Key.Zero, Key.NumPad0 -> 100
+                    else -> "123456789".indexOf(key.utf16CodePoint.toChar()).takeIf { it >= 0 }?.let { it * 10 + 10 } ?: return@onKeyEvent false
+                }.coerceIn(0, 100)
+                if (key.type == KeyEventType.KeyDown && next != now) onChange(next.takeIf { it > 0 })
+                true
+            }
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .drawBehind { if (focused) drawRoundRect(ring, Offset(-4.dp.toPx(), -4.dp.toPx()), Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), CornerRadius(14.dp.toPx()), Stroke(2.dp.toPx())) }
             .semantics {
                 contentDescription = tr("Your rating")
                 stateDescription = tenths?.let { tr("{1} out of 10", score(it)) } ?: tr("Not rated")
@@ -437,6 +477,7 @@ fun Ring(part: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, conte
 }
 
 /** A row with more to it, which folds out in place. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FoldRow(label: String, detail: String?, open: Boolean, toggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val turn by animateFloatAsState(if (open) 180f else 0f, Springs.settle, label = "fold")
@@ -445,8 +486,8 @@ fun FoldRow(label: String, detail: String?, open: Boolean, toggle: () -> Unit, c
             .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), style = Backlit.item)
-        if (detail != null) Muted(detail)
+        // What does not fit beside the name goes under it.
+        FlowRow(Modifier.weight(1f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.padding(end = 8.dp), style = Backlit.item); if (detail != null) Muted(detail) }
         Icon(Icons.Down, null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
     }
     AnimatedVisibility(open, enter = expandVertically(Springs.fold) + fadeIn(tween(220)), exit = shrinkVertically(Springs.fold) + fadeOut(tween(120))) {

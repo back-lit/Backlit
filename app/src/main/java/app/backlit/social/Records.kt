@@ -60,6 +60,8 @@ data class Post(
     val studio: String = "",
     /** The words were changed after it was shared. */
     val edited: Boolean = false,
+    /** The score this one takes the place of, for someone who changed their mind. */
+    val before: Int? = null,
 ) {
     val key: String get() = uri.substringAfterLast('/')
     /** What happened, in the words that follow a name. The game stands below, so it is "it" here. */
@@ -67,6 +69,7 @@ data class Post(
         val rated = tenths?.let { tr("rated it {1}", app.backlit.ui.score(it)) }
         return when {
             kind == Kind.GOAL -> tr("reached a goal for {1}", year)
+            rating && tenths != null && before != null && before != tenths -> tr("changed the score from {1} to {2}", app.backlit.ui.score(before), app.backlit.ui.score(tenths))
             rating -> rated ?: tr("reviewed")
             rated != null && kind != Kind.LIST -> tr("{1} and {2}", kind.did, rated)
             else -> kind.did
@@ -108,7 +111,7 @@ fun markOf(title: String): String = "backlit:game/" + sha256(app.backlit.data.co
 private const val SCORE = "backlit:score/"
 internal fun scoreIn(mark: String): Int? = mark.takeIf { it.startsWith(SCORE) }?.removePrefix(SCORE)?.toIntOrNull()?.takeIf { it in 1..100 }
 
-internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean): JsonObject = buildJsonObject {
+internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean, before: Int? = null): JsonObject = buildJsonObject {
     put("\$type", type)
     if (marked) { put("app", MARK); if (draft.kind != Kind.LIST && draft.kind != Kind.GOAL) put("about", markOf(draft.title)) }
     if (draft.rating) {
@@ -128,6 +131,7 @@ internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: Li
         if (draft.studio.isNotBlank()) put("studio", draft.studio)
     })
     draft.tenths?.let { put("score", it) }
+    before?.takeIf { draft.rating && draft.tenths != null && it != draft.tenths }?.let { put("before", it) }
     draft.minutes?.let { put("minutes", it) }
     if (draft.platform.isNotBlank()) put("platform", draft.platform)
     if (draft.words.isNotBlank()) put("text", draft.words)
@@ -162,7 +166,7 @@ private fun postIn(uri: String, cid: String, by: String, value: JsonObject, frie
         value.number("minutes")?.takeIf { it in 1..6_000_000 }?.toInt(), tidy(value.text("platform"), 40), tidy(value.text("text"), MOST_WORDS, lines = true), value.yes("spoilers"), picture(value["cover"]), friends,
         games, (about.number("size") ?: 0).coerceIn(games.size.toLong(), 100_000).toInt(), value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") },
         value.yes("rating") && kind != Kind.LIST, value.number("progress")?.takeIf { it in 1..100 }?.toInt(),
-        studio = if (kind == Kind.LIST) "" else tidy(about.text("studio"), 80), edited = value.text("editedAt") != null,
+        studio = if (kind == Kind.LIST) "" else tidy(about.text("studio"), 80), edited = value.text("editedAt") != null, before = value.number("before")?.takeIf { it in 1..100 }?.toInt(),
     )
 }
 
@@ -176,6 +180,17 @@ private fun listed(from: JsonObject, name: String, most: Int) = from.all(name).t
 @Serializable data class PublicPage(val goal: Goal? = null, val shelves: List<ShelfPage> = emptyList(), val favorites: List<Listed> = emptyList()) {
     /** The same without the pictures, to see whether anything has changed. */
     val plain: PublicPage get() = pageOf(JsonObject(mapOf("page" to recordOf(this) { null }))) ?: this
+}
+
+/** What someone says about themselves in Backlit, and the picture of a game they put at the top of their page. */
+@Serializable data class Intro(val bio: String = "", val banner: Listed? = null) { companion object { const val BIO = 300 } }
+
+/** A new banner: the game it is from and the picture, or neither to go back to the best game. */
+class Portrait(val title: String = "", val jpeg: ByteArray? = null)
+
+internal fun introOf(value: JsonObject): Intro? = reading {
+    val art = value["banner"].obj()?.let { b -> tidy(b.text("title"), 200).ifEmpty { null }?.let { title -> picture(b["cover"])?.let { Listed(title, cover = it) } } }
+    Intro(tidy(value.text("bio"), Intro.BIO, lines = true), art).takeIf { it != Intro() }
 }
 
 internal const val MOST_SHELVED = 60

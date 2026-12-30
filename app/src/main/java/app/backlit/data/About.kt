@@ -1,5 +1,6 @@
 package app.backlit.data
 
+import java.text.Normalizer
 import app.backlit.mark
 import app.backlit.tr
 import java.time.LocalDate
@@ -123,6 +124,14 @@ internal fun storeDay(date: String): Long? = listOf("d MMM, yyyy", "MMM d, yyyy"
 
 /** Letters and digits only, so "Portal™" and "PORTAL" are the same title. */
 internal fun plain(title: String) = title.lowercase().filter { it.isLetterOrDigit() }
+
+private val ACCENTS = Regex("\\p{M}+")
+
+/** What a search goes by: "Pokemon" finds "Pokémon", and "spiderman" finds "Spider-Man". */
+internal fun loose(text: String) = plain(ACCENTS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")).ifEmpty { text.trim().lowercase() }
+
+/** Whether a title has what was typed in it. */
+internal fun String.holds(typed: String) = loose(typed) in loose(this)
 
 /** In hundredths of [currency]. [before] is the price without a discount. [shop] is empty for Steam. */
 data class StorePrice(val now: Int, val before: Int, val currency: String, val shop: String = "", val link: String? = null)

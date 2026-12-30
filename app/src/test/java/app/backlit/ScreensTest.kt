@@ -9,6 +9,9 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -53,7 +56,7 @@ abstract class Renders(private val look: Look) {
             app.settings.setLastPlatform("PC")
             app.settings.setWelcomed(welcomed)
             app.settings.setTab("")
-            app.settings.setView(LibraryView.SMALL)
+            app.settings.setView(LibraryView.SMALL); app.settings.setOrder("")
             app.settings.setRoom(RoomChoice.LAMPS)
             app.settings.setLight(LightChoice.SLATE)
             app.settings.setSpark(false)
@@ -84,8 +87,28 @@ abstract class Renders(private val look: Look) {
 
     protected fun shoot(name: String) {
         ui.waitForIdle()
+        val wrong = ui.flaws()
+        org.junit.Assert.assertTrue("$name: ${wrong.joinToString("; ")}", wrong.isEmpty())
         captureScreenRoboImage("build/screens/${look.name.lowercase()}/$name.png")
     }
+}
+
+/** What no screen may have: a button that a screen reader cannot name, or two texts of one list or page lying on each other. */
+internal fun SemanticsNodeInteractionsProvider.flaws(): List<String> {
+    fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: config.getOrNull(SemanticsProperties.EditableText)?.text
+    fun SemanticsNode.named(): Boolean = !words().isNullOrBlank() || config.getOrNull(SemanticsProperties.ContentDescription)?.any(String::isNotBlank) == true || config.getOrNull(SemanticsProperties.StateDescription)?.isNotBlank() == true || children.any { it.named() }
+    val any = SemanticsMatcher("anything") { true }
+    val nameless = onAllNodes(hasClickAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)).fetchSemanticsNodes().filter { it.boundsInWindow.let { b -> b.width > 0 && b.height > 0 } && !it.named() }.map { "a button without a name at ${it.boundsInWindow}" }
+    fun SemanticsNode.up() = generateSequence(parent) { it.parent }
+    fun SemanticsNode.list() = up().firstOrNull { SemanticsProperties.VerticalScrollAxisRange in it.config }?.id
+    val texts = onAllNodes(any, useUnmergedTree = true).fetchSemanticsNodes().filter { it.children.isEmpty() && !it.words().isNullOrBlank() && it.list() != null && (sequenceOf(it) + it.up()).none { n -> SemanticsProperties.Selected in n.config } }.groupBy { it.list() }
+    val over = texts.values.flatMap { all -> all.flatMapIndexed { i, a -> all.drop(i + 1).mapNotNull { b ->
+        // A line of large letters is higher than its letters, so only what lies well inside it counts. A number that rolls stands there twice.
+        fun SemanticsNode.inner() = boundsInWindow.let { box -> box.deflate(0f).copy(top = box.top + box.height * .25f, bottom = box.bottom - box.height * .25f) }
+        val both = a.inner().intersect(b.inner())
+        if (a.words() != b.words() && both.width > 6 && both.height > 6) "\"${a.words()!!.take(40)}\" lies on \"${b.words()!!.take(40)}\"" else null
+    } } }
+    return nameless + over
 }
 
 abstract class ScreensTest(private val look: Look) : Renders(look) {
@@ -320,9 +343,9 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.atHome()
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
-        waitFor("Goal"); shoot("year")
-        ui.onNode(hasText("Goal for", substring = true) and hasClickAction()).performScrollTo(); shoot("year-end")
-        ui.onNode(hasText("Goal for", substring = true) and hasClickAction()).performClick(); waitFor("Save goal"); shoot("goal")
+        waitFor("Goals"); shoot("year")
+        ui.onNode(hasText("Goals")).performScrollTo(); shoot("year-end")
+        ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
         meanwhile { app.settings.setGoal(0) }
     }
 
@@ -341,8 +364,9 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     private fun reflect(row: String) {
         ui.atHome()
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Ranking")
-        ui.onNode(hasText(row) and hasClickAction()).press(ui)
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap")
+        ui.onNode(hasText("Taste") and hasClickAction()).press(ui); waitFor("average over")
+        if (row != "Taste") ui.onNode(hasText(row) and hasClickAction()).press(ui)
     }
 
     @Test fun taste() = open {
@@ -352,9 +376,8 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun ranking() = open {
-        rated(); reflect("Ranking")
-        waitFor("Hollow Knight"); shoot("ranking")
-        ui.onNodeWithText("Settle ties").assertDoesNotExist()
+        rated(); reflect("Your ranking")
+        waitFor("Find in your library"); waitFor("Hollow Knight"); shoot("ranking")
     }
 
     @Test fun wishlist() = open {
@@ -371,10 +394,10 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun picking() = open {
         rated()
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("Pick for me"); shoot("library-backlog")
+        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("Up next"); shoot("library-backlog")
         ui.onNodeWithContentDescription("Sort and filter").performClick(); waitFor("Remove all backlog games"); ui.onNodeWithText("Remove all backlog games").performScrollTo(); shoot("backlog-menu")
         androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
-        ui.onNodeWithText("Pick for me").performClick(); waitFor("Play this"); shoot("pick")
+        ui.onNode(hasText("Up next") and hasClickAction()).press(ui); waitFor("Pick for me"); ui.onNode(hasText("Pick for me") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
         ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("The only game"); shoot("pick-one")
     }
 

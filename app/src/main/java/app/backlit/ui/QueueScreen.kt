@@ -61,7 +61,7 @@ private val whenDone get() = dates("MMMM yyyy")
 
 /** What comes after the games on the go, in the user's own order, and how long all of it will take. */
 @Composable
-fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, back: () -> Unit) {
+fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, pick: () -> Unit, back: () -> Unit) {
     val seen = remember(state.entries) { Forecast(state.entries, LocalDate.now().toEpochDay()) }
     val saved = remember(state.entries) { state.entries.upNext() }
     // While a game is dragged, the order lives here. It is saved when the finger lifts.
@@ -84,6 +84,7 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
         Glow()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item { PageHeader(tr("Up next"), back) }
+            if (order.size + rest.size > 1) item { Column(Modifier.fillMaxWidth().padding(top = 8.dp).acrylic()) { OpenRow(tr("Pick for me"), null, pick, under = tr("From your backlog, by time and mood")) } }
             if (seen.games > 0) item { Outlook(seen) }
             if (order.isEmpty()) item {
                 if (rest.isEmpty()) Empty(tr("Your backlog is empty"), tr("Add games to it, then put them in order here.")) { MainButton(tr("Back"), back) }

@@ -80,6 +80,7 @@ fun HomeScreen(
         }
     }
     val wait = rememberWait()
+    val lines = remember(people.feed) { bundled(people.feed) }
     fun LazyListScope.feed() {
         if (!people.joined) return
         val feed = people.feed
@@ -90,7 +91,7 @@ fun HomeScreen(
             else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty(tr("Nothing shared yet"), tr("To share a game, open its menu."), fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
             else Empty(tr("Nobody to follow yet"), "", fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
         }
-        items(bundled(feed), { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else PostCard(model, people, mine, some.first, open) } }
+        items(lines, { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else PostCard(model, people, mine, some.first, open) } }
         if (people.known.everyone && people.known.next != null && feed.isNotEmpty()) item(key = "more") {
             // Reaching the end asks for the next page, and so does its arrival when all of it is hidden.
             LaunchedEffect(people.known.next) { model.social.more() }

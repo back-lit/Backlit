@@ -26,7 +26,7 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
     @Test fun `signing in on an empty phone brings the library and ends the tour`() {
         open(full = false, welcomed = false, before = { net.neighbourhood(); app.netUrl = net.url; kept("Celeste", "Hades", "Tunic") }) {
             waitFor("Your Bluesky account"); ui.onNodeWithText("Your Bluesky account").performScrollTo(); shoot("vault-tour")
-            ui.onNodeWithText("Your Bluesky account").press(ui); waitFor("Your library comes with you"); shoot("vault-join")
+            ui.onNodeWithText("Your Bluesky account").press(ui); waitFor("Continue with Bluesky"); shoot("vault-join")
             model.social.arrive(android.net.Uri.parse("app://back?" + net.pending()))
             until("home") { all().size == 3 && ui.onAllNodesWithText("3 games are back").fetchSemanticsNodes().isNotEmpty() }
             ui.atHome(); shoot("vault-back"); assertTrue(copy.safe); assertFalse(app.social.state.value.known.returning)

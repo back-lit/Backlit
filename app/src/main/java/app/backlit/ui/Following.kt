@@ -126,6 +126,10 @@ internal fun artOf(model: BacklitViewModel, mine: OwnGames, title: String, cover
     return remember(own, file, title) { SocialModel.artFor(title, own, file) }
 }
 
+/** The banner someone chose, or null until it has been fetched. */
+@Composable
+internal fun shownBanner(model: BacklitViewModel, banner: Listed, by: String): GameArt? = rememberFile(model, banner.cover, by, false)?.let { file -> remember(file) { GameArt(listOf(file), listOf(file)) } }
+
 /** Shown once the sign-in has run out. Reading goes on without it. */
 @Composable
 internal fun Ended(model: BacklitViewModel, people: SocialState) = Slab(Modifier.fillMaxWidth()) {
@@ -387,7 +391,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
         Glow()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
-                PageHeader("", back) { PersonMenu(model, people, by, post, reviewOf(mine, post, open), back) }
+                PageHeader("", back) { PersonMenu(model, people, by, post, reviewOf(mine, post, open), gone = back) }
                 PostCard(model, people, mine, post, open, whole = true) { field.requestFocus(); keyboard?.show() }
                 val going = @Composable { l: Leaving ->
                     key(l) {
@@ -479,14 +483,14 @@ private fun DeletePost(model: BacklitViewModel, post: Post, leave: () -> Unit, g
 
 /** What can be done about someone or their share: take it back when it is the user's own, or else report and block. */
 @Composable
-internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Person, post: Post?, review: (() -> Unit)? = null, gone: () -> Unit) {
+internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Person, post: Post?, review: (() -> Unit)? = null, onArt: Boolean = false, gone: () -> Unit) {
     var more by remember { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val uris = androidx.compose.ui.platform.LocalUriHandler.current
     Box {
-        IconAction(Icons.More, tr("More options"), { more = true })
+        if (onArt) RoundAction(Icons.More, tr("More options"), { more = true }, onArt = true) else IconAction(Icons.More, tr("More options"), { more = true })
         DropdownMenu(more, { more = false }) {
             val own = person.did == people.known.me
             if (own && post != null && review != null) DropdownMenuItem({ Text(tr("Edit your review")) }, { more = false; review() })

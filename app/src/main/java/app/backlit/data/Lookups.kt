@@ -66,6 +66,8 @@ class Lookups(
     private val igdb: Igdb,
     private val xbox: Xbox,
     private val saveIcon: suspend (String) -> String?,
+    /** Whether another game may be asked about that nobody is waiting for. */
+    private val may: () -> Boolean = { true },
 ) {
     /** Games asked about since the app started. A failure is tried again next time, not on every visit. */
     private val asked = mutableSetOf<Long>()
@@ -116,6 +118,7 @@ class Lookups(
         try {
             for (entry in library.all()) {
                 if (entry.game.aboutAskedAt != 0L) continue
+                if (!may()) return
                 val answered = look(entry) ?: continue
                 if (!answered) return
                 delay(pause)
@@ -136,6 +139,7 @@ class Lookups(
         try {
             for (entry in library.all()) {
                 if (entry.game.igdbAskedAt != 0L) continue
+                if (!may()) return
                 if (!times(entry.game)) return
                 delay(pause)
             }
@@ -171,6 +175,8 @@ class Lookups(
             for (entry in library.all()) {
                 val game = entry.game
                 if (game.tenths == null) continue
+                val due = saved.igdbReady && game.igdbAskedAt <= System.currentTimeMillis() - freshFor(game) || saved.rawgKey.isNotBlank() && game.rawgId != null && game.othersAskedAt <= System.currentTimeMillis() - freshFor(game)
+                if (due && !may()) return
                 if (saved.igdbReady && game.igdbAskedAt <= System.currentTimeMillis() - freshFor(game)) {
                     if (!times(game)) return
                     delay(pause)
@@ -195,6 +201,7 @@ class Lookups(
             for (id in library.all().filter { it.game.seriesAskedAt == 0L }.map { it.game.id }) {
                 // An earlier answer may have brought this one with it.
                 val game = library.entry(id)?.game?.takeIf { it.seriesAskedAt == 0L } ?: continue
+                if (!may()) return
                 when (series(game)) { true -> delay(pause); false -> return; null -> Unit }
             }
         } finally {
@@ -398,6 +405,7 @@ class Lookups(
         if (key.isBlank()) return@withLock
         try {
             for (game in library.wantingCovers()) {
+                if (!may()) return@withLock
                 library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url)
                 delay(250)
             }

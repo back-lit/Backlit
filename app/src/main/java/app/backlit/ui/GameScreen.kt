@@ -93,6 +93,7 @@ import app.backlit.data.Live
 import app.backlit.data.Shelf
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import app.backlit.data.gap
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -148,7 +149,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                             val rating = @Composable {
                                 // Its parts are asked about after the score, and never of someone who has none to give yet.
                                 val parts = state.preferences.shows(Extra.PARTS) && (game.tenths != null || game.parts.any { it.second != null } || game.moods.isNotEmpty() || game.pace != null)
-                                YourRating(model, shown, openReview, { openSheet(Sheet(Sheet.Kind.PARTS, game.id)) }.takeIf { parts }, inner.padding(horizontal = 20.dp))
+                                YourRating(model, shown, openReview, { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, { openSheet(Sheet(Sheet.Kind.PARTS, game.id)) }.takeIf { parts }, inner.padding(horizontal = 20.dp))
                             }
                             val links = @Composable { LinksPart(model, game, { openSheet(Sheet(Sheet.Kind.LINKS, game.id)) }, inner) }
                             val series = @Composable {
@@ -179,7 +180,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                             live?.playing?.takeIf { it > 0 }?.let { PlayingNow(it, inner.padding(horizontal = 20.dp)) }
                         }
                         GameTab.LOG -> {
-                            if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, openSheet, inner)
+                            if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, remember(shown, state.preferences) { shown.gap(state.preferences) }, openSheet, inner)
                             else Muted(if (state.preferences.countedBy(shown) != null) tr("Nothing logged yet. Your play time is added on its own.") else tr("Nothing logged yet"), inner.padding(horizontal = 20.dp), Backlit.body)
                         }
                         GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
@@ -201,9 +202,13 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                         RoundAction(if (timer.paused) Icons.Play else Icons.Pause, if (timer.paused) tr("Resume the timer") else tr("Pause the timer"), { if (timer.paused) start(game.id) else model.pauseTimer() }, Modifier.size(52.dp))
                     }
                 }
-                else if (game.shelf == Shelf.WISHLIST && (game.releasedOn == null || game.releasedOn <= java.time.LocalDate.now().toEpochDay())) Row(inner, Arrangement.spacedBy(8.dp)) {
+                else if (game.shelf == Shelf.WISHLIST && (game.releasedOn == null || game.releasedOn <= java.time.LocalDate.now().toEpochDay())) Buttons(inner) {
                     MainButton(tr("I have it now"), { model.moveTo(game.id, Shelf.BACKLOG) }, Modifier.weight(1f))
                     QuietButton(tr("Start playing"), { openSheet(Sheet(Sheet.Kind.START, game.id)) })
+                }
+                else if (shown.playthroughs.isNotEmpty() && game.shelf in listOf(Shelf.FINISHED, Shelf.DROPPED)) Buttons(inner) {
+                    MainButton(if (game.tenths == null) tr("Rate it") else tr("Change your rating"), { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, Modifier.weight(1f))
+                    QuietButton(tr("Play again"), { openSheet(Sheet(Sheet.Kind.START, game.id)) })
                 }
                 else MainButton(if (shown.playthroughs.isEmpty()) tr("Start playing") else tr("Start a new playthrough"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, inner, icon = Icons.Play)
         }
@@ -353,13 +358,13 @@ private fun WhoSees(model: BacklitViewModel, entry: GameEntry) {
 
 /** The score, and under it the words. */
 @Composable
-private fun YourRating(model: BacklitViewModel, entry: GameEntry, openReview: () -> Unit, openParts: (() -> Unit)?, modifier: Modifier) {
+private fun YourRating(model: BacklitViewModel, entry: GameEntry, openReview: () -> Unit, change: () -> Unit, openParts: (() -> Unit)?, modifier: Modifier) {
     val game = entry.game
     // The score already stands under the title, so here it only says that it can be changed. One being given stays open.
-    var scoring by rememberSaveable(game.id) { mutableStateOf(game.tenths == null) }
+    val scoring by rememberSaveable(game.id) { mutableStateOf(game.tenths == null) }
     Slab(modifier, padding = PaddingValues(top = if (scoring) 12.dp else 4.dp)) {
         if (!scoring) Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change your score"), role = Role.Button) { scoring = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change your score"), role = Role.Button, onClick = change).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
             Text(tr("Your rating"), Modifier.weight(1f), style = Backlit.section)
@@ -367,10 +372,6 @@ private fun YourRating(model: BacklitViewModel, entry: GameEntry, openReview: ()
             Icon(Icons.Down, null, Modifier.size(20.dp))
         } else Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             RatingField(game.tenths, { model.rate(game.id, it) }, game.id)
-            // What it was before, once the user has changed their mind about it.
-            val all = entry.opinions.sortedBy { it.id }
-            val past = all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) }
-            if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), java.time.LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
         }
         WhoSees(model, entry)
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)

@@ -1,7 +1,5 @@
 package app.backlit
 
-import app.backlit.social.SocialModel
-import app.backlit.data.Hits
 import android.app.Application
 import android.content.ClipData
 import android.content.Intent
@@ -13,18 +11,20 @@ import androidx.core.content.FileProvider
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.backlit.ui.Worked
 import app.backlit.data.AwardKind
 import app.backlit.data.Challenge
-import app.backlit.data.FROM_PHONE
-import app.backlit.data.Feel
 import app.backlit.data.Change
 import app.backlit.data.Csv
 import app.backlit.data.DropReason
 import app.backlit.data.Extra
+import app.backlit.data.FROM_PHONE
 import app.backlit.data.FROM_STEAM
 import app.backlit.data.FROM_XBOX
+import app.backlit.data.Feel
 import app.backlit.data.Game
 import app.backlit.data.GameEntry
+import app.backlit.data.Hits
 import app.backlit.data.InstalledApp
 import app.backlit.data.LibraryView
 import app.backlit.data.LightChoice
@@ -62,10 +62,12 @@ import app.backlit.data.XboxGame
 import app.backlit.data.YearReview
 import app.backlit.data.barcodeIn
 import app.backlit.data.upNext
-import app.backlit.ui.joinDetails
+import app.backlit.social.SocialModel
+import app.backlit.ui.FinishDraft
 import app.backlit.ui.Finished
-import app.backlit.ui.moving
 import app.backlit.ui.exactly
+import app.backlit.ui.joinDetails
+import app.backlit.ui.moving
 import app.backlit.ui.score
 import java.io.File
 import java.io.IOException
@@ -96,6 +98,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import app.backlit.data.gap
+import app.backlit.data.BannerChoice
 
 data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList(), val subscriptions: List<Subscription> = emptyList()) {
     /** The last one played leads. Paused games come after the rest. */
@@ -167,6 +171,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** The game that was finished just now, until that has been shown. */
     val finished = MutableStateFlow<Finished?>(null)
 
+    val worked = Worked()
+
     /** The opening entrance plays once per launch. */
     var entrancePlayed = false
 
@@ -213,13 +219,17 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The way back is worked out from what changed. */
-    private suspend fun reversible(gameId: Long, text: String, block: suspend () -> Unit): suspend () -> Unit {
-        val id = library.history.doing(title(gameId), gameId, say = { text }, block = block).id
+    private suspend fun reversible(gameId: Long, text: String, whole: Boolean = false, block: suspend () -> Unit): suspend () -> Unit {
+        val id = library.history.doing(title(gameId), if (whole) null else gameId, about = gameId, say = { text }, block = block).id
         return { id?.let { library.history.undo(it) } }
     }
 
     /** For something that adds or changes several games. */
     private suspend fun <T> several(title: String, text: String, block: suspend () -> T): T = library.history.doing(title, null, say = { text }, block = block).result
+
+    /** The same, with what [block] came to and the way back. */
+    private suspend fun <T> imported(title: String, text: String, block: suspend () -> T): Pair<T, suspend () -> Unit> =
+        library.history.doing(title, null, say = { text }, block = block).let { done -> done.result to { done.id?.let { library.history.undo(it) } } }
 
     fun takeBack(change: Change) = run {
         val undone = library.history.undo(change.id) ?: return@run
@@ -234,6 +244,19 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         remember(platform)
         done(added(game) { library.add(game, platform.trim(), startingMinutes) })
         graph.lookups.covers()
+    }
+
+    /** The same from the search, where the user may have more to add. The way to the new game waits in the message. */
+    fun addAndStay(game: Game, platform: String, startingMinutes: Int, done: () -> Unit) = add(game, platform, startingMinutes) { id ->
+        done()
+        run { outbox.send(Message(tr("{1} added", game.title), { openRequest.value = id }, tr("Open"))) }
+    }
+
+    /** Takes over the hours a service knows of and the log does not have. */
+    fun catchUp(entry: GameEntry) = run {
+        val gap = entry.gap(state.value?.preferences ?: return@run) ?: return@run
+        val text = tr("{1} added to {2}", exactly(gap.minutes), entry.game.title)
+        outbox.send(Message(text, reversible(entry.game.id, tr("{1} added", exactly(gap.minutes))) { library.catchUp(entry.game.id, gap) }))
     }
 
     private suspend fun added(game: Game, block: suspend () -> Long): Long = several(game.title, if (game.shelf == Shelf.WISHLIST) tr("Added to your wishlist") else tr("Added to {1}", game.shelf.label), block)
@@ -263,6 +286,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun removeAbout(gameId: Long) = run { outbox.send(Message(tr("Description removed"), undoable(gameId, title(gameId), tr("Description removed")) { library.removeAbout(gameId) })) }
 
     suspend fun coverChoices(entry: GameEntry) = graph.lookups.coverChoices(entry)
+    suspend fun bannerChoices(entry: GameEntry): List<BannerChoice> = app.backlit.data.bannerChoices(entry.game, covers, coverChoices(entry).choices)
 
     fun setCover(gameId: Long, url: String?, file: String?, icon: String? = null) = run {
         outbox.send(Message(tr("Cover changed"), undoable(gameId, title(gameId), tr("Cover changed")) { library.setCover(gameId, url, file, icon) }))
@@ -279,8 +303,18 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A new score for a game the user looked at again. */
     fun rerate(entry: GameEntry, tenths: Int) = run {
+        social.again(entry)
         noted(entry.game.id, tr("Scored {1}", score(tenths)), "score") { library.rate(entry.game.id, tenths) }
         outbox.send(Message(tr("{1} now has {2}", entry.game.title, score(tenths))) { noted(entry.game.id, tr("Score put back"), "score") { library.rate(entry.game.id, entry.game.tenths) } })
+    }
+
+    /** A changed score and what is written with it. The game stays where it is: thinking about it again is not playing it again. */
+    fun rethink(entry: GameEntry, tenths: Int?, review: String) = run {
+        val game = entry.game
+        if (tenths == game.tenths && review.trim() == game.review) return@run
+        if (tenths != null && tenths != game.tenths) social.again(entry)
+        val undo = reversible(game.id, tenths?.let { tr("Scored {1}", score(it)) } ?: tr("Score removed")) { library.rate(game.id, tenths); library.review(game.id, review) }
+        outbox.send(Message(if (tenths == null) tr("Score removed") else tr("{1} now has {2}", game.title, score(tenths)), undo))
     }
 
     fun stillPlaying(entry: GameEntry) = run { outbox.send(Message(tr("Not asked again for a month"), library.stillPlaying(entry.game.id))) }
@@ -396,7 +430,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun start(gameId: Long, platform: String) = run {
         remember(platform)
-        noted(gameId, tr("Playthrough started")) { library.startPlaythrough(gameId, platform.trim()) }
+        outbox.send(Message(tr("Playthrough started"), reversible(gameId, tr("Playthrough started")) { library.startPlaythrough(gameId, platform.trim()) }))
     }
 
     fun log(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
@@ -437,27 +471,35 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(playthrough: Playthrough) = run { noted(playthrough.gameId, tr("Playthrough changed")) { library.updatePlaythrough(playthrough) } }
 
-    fun finish(gameId: Long, endedOn: Long, tenths: Int?, review: String) = run {
+    /** What was typed before the sheet was closed, for as long as the app is open. */
+    val drafts = mutableMapOf<Long, FinishDraft>()
+
+    fun finish(gameId: Long, endedOn: Long?, tenths: Int?, review: String) = run {
+        drafts.remove(gameId)
         settleTimer(gameId)
-        noted(gameId, tr("Moved to Finished"), whole = true) {
+        val undo = reversible(gameId, tr("Moved to Finished"), whole = true) {
             library.endCurrent(gameId, PlayState.FINISHED, endedOn)
             library.rate(gameId, tenths)
             library.review(gameId, review)
         }
-        // The moment says it. Where nothing may move, a line does.
-        if (moving()) finished.value = Finished(gameId, tenths) else outbox.send(Message(tr("Moved to Finished")))
+        // The moment comes first, where things may move. The line with the way back follows it.
+        if (moving()) { finished.value = Finished(gameId, tenths); finished.first { it == null } }
+        outbox.send(Message(tr("Moved to Finished"), undo))
     }
 
     fun drop(gameId: Long, endedOn: Long, reason: DropReason? = null) = run {
         settleTimer(gameId)
-        noted(gameId, tr("Moved to Dropped"), whole = true) {
+        outbox.send(Message(tr("Moved to Dropped"), reversible(gameId, tr("Moved to Dropped"), whole = true) {
             library.endCurrent(gameId, PlayState.DROPPED, endedOn)
             library.setDropReason(gameId, reason)
-        }
-        outbox.send(Message(tr("Moved to Dropped")))
+        }))
     }
 
-    fun moveTo(gameId: Long, shelf: Shelf) = run { settleTimer(gameId); noted(gameId, tr("Moved to {1}", shelf.label)) { library.moveTo(gameId, shelf) } }
+    fun moveTo(gameId: Long, shelf: Shelf) = run {
+        settleTimer(gameId)
+        val text = tr("Moved to {1}", shelf.label)
+        outbox.send(Message(text, reversible(gameId, text) { library.moveTo(gameId, shelf) }))
+    }
 
     // Timer
 
@@ -514,7 +556,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(challenge: Challenge) = run { library.save(challenge) }
 
-    fun delete(challenge: Challenge) = run { outbox.send(Message(tr("Challenge removed"), undoable(null, "${challenge.year}", tr("Challenge removed")) { library.delete(challenge) })) }
+    fun delete(challenge: Challenge) = run { outbox.send(Message(tr("Goal removed"), undoable(null, "${challenge.year}", tr("Goal removed")) { library.delete(challenge) })) }
 
     // Barcodes
 
@@ -578,8 +620,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addFromXbox(picked: List<XboxGame>) = run {
         outbox.send(Message(tr("Reading hours from Xbox")))
-        val without = graph.sync.addFromXbox(picked)
-        outbox.send(Message(if (without == 0) tr("{1} added", games(picked.size)) else tr("{1} added. Hours for {2} come with the next sync", games(picked.size), without)))
+        var undo: suspend () -> Unit = {}
+        val without = graph.sync.addFromXbox(picked) { add -> undo = imported(games(picked.size), tr("Added from Xbox"), add).second }
+        outbox.send(Message(if (without == 0) tr("{1} added", games(picked.size)) else tr("{1} added. Hours for {2} come with the next sync", games(picked.size), without), undo))
         graph.sync.details()
         graph.lookups.fillAll()
     }
@@ -611,8 +654,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addFromRetro(picked: List<RetroGame>) = run {
-        several(games(picked.size), tr("Added from RetroAchievements")) { library.addFromRetro(picked) }
-        outbox.send(Message(tr("{1} added", games(picked.size))))
+        val (_, undo) = imported(games(picked.size), tr("Added from RetroAchievements")) { library.addFromRetro(picked) }
+        outbox.send(Message(tr("{1} added", games(picked.size)), undo))
         graph.sync.details()
         graph.lookups.fillAll()
     }
@@ -688,6 +731,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A game a reminder is about, until its page is open. */
     val openRequest = MutableStateFlow<Long?>(null)
+
+    /** Whether the library should show every game from the best score to the worst. */
+    val rankingRequest = MutableStateFlow(false)
+    fun showRanking() { setOrder("RATING"); rankingRequest.value = true }
     val linkRequest = MutableStateFlow<app.backlit.social.Way?>(null)
 
     /** A title to search for, until the search is open. */
@@ -846,8 +893,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         val games = withContext(Dispatchers.IO) {
             picked.map { PhoneGame(it.packageName, it.title, it.minutes, it.lastPlayed, it.icon?.let(covers::saveIcon)) }
         }
-        graph.sync.addFromPhone(games)
-        outbox.send(Message(tr("{1} added", games(picked.size))))
+        var undo: suspend () -> Unit = {}
+        graph.sync.addFromPhone(games) { add -> undo = imported(games(picked.size), tr("Added from this phone"), add).second }
+        outbox.send(Message(tr("{1} added", games(picked.size)), undo))
         graph.sync.details()
         graph.lookups.fillAll()
     }
@@ -881,8 +929,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSteam() { if (steamNow.value.owned == null && !steamNow.value.busy) syncSteam() }
 
     fun addFromSteam(games: List<SteamGame>) = run {
-        several(games(games.size), tr("Added from Steam")) { library.addFromSteam(games) }
-        outbox.send(Message(tr("{1} added", games(games.size))))
+        val (_, undo) = imported(games(games.size), tr("Added from Steam")) { library.addFromSteam(games) }
+        outbox.send(Message(tr("{1} added", games(games.size)), undo))
         graph.sync.details()
         graph.lookups.fillAll()
     }
@@ -904,8 +952,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addWishes(picked: List<StoreGame>) = run {
-        val added = several(games(picked.size), tr("Added to your wishlist")) { library.addWishes(picked) }
-        outbox.send(Message(tr("{1} added to your wishlist", games(added))))
+        val (added, undo) = imported(games(picked.size), tr("Added to your wishlist")) { library.addWishes(picked) }
+        outbox.send(Message(tr("{1} added to your wishlist", games(added)), undo.takeIf { added > 0 }))
         graph.sync.details()
         graph.lookups.fillAll()
         run { graph.sync.prices() }
@@ -1076,6 +1124,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun setSpark(on: Boolean) = run { settings.setSpark(on) }
     fun setRoom(room: RoomChoice) = run { settings.setRoom(room) }
     fun setView(view: LibraryView) = run { settings.setView(view) }
+
+    fun setOrder(order: String) = run { settings.setOrder(order) }
+    /** Someone who has held or pushed a game aside needs no hint about it. */
+    fun handled() { if (state.value?.preferences?.handled == false) run { settings.setHandled() } }
     fun welcome() = run { settings.setWelcomed(true) }
     fun setMoves(on: Boolean) = run { settings.setMoves(on) }
 
@@ -1123,9 +1175,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (rows == null) return@run outbox.send(Message(tr("No column with titles found. Save it as CSV with a first row of names, one of them Title")))
-        val added = several(tr("Spreadsheet"), tr("Games added")) { library.addRows(rows) }
+        val (added, undo) = imported(tr("Spreadsheet"), tr("Games added")) { library.addRows(rows) }
         val here = rows.size - added
-        outbox.send(Message(listOfNotNull(tr("{1} added", games(added)), if (here > 0) tr("{1} already here", games(here)) else null).joinToString(", ")))
+        outbox.send(Message(listOfNotNull(tr("{1} added", games(added)), if (here > 0) tr("{1} already here", games(here)) else null).joinToString(", "), if (added > 0) undo else null))
         if (added > 0) then()
         graph.lookups.covers()
         graph.lookups.fillAll()

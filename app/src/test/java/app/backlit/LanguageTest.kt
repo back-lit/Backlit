@@ -54,7 +54,7 @@ class LanguageTest : Renders(Look.DARK) {
         assertEquals("8,5", score(85)); assertEquals("18,7\u00A0h", hours(1_122)); assertTrue(longDay(LocalDate.of(2027, 3, 13).toEpochDay()), "marca 2027" in longDay(LocalDate.of(2027, 3, 13).toEpochDay()))
         assertEquals("Inside a sentence", "Lista", "Lista".within())
         Language.use(Locale.US)
-        assertEquals(listOf("1 game", "2 games", "8.5", "Saturday 13 March 2027", "list"), listOf(trn(1, "1 game", "{n} games"), trn(2, "1 game", "{n} games"), score(85), longDay(LocalDate.of(2027, 3, 13).toEpochDay()), "List".within()))
+        assertEquals(listOf("1 game", "2 games", "8.5", "Saturday, March 13, 2027", "list"), listOf(trn(1, "1 game", "{n} games"), trn(2, "1 game", "{n} games"), score(85), longDay(LocalDate.of(2027, 3, 13).toEpochDay()), "List".within()))
     }
 
     @Test fun `what is kept or sent stays English`() {

@@ -93,11 +93,11 @@ private fun SortCard(model: BacklitViewModel, entry: GameEntry) {
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
         DateField(tr("Finished or stopped"), on, { on = it }, clearable = true)
     }
-    Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
+    Buttons(Modifier.padding(top = 4.dp)) {
         MainButton(tr("Finished"), { file(Shelf.FINISHED) }, Modifier.weight(1f))
         QuietButton(tr("Dropped"), { file(Shelf.DROPPED) }, Modifier.weight(1f))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Buttons {
         QuietButton(tr("Playing"), { file(Shelf.PLAYING) }, Modifier.weight(1f))
         QuietButton(tr("Backlog"), { file(Shelf.BACKLOG) }, Modifier.weight(1f))
     }

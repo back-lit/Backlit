@@ -61,11 +61,14 @@ import app.backlit.data.LibraryView
 import app.backlit.data.Service
 import app.backlit.data.Shelf
 import app.backlit.data.SmartList
+import app.backlit.within
 
 internal enum class Order(val english: String) {
     PLAYED(mark("Last played")), RATING(mark("Rating")), TITLE(mark("Title")), HOURS(mark("Hours played")), LENGTH(mark("Shortest first")), RELEASE(mark("Release date")), ADDED(mark("Date added"));
 
     val label get() = tr(english)
+
+    companion object { fun of(name: String) = entries.find { it.name == name } ?: PLAYED }
 
     /** What a game lacks puts it last. */
     fun sort(): Comparator<GameEntry> = when (this) {
@@ -86,14 +89,13 @@ private val byTitle = compareBy<GameEntry, String>(String.CASE_INSENSITIVE_ORDER
 @Stable
 internal class Finder(
     shelf: MutableState<Shelf?>, device: MutableState<Device?>, list: MutableState<String?>, automatic: MutableState<String?>, smart: MutableState<Long?>,
-    order: MutableState<Order>, find: MutableState<String>, finding: MutableState<Boolean>, open: MutableState<Boolean>, shaping: MutableState<Long?>,
+    find: MutableState<String>, finding: MutableState<Boolean>, open: MutableState<Boolean>, shaping: MutableState<Long?>,
 ) {
     var shelf by shelf
     var device by device
     var list by list
     var automatic by automatic
     var smart by smart
-    var order by order
     var find by find
     /** Whether the bar is a text field right now. */
     var finding by finding
@@ -132,12 +134,11 @@ internal fun rememberFinder(): Finder {
     val list = rememberSaveable { mutableStateOf<String?>(null) }
     val automatic = rememberSaveable { mutableStateOf<String?>(null) }
     val smart = rememberSaveable { mutableStateOf<Long?>(null) }
-    val order = rememberSaveable { mutableStateOf(Order.PLAYED) }
     val find = rememberSaveable { mutableStateOf("") }
     val finding = rememberSaveable { mutableStateOf(false) }
     val open = rememberSaveable { mutableStateOf(false) }
     val shaping = rememberSaveable { mutableStateOf<Long?>(null) }
-    return remember { Finder(shelf, device, list, automatic, smart, order, find, finding, open, shaping) }
+    return remember { Finder(shelf, device, list, automatic, smart, find, finding, open, shaping) }
 }
 
 /** Search, shelves and the user's own lists in one row, where the thumb is. [modifier] brings the glass. */
@@ -182,13 +183,18 @@ internal fun FinderSheets(model: BacklitViewModel, state: AppState, finder: Find
     val here = finder.here(state)
     val shaping = finder.shaping
     if (shaping != null) {
-        val automatic = finder.automatic
-        val draft = state.smartLists.find { it.id == shaping } ?: SmartList(
-            name = "", shelves = finder.shelf?.name.orEmpty(), tags = automatic?.takeIf { a -> here.any { a in it.game.genreNames || a in it.game.traitNames || a in it.game.moodNames } }.orEmpty(),
-            longest = 10.takeIf { automatic == "Under 10 hours" }, shortest = 40.takeIf { automatic == "Over 40 hours" }, service = Service.entries.find { it.label == automatic },
-        ).let { if (automatic == "10 to 40 hours") it.copy(shortest = 10, longest = 40) else it }
+        val draft = state.smartLists.find { it.id == shaping } ?: draft(finder, here)
         SheetFrame({ finder.shaping = null }) { leave -> SmartForm(draft, state.seen, { model.save(it); leave() }, if (draft.id == 0L) null else ({ model.delete(draft); leave() })) }
     } else if (finder.open) SheetFrame({ finder.open = false }) { leave -> FinderForm(model, state, finder, here, { finder.open = false; go(it) }, leave) }
+}
+
+/** The rules of a smart list that shows what the filters show now. */
+private fun draft(finder: Finder, here: List<GameEntry>): SmartList {
+    val automatic = finder.automatic
+    return SmartList(
+        name = "", shelves = finder.shelf?.name.orEmpty(), tags = automatic?.takeIf { a -> here.any { a in it.game.genreNames || a in it.game.traitNames || a in it.game.moodNames } }.orEmpty(),
+        longest = 10.takeIf { automatic == "Under 10 hours" }, shortest = 40.takeIf { automatic == "Over 40 hours" }, service = Service.entries.find { it.label == automatic },
+    ).let { if (automatic == "10 to 40 hours") it.copy(shortest = 10, longest = 40) else it }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -200,7 +206,7 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
     }
     if (finder.shelf != Shelf.WISHLIST) {
-        Part(tr("Sort by")) { Order.entries.forEach { Chip(finder.order == it, { finder.order = it; leave() }, it.label, small = true, role = Role.RadioButton) } }
+        Part(tr("Sort by")) { Order.entries.forEach { Chip(Order.of(state.preferences.order) == it, { model.setOrder(it.name); leave() }, it.label, small = true, role = Role.RadioButton) } }
         Part(tr("Show as")) { LibraryView.entries.forEach { Chip(state.preferences.view == it, { model.setView(it); leave() }, it.label, small = true, role = Role.RadioButton) } }
     }
     val own = remember(here) { allLists(here) }
@@ -218,6 +224,8 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
     val untidy = remember(state.entries) { Untidy(state.entries).count }
     Column(Modifier.fillMaxWidth().acrylic()) {
         if (series > 0) { OpenRow(tr("Series"), trn(series, "1 series", "{n} series"), { go("series") }); Line() }
+        val kept = finder.automatic?.let { name -> joinDetails(tr(name), finder.shelf?.label?.within()) }
+        if (kept != null && state.smartLists.none { it.name == kept }) { OpenRow(tr("Keep this filter as a list"), null, { model.save(draft(finder, here).copy(name = kept)); leave() }, under = kept); Line() }
         OpenRow(tr("New smart list"), null, { finder.open = false; finder.shaping = 0 }, under = tr("Such as not played, under 10 hours, on Switch"))
         Line()
         OpenRow(tr("Select several games"), null, { leave(); model.choose(emptySet()) })

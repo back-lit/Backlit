@@ -99,15 +99,17 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
+import app.backlit.data.favored
+import androidx.compose.runtime.DisposableEffect
 
-private sealed interface DiaryLine {
+internal sealed interface DiaryLine {
     val on: Long
     val entry: GameEntry
     data class Played(override val on: Long, override val entry: GameEntry, val session: Session) : DiaryLine
     data class Ended(override val on: Long, override val entry: GameEntry, val state: PlayState, val id: Long) : DiaryLine
 }
 
-private class DiaryDay(val lines: List<DiaryLine>, val shares: List<Post> = emptyList()) {
+internal class DiaryDay(val lines: List<DiaryLine>, val shares: List<Post> = emptyList()) {
     val minutes = lines.filterIsInstance<DiaryLine.Played>().sumOf { it.session.minutes }
     val finished = lines.any { it is DiaryLine.Ended && it.state == PlayState.FINISHED }
 
@@ -118,7 +120,7 @@ private class DiaryDay(val lines: List<DiaryLine>, val shares: List<Post> = empt
 private fun dayOf(post: Post): Long = Instant.ofEpochMilli(post.at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 /** What was played, what came to an end and what was shared, by day. */
-private fun diary(entries: List<GameEntry>, shared: List<Post>): Map<Long, DiaryDay> {
+internal fun diary(entries: List<GameEntry>, shared: List<Post>): Map<Long, DiaryDay> {
     val lines = entries.flatMap { entry ->
     entry.playthroughs.flatMap { p ->
         val ended = p.playthrough.endedOn?.takeIf { p.playthrough.state != PlayState.IN_PROGRESS }
@@ -136,7 +138,7 @@ private val dayName get() = dates("EEEE d MMMM")
 private val dayOnly get() = dates("d MMMM")
 
 /** The diary as one long list, newest first: a month, its days, and what was played on them. */
-private sealed interface DiaryItem {
+internal sealed interface DiaryItem {
     val on: Long
     val key: String
     data class OfMonth(override val on: Long, val month: YearMonth, val minutes: Int) : DiaryItem { override val key get() = "m$month" }
@@ -147,7 +149,7 @@ private sealed interface DiaryItem {
     }
 }
 
-private fun listed(days: Map<Long, DiaryDay>): List<DiaryItem> = buildList {
+internal fun listed(days: Map<Long, DiaryDay>): List<DiaryItem> = buildList {
     val minutes = days.entries.groupBy({ monthOf(it.key) }) { it.value.minutes }.mapValues { it.value.sum() }
     var month: YearMonth? = null
     days.toSortedMap(reverseOrder()).forEach { (on, day) ->
@@ -172,17 +174,20 @@ fun ProfileScreen(
     openSheet: (Sheet) -> Unit,
     openSettings: () -> Unit,
     open: (String) -> Unit,
+    /** How much of this page is on the screen, from 0 to 1. */
+    there: () -> Float = { 1f },
 ) {
     val today = LocalDate.now().toEpochDay()
     val shared = people.known.me?.let(people::postsBy).orEmpty()
-    val days = remember(state.entries, shared) { diary(state.entries, shared) }
-    val items = remember(days) { listed(days) }
+    val worked = rememberWorked(model.worked, "diary", state.entries.size, state.entries, shared) { diary(state.entries, shared).let { it to listed(it) } }
+    val days = worked?.first.orEmpty()
+    val items = worked?.second.orEmpty()
     val unsure = remember(state.entries) { state.entries.sumOf { e -> e.playthroughs.sumOf { p -> p.sessions.count { it.since != null } } } }
     val list = rememberLazyListState()
     OnAgain(Tab.PROFILE) { list.toTop() }
     val scope = rememberCoroutineScope()
     val mine = rememberMine(state)
-    val wide = twoPanes && (days.isNotEmpty() || people.joined)
+    val wide = twoPanes && (worked == null || days.isNotEmpty() || people.joined)
     val missing by remember(model) { model.social.missing }.collectAsStateWithLifecycle(Missing())
     // What stands above the entries. Beside them, on something wide.
     val lead = if (wide) 0 else (if (state.entries.isEmpty()) 1 else 2) + (if (days.isEmpty()) 0 else 1) + if (missing.none) 0 else 1
@@ -200,7 +205,7 @@ fun ProfileScreen(
     val numbers = @Composable {
         Column(Modifier.fillMaxWidth().acrylic()) {
             val year = LocalDate.now().year
-            val inYear = remember(state.entries, year) { YearReview(state.entries, year).minutes }
+            val inYear = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) }?.minutes ?: 0
             val scores = remember(state.entries) { state.entries.mapNotNull { it.game.tenths } }
             Figures(
                 listOf(
@@ -231,11 +236,18 @@ fun ProfileScreen(
     // Once the diary fills the page, the line at the top names the month, which leads to any other day.
     val inDiary by remember(lead, wide, days.isEmpty()) { derivedStateOf { !wide && days.isNotEmpty() && list.firstVisibleItemIndex >= lead } }
     val best = remember(state.entries) { state.entries.favorites() }
-    // Someone who has rated nothing yet sees what they played last.
-    val art = (best.firstOrNull() ?: state.playing.firstOrNull() ?: state.entries.maxByOrNull { it.game.id })?.let { model.covers.art(it.game) }
+    val art = ownBanner(model, state, people)
+    var editing by rememberSaveable { mutableStateOf(false) }
     val left = rememberScrollState()
     fun gone() = if (wide) left.value.toFloat() else if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
     val density = LocalDensity.current
+    // The room begins where the picture ends. Beside a picture, on something wide, it stays where it was.
+    val room = LocalRoomBelow.current
+    DisposableEffect(room, art != null, wide) {
+        val under = with(density) { UNDER.toPx() }
+        if (art != null && !wide) room?.by = { (under - gone()).coerceAtLeast(0f) * there() }
+        onDispose { room?.by = null }
+    }
     // While the picture is behind the buttons, they are lit for a picture.
     val onArt by remember(art != null, wide) { derivedStateOf { art != null && gone() < with(density) { 96.dp.toPx() } } }
     // With nothing in the library, who it is stands at the very top.
@@ -246,15 +258,21 @@ fun ProfileScreen(
         }
     }
     val face = @Composable {
-        Column(Modifier.padding(top = if (art != null) ABOVE else 0.dp), Arrangement.spacedBy(16.dp)) {
-            if (!bare) WhoAmI(model, people, state.preferences.face, open)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column {
+                val edit = @Composable { Pill(tr("Edit profile"), { editing = true }) }
+                if (art != null) Box(Modifier.fillMaxWidth().heightIn(min = ABOVE), Alignment.BottomEnd) { edit() }
+                if (!bare) WhoAmI(model, people, state.preferences.face, { editing = true }, open)
+                if (art == null) edit()
+            }
             if (best.size > 1) FavoriteRow(model, best) { openGame(it, "profile") }
+            if (best.size > 1 && state.entries.favored().isEmpty()) Muted(tr("Your best scores. Games in a list named Favorites take their place."), style = Backlit.meta)
         }
     }
     val header = @Composable {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Crossfade(inDiary, Modifier.weight(1f), tween(160, easing = EnterEasing), "title") { deep ->
-                if (deep) monthButton(Modifier, false) else if (bare) WhoAmI(model, people, state.preferences.face, open) else Spacer(Modifier.height(48.dp))
+                if (deep) monthButton(Modifier, false) else if (bare) WhoAmI(model, people, state.preferences.face, { editing = true }, open) else Spacer(Modifier.height(48.dp))
             }
             if (days.isNotEmpty()) RoundAction(Icons.Search, tr("Search your notes"), { open("notes") }, onArt = onArt)
             RoundAction(Icons.Settings, tr("Settings"), openSettings, onArt = onArt)
@@ -268,7 +286,8 @@ fun ProfileScreen(
                 if (!missing.none) part("back", 12.dp) { back() }
                 if (state.entries.isNotEmpty()) part("numbers", if (people.joined) 12.dp else 4.dp) { numbers() }
             }
-            if (days.isEmpty()) part("none", 12.dp) { Empty(tr("No entries yet"), if (people.joined) tr("Sessions, finished games and posts show up here.") else tr("Sessions and finished games show up here.")) }
+            if (worked == null) Unit
+            else if (days.isEmpty()) part("none", 12.dp) { Empty(tr("No entries yet"), if (people.joined) tr("Sessions, finished games and posts show up here.") else tr("Sessions and finished games show up here.")) }
             else {
                 if (!wide) {
                     part("month", 12.dp) { monthButton(Modifier.fillMaxWidth(), true) }
@@ -309,6 +328,7 @@ fun ProfileScreen(
         )
         }
     }
+    if (editing) SheetFrame({ editing = false }) { leave -> ProfileForm(model, state, people, leave) }
     if (choosing) SheetFrame({ choosing = false }) { leave -> Calendar(model, days, month, at, today) { goTo(it, slowly = false); leave() } }
 }
 
@@ -443,7 +463,10 @@ private fun DiaryRow(model: BacklitViewModel, line: DiaryLine, openGame: (Long, 
                 .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(56.dp, 84.dp), small = true)
+            Cover(
+                model.covers.art(game), game.title, 12.dp,
+                Modifier.size(56.dp, 84.dp).then(if (line is DiaryLine.Played) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) { openGame(game.id, "diary") }.semantics { contentDescription = game.title } else Modifier), small = true,
+            )
             Column(Modifier.weight(1f)) {
                 Text(named(tr("You"), when (line) {
                     is DiaryLine.Played -> if (line.session.minutes > 0) tr("played for {1}", hours(line.session.minutes)) else tr("played")

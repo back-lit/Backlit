@@ -54,11 +54,11 @@ fun SteamSettings(model: BacklitViewModel, saved: Preferences, openSteam: () -> 
             val on = Instant.ofEpochMilli(saved.steamSyncedAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
             Muted(
                 tr("Syncs about once an hour.") + " " +
-                    if (saved.steamSyncedAt == 0L) tr("Not synced yet.") else tr("Last synced: {1}.", day(on).replaceFirstChar(Char::lowercase)),
+                    if (saved.steamSyncedAt == 0L) tr("Not synced yet.") else tr("Last synced: {1}.", day(on).midway()),
                 Modifier.padding(bottom = 16.dp),
             )
             steam.problem?.let { Problem(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Buttons {
                 QuietButton(if (steam.busy) tr("Syncing") else tr("Sync now"), model::syncSteam, Modifier.weight(1f), !steam.busy)
                 QuietButton(tr("Add games"), openSteam, Modifier.weight(1f))
             }

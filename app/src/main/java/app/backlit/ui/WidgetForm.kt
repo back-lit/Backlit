@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.tr
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,24 +28,33 @@ import androidx.compose.ui.unit.dp
 import app.backlit.data.Covers
 import app.backlit.data.GameEntry
 import app.backlit.data.Shelf
+import app.backlit.data.holds
+import app.backlit.tr
+import androidx.compose.foundation.layout.ColumnScope
 
 /** More than this is found by typing. */
 private const val MOST = 20
 
 /** The game a widget stays with. [chosen] is null while it follows the current one. */
 @Composable
-internal fun WidgetForm(covers: Covers, entries: List<GameEntry>, chosen: Long?, choose: (Long?) -> Unit) {
+internal fun ColumnScope.WidgetForm(covers: Covers, entries: List<GameEntry>, chosen: Long?, choose: (Long?) -> Unit) {
+    SheetTitle(tr("Which game?"), tr("For this widget only"))
+    GameList(covers, entries, chosen, { find -> if (find.isBlank()) Choice(chosen == null, { choose(null) }, tr("The game you are playing"), tr("Changes when you play something else")) {
+        Box(Modifier.size(48.dp, 64.dp).control(12.dp), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(20.dp)) }
+    } }) { choose(it) }
+}
+
+/** Every game to choose one from, with what is played now first, and a field to find the rest. [first] stands above them. */
+@Composable
+internal fun ColumnScope.GameList(covers: Covers, entries: List<GameEntry>, chosen: Long?, first: @Composable (find: String) -> Unit = {}, choose: (Long) -> Unit) {
     var find by rememberSaveable { mutableStateOf("") }
     val shown = remember(entries, find, chosen) {
-        entries.filter { it.game.title.contains(find.trim(), ignoreCase = true) }
+        entries.filter { it.game.title.holds(find) }
             .sortedWith(compareBy<GameEntry> { it.game.id != chosen }.thenBy { it.game.shelf != Shelf.PLAYING }.thenByDescending { it.game.touchedAt })
     }
-    SheetTitle(tr("Which game?"), tr("For this widget only"))
     if (entries.size > MOST) SearchField(find, { find = it }, tr("Find in {1} games", entries.size), Modifier.fillMaxWidth())
     Column(Modifier.selectableGroup()) {
-        if (find.isBlank()) Choice(chosen == null, { choose(null) }, tr("The game you are playing"), tr("Changes when you play something else")) {
-            Box(Modifier.size(48.dp, 64.dp).control(12.dp), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(20.dp)) }
-        }
+        first(find)
         shown.take(MOST).forEach { entry ->
             Choice(chosen == entry.game.id, { choose(entry.game.id) }, entry.game.title, entry.game.shelf.label) {
                 Cover(covers.art(entry.game), entry.game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)

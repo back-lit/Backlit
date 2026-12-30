@@ -91,7 +91,7 @@ open class HomeWidget : AppWidgetProvider() {
         }
 
         fun views(context: Context, lead: GameEntry?, cover: Bitmap?, counted: Boolean = false) = RemoteViews(context.packageName, R.layout.widget).apply {
-            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing on the go"))
+            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing playing now"))
             setTextViewText(R.id.detail, if (lead == null) tr("Pick a game to play") else soFar(lead))
             setTextViewText(R.id.action, if (lead == null) tr("Open Backlit") else if (counted) tr("Add a note") else tr("Log session"))
             if (cover != null) setImageViewBitmap(R.id.cover, rounded(cover, 300, 400, 48f))
@@ -102,7 +102,7 @@ open class HomeWidget : AppWidgetProvider() {
 
         /** Two by two: the cover with its title, and a tap logs. */
         fun small(context: Context, lead: GameEntry?, cover: Bitmap?, counted: Boolean = false) = RemoteViews(context.packageName, R.layout.widget_cover).apply {
-            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing on the go"))
+            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing playing now"))
             setTextViewText(R.id.detail, if (lead == null) tr("Open Backlit") else if (counted) tr("Tap to add a note") else tr("Tap to log"))
             if (cover != null) setImageViewBitmap(R.id.cover, rounded(cover, 400, 400, 60f))
             setViewVisibility(R.id.cover, if (cover == null) View.GONE else View.VISIBLE)
@@ -111,7 +111,7 @@ open class HomeWidget : AppWidgetProvider() {
 
         /** One row: start and stop the timer without opening the app. */
         fun row(context: Context, entry: GameEntry?, timer: Running?, counted: Boolean = false, /** Whether it stays with this game. */ chosen: Boolean = false) = RemoteViews(context.packageName, R.layout.widget_timer).apply {
-            setTextViewText(R.id.title, entry?.game?.title ?: tr("Nothing on the go"))
+            setTextViewText(R.id.title, entry?.game?.title ?: tr("Nothing playing now"))
             val counting = timer != null && !timer.paused
             setViewVisibility(R.id.clock, if (counting) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.detail, if (counting) View.GONE else View.VISIBLE)
@@ -159,7 +159,7 @@ open class HomeWidget : AppWidgetProvider() {
         private fun soFar(entry: GameEntry) = entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} so far", hours(it)) } ?: tr("Just started")
 
         private fun open(context: Context, code: Int, id: Long?, what: String = MainActivity.LOG): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val intent = Inside.own(context, Intent(context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             // Widgets can stand for different games, and Android tells their taps apart by the action.
             if (id != null) intent.setAction("$what.$id").putExtra(what, id)
             return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

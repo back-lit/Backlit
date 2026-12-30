@@ -133,10 +133,7 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
             Modifier.fillMaxSize().background(Brush.verticalGradient(.38f to Color.Transparent, .66f to Shade.copy(alpha = .66f), 1f to Shade.copy(alpha = .88f))),
             Alignment.BottomStart,
         ) {
-            Text(
-                title.uppercase(), Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) 12.dp else 40.dp), OnShade,
-                style = display(16), maxLines = 3, overflow = TextOverflow.Ellipsis,
-            )
+            GameTitle(title, COVER_TITLE, Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) 12.dp else 40.dp), color = OnShade, isHeading = false)
         }
         if (badge != null) Box(
             Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141014).copy(alpha = .74f))
@@ -147,6 +144,9 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
 
 val Shade = Color(0xFF080608)
 val OnShade = Color(0xFFF7F4F1)
+
+/** Down to what still reads on a cover a quarter of a phone wide. */
+private val COVER_TITLE = listOf(16, 14, 12, 11)
 
 /** A title in capitals at the largest of [sizes] that fits in [maxLines] without cutting a word. Read out as it is really written. */
 @Composable

@@ -10,7 +10,7 @@ plugins {
 }
 
 // Release signing reads signing/keystore.properties, which is never committed.
-// Without it, release builds fall back to the debug key.
+// Without it, release builds fall back to the debug key, or with -Pbacklit.unsigned to none, for someone else to sign.
 val signingFile = rootProject.file("signing/keystore.properties")
 val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use(::load) }
 
@@ -21,8 +21,8 @@ android {
         applicationId = "app.backlit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "3.5"
+        versionCode = 32
+        versionName = "3.6"
         // The page that tells Bluesky about this app, such as https://name.github.io/backlit/oauth-client-metadata.json.
         // Set it in gradle.properties as backlit.page. Without it Bluesky signs people in as it does for apps being tried out.
         val page = providers.gradleProperty("backlit.page").getOrElse("").trim()
@@ -53,7 +53,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = if (providers.gradleProperty("backlit.unsigned").isPresent) null else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

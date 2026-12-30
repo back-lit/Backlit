@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.tr
-import app.backlit.trn
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +45,10 @@ import app.backlit.data.Match
 import app.backlit.data.Matches
 import app.backlit.data.Preferences
 import app.backlit.data.artOf
+import app.backlit.data.holds
 import app.backlit.data.twins
+import app.backlit.tr
+import app.backlit.trn
 import kotlinx.coroutines.delay
 
 /** Which game this is, for when a lookup took it for another. */
@@ -123,7 +124,7 @@ fun TwinsScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
             items(pairs, key = { "${it.keep.game.id}-${it.other.game.id}" }) { (keep, other) ->
                 Slab(Modifier.fillMaxWidth().animateItem(tween(180), Springs.slide, tween(120)), padding = PaddingValues(16.dp)) {
                     listOf(keep, other).forEach { Side(model, it) }
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+                    Buttons(Modifier.padding(top = 12.dp)) {
                         MainButton(tr("Combine"), { joining = listOf(keep.game.id, other.game.id) }, Modifier.weight(1f))
                         QuietButton(tr("Two games"), { model.keepApart(keep, other) })
                     }
@@ -187,7 +188,7 @@ internal fun CombineForm(model: BacklitViewModel, entry: GameEntry, entries: Lis
     if (other != null) return MergeForm(model, entry, other, merge)
     var find by rememberSaveable { mutableStateOf("") }
     val all = remember(entries, entry.game.id) { alike(entry.game, entries) }
-    val shown = all.filter { it.game.title.contains(find.trim(), ignoreCase = true) }.take(8)
+    val shown = all.filter { it.game.title.holds(find) }.take(8)
     SheetTitle(tr("Combine with"), tr("{1} and the game you pick become one", entry.game.title))
     if (all.size > 8) SearchField(find, { find = it }, tr("Title"), Modifier.fillMaxWidth())
     Column {

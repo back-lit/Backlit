@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import app.backlit.data.BannerArt
 
 /** [opinions] are for games that are here without a score or a review, by their id. */
 data class Missing(val games: List<Returned> = emptyList(), val opinions: Map<Long, Returned> = emptyMap()) { val none get() = games.isEmpty() && opinions.isEmpty() }
@@ -78,13 +79,28 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             social.arrive(query, graph.settings.values.first().face)
             val back = graph.vault.sync(always = true) ?: 0
             if (fresh && back > 0) say(Message(trn(back, "1 game is back", "{n} games are back")))
+            else if (fresh && graph.vault.state.value.safe) say(Message(tr("Signed in. Your library is saved")))
+            // A banner from before the account goes along, like the picture.
+            val banner = graph.settings.values.first().banner
+            if (state.value.joined && banner != null && state.value.known.let { it.fronts[it.me]?.banner == null }) try { social.present(banner = portrait(banner)) } catch (e: SocialException) { }
         } finally { lookingNow.value = false }
         offer()
     }
     /** While the account is asked for the library, nothing is offered from anywhere else. */
     private val lookingNow = MutableStateFlow(false)
-    /** Kept on the phone, and with the profile for whoever signed in, where others see it. */
-    fun setFace(name: String) = doing { if (state.value.joined) social.setIcon(name); graph.settings.setFace(name) }
+    /** Everything about the profile at once. It is kept on the phone, and with the account of whoever signed in, where others see it. Null leaves a thing alone. */
+    fun present(face: String?, bio: String?, banner: Chosen?) = doing {
+        if (state.value.joined) social.present(face, bio, banner?.let { portrait(it.art) })
+        if (face != null) graph.settings.setFace(face)
+        if (banner != null) graph.settings.setBanner(banner.art)
+    }
+    /** A banner that was chosen, where null is the best game again. */
+    class Chosen(val art: BannerArt?)
+    private suspend fun portrait(art: BannerArt?): Portrait {
+        if (art == null) return Portrait()
+        val game = graph.library.entries.first().find { it.game.title == art.title }?.game
+        return Portrait(art.title, jpeg(art.art(graph.covers, game), 1200, 800, 84, whole = true) ?: throw SocialException(Trouble.OFFLINE))
+    }
     fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
     fun forgetProblem() = social.forgetProblem()
     fun leave(erase: Boolean, then: () -> Unit) = doing {
@@ -215,12 +231,15 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         games@ for ((id, new) in state.value.known.owed) {
             if (id in writing.value) continue
             var entry = graph.library.entry(id)
+            var told = false
             while (entry != null) {
                 val first = new || state.value.known.owed[id] == true
                 val now = state.value.rated(entry.game.title)
                 val due = state.value.known.due[id]
+                // Only the first time round. What changes on the way is part of the same post.
+                val again = due?.again == true && !told
                 val to = (due?.to ?: if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first })?.takeIf { it != Seen.PHONE } ?: break
-                try { bring(entry, to, due?.spoilers ?: now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
+                try { bring(entry, to, due?.spoilers ?: now?.spoilers ?: false, again); told = true } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
                 // Changed on this phone while it was on its way.
                 val sent = entry
                 entry = graph.library.entry(id)?.takeIf { said(it) != said(sent) }
@@ -231,12 +250,24 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         social.keepOwed()
     }
 
-    private suspend fun bring(entry: GameEntry, to: Seen, spoilers: Boolean) {
+    private suspend fun bring(entry: GameEntry, to: Seen, spoilers: Boolean, again: Boolean = false) {
         val had = state.value.rated(entry.game.title)
         val bare = draftOf(entry, showScore = true, showHours = true, spoilers, rating = true)
         if (bare.tenths == null && bare.words.isEmpty()) { if (had != null) social.rate(bare, Seen.PHONE); return }
         if (had != null && to == state.value.seen(entry.game.title) && had.tenths == bare.tenths && had.words == bare.words && had.kind == bare.kind && had.spoilers == bare.spoilers) return
-        social.rate(if (to == Seen.PHONE || had?.cover != null) bare else draftOf(entry, true, true, spoilers, jpeg(graph.covers.art(entry.game), 480, 720, 82), rating = true), to)
+        social.rate(if (to == Seen.PHONE || had?.cover != null) bare else draftOf(entry, true, true, spoilers, jpeg(graph.covers.art(entry.game), 480, 720, 82), rating = true), to, again)
+    }
+
+    /** Whether a new score for this game is a post, and not only a number on this phone. */
+    fun posts(people: SocialState, title: String) = people.signedIn && (people.rated(title) != null || people.known.rates.let { it != null && it != Seen.PHONE })
+
+    /** The user changed their mind about a game, which others see as a post of its own. */
+    suspend fun again(entry: GameEntry) {
+        val title = entry.game.title
+        if (!posts(state.value, title)) return
+        val had = state.value.rated(title)
+        social.owe(mapOf(entry.game.id to true), mapOf(entry.game.id to Due(if (had != null) state.value.seen(title) else state.value.known.rates!!, had?.spoilers ?: false, again = true)))
+        social.keepOwed()
     }
 
     /** What the user decided about one rating, which is also what happens with the next ones. */
@@ -286,7 +317,8 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun bringBack(missing: Missing) = scope.launch {
         social.returned()
         val done = graph.library.history.doing(what(missing), null, say = { tr("Brought back from your posts") }) { graph.library.bringBack(missing.games, missing.opinions) }
-        say(Message(tr("{1} brought back", what(missing)), done.id?.let { id -> suspend { graph.library.history.undo(id); Unit } }))
+        // Asked for twice at once, the second time finds nothing to do and must not take the way back off the screen.
+        done.id?.let { id -> say(Message(tr("{1} brought back", what(missing)), suspend { graph.library.history.undo(id); Unit })) }
         graph.sync.details()
         graph.lookups.covers()
         graph.lookups.fillAll()
@@ -372,13 +404,14 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
     private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> tr("Shared with your friends"); Audience.BACKLIT -> tr("Shared on Backlit"); Audience.BLUESKY -> tr("Shared on Backlit and Bluesky") }
 
-    /** The best cover there is, cut to this size. */
-    private suspend fun jpeg(art: GameArt, wide: Int, high: Int, quality: Int, most: Int = 400_000): ByteArray? {
+    /** The best cover there is, cut to this size. Left [whole], it only gets small enough to still fill it. */
+    private suspend fun jpeg(art: GameArt, wide: Int, high: Int, quality: Int, most: Int = 400_000, whole: Boolean = false): ByteArray? {
         for (one in art.covers) {
             val request = ImageRequest.Builder(graph).data(one).size(wide, high).allowHardware(false).build()
             val image = (SingletonImageLoader.get(graph).execute(request) as? SuccessResult)?.image?.toBitmap() ?: continue
             return withContext(Dispatchers.Default) {
                 val scale = max(wide / image.width.toFloat(), high / image.height.toFloat()).coerceAtLeast(.01f)
+                if (whole) return@withContext shrunk(if (scale >= 1f) image else Bitmap.createScaledBitmap(image, (image.width * scale).toInt().coerceAtLeast(1), (image.height * scale).toInt().coerceAtLeast(1), true), most, quality)
                 val cut = Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888)
                 android.graphics.Canvas(cut).drawBitmap(image, null, android.graphics.RectF((wide - image.width * scale) / 2, (high - image.height * scale) / 2, (wide + image.width * scale) / 2, (high + image.height * scale) / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
                 shrunk(cut, most, quality)

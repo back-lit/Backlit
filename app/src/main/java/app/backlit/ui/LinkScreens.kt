@@ -45,7 +45,7 @@ private fun explain(problem: LinkProblem, service: String, limit: String) = when
 private fun explainXbox(problem: LinkProblem) = explain(problem, "OpenXBL", tr("OpenXBL is limiting requests. Try again in an hour"))
 private fun explainRetro(problem: LinkProblem) = if (problem == LinkProblem.SERVER) tr("RetroAchievements did not accept that name and key") else explain(problem, "RetroAchievements", tr("RetroAchievements is limiting questions. Try again in a few minutes"))
 
-private fun synced(at: Long) = if (at == 0L) tr("Not synced yet.") else tr("Last synced: {1}.", day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase))
+private fun synced(at: Long) = if (at == 0L) tr("Not synced yet.") else tr("Last synced: {1}.", day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
 
 @Composable
 private fun Say(text: String) = Text(text, Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.secondary)
@@ -55,7 +55,7 @@ private fun Say(text: String) = Text(text, Modifier.padding(bottom = 12.dp).sema
 private fun Linked(text: String, busy: Boolean, problem: String?, sync: () -> Unit, add: () -> Unit, disconnect: () -> Unit) = Slab(Modifier.fillMaxWidth()) {
     Muted(text, Modifier.padding(bottom = 16.dp))
     problem?.let { Say(it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Buttons {
         QuietButton(if (busy) tr("Syncing") else tr("Sync now"), sync, Modifier.weight(1f), !busy)
         QuietButton(tr("Add games"), add, Modifier.weight(1f))
     }
@@ -116,7 +116,7 @@ fun XboxScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     val items = remember(xbox.games, state.entries) {
         val here = state.entries.mapNotNull { it.game.xboxId }.toSet()
         xbox.games?.filter { it.id !in here }?.sortedByDescending { it.lastPlayed }
-            ?.map { PickItem(it.id, it.name, if (it.lastPlayed > 0) tr("Last played {1}", day(dayOf(it.lastPlayed)).replaceFirstChar(Char::lowercase)) else tr("On your account"), it.picture, it.lastPlayed > 0) }
+            ?.map { PickItem(it.id, it.name, if (it.lastPlayed > 0) tr("Last played {1}", day(dayOf(it.lastPlayed)).midway()) else tr("On your account"), it.picture, it.lastPlayed > 0) }
     }
     PickScreen(
         tr("Add from Xbox"), items, tr("Every game on your Xbox account is already in your library"), back,

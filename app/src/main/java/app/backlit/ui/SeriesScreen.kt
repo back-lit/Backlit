@@ -154,7 +154,7 @@ fun SeriesScreen(model: BacklitViewModel, state: AppState, name: String, openGam
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Cover(artOf(model, next), next.title, 12.dp, Modifier.size(72.dp, 96.dp), small = true)
                             Column(Modifier.weight(1f)) {
-                                Muted(if (next.entry?.game?.shelf == Shelf.PLAYING) tr("On the go") else tr("Next in the series"), style = Backlit.meta)
+                                Muted(if (next.entry?.game?.shelf == Shelf.PLAYING) tr("Playing now") else tr("Next in the series"), style = Backlit.meta)
                                 Text(next.title, Modifier.padding(top = 2.dp, bottom = 12.dp), style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 val entry = next.entry
                                 if (entry != null) Pill(tr("Open"), { openGame(entry.game.id, "series") }, does = tr("Open {1}", next.title))

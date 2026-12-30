@@ -39,6 +39,9 @@ fun score(tenths: Int): String = if (tenths == 100) "10" else "${tenths / 10}${L
 private val sameYear get() = dates("d MMM")
 private val otherYear get() = dates("d MMM yyyy")
 
+/** A day in the middle of a sentence. The name of a month keeps its capital. */
+internal fun String.midway() = if (this == tr("Today") || this == tr("Yesterday")) replaceFirstChar(Char::lowercase) else this
+
 fun day(epochDay: Long, today: LocalDate = LocalDate.now()): String {
     val date = LocalDate.ofEpochDay(epochDay)
     return when {
@@ -58,9 +61,9 @@ fun playthroughName(ordinal: Int): String =
     ordinals.getOrNull(ordinal - 1)?.let { tr(it) } ?: tr("Playthrough {1}", ordinal)
 
 fun status(p: Playthrough): String {
-    val ended = p.endedOn?.let { day(it).replaceFirstChar(Char::lowercase) }
+    val ended = p.endedOn?.let { day(it).midway() }
     return when (p.state) {
-        PlayState.IN_PROGRESS -> p.startedOn?.let { tr("Since {1}", day(it).replaceFirstChar(Char::lowercase)) } ?: tr("In progress")
+        PlayState.IN_PROGRESS -> p.startedOn?.let { tr("Since {1}", day(it).midway()) } ?: tr("In progress")
         else -> listOfNotNull(p.state.label, ended).joinToString(" ")
     }
 }
@@ -71,7 +74,7 @@ fun joinDetails(vararg parts: String?): String = parts.filterNot { it.isNullOrBl
 fun release(on: Long, today: LocalDate = LocalDate.now()): String = when (val days = on - today.toEpochDay()) {
     0L -> tr("Out today")
     1L -> tr("Out tomorrow")
-    else -> if (days > 0) tr("Out {1}", day(on, today)) else tr("Out since {1}", day(on, today).replaceFirstChar(Char::lowercase))
+    else -> if (days > 0) tr("Out {1}", day(on, today)) else tr("Out since {1}", day(on, today).midway())
 }
 
 /** A difference between two scores, with its sign. */

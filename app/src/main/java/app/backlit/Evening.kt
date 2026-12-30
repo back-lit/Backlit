@@ -95,7 +95,7 @@ object Evening {
         // The system puts what was typed into this one, so it has to be open to change.
         val open = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val answer = PendingIntent.getBroadcast(context, 0, Intent(context, EveningReply::class.java).setData(here).putExtra(SESSION, session.id), PendingIntent.FLAG_UPDATE_CURRENT or open)
-        val page = Intent(context, MainActivity::class.java).setData(here).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.LOG, entry.game.id)
+        val page = Inside.own(context, Intent(context, MainActivity::class.java).setData(here).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.LOG, entry.game.id))
         val words = RemoteInput.Builder(WORDS).setLabel(tr("Where you left off")).setChoices(Feel.entries.map { it.label }.toTypedArray()).build()
         val on = when (session.source) { FROM_STEAM -> tr("{1} on Steam", exactly(session.minutes)); FROM_XBOX -> tr("{1} on Xbox", exactly(session.minutes)); else -> exactly(session.minutes) }
         return Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(entry.game.title)

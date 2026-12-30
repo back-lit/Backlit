@@ -25,6 +25,10 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 
 /**
  * How far the phone is tilted from the way it is usually held, -1 to 1 each way. Null when nothing may move.
@@ -34,13 +38,16 @@ val LocalTilt = staticCompositionLocalOf<State<Offset>?> { null }
 
 /** Lets the background follow the phone, unless it is turned off here or Android has animations off. */
 @Composable
-fun Moving(on: Boolean, content: @Composable () -> Unit) {
+fun Moving(on: Boolean, clock: RoomClock, content: @Composable () -> Unit) {
     val shift = remember { mutableStateOf(Offset.Zero) }
     val context = LocalContext.current
     val view = LocalView.current
-    LifecycleResumeEffect(on) {
+    // The sensor costs battery, so it sleeps and wakes with the room.
+    var awake by remember { mutableStateOf(true) }
+    if (on) LaunchedEffect(clock) { while (true) { if (clock.resting) { awake = false; clock.woken(); awake = true } else delay(clock.left) } }
+    LifecycleResumeEffect(on, awake) {
         val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = if (on && ValueAnimator.areAnimatorsEnabled()) sensors.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
+        val sensor = if (on && awake && ValueAnimator.areAnimatorsEnabled()) sensors.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
         val tilt = Tilt()
         val listener = object : SensorEventListener {
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
@@ -57,7 +64,7 @@ fun Moving(on: Boolean, content: @Composable () -> Unit) {
             }
         }
         if (sensor != null) sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onPauseOrDispose { sensors.unregisterListener(listener); shift.value = Offset.Zero }
+        onPauseOrDispose { sensors.unregisterListener(listener); if (awake) shift.value = Offset.Zero }
     }
     CompositionLocalProvider(LocalTilt provides if (on && ValueAnimator.areAnimatorsEnabled()) shift else null, content = content)
 }

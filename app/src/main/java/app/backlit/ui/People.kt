@@ -35,11 +35,19 @@ import app.backlit.data.GameArt
 import app.backlit.data.*
 import app.backlit.social.*
 import app.backlit.social.Found
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 
 @Composable
 private fun Page(art: GameArt? = null, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-    Glow()
     val scroll = rememberScrollState()
+    val under = with(LocalDensity.current) { UNDER.toPx() }
+    Glow(below = if (art == null) null else ({ (under - scroll.value).coerceAtLeast(0f) }))
     if (art != null) Banner(art) { scroll.value.toFloat() }
     Column(Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(scroll).systemBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp), content = content)
 }
@@ -68,9 +76,10 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
     val shown = people.known.pages[did]
     val best = if (shown != null && shown.favorites.isNotEmpty()) emptyList() else scored.sortedByDescending { it.tenths }.take(4)
     // Nothing of someone blocked shows, their picture included.
-    val art = if (people.known.hidden(did)) null else shown?.favorites?.firstOrNull()?.let { artOf(model, mine, it.title, it.cover, did) } ?: best.firstOrNull()?.let { artOf(model, mine, it.title, it.cover, it) }
+    val chosen = if (own) null else people.known.fronts[did]?.banner?.let { shownBanner(model, it, did) }
+    val art = if (people.known.hidden(did)) null else if (own) ownBanner(model, state, people) else chosen ?: shown?.favorites?.firstOrNull()?.let { artOf(model, mine, it.title, it.cover, did) } ?: best.firstOrNull()?.let { artOf(model, mine, it.title, it.cover, it) }
     Page(art) {
-        if (art != null) OnArt { PageHeader("", back) { PersonMenu(model, people, person, null, gone = back) } } else PageHeader("", back) { PersonMenu(model, people, person, null, gone = back) }
+        if (art != null) PageHeader("", back, onArt = true) { PersonMenu(model, people, person, null, onArt = true, gone = back) } else PageHeader("", back) { PersonMenu(model, people, person, null, gone = back) }
         Row(Modifier.fillMaxWidth().padding(top = if (art != null) ABOVE else 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Face(person, 80)
             Column(Modifier.weight(1f)) {
@@ -80,6 +89,7 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
             }
         }
         if (person.about.isNotEmpty()) Text(person.about, Modifier.padding(top = 16.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        if (own) { var editing by rememberSaveable { mutableStateOf(false) }; Pill(tr("Edit profile"), { editing = true }, Modifier.padding(top = 8.dp)); if (editing) SheetFrame({ editing = false }) { leave -> ProfileForm(model, state, people, leave) } }
         if (!own) Box(Modifier.padding(top = 16.dp)) { if (did in people.known.blocked) QuietButton(tr("Unblock"), { model.social.unblock(did) }) else FollowButton(model, people, person) }
         if (people.known.hidden(did)) { Muted(tr("You blocked {1}", person.short), Modifier.padding(top = 24.dp), Backlit.body); return@Page }
         if (own) Slab(Modifier.fillMaxWidth().padding(top = 24.dp), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
@@ -92,7 +102,7 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
         if (best.size >= 2) {
             SectionTitle(tr("Highest scores"), Modifier.padding(top = 32.dp, bottom = 12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                best.forEach { post -> Cover(artOf(model, mine, post.title, post.cover, post), post.title, 16.dp, Modifier.weight(1f).aspectRatio(2 / 3f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { open("post/${Uri.encode(post.uri)}") }, titled = true, badge = score(post.tenths!!)) }
+                best.forEach { post -> Cover(artOf(model, mine, post.title, post.cover, post), post.title, 16.dp, Modifier.weight(1f).aspectRatio(2 / 3f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { open("post/${Uri.encode(post.uri)}") }.semantics { contentDescription = listOfNotNull(post.title, post.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ") }, titled = true, badge = score(post.tenths!!)) }
                 repeat(4 - best.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -254,15 +264,11 @@ internal fun Figures(all: List<Pair<String?, String>>, modifier: Modifier = Modi
 
 /** The top of the profile: the user's picture, and who they are to others or the way to sign in for whoever wants to. */
 @Composable
-internal fun WhoAmI(model: BacklitViewModel, people: SocialState, kept: String, open: (String) -> Unit) {
+internal fun WhoAmI(model: BacklitViewModel, people: SocialState, kept: String, edit: () -> Unit, open: (String) -> Unit) {
     val me = people.me
-    var picking by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Box {
-                OwnFace(me, kept, 72) { picking = true }
-                Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(Backlit.colors.ink), Alignment.Center) { Icon(Icons.Pen, null, Modifier.size(14.dp), tint = Backlit.colors.ground) }
-            }
+            OwnFace(me, if (me != null) me.icon.orEmpty() else kept, 72, edit)
             Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = if (me == null) tr("Sign in") else tr("See your page as others do")) { open(if (me == null) "join" else "person/${me.did}") }.padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (me == null) {
@@ -277,42 +283,69 @@ internal fun WhoAmI(model: BacklitViewModel, people: SocialState, kept: String, 
                 Icon(Icons.Next, null, tint = Backlit.colors.muted)
             }
         }
+        if (me != null && me.about.isNotEmpty()) Text(me.about, style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
         if (me != null && !people.signedIn) Ended(model, people)
     }
-    if (picking) SheetFrame({ picking = false }) { leave -> FacePicker(model, people, kept, leave) }
 }
 
-/** The only place an account is asked for, and only reached from the profile. */
+/** The only place an account is asked for, and only reached from the profile. Bluesky asks for everything itself, so one button is enough. */
 @Composable
 fun JoinScreen(model: BacklitViewModel, state: AppState, joined: () -> Unit, back: () -> Unit) {
     val people by model.social.state.collectAsStateWithLifecycle()
-    var handle by rememberSaveable { mutableStateOf("") }
+    var elsewhere by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(people.joined) { if (people.joined) joined() }
     DisposableEffect(Unit) { onDispose { model.social.forgetProblem() } }
-    val best = remember(state.entries) { state.entries.filter { it.game.tenths != null }.sortedByDescending { it.game.tenths }.take(3) }
-    val go = { if (handle.isNotBlank() && !people.joining) model.social.join(handle) }
-    Page {
-        PageHeader("", back)
-        if (best.size == 3) Row(Modifier.padding(bottom = 32.dp), Arrangement.spacedBy(12.dp)) { best.forEach { Cover(model.covers.art(it.game), it.game.title, 20.dp, Modifier.weight(1f).aspectRatio(2 / 3f), titled = true, badge = score(it.game.tenths!!)) } }
-        ScreenTitle(tr("Follow what others play"))
-        Column(Modifier.padding(top = 16.dp)) {
-            listOf(
-                Triple(Icons.Talk, tr("Posts stay in Backlit"), tr("Nothing is posted to Bluesky unless you say so")), Triple(Icons.Phone, tr("Your library comes with you"), tr("Kept in your account, where other people can\u2019t see it")),
-                Triple(Icons.Lock, tr("Friends only when you want it"), tr("Other posts are not secret, only kept off Bluesky")),
-            ).forEachIndexed { i, (icon, title, under) ->
-                if (i > 0) HorizontalDivider(color = Backlit.colors.line)
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(16.dp)) { Icon(icon, null); Column { Text(title, style = Backlit.item); Muted(under, Modifier.padding(top = 2.dp)) } }
+    val wall = remember(state.entries) { state.entries.filter { it.game.coverUrl != null || it.game.coverFile != null }.sortedWith(rankOrder).take(9).let { it.take(it.size / 3 * 3) } }
+    Box(Modifier.fillMaxSize()) {
+        Glow()
+        if (wall.size >= 6) CoverWall(model, wall)
+        Column(
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).verticalScroll(rememberScrollState()).systemBarsPadding().padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 8.dp),
+        ) {
+            ScreenTitle(tr("Share what you play"))
+            Column(Modifier.padding(top = 16.dp, bottom = 24.dp), Arrangement.spacedBy(8.dp)) {
+                listOf(Icons.People to tr("See what your friends are playing"), Icons.Star to tr("Rate, review, and reply")).forEach { (icon, line) ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(20.dp)); Text(line, style = Backlit.body) }
+                }
+            }
+            if (!elsewhere) people.joinProblem?.let { Text(wordsFor(it), Modifier.padding(bottom = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.colorScheme.error, style = Backlit.secondary) }
+            MainButton(if (people.joining) tr("Opening Bluesky") else tr("Continue with Bluesky"), { model.social.join(null) }, Modifier.fillMaxWidth(), !people.joining, Icons.Butterfly)
+            Muted(tr("New to Bluesky? Sign up on the same page."), Modifier.fillMaxWidth().padding(top = 12.dp), Backlit.secondary.copy(textAlign = TextAlign.Center))
+            TextButton({ model.social.forgetProblem(); elsewhere = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), !people.joining) { Text(tr("Use another server"), color = Backlit.colors.muted, style = Backlit.nav) }
+        }
+        RoundAction(Icons.Back, tr("Back"), back, Modifier.systemBarsPadding().padding(start = 20.dp, top = 8.dp), onArt = wall.size >= 6)
+    }
+    if (elsewhere) SheetFrame({ elsewhere = false; model.social.forgetProblem() }) { ServerForm(model, people) }
+}
+
+/** The user's own covers in three columns that stand at different heights and fade into the page. */
+@Composable
+private fun CoverWall(model: BacklitViewModel, games: List<GameEntry>) {
+    val ground = Backlit.colors.ground
+    Box(Modifier.fillMaxWidth().height(window.height * .64f).clipToBounds().clearAndSetSemantics {}, Alignment.TopCenter) {
+        Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true), Arrangement.spacedBy(8.dp)) {
+            listOf(-52, -104, -24).forEachIndexed { column, up ->
+                Column(Modifier.weight(1f).offset(y = up.dp), Arrangement.spacedBy(8.dp)) {
+                    games.filterIndexed { i, _ -> i % 3 == column }.forEach { Cover(model.covers.art(it.game), it.game.title, 16.dp, Modifier.fillMaxWidth().aspectRatio(2 / 3f)) }
+                }
             }
         }
-        OutlinedTextField(
-            handle, { handle = it.take(300); model.social.forgetProblem() }, Modifier.fillMaxWidth().padding(top = 16.dp), label = { Text(tr("Your Bluesky handle")) }, placeholder = { Text("name.bsky.social") }, singleLine = true, isError = people.joinProblem != null,
-            supportingText = people.joinProblem?.let { problem -> { Text(wordsFor(problem)) } }, shape = RoundedCornerShape(24.dp), textStyle = Backlit.body,
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Uri, ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
-        )
-        MainButton(if (people.joining) tr("Opening Bluesky") else tr("Continue on Bluesky"), { go() }, Modifier.fillMaxWidth().padding(top = 16.dp), handle.isNotBlank() && !people.joining)
-        TextButton({ model.social.join(null) }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), !people.joining) { Text(tr("Create a free account"), color = Backlit.colors.ink) }
-        Muted(tr("Everything else works without an account."), Modifier.padding(top = 8.dp), Backlit.meta)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to ground.copy(alpha = .34f), .26f to ground.copy(alpha = .06f), .54f to ground.copy(alpha = .3f), .8f to ground.copy(alpha = .94f), 1f to ground)))
     }
+}
+
+/** For an account that lives somewhere else than on Bluesky's own server. Its handle says where. */
+@Composable
+private fun ColumnScope.ServerForm(model: BacklitViewModel, people: SocialState) {
+    var handle by rememberSaveable { mutableStateOf("") }
+    val go = { if (handle.isNotBlank() && !people.joining) model.social.join(handle) }
+    SheetTitle(tr("Use another server"), tr("For accounts that are not on bsky.social"))
+    OutlinedTextField(
+        handle, { handle = it.take(300); model.social.forgetProblem() }, Modifier.fillMaxWidth(), label = { Text(tr("Your handle")) }, placeholder = { Text("name.example.com") }, singleLine = true, isError = people.joinProblem != null,
+        supportingText = people.joinProblem?.let { problem -> { Text(wordsFor(problem)) } }, shape = RoundedCornerShape(24.dp), textStyle = Backlit.body,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Uri, ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
+    )
+    MainButton(if (people.joining) tr("Opening the page") else tr("Continue"), { go() }, Modifier.fillMaxWidth(), handle.isNotBlank() && !people.joining)
 }
 
 /** Something kept from the user, and the way to have it back. */

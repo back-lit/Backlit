@@ -27,8 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,13 +69,20 @@ internal fun ColumnScope.QuickForm(model: BacklitViewModel, entry: GameEntry, co
             SheetTitle(game.title, joinDetails(game.releasedOn?.takeIf { game.shelf == Shelf.WISHLIST }?.let { release(it) }, entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }))
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Buttons {
         if (entry.current != null) {
             MainButton(if (counted) tr("Add a note") else tr("Log session"), { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
             QuietButton(tr("Finish"), { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
+        } else if (entry.playthroughs.isNotEmpty() && game.shelf in listOf(Shelf.FINISHED, Shelf.DROPPED)) {
+            MainButton(if (game.tenths == null) tr("Rate it") else tr("Change your rating"), { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, Modifier.weight(1f))
+            QuietButton(tr("Play again"), { openSheet(Sheet(Sheet.Kind.START, game.id)) })
         } else MainButton(if (entry.playthroughs.isEmpty()) tr("Start playing") else tr("Start a new playthrough"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
     }
-    if (game.shelf != Shelf.WISHLIST || game.tenths != null) RatingField(game.tenths, { model.rate(game.id, it) }, game.id)
+    // A first score is given right here. Another one is a decision of its own.
+    val scoring by rememberSaveable(game.id) { mutableStateOf(game.tenths == null) }
+    if (entry.current == null && entry.playthroughs.isNotEmpty() && game.shelf in listOf(Shelf.FINISHED, Shelf.DROPPED)) Unit
+    else if (!scoring) OpenRow(tr("Your rating"), score(game.tenths ?: 0).takeIf { game.tenths != null }, { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, Modifier.acrylic())
+    else if (game.shelf != Shelf.WISHLIST) RatingField(game.tenths, { model.rate(game.id, it) }, game.id)
     Column {
         SectionTitle(tr("Shelf"), Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,7 +146,7 @@ internal fun Pushed(model: BacklitViewModel, entry: GameEntry, on: Boolean, open
                 },
                 Orientation.Horizontal,
                 onDragStopped = {
-                    if (at.value >= enough) forward() else if (at.value <= -enough) second()
+                    if (abs(at.value) >= enough) { model.handled(); if (at.value > 0) forward() else second() }
                     at.animateTo(0f, Springs.settle)
                 },
             ),

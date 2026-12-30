@@ -10,6 +10,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * The time in the moving room, one for the whole app. It stands still while a page scrolls, so the phone has only the page to draw, and after
@@ -24,7 +26,14 @@ class RoomClock(private val now: () -> Long = System::nanoTime) : NestedScrollCo
     private val woken = Channel<Unit>(Channel.CONFLATED)
     private var speed = 0f
 
-    fun touch() { touched = now(); woken.trySend(Unit) }
+    private val touches = MutableStateFlow(0L)
+
+    fun touch() { touched = now(); woken.trySend(Unit); touches.value = touched }
+
+    /** How long until the room comes to rest, in milliseconds. */
+    internal val left get() = ((touched + REST - now()) / 1_000_000).coerceAtLeast(0) + 1
+    /** Waits for the next touch. */
+    internal suspend fun woken() { touches.first { !resting } }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (consumed != Offset.Zero) { scrolled = now(); touched = scrolled }

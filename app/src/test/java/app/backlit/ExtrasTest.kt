@@ -125,12 +125,12 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes")
         row("Statistics"); waitFor("Recap"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
         row("Year"); waitFor("Recap"); shoot("n-year")
-        ui.onNodeWithText("Challenges").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
-        desc("New challenge").press(ui); waitFor("Save challenge"); shoot("n-challenge-new")
+        ui.onNodeWithText("Goals").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
+        desc("New goal").press(ui); waitFor("Save goal"); shoot("n-challenge-new")
         Espresso.pressBack(); ui.waitForIdle()
         row("Your awards"); waitFor("Best soundtrack"); shoot("n-awards")
         row("Best soundtrack"); waitFor("Games you played in"); shoot("n-award-pick")
-        Espresso.pressBack(); ui.waitForIdle(); back(); waitFor("Recap")
+        Espresso.pressBack(); ui.waitForIdle(); waitFor("Recap")
         row("Recap"); waitFor("Card 1 of"); shoot("n-recap-1")
         val cards = ui.onAllNodes(hasContentDescription("Card ", substring = true)).fetchSemanticsNodes().first().config[SemanticsProperties.ContentDescription].first().substringAfter("of ").toInt()
         for (i in 2..cards) {
@@ -306,7 +306,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
         ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.rescore()
         ui.onNode(hasText("Just below", substring = true)).performScrollTo(); shoot("q-nearby")
-        back(); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Just below"); shoot("q-review")
+        Espresso.pressBack(); ui.waitForIdle(); back(); waitFor("Find in your library"); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Just below"); shoot("q-review")
     }
 
     @Test fun notes23() = open(before = ::tidy) {
@@ -404,7 +404,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     /** What someone sees who has just begun. */
     @Test fun newcomer23() = open(before = { meanwhile { app.library.deleteAll(); app.library.logSession(app.library.add(Game(title = "Hades", year = 2020, genres = "Action", shelf = Shelf.PLAYING, coverUrl = SteamGame(1145360).coverUrl), "PC"), today.toEpochDay(), 45, "") } }) {
         ui.atHome(); shoot("s-home"); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("More options"); shoot("s-game"); back(); waitFor("Find in your library"); shoot("s-library"); desc("Profile").performClick(); waitFor("Search your notes"); up(); shoot("s-diary")
-        ui.onNodeWithText("Challenges").assertDoesNotExist(); ui.onNodeWithText("Ranking").assertDoesNotExist()
+        ui.onNodeWithText("Goals").assertDoesNotExist(); ui.onNodeWithText("Ranking").assertDoesNotExist()
     }
 
     @Test fun widgets23() {
@@ -458,7 +458,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         }
         val on = today.minusDays(12)
         if (on.month != today.month) desc("Previous month").performClick()
-        ui.waitForIdle(); ui.onAllNodes(hasContentDescription("${on.dayOfMonth} ", substring = true) and hasClickAction()).onFirst().performClick(); ui.waitForIdle()
+        ui.waitForIdle(); ui.onAllNodes(hasContentDescription(" ${on.dayOfMonth},", substring = true) and hasClickAction()).onFirst().performClick(); ui.waitForIdle()
         shoot("v-month-day")
     }
 

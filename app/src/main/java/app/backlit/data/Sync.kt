@@ -47,9 +47,9 @@ class Sync(private val library: Library, private val settings: Settings, private
     suspend fun phone(): Int = turn.withLock { readPhone() }
 
     /** Counts what is due first, so time already in the new games' starting hours is not added again. */
-    suspend fun addFromPhone(games: List<PhoneGame>) = turn.withLock {
+    suspend fun addFromPhone(games: List<PhoneGame>, noted: (suspend (suspend () -> Unit) -> Unit)? = null) = turn.withLock {
         readPhone()
-        library.addFromPhone(games)
+        if (noted == null) library.addFromPhone(games) else noted { library.addFromPhone(games) }
         settings.setPhoneReadTo(System.currentTimeMillis())
     }
 
@@ -94,10 +94,11 @@ class Sync(private val library: Library, private val settings: Settings, private
     }
 
     /** Reads the hours of the games picked, then adds them. */
-    suspend fun addFromXbox(games: List<XboxGame>) = turn.withLock {
+    suspend fun addFromXbox(games: List<XboxGame>, noted: (suspend (suspend () -> Unit) -> Unit)? = null) = turn.withLock {
         val saved = settings.values.first()
         val minutes = try { xbox.minutes(saved.xboxKey, saved.xboxPlayer, games.map { it.id }) } catch (e: LinkException) { emptyMap() }
-        library.addFromXbox(games.map { it.copy(minutes = minutes[it.id]) })
+        val read = games.map { it.copy(minutes = minutes[it.id]) }
+        if (noted == null) library.addFromXbox(read) else noted { library.addFromXbox(read) }
         games.count { it.id !in minutes }
     }
 

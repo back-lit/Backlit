@@ -76,9 +76,9 @@ class SignIn(private val hosts: Hosts, private val book: AddressBook, val client
     private val nonces = ConcurrentHashMap<String, String>()
     @Volatile private var skew = 0L
 
-    private class Server(val issuer: String, val authorize: String, val tokens: String, val push: String, val revoke: String?, val creates: Boolean)
+    private class Server(val issuer: String, val authorize: String, val tokens: String, val push: String, val revoke: String?)
 
-    /** Prepares a sign-in and returns the page to open. Without a [handle] it leads to a new account. [redirect] is where the browser goes afterwards. */
+    /** Prepares a sign-in and returns the page to open. Without a [handle] the page at Bluesky asks who it is, or makes a new account. [redirect] is where the browser goes afterwards. */
     suspend fun start(handle: String?, redirect: String): Pair<String, Pending> = guarded {
         val did = handle?.let { book.find(it) ?: throw SignInException(SignInProblem.NO_SUCH_HANDLE) }
         val server = did?.let { book.server(it) }
@@ -92,7 +92,7 @@ class SignIn(private val hosts: Hosts, private val book: AddressBook, val client
         suspend fun push(friends: Boolean) = form(door.push, key, buildMap {
             put("client_id", client.id(friends)); put("response_type", "code"); put("redirect_uri", redirect); put("scope", client.scope(friends)); put("state", state)
             put("code_challenge", sha256(secret.toByteArray()).url64()); put("code_challenge_method", "S256")
-            if (handle != null) put("login_hint", AddressBook.clean(handle)) else if (door.creates) put("prompt", "create")
+            if (handle != null) put("login_hint", AddressBook.clean(handle))
         })
         // An older server does not know friends-only shares yet. The rest works there too.
         var friends = true
@@ -151,7 +151,6 @@ class SignIn(private val hosts: Hosts, private val book: AddressBook, val client
         return Server(
             origin, place("authorization_endpoint") ?: throw SignInException(SignInProblem.REFUSED), place("token_endpoint") ?: throw SignInException(SignInProblem.REFUSED),
             place("pushed_authorization_request_endpoint") ?: throw SignInException(SignInProblem.REFUSED), place("revocation_endpoint"),
-            (json["prompt_values_supported"] as? JsonArray).orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == "create" },
         )
     }
 

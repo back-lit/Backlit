@@ -73,6 +73,12 @@ class TestApp : BacklitApp() {
     override var updated = false
     override val updater by lazy { updates() }
     var netUrl = "http://localhost:1"
+    /** The connection of the phone is another matter in most tests. */
+    var connected = true
+    override val online get() = connected
+    var looks: (() -> Boolean)? = { true }
+    override fun mayLook() = looks?.invoke() ?: super.mayLook()
+    override fun warm() = Unit
     override val social by lazy { Social(this, Hosts(netUrl, netUrl, listOf(netUrl), netUrl, netUrl, local = true), Client(""), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     override val database by lazy {
         Room.inMemoryDatabaseBuilder(this, BacklitDatabase::class.java)

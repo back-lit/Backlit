@@ -2,10 +2,12 @@ package app.backlit.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -23,6 +25,8 @@ class Entries(private val db: BacklitDatabase) {
 
     /** The last change first. */
     val flow: Flow<List<GameEntry>> = db.invalidationTracker.createFlow(*TABLES).conflate().map { now() }.distinctUntilChanged { a, b -> a === b }
+        // Many changes in a row, such as answers about games that were just brought in, reach the screens together. The first one waits for nothing.
+        .transform { emit(it); if (it.size >= LARGE) delay(TOGETHER) }
 
     /** The games as they are at this moment. Never from inside a change that could still be taken back. */
     suspend fun now(): List<GameEntry> = one.withLock {
@@ -72,6 +76,8 @@ class Entries(private val db: BacklitDatabase) {
     private companion object {
         val TABLES = arrayOf("games", "playthroughs", "sessions", "steps", "awards", "opinions")
         const val MANY = 300
+        const val LARGE = 250
+        const val TOGETHER = 200L
         val LATEST = compareByDescending<GameEntry> { it.game.touchedAt }.thenByDescending { it.game.id }
     }
 }

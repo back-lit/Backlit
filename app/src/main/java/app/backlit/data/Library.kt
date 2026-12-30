@@ -11,9 +11,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
-private const val STEAM_PLATFORM = "PC"
+internal const val STEAM_PLATFORM = "PC"
 private const val PHONE_PLATFORM = "Android"
-private const val XBOX_PLATFORM = "Xbox"
+internal const val XBOX_PLATFORM = "Xbox"
 /** An Xbox game whose hours could not be read yet. */
 private const val UNREAD = -1
 /** Asked, and Xbox keeps no hours for it. Below zero as well, so a total that comes one day is where counting starts. */
@@ -297,6 +297,13 @@ class Library(
             added++
         }
         added
+    }
+
+    /** Adds what a service counted and the log lacks. Nobody knows on which days it was played, so it goes with the time from before the log. */
+    suspend fun catchUp(gameId: Long, gap: Gap) = db.withTransaction {
+        val latest = dao.entry(gameId)?.counted(gap.platform)?.maxByOrNull { it.playthrough.id }?.playthrough
+        if (latest == null) dao.insert(Playthrough(gameId = gameId, platform = gap.platform, startingMinutes = gap.minutes)) else dao.update(latest.copy(startingMinutes = latest.startingMinutes + gap.minutes))
+        Unit
     }
 
     /** True when some game has more time on Steam than the last read saw. */

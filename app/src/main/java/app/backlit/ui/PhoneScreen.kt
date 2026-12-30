@@ -48,7 +48,7 @@ fun PhoneSettings(model: BacklitViewModel, state: AppState, openPhone: () -> Uni
                 },
                 Modifier.padding(bottom = 16.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Buttons {
                 QuietButton(tr("Add games"), openPhone, Modifier.weight(1f))
                 QuietButton(tr("Usage access"), { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.weight(1f))
             }

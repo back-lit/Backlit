@@ -52,7 +52,9 @@ fun ComposeTestRule.bar(name: String): SemanticsNodeInteraction {
     return onNode(hasScrollToNodeAction() and hasAnySibling(hasContentDescription("Find in your library"))).performScrollToNode(hasText(name, substring = true))
 }
 
-/** Opens the score of a game that has one, which is a single line until then. */
+/** Opens the sheet that changes the score of a game that has one. [set] moves it there, and [keep] closes it with what it says by then. */
+fun ComposeTestRule.score(set: Float) = onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(set) }
+fun ComposeTestRule.keep() { waitForIdle(); onNode((hasText("Save") or hasText("Post")) and hasClickAction()).press(this); waitUntil(5_000) { waitForIdle(); onAllNodes(hasText("Review (optional)")).fetchSemanticsNodes().isEmpty() } }
 fun ComposeTestRule.rescore() {
     waitForIdle()
     onNode(SemanticsMatcher("changes the score") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Change your score" }).press(this)

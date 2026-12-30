@@ -29,7 +29,7 @@ abstract class SocialScreens(look: Look) : Renders(look) {
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
     protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
     protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished and rated it 9.2"); block() }
-    protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.onAllNodes(hasContentDescription(title, substring = true) or hasText(title)).onFirst().performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
+    protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.onAllNodes(hasContentDescription(title, substring = true) or hasText(title)).onFirst().press(ui); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
     protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
 }
@@ -38,8 +38,8 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     @Test fun join() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); shoot("social-none")
         tab("Profile"); waitFor("Sign in or sign up"); shoot("profile-none")
-        ui.onNodeWithText("Sign in or sign up").press(ui); waitFor("Create a free account"); waitFor("Follow what others play"); shoot("social-join")
-        ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("nobody.test"); ui.onNodeWithText("Continue on Bluesky").press(ui)
+        ui.onNodeWithText("Sign in or sign up").press(ui); waitFor("Continue with Bluesky"); waitFor("Share what you play"); shoot("social-join")
+        ui.onNodeWithText("Use another server").press(ui); waitFor("Your handle"); shoot("social-join-server"); ui.onNode(hasSetTextAction()).performTextInput("nobody.test"); ui.onNode(hasText("Continue") and hasClickAction()).press(ui)
         waitFor("No Bluesky account has this handle"); shoot("social-join-wrong")
     }
 
@@ -87,9 +87,9 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
         change(net.me, "two"); look(); assertTrue("Not asked twice in a minute", me().avatar!!.endsWith("one")); later(); look(); assertTrue(me().avatar!!.endsWith("two"))
         val mira = net.did("Mira"); change(mira, "hers"); later(); look(); assertNull("Others once a day", app.social.state.value.person(mira).avatar)
         look(true); assertTrue("Or on a pull", app.social.state.value.person(mira).avatar!!.endsWith("hers"))
-        kotlinx.coroutines.runBlocking { app.social.setIcon("fox") }; change(net.me, "three"); later(); look()
+        kotlinx.coroutines.runBlocking { app.social.present("fox") }; change(net.me, "three"); later(); look()
         assertEquals("fox", me().icon); assertTrue(me().avatar!!.endsWith("three"))
-        kotlinx.coroutines.runBlocking { app.social.setIcon("") }; assertNull(me().icon); assertTrue(me().avatar!!.endsWith("three"))
+        kotlinx.coroutines.runBlocking { app.social.present("") }; assertNull(me().icon); assertTrue(me().avatar!!.endsWith("three"))
     }
 
     protected fun look() = ui.waitUntil(8_000) { ui.waitForIdle(); renew(); !app.social.state.value.busy }
@@ -141,7 +141,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     }
     private fun kofiOf() = net.did("Kofi")
     protected fun inTown(block: () -> Unit) = open(before = { town(); net.joined() }) { ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; block() }
-    protected fun gameOf(title: String) { ui.toLibrary(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction()); ui.onAllNodes(hasText(title) and hasClickAction()).onLast().performClick(); waitFor("More options") }
+    protected fun gameOf(title: String) { ui.toLibrary(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction()); ui.onAllNodes(hasText(title) and hasClickAction()).onLast().press(ui); waitFor("More options") }
 
     @Test fun `ratings on a game`() = inTown {
         gameOf("Celeste"); waitFor("People you follow"); ui.onNode(hasContentDescription("Ratings by score", substring = true)).performScrollTo(); ui.waitForIdle(); shoot("r-game")
@@ -498,8 +498,8 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         joined {
             toFeed(); waitFor("Mira finished and rated it 9.2"); val state = app.social.state.value
             assertEquals("fox", state.person(net.did("Mira")).icon); assertNotNull(Faces.of("fox")); assertNull("One from a later version is a letter here", Faces.of("from-a-later-version"))
-            tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("follows your Bluesky picture"); shoot("profile-picture")
-            ui.onNodeWithContentDescription("Owl").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
+            tab("Profile"); ui.onNode(hasText("Edit profile")).performClick(); waitFor("Only in Backlit"); shoot("profile-edit")
+            ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Owl")); ui.onNodeWithContentDescription("Owl").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
             ui.waitUntil(5_000) { ui.waitForIdle(); app.social.state.value.me?.icon == "owl" }; shoot("profile-owl")
             ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "owl" }
         }
@@ -507,8 +507,8 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `someone without an account has a picture too`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
-        ui.atHome(); tab("Profile"); ui.onNodeWithContentDescription("Change your picture").performClick(); waitFor("Only on this phone until you sign in")
-        ui.onNodeWithContentDescription("Rocket").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
+        ui.atHome(); tab("Profile"); ui.onNode(hasText("Edit profile")).performClick(); waitFor("Only on this phone until you sign in")
+        ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Rocket")); ui.onNodeWithContentDescription("Rocket").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
         assertTrue("${net.asked}", net.asked.isEmpty())
     }
 
@@ -640,12 +640,12 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `shelves are public only when switched on, and keep up`() = joined {
-        meanwhile { app.settings.setGoal(3); app.social.setIcon("fox") }; tab("Profile"); waitFor("@robin.bsky.social"); ui.onNode(clicks("See your page as others do")).performClick(); waitFor("Public shelves"); shoot("r-own-off")
+        meanwhile { app.settings.setGoal(3); app.social.present("fox") }; tab("Profile"); waitFor("@robin.bsky.social"); ui.onNode(clicks("See your page as others do")).performClick(); waitFor("Public shelves"); shoot("r-own-off")
         fun front() = net.records[net.me]!!["${net.client.profile}/self"]!!
         assertNull(front()["page"]); ui.onNodeWithText("Public shelves").performClick(); until("shown") { front()["page"] != null && app.social.state.value.known.pages[net.me] != null }; waitFor("Playing goal"); shoot("r-own")
         val text = front().toString(); assertTrue(text, "\"icon\":\"fox\"" in text && "\"cover\"" in text && "Outer Wilds" in text); assertFalse("A score that was not shared is not on the page", "\"score\"" in text)
         val sent = net.sent.count { it.first.endsWith("uploadBlob") }
-        runBlocking { app.social.setIcon("planet") }; assertTrue(front()["page"] != null)
+        runBlocking { app.social.present("planet") }; assertTrue(front()["page"] != null)
         runBlocking { app.library.add(Game(title = "Sable", shelf = Shelf.BACKLOG), "PC", 0) }; ui.runOnUiThread { }; Espresso.pressBack(); tab("Home"); ui.atHome(); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeDown(centerY * .5f, centerY * 1.9f, 400) }
         until("kept up") { "Sable" in front().toString() }; assertTrue("Covers that are there are not sent again", net.sent.count { it.first.endsWith("uploadBlob") } - sent <= 1)
         tab("Profile"); waitFor("@robin.bsky.social"); ui.onNode(clicks("See your page as others do")).performClick(); waitFor("Public shelves"); ui.onNodeWithText("Public shelves").performClick(); until("gone") { front()["page"] == null }; assertEquals("planet", front().said("icon"))

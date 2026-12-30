@@ -56,6 +56,8 @@ internal fun Banner(art: GameArt, aside: Boolean = false, gone: () -> Float) {
 }
 
 internal val BANNER = 264.dp
+/** Where the room behind it begins: the picture is nearly gone there. */
+internal val UNDER = 112.dp
 /** How much of the banner is left free above the name. */
 internal val ABOVE = 72.dp
 

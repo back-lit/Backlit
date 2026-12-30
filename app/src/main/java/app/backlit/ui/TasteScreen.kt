@@ -52,13 +52,13 @@ import kotlinx.coroutines.flow.map
 
 /** What the user's scores say about them. */
 @Composable
-internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, back: () -> Unit, parts: @Composable () -> Unit) {
+internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, ranked: () -> Unit, back: () -> Unit, parts: @Composable () -> Unit) {
     val taste = remember(state.seen) { Taste(state.seen) }
     val average = taste.average
     LightOf(remember(taste) { taste.rated.minWithOrNull(rankOrder) }?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         Column(
-            Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            Modifier.widthIn(max = pageWidth).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             Arrangement.spacedBy(12.dp),
         ) {
             PageHeader(tr("Statistics"), back)
@@ -71,11 +71,13 @@ internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long
                     Text(score(average), Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
                     Muted(tr("average over {1} rated games", taste.rated.size), Modifier.padding(top = 12.dp), Backlit.section)
                 }
+                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow(tr("Your ranking"), null, ranked, under = tr("Every scored game, best first")) }
+                Halves {
                 again()
                 if (taste.genres.size > 1) Genres(taste.genres.take(8), average)
-                Differences(model, taste, state.preferences.rawgKey.isNotEmpty() || state.preferences.igdbReady) { openGame(it, "taste") }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Differences(model, taste, state.preferences.rawgKey.isNotEmpty() || state.preferences.igdbReady) { openGame(it, "taste") } }
                 val turns = remember(state.entries) { state.entries.turns().take(3) }
-                if (turns.isNotEmpty() && state.preferences.shows(Extra.SECOND)) {
+                if (turns.isNotEmpty() && state.preferences.shows(Extra.SECOND)) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionTitle(tr("You changed your mind"), Modifier.padding(top = 12.dp))
                     Column { turns.forEach { TurnRow(model, it, "taste") { openGame(it.entry.game.id, "taste") } } }
                 }
@@ -84,6 +86,7 @@ internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long
                 if (taste.moods.size > 1) Groups(tr("By mood"), taste.moods.take(8))
                 if (taste.parts.size > 1) Groups(tr("Parts of a game"), taste.parts)
                 if (taste.reasons.isNotEmpty()) Bars(tr("Why you drop games"), taste.reasons.map { (reason, count) -> Triple(reason.label, games(count), count) })
+                }
             }
         }
     } }

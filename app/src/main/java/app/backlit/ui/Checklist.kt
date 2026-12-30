@@ -74,7 +74,7 @@ internal fun Checklist(model: BacklitViewModel, entry: GameEntry, openSheet: (Sh
 
 /** What a step says about itself under its name. */
 internal fun about(step: Step): String = when (step.kind) {
-    StepKind.QUEST -> joinDetails(if (step.done && step.doneOn != null) tr("Done {1}", day(step.doneOn).replaceFirstChar(Char::lowercase)) else null, step.note)
+    StepKind.QUEST -> joinDetails(if (step.done && step.doneOn != null) tr("Done {1}", day(step.doneOn).midway()) else null, step.note)
     StepKind.BOSS -> joinDetails(
         if (step.done) tr("Beaten on try {1}", step.count.coerceAtLeast(1)) else if (step.count == 0) tr("Not tried yet") else trn(step.count, "1 try", "{n} tries"),
         if (step.deaths == 0) null else trn(step.deaths, "1 death", "{n} deaths"), step.note,

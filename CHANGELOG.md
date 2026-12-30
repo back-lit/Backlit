@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.6
+
+Edit profile changes your banner, bio and picture in one place. Pick any game for the banner, then the art you like. Without a choice it stays your best game.
+
+Change a score without starting the game over. It goes out as a new post, and the old one keeps its likes and comments. Play again is a button of its own.
+
+Signing in takes one button, goals and challenges are one list, and large libraries are faster. Adding games from Xbox, this phone or a wishlist can be undone.
+
 ## 3.5
 
 Sign in and your whole library is kept in your Bluesky account: games, scores, play log and photos. Other people can't see it. It comes back on a new phone, and two phones stay the same.

@@ -1,8 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.within
-import app.backlit.tr
-import app.backlit.trn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,8 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -35,8 +32,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +52,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +60,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -89,11 +86,16 @@ import app.backlit.data.MadeArt
 import app.backlit.data.Releases
 import app.backlit.data.Settings
 import app.backlit.data.Shelf
+import app.backlit.data.loose
 import app.backlit.data.quickMinutes
 import app.backlit.data.twins
 import app.backlit.data.upNext
+import app.backlit.tr
+import app.backlit.trn
+import app.backlit.within
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
+import androidx.compose.ui.text.style.TextAlign
 
 /** Room for the floating bar. */
 @Composable
@@ -207,11 +209,7 @@ internal fun SceneCard(scenes: List<Any>, onClick: () -> Unit, modifier: Modifie
 @Composable
 internal fun Ahead(state: AppState, open: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth().acrylic()) {
     val queue = state.entries.upNext()
-    OpenRow(tr("Up next"), if (queue.isEmpty()) tr("Nothing lined up") else null, { open("queue") }, under = queue.take(3).joinToString(", ") { it.game.title })
-    if (state.entries.count { it.game.shelf == Shelf.BACKLOG } > 1) {
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
-        OpenRow(tr("Pick for me"), null, { open("pick") }, under = tr("From your backlog, by time and mood"))
-    }
+    OpenRow(tr("Up next"), null, { open("queue") }, under = queue.take(3).joinToString(", ") { it.game.title }.ifEmpty { tr("Line up games, or let Backlit pick one") })
 }
 
 /** What comes out first is on top, and games without a date are last. */
@@ -275,33 +273,39 @@ internal fun LibraryScreen(
 ) {
     val chosen by model.chosen.collectAsStateWithLifecycle()
     val selecting = chosen != null
-    val shelf = finder.shelf
-    val order = finder.order
     val find = finder.find
-    val here = remember(state.seen, shelf, finder.device) { finder.here(state) }
+    // Whoever types a title wants that game, on whatever shelf it stands.
+    val finding = find.isNotBlank()
+    val shelf = finder.shelf.takeIf { !finding }
+    val order = Order.of(state.preferences.order)
+    val here = remember(state.seen, shelf, finder.device, finding) { if (finding) state.seen else finder.here(state) }
     val lists = remember(here) { allLists(here) }
     // A list disappears with its last game.
-    LaunchedEffect(here) {
+    LaunchedEffect(here, finding) {
+        if (finding) return@LaunchedEffect
         if (finder.list != null && finder.list !in lists) finder.list = null
         if (finder.automatic != null && here.none { finder.automatic in automaticLists(it.game) }) finder.automatic = null
     }
-    val list = finder.list.takeIf { it in lists }
-    val automatic = finder.automatic
-    val smartList = state.smartLists.find { it.id == finder.smart }
+    val list = finder.list.takeIf { it in lists && !finding }
+    val automatic = finder.automatic.takeIf { !finding }
+    val smartList = state.smartLists.find { it.id == finder.smart && !finding }
 
     val shown = remember(here, list, automatic, smartList, order, find, selecting) {
+        val typed = loose(find)
         here
-            .filter { (list == null || list in it.game.listNames) && (automatic == null || automatic in automaticLists(it.game)) && (smartList == null || smartList.has(it)) && it.game.title.contains(find.trim(), ignoreCase = true) }
+            .filter { (list == null || list in it.game.listNames) && (automatic == null || automatic in automaticLists(it.game)) && (smartList == null || smartList.has(it)) && (!finding || typed in loose(it.game.title)) }
             .sortedWith(
                 if (shelf == Shelf.WISHLIST) soonest else order.sort(),
             )
             // An expansion stands behind its main game when both are here, unless the user is looking for it or choosing games.
             .let { found -> if (find.isNotBlank() || selecting) found else found.map { it.game.id }.toSet().let { here -> found.filter { it.game.parentId !in here } } }
     }
+    // By rating, the library is a ranking, and each scored game says where it stands.
+    val places = remember(shown, order, shelf, finding) { if (order != Order.RATING || shelf == Shelf.WISHLIST || finding) emptyMap() else shown.filter { it.game.tenths != null }.withIndex().associate { (i, e) -> e.game.id to i + 1 } }
     val pairs = remember(state.entries) { twins(state.entries).size }
     val behind = remember(state.seen) { state.seen.mapNotNull { it.game.parentId }.groupingBy { it }.eachCount() }
 
-    val filter = smartList?.name ?: joinDetails(finder.device?.label, list ?: automatic?.let { tr(it) }).ifEmpty { null }
+    val filter = smartList?.name ?: joinDetails(finder.device?.label?.takeIf { !finding }, list ?: automatic?.let { tr(it) }).ifEmpty { null }
     // What is being played has a page of its own. Looking for something or choosing games brings back the shelf.
     val playing = if (shelf == Shelf.PLAYING && filter == null && find.isBlank() && !selecting) state.playing.filter { entry -> shown.any { it.game.id == entry.game.id } } else emptyList()
     // What was typed or chosen starts at its first game.
@@ -368,8 +372,12 @@ internal fun LibraryScreen(
                     else -> tr("Nothing in {1} yet", shelf?.label)
                 }, Modifier.padding(vertical = 12.dp), Backlit.body)
             }
+            // Said until it is done for the first time.
+            else if (!state.preferences.handled && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                Muted(if (shelf == Shelf.WISHLIST) tr("Swipe right to say you have it, left to move") else if (view == LibraryView.LIST) tr("Swipe right to play or log, left to move") else tr("Hold a game to log, rate or move it"), style = Backlit.meta)
+            }
         }
-        val hold = { id: Long -> openSheet(Sheet(Sheet.Kind.HELD, id)) }
+        val hold = { id: Long -> model.handled(); openSheet(Sheet(Sheet.Kind.HELD, id)) }
         // A row can be pushed aside: one way to play or log, the other to move.
         val push = { entry: GameEntry, content: @Composable () -> Unit -> @Composable { Pushed(model, entry, chosen == null, openSheet, content) } }
         val openHere = { id: Long ->
@@ -382,10 +390,9 @@ internal fun LibraryScreen(
         else if (shelf == Shelf.WISHLIST) items(shown, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> push(entry) { WishRow(model, entry, chosen?.contains(entry.game.id), { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() }
         else items(shown, key = { it.game.id }, span = { GridItemSpan(if (view == LibraryView.LIST) maxLineSpan else 1) }) { entry ->
             val settles = Modifier.animateItem(tween(180), Springs.slide, tween(120))
-            if (view == LibraryView.LIST) Box(settles) { push(entry) { LibraryRow(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
-            else LibraryTile(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), settles, { hold(entry.game.id) }) { openHere(entry.game.id) }
+            if (view == LibraryView.LIST) Box(settles) { push(entry) { LibraryRow(model, entry, places[entry.game.id], behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
+            else LibraryTile(model, entry, places[entry.game.id], behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), settles, { hold(entry.game.id) }) { openHere(entry.game.id) }
         }
-        if (shown.isNotEmpty() && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(if (view == LibraryView.LIST || shelf == Shelf.WISHLIST) if (shelf == Shelf.WISHLIST) tr("Swipe right to say you have it, left to move") else tr("Swipe right to play or log, left to move") else tr("Hold a game to log, rate or move it"), Modifier.padding(top = 8.dp), Backlit.meta) }
     }
 }
 
@@ -400,7 +407,7 @@ private fun PlayingStrip(model: BacklitViewModel, state: AppState, openGame: (Lo
         }
         val open = { id: Long -> model.around = playing.map { it.game.id }; openGame(id, "playing") }
         if (twoPanes) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            playing.take(3).forEach { NowCard(model, state, it, { open(it.game.id) }, openSheet, Modifier.weight(1f)) }
+            playing.take(3).forEach { NowCard(model, state, it, { open(it.game.id) }, openSheet, Modifier.weight(1f, fill = playing.size > 1).widthIn(max = if (playing.size == 1) 560.dp else Dp.Infinity)) }
         } else Strip(12.dp) {
             items(playing, { it.game.id }) { entry -> NowCard(model, state, entry, { open(entry.game.id) }, openSheet, Modifier.fillParentMaxWidth(if (playing.size == 1) 1f else .86f)) }
         }
@@ -491,7 +498,7 @@ internal fun Strip(gap: Dp, state: LazyListState = rememberLazyListState(), cont
 }
 
 @Composable
-private fun LibraryTile(model: BacklitViewModel, entry: GameEntry, behind: Int, filter: Shelf?, chosen: Boolean?, modifier: Modifier, hold: () -> Unit, onClick: () -> Unit) {
+private fun LibraryTile(model: BacklitViewModel, entry: GameEntry, place: Int?, behind: Int, filter: Shelf?, chosen: Boolean?, modifier: Modifier, hold: () -> Unit, onClick: () -> Unit) {
     val game = entry.game
     val touch = remember { MutableInteractionSource() }
     Cover(
@@ -502,19 +509,20 @@ private fun LibraryTile(model: BacklitViewModel, entry: GameEntry, behind: Int, 
                 text = AnnotatedString(game.title)
                 stateDescription = (if (chosen == null) "" else (if (chosen) tr("Selected") else tr("Not selected")) + ", ") + (game.tenths?.let { tr("{1}, rated {2} out of 10", game.shelf.label, score(it)) } ?: game.shelf.label)
             },
-        titled = true, badge = listOfNotNull(game.tenths?.let(::score) ?: game.shelf.label.takeIf { game.shelf != filter }, "+$behind".takeIf { behind > 0 }).joinToString("  ").ifEmpty { null },
+        titled = true, badge = listOfNotNull(place?.let { "#$it" }, game.tenths?.let(::score) ?: game.shelf.label.takeIf { game.shelf != filter }, "+$behind".takeIf { behind > 0 }).joinToString("  ").ifEmpty { null },
     )
 }
 
 /** One line for each game, for long libraries. */
 @Composable
-private fun LibraryRow(model: BacklitViewModel, entry: GameEntry, behind: Int, filter: Shelf?, chosen: Boolean?, modifier: Modifier, hold: () -> Unit, onClick: () -> Unit) {
+private fun LibraryRow(model: BacklitViewModel, entry: GameEntry, place: Int?, behind: Int, filter: Shelf?, chosen: Boolean?, modifier: Modifier, hold: () -> Unit, onClick: () -> Unit) {
     val game = entry.game
     val touch = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).opens(touch, hold, chosen, onClick).padding(end = 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
+        if (place != null) Text("$place", Modifier.widthIn(min = 28.dp).semantics { contentDescription = tr("Number {1}", place) }, if (place <= 3) Backlit.colors.ink else Backlit.colors.muted, style = Backlit.numeral(20), textAlign = TextAlign.Center, maxLines = 1)
         Cover(model.covers.art(game), game.title, 12.dp, Modifier.travels("library-${game.id}").size(48.dp, 64.dp).marked(chosen, 12.dp, small = true), small = true)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)

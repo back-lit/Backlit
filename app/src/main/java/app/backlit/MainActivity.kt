@@ -20,6 +20,8 @@ import app.backlit.ui.Backlit
 import app.backlit.ui.BacklitTheme
 import app.backlit.ui.Moving
 import app.backlit.ui.Root
+import androidx.compose.runtime.remember
+import app.backlit.ui.RoomClock
 
 class MainActivity : ComponentActivity() {
     private val model: BacklitViewModel by viewModels {
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
             // Bluesky's answer to a sign-in comes to an address of its own. Everything else can only be a link to a post or a person.
             if (at.path == Client.BACK) model.social.arrive(at) else model.linkRequest.value = model.social.wayOf(at.encodedQuery)
         }
+        if (!Inside.owns(this, intent)) return
         intent.getLongExtra(LOG, 0).takeIf { it > 0 }?.let { model.logRequest.value = it }
         intent.getLongExtra(OPEN, 0).takeIf { it > 0 }?.let { model.openRequest.value = it }
         intent.getStringExtra(RECAP)?.let { model.recapRequest.value = it }
@@ -79,8 +82,9 @@ class MainActivity : ComponentActivity() {
                         else SystemBarStyle.light(Color.TRANSPARENT, Color.argb(120, 23, 21, 20))
                         enableEdgeToEdge(bars, bars)
                     }
-                    Moving(ready.preferences.moves) {
-                        CompositionLocalProvider(LocalRoom provides ready.preferences.room) { Root(model, ready) }
+                    val clock = remember { RoomClock() }
+                    Moving(ready.preferences.moves, clock) {
+                        CompositionLocalProvider(LocalRoom provides ready.preferences.room) { Root(model, ready, clock) }
                     }
                 }
             }

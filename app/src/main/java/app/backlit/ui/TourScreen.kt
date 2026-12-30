@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.tr
-import app.backlit.trn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,8 +89,11 @@ import app.backlit.data.Picked
 import app.backlit.data.Shelf
 import app.backlit.data.StoreGame
 import app.backlit.data.artOf
+import app.backlit.data.holds
 import app.backlit.data.plain
 import app.backlit.data.popularGames
+import app.backlit.tr
+import app.backlit.trn
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -174,10 +175,10 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
         when (step) {
             1 -> Sources(model, state, owned.size, steam.busy, tour.rest, { tour = tour.copy(rest = it) }, people.joined, open, choose, top, ::next)
             2 -> PickStep(
-                model, here, tr("Which have you finished"), { trn(it, "game finished", "games finished") }, tour.finished, candidates, art, top, tr("Next"), ::next,
+                model, here, tr("Which have you finished?"), { trn(it, "game finished", "games finished") }, tour.finished, candidates, art, top, tr("Next"), ::next,
             ) { tour = tour.copy(finished = tour.finished.toggled(it)) }
             3 -> PickStep(
-                model, here + tour.finished.map { plain(it.title) }, tr("What are you playing now"), { trn(it, "game on the go", "games on the go") }, tour.playing,
+                model, here + tour.finished.map { plain(it.title) }, tr("What are you playing now?"), { trn(it, "game in progress", "games in progress") }, tour.playing,
                 candidates.filter { c -> tour.finished.none { it.key == c.key } }, art, top, if (tour.finished.isEmpty()) tr("Done") else tr("Next"), ::next,
             ) { tour = tour.copy(playing = tour.playing.toggled(it)) }
             else -> ScoreStep(tour.finished, art, top, ::finish) { key, tenths -> tour = tour.copy(finished = tour.finished.map { if (it.key == key) it.copy(tenths = tenths) else it }) }
@@ -246,6 +247,9 @@ private fun Sources(
                     SourceRow(Icons.Computer, "Steam", if (linked && reading) tr("Reading your games") else tr("Games and hours"), if (linked) tr("Linked") else null, tr("Link"), tr("Link Steam")) { if (linked) choose("steam") else open(Connection.STEAM) }
                     if (onSteam > 0) SwitchRow(tr("Put the rest of them in your backlog"), rest, setRest, Modifier.padding(start = 54.dp, end = 20.dp))
                     Line()
+                    val xbox = state.preferences.xboxConnected
+                    SourceRow(Icons.Pad, "Xbox", tr("Games and hours"), if (xbox) tr("Linked") else null, tr("Link"), tr("Link Xbox")) { if (xbox) choose("xbox") else open(Connection.XBOX) }
+                    Line()
                     SourceRow(
                         Icons.Phone, tr("Games on this phone"), if (counted > 0) (trn(counted, "1 game counted", "{n} games counted")) else tr("Counts how long each is open"),
                         if (phone.allowed) tr("Linked") else null, tr("Link"), tr("Link games on this phone"),
@@ -259,7 +263,7 @@ private fun Sources(
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).acrylic().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Pad, null, Modifier.size(24.dp), Backlit.colors.muted)
                     Column {
-                        Text(tr("PlayStation, Xbox and Switch"), style = Backlit.item)
+                        Text(tr("PlayStation and Switch"), style = Backlit.item)
                         Muted(tr("You pick these on the next page"), Modifier.padding(top = 2.dp))
                     }
                 }
@@ -314,7 +318,7 @@ private fun PickStep(
         // Picks that came from a search stay in sight after it.
         val own = picked.filter { it.key !in known } + candidates
         if (wanted.isEmpty()) own else {
-            val near = own.filter { it.title.contains(wanted, ignoreCase = true) || plain(wanted).isNotEmpty() && plain(wanted) in plain(it.title) }
+            val near = own.filter { it.title.holds(wanted) }
             val names = near.map { plain(it.title) }.toSet()
             near + found?.takeIf { it.title == wanted }?.games.orEmpty().filter { plain(it.title) !in names && plain(it.title) !in taken }.distinctBy { plain(it.title) }.map { it.picked() }
         }
@@ -401,19 +405,22 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
     val pages = rememberPagerState { games.size }
     val scope = rememberCoroutineScope()
     val now = games.getOrNull(pages.currentPage) ?: return
+    // The blocks stay above the button, also on a small phone.
+    val tall = (window.height - 440.dp).coerceIn(168.dp, 390.dp)
+    val wide = tall * 2 / 3
     LightOf(art(now), own = true) {
         Glow()
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 top()
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp)) {
-                    Heading(tr("How good was it"))
+                    Heading(tr("How good was it?"))
                     Muted(tr("{1} of {2}", pages.currentPage + 1, games.size), Modifier.padding(top = 4.dp), Backlit.body)
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    HorizontalPager(pages, contentPadding = PaddingValues(horizontal = ((maxWidth - 260.dp) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(260.dp), beyondViewportPageCount = 1, key = { games[it].key }) { page ->
+                    HorizontalPager(pages, contentPadding = PaddingValues(horizontal = ((maxWidth - wide) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(wide), beyondViewportPageCount = 1, key = { games[it].key }) { page ->
                         Box(
-                            Modifier.size(260.dp, 390.dp).graphicsLayer {
+                            Modifier.size(wide, tall).graphicsLayer {
                                 val off = abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f)
                                 scaleX = 1 - off * .154f; scaleY = scaleX; alpha = 1 - off * .5f
                             }.semantics { contentDescription = games[page].title },

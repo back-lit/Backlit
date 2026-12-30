@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.tr
-import app.backlit.trn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +35,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.backlit.data.artOf
+import app.backlit.data.holds
+import app.backlit.tr
+import app.backlit.trn
 import kotlinx.coroutines.flow.map
 
 data class PickItem(val key: String, val title: String, val detail: String, val cover: Any?, val played: Boolean)
 
 fun lastPlayed(minutes: Int, on: Long?) =
-    if (minutes == 0) tr("Never played") else joinDetails(hours(minutes), on?.let { tr("last played {1}", day(it).replaceFirstChar(Char::lowercase)) })
+    if (minutes == 0) tr("Never played") else joinDetails(hours(minutes), on?.let { tr("last played {1}", day(it).midway()) })
 
 /** Pick which games to bring in from somewhere else. [items] is null while they load. */
 @Composable
@@ -60,7 +61,7 @@ fun PickScreen(
     var picked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     val keys = remember(picked) { picked.toSet() }
     val chosen = remember(keys, items) { items.orEmpty().map { it.key }.filterTo(mutableSetOf()) { it in keys } }
-    val shown = remember(items, find) { items?.filter { it.title.contains(find.trim(), ignoreCase = true) } }
+    val shown = remember(items, find) { items?.filter { it.title.holds(find) } }
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp)) {

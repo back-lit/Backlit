@@ -38,6 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonElement
 
 /** What was read last, kept so the tab is there without a connection. */
 @Serializable
@@ -92,6 +93,8 @@ data class Known(
     val tallies: Map<String, Tally> = emptyMap(),
     /** What people show of their library. The user's own is here once they turned it on. */
     val pages: Map<String, PublicPage> = emptyMap(),
+    /** What people say about themselves in Backlit, and the art at the top of their page. */
+    val fronts: Map<String, Intro> = emptyMap(),
     /** Years whose goal was shared. */
     val told: Set<Int> = emptySet(),
     /** When each thing others did about the user was first seen here, or 0 for what was there before anyone counted. Null until then. */
@@ -108,7 +111,7 @@ data class Known(
     fun standing(): List<Reply> = standing(replies, gone)
 }
 
-@Serializable data class Due(val to: Seen, val spoilers: Boolean = false)
+@Serializable data class Due(val to: Seen, val spoilers: Boolean = false, /** Someone changed their mind, which is a post of its own. */ val again: Boolean = false)
 
 /** What only this phone knows about an account. It is still there when the same person signs in again, and it is part of a backup. */
 @Serializable
@@ -132,10 +135,24 @@ internal fun Known.trimmed(now: Long): Known {
     val hands = likes.filter { it.by == me || it.subject in all }
     val near = follows + others + followers + blocked + muted + shares.keys + said.map { it.by } + hands.map { it.by } + saved.map { it.by } + listOfNotNull(me)
     return copy(posts = shares, replies = said, likes = hands, hearts = hearts.filterKeys { it in all }, people = people.filter { (did, p) -> did in near || p.askedAt > now - 7 * 24 * 60 * 60_000L },
-        icons = icons.filterKeys { it in near }, pages = pages.filterKeys { it in near }, marks = marks.filterKeys { it.removePrefix("some ") in near })
+        icons = icons.filterKeys { it in near }, pages = pages.filterKeys { it in near }, fronts = fronts.filterKeys { it in near }, marks = marks.filterKeys { it.removePrefix("some ") in near })
 }
 
 private fun Known.with(c: Choices) = copy(blocked = c.blocked, muted = c.muted, mutedGames = c.mutedGames, saved = c.saved, rates = c.rates, audience = c.audience, everyone = c.everyone, told = c.told, owed = c.owed, due = c.due)
+
+/** The feed as it was put together last. A like or a picture that arrives changes nothing in it, so it is not sorted again. */
+class Sorted internal constructor() {
+    internal class Last { private var from: List<Any?> = emptyList(); private var list: List<Post>? = null
+        @Synchronized fun of(parts: List<Any?>, make: () -> List<Post>): List<Post> {
+            list?.takeIf { from.size == parts.size && from.indices.all { from[it] === parts[it] || from[it] !is Map<*, *> && from[it] == parts[it] } }?.let { return it }
+            return make().also { list = it; from = parts }
+        }
+    }
+    internal val following = Last(); internal val everyone = Last()
+    // It says nothing about the state it belongs to.
+    override fun equals(other: Any?) = other is Sorted
+    override fun hashCode() = 0
+}
 
 enum class Trouble { OFFLINE, ENDED, REFUSED, BUSY }
 
@@ -155,20 +172,23 @@ data class SocialState(
     /** The reviews of the games looked at, by their mark. */
     val talks: Map<String, Talk> = emptyMap(),
     val best: Best? = null,
+    private val sorted: Sorted = Sorted(),
 ) {
     /** True for good once someone joined, until they leave. */
     val joined get() = known.me != null
     val me: Person? get() = known.me?.let(::person)
-    fun person(did: String) = (known.people[did] ?: Person(did)).copy(icon = known.icons[did]?.ifEmpty { null })
+    fun person(did: String) = (known.people[did] ?: Person(did)).let { it.copy(icon = known.icons[did]?.ifEmpty { null }, about = known.fronts[did]?.bio?.ifEmpty { null } ?: it.about) }
     fun follows(did: String) = did in known.follows
     /** What the people followed and the user shared, newest first. */
-    val following: List<Post> by lazy { from(known.follows + listOfNotNull(known.me)) }
+    val following: List<Post> by lazy { sorted.following.of(parts()) { from(known.follows + listOfNotNull(known.me)) } }
     /** The same, and what others on Backlit shared with everyone. Someone Bluesky took down or flagged is left out. */
-    val everyone: List<Post> by lazy {
+    val everyone: List<Post> by lazy { sorted.everyone.of(parts() + listOf(known.others, known.people, known.next, known.depth)) {
         from(known.follows + listOfNotNull(known.me) + known.others.filter(::proper))
             // What is older than the last page waits for the next one, or that would slip in above what was just read.
             .let { all -> if (known.next == null) all else all.filter { it.at >= known.depth } }
-    }
+    } }
+    /** All that decides who and what is in the feed. */
+    private fun parts() = listOf<Any?>(known.posts, known.follows, known.me, known.blocked, known.muted, known.mutedGames)
     val feed get() = if (known.everyone) everyone else following
     private fun from(who: Set<String>) = who.filter { !known.hidden(it) }.flatMap { known.posts[it].orEmpty() }.filter { !known.quiet(it) }.sortedByDescending { it.at }
     /** Lists other people shared, the best liked first. */
@@ -374,41 +394,60 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private suspend fun settle(icon: String) {
         // A picture chosen on another phone stays, so a server that did not say is asked once more.
         val me = known.me!!
-        try { (frontOf(me) ?: frontOf(me)).let { writeFront(it?.icon.orEmpty().ifEmpty { icon }, it?.raw) } } catch (e: IOException) { }
+        try { val there = frontOf(me) ?: frontOf(me); writeFront(there) { if ("icon" !in this) put("icon", icon) } } catch (e: IOException) { }
         refresh(force = true)
     }
 
-    /** One record says it all: that someone uses Backlit, their picture, and what they show of their library. */
-    private suspend fun writeFront(icon: String, page: JsonObject?) {
+    /** One record says it all: that someone uses Backlit, their picture, banner and bio, and what they show of their library. What a later version put there stays. */
+    private suspend fun writeFront(there: Front?, change: MutableMap<String, Any?>.() -> Unit) {
         val me = known.me ?: return
-        val record = buildJsonObject { put("\$type", client.profile); put("createdAt", stamp()); if (icon.isNotEmpty()) put("icon", icon); if (page != null) put("page", page) }
+        val all = there?.record.orEmpty().toMutableMap<String, Any?>().apply(change)
+        val record = buildJsonObject {
+            put("\$type", client.profile); put("createdAt", stamp())
+            (all - "\$type" - "createdAt").forEach { (key, value) -> when (value) { is JsonElement -> put(key, value); is String -> if (value.isNotEmpty()) put(key, value) } }
+        }
         put(client.profile, "self", record)
-        change { it.copy(icons = it.icons + (me to icon), pages = pageOf(record).let { p -> if (p == null) it.pages - me else it.pages + (me to p) }) }
+        change { it.with(me, frontIn(record)) }
     }
+
+    private suspend fun ownFront() = frontOf(known.me ?: throw IOException("Nobody is signed in")) ?: throw IOException("The server did not say what is there")
 
     /**
      * Shows the shelves, the goal and the favorites on the user's page, or takes them away with null.
      * Pictures that are there already are used again, and [cover] makes the ones that are missing.
      */
     suspend fun publish(page: PublicPage?, cover: suspend (String) -> ByteArray? = { null }) = doing {
-        val front = frontOf(known.me ?: return@doing) ?: throw IOException("The server did not say what is there")
-        if (page == null) return@doing writeFront(front.icon, null)
-        val had = front.raw?.let { raw -> (raw.all("shelves").flatMap { it.all("games") } + raw.all("favorites")).mapNotNull { g -> g["cover"].obj()?.let { g.text("title").orEmpty() to it } }.toMap() }.orEmpty()
+        val front = ownFront()
+        if (page == null) return@doing writeFront(front) { remove("page") }
+        val had = front.record["page"].obj()?.let { raw -> (raw.all("shelves").flatMap { it.all("games") } + raw.all("favorites")).mapNotNull { g -> g["cover"].obj()?.let { g.text("title").orEmpty() to it } }.toMap() }.orEmpty()
         val wanted = (page.shelves.flatMap { it.games.take(PICTURED) } + page.favorites).map { it.title }.distinct()
         val covers = wanted.associateWith { title -> had[title] ?: cover(title)?.let { upload(it) } }
-        writeFront(front.icon, recordOf(page) { covers[it] })
+        writeFront(front) { put("page", recordOf(page) { covers[it] }) }
     }
 
-    /** Only the name of a picture goes online. Every copy of the app draws it by itself. Empty goes back to the one from Bluesky. */
-    suspend fun setIcon(icon: String) = doing { writeFront(icon, (frontOf(known.me ?: return@doing) ?: throw IOException("The server did not say what is there")).raw) }
+    /**
+     * Changes what the user shows of themselves, all in one go. What is null stays as it is, and what is empty goes. Of a picture that comes with
+     * the app only its name goes online, as every copy of the app draws it by itself. A banner has a [Portrait.title] and a small JPEG.
+     */
+    suspend fun present(icon: String? = null, bio: String? = null, banner: Portrait? = null) = doing {
+        val front = ownFront()
+        val art = banner?.jpeg?.let { upload(it) }
+        if (banner?.jpeg != null && art == null) throw IOException("The server kept no picture")
+        writeFront(front) {
+            if (icon != null) put("icon", icon)
+            if (bio != null) put("bio", tidy(bio, Intro.BIO, lines = true))
+            if (banner != null) { if (art == null) remove("banner") else put("banner", gameOf(banner.title, null, null, art)) }
+        }
+    }
 
-    /** [icon] is empty when there is none. [raw] is the page as it stands on the server. */
-    private class Front(val icon: String, val page: PublicPage?, val raw: JsonObject?)
+    /** [record] is everything as it stands on the server. */
+    private class Front(val icon: String, val page: PublicPage?, val intro: Intro?, val record: JsonObject)
+    private fun frontIn(v: JsonObject) = Front(v.text("icon")?.takeIf { it.length <= 32 }.orEmpty(), pageOf(v), introOf(v), v)
 
     /** What someone chose to show of themselves, or null when their server did not answer. */
     private suspend fun frontOf(did: String): Front? = try {
         val answer = ask("${book.server(did)}/xrpc/com.atproto.repo.getRecord?" + query(listOf("repo" to did, "collection" to client.profile, "rkey" to "self")))
-        if (answer.ok) answer.json["value"].obj().let { v -> Front(v?.text("icon")?.takeIf { it.length <= 32 }.orEmpty(), v?.let(::pageOf), v?.get("page").obj()) } else if (answer.status == 400 || answer.status == 404) Front("", null, null) else null
+        if (answer.ok || answer.status == 400 || answer.status == 404) frontIn(answer.json["value"].obj()?.takeIf { answer.ok } ?: JsonObject(emptyMap())) else null
     } catch (e: IOException) { null }
 
     /** [waiting] is false for a caller that already holds a place in the line. */
@@ -418,7 +457,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         if (found.isNotEmpty()) change { k -> found.fold(k) { all, (did, front) -> all.with(did, front) } }
     }
 
-    private fun Known.with(did: String, front: Front) = copy(icons = icons + (did to front.icon), pages = if (front.page == null) pages - did else pages + (did to front.page))
+    private fun Known.with(did: String, front: Front) = copy(icons = icons + (did to front.icon), pages = if (front.page == null) pages - did else pages + (did to front.page), fronts = if (front.intro == null) fronts - did else fronts + (did to front.intro))
 
     private fun stamp() = java.time.Instant.ofEpochMilli(now()).toString()
 
@@ -1076,12 +1115,15 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     private suspend fun overwrite(post: Post, record: JsonObject) = if (post.friends) inOwnRoom(client.share, post.key, record) else put(client.share, post.key, record)
 
+    /** A score changed again within a day takes the place of the last one. */
+    private val CORRECTS = 24 * 60 * 60_000L
+
     /** Older ratings make room for a new one. What someone liked or answered stays as an ordinary share, and no longer counts. */
-    private suspend fun retire(old: List<Post>) {
+    private suspend fun retire(old: List<Post>, keep: Boolean = false) {
         if (old.isEmpty()) return
         hear(old)
         for (post in old) {
-            val kept = if (live.value.hearts(post.uri) + known.replies.count { it.subject == post.uri } == 0 && post.bluesky == null) null else raw(post)
+            val kept = if (!keep && live.value.hearts(post.uri) + known.replies.count { it.subject == post.uri } == 0 && post.bluesky == null) null else raw(post)
             if (kept == null) delete(post.uri) else overwrite(post, JsonObject(kept - "rating" - "scored" - "said"))
             touch(post.uri)
             change { k -> k.copy(posts = k.posts + (post.by to k.posts[post.by].orEmpty().mapNotNull { if (it.uri != post.uri) it else if (kept == null) null else it.copy(rating = false) })) }
@@ -1104,8 +1146,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     /**
      * Shows a score and a review to others, changes what is there, or takes it back. Every game has one rating, and likes and comments stay with it.
      * What was written for the first time, or a game that was finished since, is news again and goes to the top.
+     * So is another score given [again]: it gets a post of its own, and the one before it stays, unless it was given within the last day and nobody has said anything to it.
      */
-    suspend fun rate(draft: Draft, to: Seen) = doing {
+    suspend fun rate(draft: Draft, to: Seen, again: Boolean = false) = doing {
         val me = known.me ?: throw AtpException(401, Account.ENDED, "Signed out")
         knowMine(me)
         val old = ratingsOf(core(draft.title))
@@ -1114,14 +1157,16 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val gone = old.filter { it != same }
         var made: Post? = null
         if (to != Seen.PHONE) {
-            val news = same == null || same.kind != draft.kind || same.words.isEmpty() && draft.words.isNotBlank()
+            val changed = again && same?.tenths != null && draft.tenths != null && same.tenths != draft.tenths
+            val fresh = same != null && now() - same.at < CORRECTS
+            val news = changed || same == null || same.kind != draft.kind || same.words.isEmpty() && draft.words.isNotBlank()
             val cover = same?.let { raw(it) }?.get("cover").obj() ?: draft.cover?.let { upload(it) }
-            val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends)
+            val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends, before = if (changed && !fresh) same!!.tenths else if (changed) same!!.before ?: same.tenths else same?.before)
             val answer = if (!news) overwrite(same!!, record) else create(client.share, record, me.takeIf { friends })
             made = postOf(if (news) answer.text("uri").orEmpty() else same!!.uri, answer.text("cid").orEmpty(), me, record, friends, now()) ?: throw AtpException(0, "Unreadable", "The rating cannot be read back")
             touch(made.uri)
             change { k -> k.copy(posts = k.posts + (me to (k.posts[me].orEmpty().filter { it.uri != made.uri } + made).sortedByDescending { it.at })) }
-            if (news) retire(listOfNotNull(same))
+            if (news) retire(listOfNotNull(same), keep = changed && !fresh)
         }
         // Someone who takes a score back wants all of it gone, whatever others said about it.
         gone.forEach { post -> delete(post.uri); change { k -> k.copy(posts = k.posts + (me to k.posts[me].orEmpty().filter { it.uri != post.uri })) } }

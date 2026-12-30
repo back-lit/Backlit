@@ -32,7 +32,7 @@ object Shortcuts {
 
     private fun shortcut(context: Context, id: String, label: String, extra: String, game: Long, icon: Icon, rank: Int) =
         ShortcutInfo.Builder(context, id).setShortLabel(label.take(40)).setLongLabel(label.take(60)).setIcon(icon).setRank(rank)
-            .setIntent(Intent(Intent.ACTION_VIEW, null, context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(extra, game)).build()
+            .setIntent(Inside.own(context, Intent(Intent.ACTION_VIEW, null, context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(extra, game)).build()
 
     /** The middle of the cover's upper part, where faces and titles are. */
     private fun square(cover: Bitmap): Bitmap = HomeWidget.rounded(cover, 192, 192, 96f)

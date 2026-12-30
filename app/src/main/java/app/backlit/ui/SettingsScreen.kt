@@ -183,10 +183,10 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     // With only one row left, there is nothing else to tap.
     val only = left.flatMap { it.second }.singleOrNull()?.takeIf { typed.isNotEmpty() }
 
-    SettingsPage(tr("Settings"), back) {
+    SettingsPage(tr("Settings"), back, wide = true) {
         SearchField(find, { find = it }, tr("Search settings"), Modifier.fillMaxWidth())
         if (left.isEmpty()) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(4.dp), Backlit.body)
-        left.forEach { (title, all) ->
+        val group = @Composable { (title, all): Pair<String, List<Setting>> ->
             Group(title) {
                 val rows = @Composable { some: List<Setting> ->
                     some.forEachIndexed { i, one ->
@@ -204,6 +204,11 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
                 }
             }
         }
+        // On a tablet each group keeps its side, whatever folds out.
+        if (twoPanes && left.size > 1) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
+            val half = (left.size + 1) / 2
+            listOf(left.take(half), left.drop(half)).forEach { side -> Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) { side.forEach { group(it) } } }
+        } else left.forEach { group(it) }
     }
 }
 
@@ -214,12 +219,12 @@ private fun Group(title: String, rows: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsPage(title: String, back: () -> Unit, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp).padding(bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = if (wide) pageWidth else 600.dp).padding(horizontal = 20.dp).padding(bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
             PageHeader(title, back)
             content()
         }
@@ -251,7 +256,7 @@ private fun Connect(model: BacklitViewModel, state: AppState, to: Connection, op
 @Composable
 private fun Shown(model: BacklitViewModel, state: AppState) = Slab(Modifier.fillMaxWidth()) {
     Extra.entries.forEach { extra -> SwitchRow(extra.label, state.preferences.shows(extra), { model.setShown(extra, it) }, under = extra.about) }
-    Muted(tr("Turning one off hides it and deletes nothing. Challenges appear once three games are finished."), Modifier.padding(top = 8.dp), Backlit.meta)
+    Muted(tr("Turning one off hides it and deletes nothing. More goals appear once three games are finished."), Modifier.padding(top = 8.dp), Backlit.meta)
 }
 
 @Composable
@@ -306,7 +311,7 @@ private fun Changes(model: BacklitViewModel, changes: List<Change>) = Slab(Modif
 /** "14:05" today, and the day for anything older. */
 private fun ago(at: Long): String {
     val on = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-    return if (on.toLocalDate() == LocalDate.now()) on.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else day(on.toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase)
+    return if (on.toLocalDate() == LocalDate.now()) on.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else day(on.toLocalDate().toEpochDay()).midway()
 }
 
 @Composable
@@ -344,7 +349,7 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("Your whole library"))
         Muted(tr("Export a copy before changing phones. Your keys are not included."), Modifier.padding(top = 2.dp, bottom = 12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Buttons {
             QuietButton(tr("Export"), { exporter.launch("backlit-${LocalDate.now()}.json") }, Modifier.weight(1f), state.entries.isNotEmpty())
             QuietButton(tr("Import"), { if (state.entries.isEmpty()) pickImport() else askImport = true }, Modifier.weight(1f))
         }
@@ -352,7 +357,7 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("Spreadsheet"))
         Muted(tr("For Excel, Google Sheets and other trackers. To import, the first row must name the columns, one of them Title."), Modifier.padding(top = 2.dp, bottom = 12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Buttons {
             QuietButton(tr("Export"), { tableOut.launch("backlit-${LocalDate.now()}.csv") }, Modifier.weight(1f), state.entries.isNotEmpty())
             QuietButton(tr("Import"), { tableIn.launch(TABLES) }, Modifier.weight(1f))
         }
@@ -483,11 +488,11 @@ private fun BackupFile(model: BacklitViewModel, saved: Preferences) {
                 !on -> tr("Saves to one file every week. Choose Drive in the list that opens.")
                 saved.fileFailed -> tr("The file could not be written. Choose a new one.")
                 saved.fileBackedUpAt == 0L -> tr("On. Starts with your first game.")
-                else -> tr("On. Last written: {1}.", day(Instant.ofEpochMilli(saved.fileBackedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase))
+                else -> tr("On. Last written: {1}.", day(Instant.ofEpochMilli(saved.fileBackedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
             },
             Modifier.padding(top = 6.dp, bottom = 16.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Buttons {
             QuietButton(if (on) tr("Change file") else tr("Choose a place"), { file.launch("backlit-backup.json") }, Modifier.weight(1f))
             if (on) QuietButton(tr("Turn off"), model::stopFile, Modifier.weight(1f))
         }
@@ -505,11 +510,11 @@ private fun Backups(model: BacklitViewModel, saved: Preferences) {
                 !on -> tr("Saves a copy every week and keeps the newest five.")
                 saved.backupFailed -> tr("The last backup could not be written. Choose the folder again.")
                 saved.backedUpAt == 0L -> tr("On. Starts with your first game.")
-                else -> tr("On. Last backup: {1}.", day(Instant.ofEpochMilli(saved.backedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).replaceFirstChar(Char::lowercase))
+                else -> tr("On. Last backup: {1}.", day(Instant.ofEpochMilli(saved.backedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
             },
             Modifier.padding(top = 6.dp, bottom = 16.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Buttons {
             QuietButton(if (on) tr("Change folder") else tr("Choose a folder"), { folder.launch(null) }, Modifier.weight(1f))
             if (on) QuietButton(tr("Turn off"), model::stopBackups, Modifier.weight(1f))
         }

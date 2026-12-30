@@ -146,11 +146,10 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
     val picked = placing
     if (picked != null) SheetFrame({ placing = null }) {
         PlaceForm(model, picked, state) { game, platform, minutes ->
-            model.add(game, platform, minutes) { id ->
+            model.addAndStay(game, platform, minutes) {
                 model.query.value = ""
                 barcode = ""
                 placing = null
-                openGame(id)
             }
         }
     } else if (scanning) SheetFrame({ scanning = false }) {

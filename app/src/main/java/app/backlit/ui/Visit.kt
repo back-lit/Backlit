@@ -48,7 +48,7 @@ fun VolumeScreen(model: BacklitViewModel, state: AppState, volume: Volume?, adde
 }
 
 @Composable
-internal fun VisitActions(visit: Visit, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+internal fun VisitActions(visit: Visit, modifier: Modifier) = Buttons(modifier) {
     MainButton(tr("Add to wishlist"), visit.wish, Modifier.weight(1f))
     QuietButton(tr("Other shelf"), visit.place)
 }

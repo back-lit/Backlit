@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.Json
 
 enum class ThemeChoice(val english: String) { DARK(mark("Dark")), LIGHT(mark("Light")), PHONE(mark("Follow phone")); val label get() = tr(english) }
 
@@ -52,7 +53,7 @@ data class Running(val gameId: Long, val at: Long, val spent: Long, val began: L
 enum class Extra(val english: String, val englishAbout: String) {
     CHECKLIST(mark("Checklists"), mark("Quests, bosses and collectibles for a game")),
     PARTS(mark("Parts and mood"), mark("Story, gameplay, art, sound and mood")),
-    CHALLENGES(mark("Challenges"), mark("Goals of your own for the year")),
+    CHALLENGES(mark("More goals"), mark("Short, long or old games, genres, hours and days")),
     AWARDS(mark("Awards"), mark("Your games of the year")),
     SERIES(mark("Series"), mark("Which games belong together, and what is missing")),
     QUIET(mark("Quiet games"), mark("Asks about a game you have not played for a month")),
@@ -94,12 +95,18 @@ data class Preferences(
     val spark: Boolean = false,
     /** The name of the profile picture chosen from the app's own, or empty. */
     val face: String = "",
+    /** The art the user chose for the top of their profile. Null leaves it to their best game. */
+    val banner: BannerArt? = null,
     /** The background shifts a little as the phone tilts and pages scroll. */
     val moves: Boolean = true,
     /** Epoch milliseconds of the last look at release dates, or 0. */
     val datesReadAt: Long = 0,
     val room: RoomChoice = RoomChoice.AURORA,
     val view: LibraryView = LibraryView.SMALL,
+    /** What the library is sorted by, as the screen calls it. */
+    val order: String = "",
+    /** Whether a game in the library was held or pushed aside before. */
+    val handled: Boolean = false,
     /** The first screen has been seen, or was never needed. */
     val welcomed: Boolean = false,
     /** The two halves of a free Twitch developer key, which is what IGDB takes. */
@@ -203,10 +210,13 @@ class Settings(private val context: Context) {
     private val light = stringPreferencesKey("light")
     private val spark = booleanPreferencesKey("spark")
     private val face = stringPreferencesKey("face")
+    private val banner = stringPreferencesKey("banner")
     private val moves = booleanPreferencesKey("moves")
     private val datesReadAt = longPreferencesKey("dates_read_at")
     private val room = stringPreferencesKey("room")
     private val view = stringPreferencesKey("view")
+    private val order = stringPreferencesKey("order")
+    private val handled = booleanPreferencesKey("handled")
     private val welcomed = booleanPreferencesKey("welcomed")
     private val igdbId = stringPreferencesKey("igdb_id")
     private val igdbSecret = stringPreferencesKey("igdb_secret")
@@ -263,11 +273,14 @@ class Settings(private val context: Context) {
             light = LightChoice.entries.find { it.name == p[light] } ?: LightChoice.SLATE,
             spark = p[spark] ?: false,
             face = p[face].orEmpty(),
+            banner = BannerArt.of(p[banner]),
             moves = p[moves] ?: true,
             datesReadAt = p[datesReadAt] ?: 0,
             room = RoomChoice.entries.find { it.name == p[room] } ?: RoomChoice.AURORA,
             view = LibraryView.entries.find { it.name == p[view] } ?: LibraryView.SMALL,
             welcomed = p[welcomed] ?: false,
+            handled = p[handled] ?: false,
+            order = p[order].orEmpty(),
             igdbId = p[igdbId].orEmpty(),
             igdbSecret = p[igdbSecret].orEmpty(),
             timer = p[timerGame]?.let { Running(it, p[timerAt] ?: 0, p[timerSpent] ?: 0, p[timerBegan] ?: 0) },
@@ -301,7 +314,7 @@ class Settings(private val context: Context) {
     }
 
     /** How the app looks, what it shows and the goal of the year: what another phone of the user should know too. Never a key. */
-    private val looks: List<androidx.datastore.preferences.core.Preferences.Key<*>> = listOf(goal, theme, light, spark, face, moves, room, view, hidden, monthly)
+    private val looks: List<androidx.datastore.preferences.core.Preferences.Key<*>> = listOf(goal, theme, light, spark, face, banner, moves, room, view, hidden, monthly)
     val look: Flow<JsonObject> = context.store.data.map { p ->
         JsonObject(looks.mapNotNull { key -> when (val value = p[key]) {
             is String -> JsonPrimitive(value); is Boolean -> JsonPrimitive(value); is Int -> JsonPrimitive(value); is Set<*> -> JsonArray(value.map { "$it" }.sorted().map(::JsonPrimitive)); else -> null
@@ -313,6 +326,8 @@ class Settings(private val context: Context) {
         context.store.edit { p ->
             word(goal)?.intOrNull?.let { p[goal] = it.coerceIn(0, 9_999) }
             listOf(theme, light, face, room, view).forEach { key -> word(key)?.contentOrNull?.let { p[key] = it.take(60) } }
+            // An empty one is news too: the banner is the best game's again.
+            word(banner)?.contentOrNull?.let { p[banner] = it.take(2_000) }
             listOf(spark, moves, monthly).forEach { key -> word(key)?.booleanOrNull?.let { p[key] = it } }
             (look[hidden.name] as? JsonArray)?.let { all -> p[hidden] = all.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet() }
         }
@@ -333,6 +348,8 @@ class Settings(private val context: Context) {
 
     suspend fun setRoom(value: RoomChoice) = set(room, value.name)
     suspend fun setView(value: LibraryView) = set(view, value.name)
+    suspend fun setOrder(value: String) = set(order, value)
+    suspend fun setHandled() { context.store.edit { it[handled] = true } }
 
     suspend fun setWelcomed(value: Boolean) {
         context.store.edit { it[welcomed] = value }
@@ -341,6 +358,8 @@ class Settings(private val context: Context) {
     suspend fun setFace(value: String) {
         context.store.edit { it[face] = value }
     }
+
+    suspend fun setBanner(value: BannerArt?) = set(banner, value?.let { Json.encodeToString(it) }.orEmpty())
 
     suspend fun setSpark(value: Boolean) {
         context.store.edit { it[spark] = value }

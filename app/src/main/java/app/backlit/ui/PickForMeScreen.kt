@@ -88,7 +88,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
                         val facts = joinDetails(kinds(game.genres), game.lengthHours?.let { tr("about {1}\u00A0h", it) }).replaceFirstChar(Char::uppercase)
                         if (facts.isNotEmpty()) Text(facts, Modifier.padding(top = 4.dp), style = Backlit.body)
                         if (liked != null) Muted(tr("You rate {1} {2} on average", tr(liked.name), score(liked.average)))
-                        Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                        Buttons(Modifier.padding(top = 16.dp)) {
                             MainButton(tr("Play this"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
                             if (picks.size > 1) QuietButton(tr("Another"), { at = (at + 1) % picks.size })
                         }

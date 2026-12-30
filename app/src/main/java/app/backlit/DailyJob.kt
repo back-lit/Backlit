@@ -27,6 +27,8 @@ class DailyJob : JobService() {
         scope.launch {
             app.quiet.withLock {
                 app.sync.phone()
+                // The hours on this phone are read either way. Everything else waits for a connection.
+                if (!app.online) { app.autoBackup.runIfDue(); Reminder.month(app); Reminder.run(app); HomeWidget.refresh(app); return@withLock }
                 try {
                     app.sync.steam()
                 } catch (e: SteamException) {
@@ -43,7 +45,8 @@ class DailyJob : JobService() {
                 // These can take minutes, and Android may stop the job in the middle.
                 app.sync.prices()
                 Reminder.news(app)
-                app.lookups.gather()
+                app.daily = true
+                try { app.lookups.gather() } finally { app.daily = false }
             }
             jobFinished(params, false)
         }

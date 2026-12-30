@@ -104,9 +104,9 @@ fun trn(n: Number, one: String, many: String, vararg with: Any?): String = fill(
 /** A word that starts a text, put inside a sentence. Only English writes all of its words small there. */
 fun String.within(): String = if (Language.english) lowercase() else this
 
-/** Writes dates with [parts] of them, such as "d MMMM", in the order the language has for them. */
+/** Writes dates with [parts] of them, such as "d MMMM", in the order the language and the country have for them. */
 fun dates(parts: String): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(if (Language.english) parts else DateFormat.getBestDateTimePattern(Language.locale, parts.replace(" ", "").replace('L', 'M')), Language.locale)
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Language.locale, parts.replace(" ", "").replace('L', 'M')), Language.locale)
 
 private fun fill(text: String, n: Number?, with: Array<out Any?>): String {
     if ('{' !in text) return text

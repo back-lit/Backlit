@@ -1,6 +1,5 @@
 package app.backlit.ui
 
-import app.backlit.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,8 @@ import app.backlit.data.Ownership
 import app.backlit.data.Pace
 import app.backlit.data.Service
 import app.backlit.data.Shelf
+import app.backlit.data.holds
+import app.backlit.tr
 import java.util.Locale
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.put
@@ -110,7 +111,7 @@ internal fun ParentForm(model: BacklitViewModel, game: Game, entries: List<GameE
             // Games that share a name come first, as "Elden Ring" does for its expansion.
             .sortedWith(compareByDescending<GameEntry> { e -> e.game.title.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).count { it in words } }.thenBy { it.game.title.lowercase() })
     }
-    val shown = all.filter { it.game.title.contains(find.trim(), ignoreCase = true) }.take(8)
+    val shown = all.filter { it.game.title.holds(find) }.take(8)
     SheetTitle(tr("Belongs to"))
     if (all.size > 8) SearchField(find, { find = it }, tr("Find the main game"), Modifier.fillMaxWidth())
     Column {
