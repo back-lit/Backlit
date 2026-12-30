@@ -1,0 +1,1129 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 10,
+    "identityHash": "f5ddebfbc025a2c36c1e44484b543b1b",
+    "entities": [
+      {
+        "tableName": "games",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `year` INTEGER, `genres` TEXT NOT NULL, `platforms` TEXT NOT NULL, `rawgId` INTEGER, `rawgSlug` TEXT, `coverUrl` TEXT, `coverFile` TEXT, `shelf` TEXT NOT NULL, `tenths` INTEGER, `review` TEXT NOT NULL, `touchedAt` INTEGER NOT NULL, `steamAppId` INTEGER, `steamMinutes` INTEGER NOT NULL, `phonePackage` TEXT, `typicalHours` INTEGER, `detailsTried` INTEGER NOT NULL DEFAULT 0, `sorted` INTEGER NOT NULL DEFAULT 0, `lists` TEXT NOT NULL DEFAULT '', `traits` TEXT NOT NULL DEFAULT '', `about` TEXT NOT NULL DEFAULT '', `screenshots` TEXT NOT NULL DEFAULT '', `aboutSource` TEXT, `aboutLink` TEXT, `aboutAskedAt` INTEGER NOT NULL DEFAULT 0, `coverSettled` INTEGER NOT NULL DEFAULT 0, `iconFile` TEXT, `wideUrl` TEXT, `releasedOn` INTEGER, `releaseSet` INTEGER NOT NULL DEFAULT 0, `remind` INTEGER NOT NULL DEFAULT 0, `others` INTEGER, `progress` INTEGER, `ownership` TEXT, `ownedOn` TEXT NOT NULL DEFAULT '', `developer` TEXT NOT NULL DEFAULT '', `publisher` TEXT NOT NULL DEFAULT '', `players` TEXT NOT NULL DEFAULT '', `metacritic` INTEGER, `liked` INTEGER, `igdbScore` INTEGER, `igdbId` INTEGER, `toStory` INTEGER, `toExtras` INTEGER, `toAll` INTEGER, `igdbAskedAt` INTEGER NOT NULL DEFAULT 0, `lengthSet` INTEGER NOT NULL DEFAULT 0, `place` INTEGER, `mode` TEXT, `upNext` INTEGER, `dropReason` TEXT, `paid` INTEGER, `priceId` INTEGER, `price` INTEGER, `fullPrice` INTEGER, `currency` TEXT NOT NULL DEFAULT '', `priceAskedAt` INTEGER NOT NULL DEFAULT 0, `toldPrice` INTEGER, `service` TEXT, `leavesOn` INTEGER, `toldLeaving` INTEGER, `condition` TEXT, `edition` TEXT NOT NULL DEFAULT '', `lentTo` TEXT NOT NULL DEFAULT '', `barcode` TEXT NOT NULL DEFAULT '', `parentId` INTEGER, `storyTenths` INTEGER, `playTenths` INTEGER, `artTenths` INTEGER, `soundTenths` INTEGER, `moods` TEXT NOT NULL DEFAULT '', `pace` TEXT, `xboxId` TEXT, `xboxMinutes` INTEGER NOT NULL DEFAULT 0, `retroId` INTEGER, `retroDone` INTEGER, `retroTotal` INTEGER, `othersVotes` INTEGER, `othersAskedAt` INTEGER NOT NULL DEFAULT 0, `igdbPlayers` INTEGER, `igdbVotes` INTEGER, `ratedOn` INTEGER, `quietUntil` INTEGER, `series` TEXT NOT NULL DEFAULT '', `seriesSet` INTEGER NOT NULL DEFAULT 0, `seriesAskedAt` INTEGER NOT NULL DEFAULT 0, `matched` INTEGER NOT NULL DEFAULT 0, `steamOff` INTEGER NOT NULL DEFAULT 0, `links` TEXT NOT NULL DEFAULT '', `apart` TEXT NOT NULL DEFAULT '')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "genres",
+            "columnName": "genres",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platforms",
+            "columnName": "platforms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawgId",
+            "columnName": "rawgId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "rawgSlug",
+            "columnName": "rawgSlug",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "coverUrl",
+            "columnName": "coverUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "coverFile",
+            "columnName": "coverFile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "shelf",
+            "columnName": "shelf",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tenths",
+            "columnName": "tenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "review",
+            "columnName": "review",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "touchedAt",
+            "columnName": "touchedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "steamAppId",
+            "columnName": "steamAppId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "steamMinutes",
+            "columnName": "steamMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phonePackage",
+            "columnName": "phonePackage",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "typicalHours",
+            "columnName": "typicalHours",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "detailsTried",
+            "columnName": "detailsTried",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "sorted",
+            "columnName": "sorted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lists",
+            "columnName": "lists",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "traits",
+            "columnName": "traits",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "about",
+            "columnName": "about",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "screenshots",
+            "columnName": "screenshots",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "aboutSource",
+            "columnName": "aboutSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aboutLink",
+            "columnName": "aboutLink",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aboutAskedAt",
+            "columnName": "aboutAskedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "coverSettled",
+            "columnName": "coverSettled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "iconFile",
+            "columnName": "iconFile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "wideUrl",
+            "columnName": "wideUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "releasedOn",
+            "columnName": "releasedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "releaseSet",
+            "columnName": "releaseSet",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "remind",
+            "columnName": "remind",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "others",
+            "columnName": "others",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "progress",
+            "columnName": "progress",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ownership",
+            "columnName": "ownership",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ownedOn",
+            "columnName": "ownedOn",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "developer",
+            "columnName": "developer",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "publisher",
+            "columnName": "publisher",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "players",
+            "columnName": "players",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "metacritic",
+            "columnName": "metacritic",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "liked",
+            "columnName": "liked",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "igdbScore",
+            "columnName": "igdbScore",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "igdbId",
+            "columnName": "igdbId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "toStory",
+            "columnName": "toStory",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "toExtras",
+            "columnName": "toExtras",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "toAll",
+            "columnName": "toAll",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "igdbAskedAt",
+            "columnName": "igdbAskedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lengthSet",
+            "columnName": "lengthSet",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "place",
+            "columnName": "place",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "upNext",
+            "columnName": "upNext",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dropReason",
+            "columnName": "dropReason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "paid",
+            "columnName": "paid",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "priceId",
+            "columnName": "priceId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "price",
+            "columnName": "price",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fullPrice",
+            "columnName": "fullPrice",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "currency",
+            "columnName": "currency",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "priceAskedAt",
+            "columnName": "priceAskedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "toldPrice",
+            "columnName": "toldPrice",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "service",
+            "columnName": "service",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leavesOn",
+            "columnName": "leavesOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "toldLeaving",
+            "columnName": "toldLeaving",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "condition",
+            "columnName": "condition",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "edition",
+            "columnName": "edition",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "lentTo",
+            "columnName": "lentTo",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "barcode",
+            "columnName": "barcode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "parentId",
+            "columnName": "parentId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "storyTenths",
+            "columnName": "storyTenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "playTenths",
+            "columnName": "playTenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "artTenths",
+            "columnName": "artTenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "soundTenths",
+            "columnName": "soundTenths",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "moods",
+            "columnName": "moods",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "pace",
+            "columnName": "pace",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "xboxId",
+            "columnName": "xboxId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "xboxMinutes",
+            "columnName": "xboxMinutes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "retroId",
+            "columnName": "retroId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "retroDone",
+            "columnName": "retroDone",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "retroTotal",
+            "columnName": "retroTotal",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "othersVotes",
+            "columnName": "othersVotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "othersAskedAt",
+            "columnName": "othersAskedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "igdbPlayers",
+            "columnName": "igdbPlayers",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "igdbVotes",
+            "columnName": "igdbVotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ratedOn",
+            "columnName": "ratedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "quietUntil",
+            "columnName": "quietUntil",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "series",
+            "columnName": "series",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "seriesSet",
+            "columnName": "seriesSet",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "seriesAskedAt",
+            "columnName": "seriesAskedAt",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "matched",
+            "columnName": "matched",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "steamOff",
+            "columnName": "steamOff",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "links",
+            "columnName": "links",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "apart",
+            "columnName": "apart",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "playthroughs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `gameId` INTEGER NOT NULL, `platform` TEXT NOT NULL, `state` TEXT NOT NULL, `startedOn` INTEGER, `endedOn` INTEGER, `startingMinutes` INTEGER NOT NULL, FOREIGN KEY(`gameId`) REFERENCES `games`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gameId",
+            "columnName": "gameId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platform",
+            "columnName": "platform",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedOn",
+            "columnName": "startedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endedOn",
+            "columnName": "endedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "startingMinutes",
+            "columnName": "startingMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_playthroughs_gameId",
+            "unique": false,
+            "columnNames": [
+              "gameId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_playthroughs_gameId` ON `${TABLE_NAME}` (`gameId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "games",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "gameId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playthroughId` INTEGER NOT NULL, `playedOn` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `note` TEXT NOT NULL, `photos` TEXT NOT NULL DEFAULT '', `source` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`playthroughId`) REFERENCES `playthroughs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playthroughId",
+            "columnName": "playthroughId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playedOn",
+            "columnName": "playedOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minutes",
+            "columnName": "minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photos",
+            "columnName": "photos",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessions_playthroughId",
+            "unique": false,
+            "columnNames": [
+              "playthroughId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessions_playthroughId` ON `${TABLE_NAME}` (`playthroughId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "playthroughs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "playthroughId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "steps",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `gameId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `text` TEXT NOT NULL, `done` INTEGER NOT NULL, `doneOn` INTEGER, `count` INTEGER NOT NULL, `total` INTEGER NOT NULL, `deaths` INTEGER NOT NULL, `note` TEXT NOT NULL, FOREIGN KEY(`gameId`) REFERENCES `games`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gameId",
+            "columnName": "gameId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "done",
+            "columnName": "done",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doneOn",
+            "columnName": "doneOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "count",
+            "columnName": "count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "total",
+            "columnName": "total",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deaths",
+            "columnName": "deaths",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_steps_gameId",
+            "unique": false,
+            "columnNames": [
+              "gameId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_steps_gameId` ON `${TABLE_NAME}` (`gameId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "games",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "gameId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "awards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`year` INTEGER NOT NULL, `kind` TEXT NOT NULL, `gameId` INTEGER NOT NULL, PRIMARY KEY(`year`, `kind`), FOREIGN KEY(`gameId`) REFERENCES `games`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gameId",
+            "columnName": "gameId",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "year",
+            "kind"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_awards_gameId",
+            "unique": false,
+            "columnNames": [
+              "gameId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_awards_gameId` ON `${TABLE_NAME}` (`gameId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "games",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "gameId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "challenges",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `target` INTEGER NOT NULL, `bound` INTEGER NOT NULL, `year` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "target",
+            "columnName": "target",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bound",
+            "columnName": "bound",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "opinions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `gameId` INTEGER NOT NULL, `tenths` INTEGER NOT NULL, `ratedOn` INTEGER, `changedOn` INTEGER NOT NULL, FOREIGN KEY(`gameId`) REFERENCES `games`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gameId",
+            "columnName": "gameId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tenths",
+            "columnName": "tenths",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratedOn",
+            "columnName": "ratedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "changedOn",
+            "columnName": "changedOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_opinions_gameId",
+            "unique": false,
+            "columnNames": [
+              "gameId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_opinions_gameId` ON `${TABLE_NAME}` (`gameId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "games",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "gameId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "volumes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`series` TEXT NOT NULL, `title` TEXT NOT NULL, `releasedOn` INTEGER, `year` INTEGER, `picture` TEXT, `rawgId` INTEGER, `igdbId` INTEGER, `left` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`series`, `title`))",
+        "fields": [
+          {
+            "fieldPath": "series",
+            "columnName": "series",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "releasedOn",
+            "columnName": "releasedOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "picture",
+            "columnName": "picture",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawgId",
+            "columnName": "rawgId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "igdbId",
+            "columnName": "igdbId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "left",
+            "columnName": "left",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "series",
+            "title"
+          ]
+        }
+      },
+      {
+        "tableName": "smart_lists",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `shelves` TEXT NOT NULL, `platforms` TEXT NOT NULL, `tags` TEXT NOT NULL, `longest` INTEGER, `shortest` INTEGER, `lowest` INTEGER, `unplayed` INTEGER NOT NULL, `service` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shelves",
+            "columnName": "shelves",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platforms",
+            "columnName": "platforms",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tags",
+            "columnName": "tags",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longest",
+            "columnName": "longest",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "shortest",
+            "columnName": "shortest",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lowest",
+            "columnName": "lowest",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "unplayed",
+            "columnName": "unplayed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "service",
+            "columnName": "service",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "subscriptions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`service` TEXT NOT NULL, `price` INTEGER NOT NULL, `yearly` INTEGER NOT NULL, `since` INTEGER NOT NULL, `until` INTEGER, PRIMARY KEY(`service`))",
+        "fields": [
+          {
+            "fieldPath": "service",
+            "columnName": "service",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "price",
+            "columnName": "price",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "yearly",
+            "columnName": "yearly",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "since",
+            "columnName": "since",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "until",
+            "columnName": "until",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "service"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f5ddebfbc025a2c36c1e44484b543b1b')"
+    ]
+  }
+}

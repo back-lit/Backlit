@@ -1,0 +1,22 @@
+package app.backlit.data
+
+/** What the library lacks, so that it can be put right in one place. */
+class Untidy(entries: List<GameEntry>) {
+    /** Entries that a sync could only place between two days, newest first. */
+    val unsure: List<Pair<GameEntry, Session>> = entries.flatMap { e -> e.playthroughs.flatMap { p -> p.sessions.filter { it.since != null }.map { e to it } } }.sortedByDescending { it.second.playedOn }
+
+    /** Playthroughs that ended on a day nobody wrote down. */
+    val endless: List<Pair<GameEntry, PlaythroughWithSessions>> = entries.flatMap { e ->
+        e.playthroughs.filter { it.playthrough.state != PlayState.IN_PROGRESS && it.playthrough.endedOn == null }.map { e to it }
+    }
+
+    /** Games the user has without a word on what they are played on. */
+    val placeless: List<GameEntry> = entries.filter { it.game.shelf != Shelf.WISHLIST && it.platform.isBlank() }
+
+    /** Games that stand under a made cover. */
+    val coverless: List<GameEntry> = entries.filter { it.game.coverUrl == null && it.game.coverFile == null }
+
+    val twice: Int = twins(entries).size
+
+    val count: Int get() = unsure.size + endless.size + placeless.size + coverless.size + twice
+}

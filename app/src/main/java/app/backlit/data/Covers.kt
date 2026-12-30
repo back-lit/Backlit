@@ -1,0 +1,128 @@
+package app.backlit.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.util.Base64
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Covers picked from the phone's photos, shrunk and copied so the original can be deleted. */
+class Covers(private val context: Context) {
+    private val folder get() = File(context.filesDir, "covers").apply { mkdirs() }
+
+    fun file(name: String) = File(folder, File(name).name)
+
+    /** Everything there is to show for a game, best first. */
+    fun art(game: Game): GameArt {
+        val icon = game.iconFile?.let(::file)
+        val own = game.coverFile?.let(::file)
+        val covers = listOfNotNull(own ?: game.coverUrl, steamHeader(game.coverUrl.takeIf { own == null }))
+        // Phone screenshots are tall and full of slogans, so they only ever serve out of focus.
+        val shot = game.screenshotUrls.firstOrNull()
+        val scenes = if (own != null) listOf(own) else listOfNotNull(
+            game.steamAppId?.takeIf { !isToldBySteam(game.wideUrl) }?.let(::steamScene), game.wideUrl, game.coverUrl?.takeIf { "rawg.io" in it }, shot?.takeIf { game.aboutSource != Source.APPLE },
+        ).distinct() + covers
+        val soft = game.wideUrl ?: shot
+        val boxes = if (own != null) emptyList() else game.coverUrl?.takeIf(::carriesTitle)?.let { listOfNotNull(sharpBox(it), it) }.orEmpty()
+        val last = MadeArt(game.title, icon, soft, use = MadeArt.Use.SCENE)
+        return GameArt(covers + MadeArt(game.title, icon, soft), scenes + last, (boxes + scenes).distinct() + last)
+    }
+
+    /** A screenshot has small print in it, so it keeps more than a cover does. */
+    suspend fun importPhoto(uri: Uri): String? = import(uri, 1600)
+
+    suspend fun import(uri: Uri, side: Int = MAX_SIDE): String? = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = decode(uri, side) ?: return@withContext null
+            val name = "${UUID.randomUUID()}.jpg"
+            file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            name
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** Downloads an app icon and keeps it. Null when it cannot be fetched. */
+    suspend fun iconFrom(url: String): String? {
+        val request = ImageRequest.Builder(context).data(url).size(512).allowHardware(false).build()
+        val icon = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+        return withContext(Dispatchers.IO) { saveIcon(icon) }
+    }
+
+    fun saveIcon(icon: Bitmap): String {
+        val name = "${UUID.randomUUID()}.png"
+        file(name).outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return name
+    }
+
+    /**
+     * Versions before 1.3 saved icons on a flat 600 by 800 tile. This takes the icon back out,
+     * or returns null when the file is any other picture.
+     */
+    fun iconInTile(name: String): Bitmap? {
+        val path = file(name).path
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, size)
+        if (size.outWidth != 600 || size.outHeight != 800) return null
+        val tile = BitmapFactory.decodeFile(path) ?: return null
+        val flat = tile.getPixel(8, 8)
+        val rim = listOf(8 to 792, 592 to 8, 592 to 792, 300 to 60, 300 to 200, 300 to 600, 300 to 740, 60 to 400, 100 to 400, 500 to 400, 540 to 400)
+        val same = rim.all { (x, y) -> tile.getPixel(x, y).let { abs(red(it) - red(flat)) < 8 && abs(green(it) - green(flat)) < 8 && abs(blue(it) - blue(flat)) < 8 } }
+        return if (same) Bitmap.createBitmap(tile, 130, 230, 340, 340) else null
+    }
+
+    /** Removes covers no game uses. Leaves the last day's alone, as an unsaved form may still hold one. */
+    fun prune(used: Set<String>) {
+        val old = System.currentTimeMillis() - 86_400_000
+        folder.listFiles()?.filter { it.name !in used && it.lastModified() < old }?.forEach { it.delete() }
+    }
+
+    fun toBase64(name: String): String? =
+        file(name).takeIf { it.exists() }?.let { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
+
+    fun fromBase64(data: String): String {
+        val name = "${UUID.randomUUID()}.jpg"
+        file(name).writeBytes(Base64.decode(data, Base64.NO_WRAP))
+        return name
+    }
+
+    /** The barcode on a photo, or null. */
+    suspend fun barcode(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try { decode(uri, 2000)?.let(::barcodeIn) } catch (e: IOException) { null } catch (e: SecurityException) { null }
+    }
+
+    private fun decode(uri: Uri, side: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale = side / max(info.size.width, info.size.height).toFloat()
+                if (scale < 1) decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                )
+            }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = (max(bounds.outWidth, bounds.outHeight) / side).coerceAtLeast(1)
+        }
+        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+    private companion object { const val MAX_SIDE = 1200 }
+}

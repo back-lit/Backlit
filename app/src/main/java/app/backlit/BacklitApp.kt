@@ -1,0 +1,82 @@
+package app.backlit
+
+import app.backlit.social.Client
+import app.backlit.social.Hosts
+import app.backlit.social.Social
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import app.backlit.data.Deals
+import app.backlit.data.Search
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import app.backlit.data.AppStore
+import app.backlit.data.AutoBackup
+import app.backlit.data.BacklitDatabase
+import app.backlit.data.Backup
+import app.backlit.data.Barcodes
+import app.backlit.data.Covers
+import app.backlit.data.Finder
+import app.backlit.data.GridDb
+import app.backlit.data.Igdb
+import app.backlit.data.Library
+import app.backlit.data.Lookups
+import app.backlit.data.MadeArtFetcher
+import app.backlit.data.MadeArtKeyer
+import app.backlit.data.Phone
+import app.backlit.data.Rawg
+import app.backlit.data.Retro
+import app.backlit.data.Settings
+import app.backlit.data.Steam
+import app.backlit.data.SteamStore
+import app.backlit.data.Sync
+import app.backlit.data.Xbox
+import coil3.ComponentRegistry
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.request.crossfade
+import kotlinx.coroutines.sync.Mutex
+
+open class BacklitApp : Application(), SingletonImageLoader.Factory {
+    override fun newImageLoader(context: Context) = pictures(context).crossfade(240).build()
+
+    protected fun pictures(context: Context, more: ComponentRegistry.Builder.() -> Unit = {}) = ImageLoader.Builder(context).components {
+        more()
+        add(MadeArtKeyer())
+        add(MadeArtFetcher.Factory())
+    }
+
+
+    open val database by lazy { Room.databaseBuilder(this, BacklitDatabase::class.java, "backlit.db").build() }
+    val library by lazy { Library(database) }
+    val covers by lazy { Covers(this) }
+    val settings by lazy { Settings(this) }
+    val backup by lazy { Backup(library, covers) }
+    val autoBackup by lazy { AutoBackup(this, backup, library, settings) }
+    open val rawg by lazy { Rawg() }
+    open val steam by lazy { Steam() }
+    open val phone by lazy { Phone(this) }
+    open val steamStore by lazy { SteamStore() }
+    open val appStore by lazy { AppStore() }
+    open val gridDb by lazy { GridDb() }
+    open val igdb by lazy { Igdb() }
+    open val xbox by lazy { Xbox() }
+    open val retro by lazy { Retro() }
+    open val barcodes by lazy { Barcodes() }
+    open val deals by lazy { Deals() }
+    /** Asks nobody anything until the user has joined. */
+    open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Crash.watch(this)
+    }
+
+    /** One change to the timer at a time, whether from the app, the lock screen or a widget. */
+    val timing = Mutex()
+    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom) }
+    val search by lazy { Search(settings, rawg, igdb, steamStore, appStore) }
+    val finder by lazy { Finder(settings, rawg, steamStore, appStore) }
+    val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, retro, steamStore, deals) }
+}

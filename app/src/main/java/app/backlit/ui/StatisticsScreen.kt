@@ -1,0 +1,216 @@
+package app.backlit.ui
+
+import app.backlit.data.Extra
+import app.backlit.data.secondThoughts
+import java.time.LocalDate
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.backlit.AppState
+import app.backlit.BacklitViewModel
+import app.backlit.data.Statistics
+import app.backlit.data.YearReview
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlinx.coroutines.flow.map
+
+/** The parts of the statistics. Each comes once it has something to say. */
+internal enum class StatPart(val label: String) { YEAR("Year"), HABITS("Habits"), TASTE("Taste"), RANKING("Ranking") }
+
+internal fun partsOf(state: AppState): List<StatPart> {
+    val scored = state.entries.count { it.game.tenths != null } >= 3
+    val logged = state.entries.flatMapTo(mutableSetOf()) { e -> e.playthroughs.flatMap { p -> p.sessions.filter { it.minutes > 0 }.map { it.playedOn } } }.size >= 3
+    val again = state.preferences.shows(Extra.SECOND) && state.entries.secondThoughts(LocalDate.now().toEpochDay()).isNotEmpty()
+    return StatPart.entries.filter { it == StatPart.YEAR || it == StatPart.HABITS && logged || it == StatPart.TASTE && (scored || again) || it == StatPart.RANKING && scored }
+}
+
+/** Everything the log and the scores add up to, on one page: a year with its goal and challenges, the hours, the taste and the ranking. */
+@Composable
+fun StatisticsScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, back: () -> Unit) {
+    val all = remember(state.entries, state.preferences.hidden) { partsOf(state) }
+    var chosen by rememberSaveable { mutableStateOf(StatPart.YEAR) }
+    val part = chosen.takeIf { it in all } ?: StatPart.YEAR
+    val parts = @Composable { if (all.size > 1) Segments(all.map { it.label }, all.indexOf(part), { chosen = all[it] }) }
+    when (part) {
+        StatPart.YEAR -> YearPart(model, state, openGame, open, back, complete = all.size == StatPart.entries.size, parts)
+        StatPart.HABITS -> HoursPart(model, state, openGame, back, parts)
+        StatPart.TASTE -> TastePart(model, state, openGame, back, parts)
+        StatPart.RANKING -> RankingPart(model, state, openGame, back, parts)
+    }
+}
+
+/** Figures over the whole log, or one year of it. One chart, and the rest as lists. */
+@Composable
+private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, back: () -> Unit, parts: @Composable () -> Unit) {
+    var year by rememberSaveable { mutableIntStateOf(0) }
+    val years = remember(state.entries) { YearReview.years(state.entries) }
+    val seen = remember(state.entries, year) { Statistics(state.entries, year.takeIf { it > 0 }) }
+    LightOf(seen.longest?.first?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Glow()
+        Column(
+            Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            PageHeader("Statistics", back)
+            parts()
+            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty("Nothing to count yet", "Log a few sessions to see where, when and how long you play.") { MainButton("Back", back) }
+            else {
+                if (years.size > 1) Strip(8.dp) {
+                    item { Chip(year == 0, { year = 0 }, "All time", small = true) }
+                    items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) }
+                }
+                if (seen.minutes == 0) Muted(if (year > 0) "Nothing logged in $year" else "No sessions logged yet. Hours from before logging have no days.", Modifier.padding(4.dp), Backlit.body)
+                else {
+                    Weekdays(seen)
+                    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                        seen.average?.let { hoursAndUnit(it).let { (value, unit) -> Stat(value, unit, "a session on average", Modifier.weight(1f)) } }
+                        seen.longest?.let { (entry, s) -> hoursAndUnit(s.minutes).let { (value, unit) -> Stat(value, unit, "longest session, ${entry.game.title}", Modifier.weight(1f)) { openGame(entry.game.id, "stats") } } }
+                    }
+                }
+                if (seen.platforms.isNotEmpty()) Bars("By platform", seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
+                if (year == 0 && seen.years.size > 1) Years(seen.years) { year = it }
+                Subscriptions(model, state, year) { openGame(it, "stats") }
+                if (year == 0 && seen.paid.isNotEmpty()) Money(model, seen) { openGame(it, "stats") }
+            }
+        }
+    } }
+}
+
+/** The week as seven bars. The fullest day carries the accent. */
+@Composable
+private fun Weekdays(seen: Statistics) {
+    val c = Backlit.colors
+    val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val order = List(7) { first.plus(it.toLong()) }
+    val most = seen.weekdays.max().coerceAtLeast(1)
+    val busiest = seen.busiest ?: return
+    val narrow = LocalDensity.current.fontScale > 1.15f
+    Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
+        Text("${busiest.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar(Char::titlecase)} is your day", Modifier.semantics { heading() }, style = Backlit.currentTitle)
+        Muted("${seen.weekdays[busiest.ordinal] * 100 / seen.minutes}% of the ${hours(seen.minutes)} you logged", Modifier.padding(top = 4.dp, bottom = 20.dp), Backlit.body)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            order.forEach { day ->
+                val minutes = seen.weekdays[day.ordinal]
+                Column(
+                    Modifier.weight(1f).clearAndSetSemantics { contentDescription = "${day.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())}, ${if (minutes == 0) "nothing" else hours(minutes)}" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.height(144.dp), Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight((minutes / most.toFloat()).coerceAtLeast(.02f)).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (day == busiest) c.edge else c.muted.copy(alpha = .4f)))
+                    }
+                    Text(if (minutes == 0) "0" else "${(minutes + 30) / 60}", Modifier.padding(top = 8.dp), style = Backlit.nav, maxLines = 1)
+                    Muted(day.getDisplayName(if (narrow) TextStyle.NARROW_STANDALONE else TextStyle.SHORT_STANDALONE, Locale.getDefault()), style = Backlit.meta, maxLines = 1)
+                }
+            }
+        }
+        Muted("Hours", Modifier.padding(top = 8.dp), Backlit.meta)
+    }
+}
+
+@Composable
+internal fun Stat(value: String, unit: String, label: String, modifier: Modifier, open: (() -> Unit)? = null) = Slab(modifier.fillMaxHeight().semantics(mergeDescendants = true) {}, onClick = open) {
+    Numeral(value, unit, 36)
+    Muted(label, Modifier.padding(top = 4.dp), maxLines = 3)
+}
+
+/** A ranked list, each line with a thin bar for its share of the first. */
+@Composable
+internal fun Bars(title: String, lines: List<Triple<String, String, Int>>) = Column {
+    SectionTitle(title, Modifier.padding(top = 16.dp, bottom = 4.dp))
+    val c = Backlit.colors
+    val most = lines.maxOf { it.third }.coerceAtLeast(1)
+    lines.forEach { (name, value, amount) ->
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                Text(name, Modifier.weight(1f), style = Backlit.body)
+                Text(value, style = Backlit.nav)
+            }
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.quiet)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(amount / most.toFloat()).clip(RoundedCornerShape(2.dp)).background(c.ink))
+            }
+        }
+    }
+}
+
+/** Year against year. */
+@Composable
+private fun Years(years: List<Statistics.Line>, open: (Int) -> Unit) = Column {
+    SectionTitle("Year against year", Modifier.padding(top = 16.dp, bottom = 4.dp))
+    years.forEachIndexed { i, line ->
+        if (i > 0) HorizontalDivider(Modifier, color = Backlit.colors.line)
+        val before = years.getOrNull(i + 1)?.takeIf { it.name.toInt() == line.name.toInt() - 1 }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Show ${line.name}", role = Role.Button) { open(line.name.toInt()) }.heightIn(min = 60.dp).padding(vertical = 8.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Text(line.name, Modifier.width(56.dp), style = Backlit.item)
+            Column(Modifier.weight(1f)) {
+                Text(if (line.games == 1) "1 game finished" else "${line.games} games finished", style = Backlit.secondary)
+                if (before != null && before.minutes > 0) Muted(against(line.minutes, before.minutes, before.name), style = Backlit.meta)
+            }
+            Text(hours(line.minutes), style = Backlit.numeral(20))
+        }
+    }
+}
+
+/** "12 h more than in 2025". */
+internal fun against(now: Int, before: Int, name: String): String {
+    val by = now - before
+    return if (kotlin.math.abs(by) < 30) "about the same as in $name" else "${hours(kotlin.math.abs(by))} ${if (by > 0) "more" else "less"} than in $name"
+}
+
+/** What games cost against the time they gave. Only games with a price typed in. */
+@Composable
+private fun Money(model: BacklitViewModel, seen: Statistics, open: (Long) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    SectionTitle("What it cost", Modifier.padding(top = 16.dp))
+    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+        Stat(money(seen.spent), "", if (seen.paid.size == 1) "paid for 1 game" else "paid for ${seen.paid.size} games", Modifier.weight(1f))
+        seen.perHour?.let { Stat(money(it), "", "for each hour played", Modifier.weight(1f)) }
+    }
+    if (seen.value.size > 1) Column(Modifier) {
+        Muted("Best value first", Modifier.padding(bottom = 4.dp))
+        seen.value.take(6).forEach { (entry, each) -> GameRow(model, entry, "${money(entry.game.paid!!)} for ${hours(entry.minutes)}", end = { Text("${money(each)}/h", style = Backlit.numeral(20)) }) { open(entry.game.id) } }
+    }
+}

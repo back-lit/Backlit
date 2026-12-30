@@ -1,0 +1,146 @@
+package app.backlit.data
+
+import android.util.JsonReader
+import android.util.JsonToken
+import java.io.IOException
+import java.io.Reader
+import java.io.StringWriter
+import java.io.Writer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * The export file: the whole library, never the RAWG or Steam key.
+ * It is written and read one game at a time, because pictures would not all fit in a phone's memory at once.
+ */
+class Backup(private val library: Library, private val covers: Covers) {
+    @Serializable
+    private data class ExportedGame(
+        val game: Game,
+        val playthroughs: List<ExportedPlaythrough>,
+        val coverImage: String? = null,
+        val iconImage: String? = null,
+        /** The pictures in this game's sessions, by file name. */
+        val photos: Map<String, String> = emptyMap(),
+        val steps: List<Step> = emptyList(),
+        val awards: List<Award> = emptyList(),
+        val opinions: List<Opinion> = emptyList(),
+    )
+
+    @Serializable
+    private data class ExportedPlaythrough(val playthrough: Playthrough, val sessions: List<Session>)
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    suspend fun write(): String = StringWriter().also { write(it) }.toString()
+
+    suspend fun write(to: Writer) {
+        to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"subscriptions\":${json.encodeToString(library.allSubscriptions())},\"games\":[")
+        library.all().forEachIndexed { i, entry ->
+            to.write(if (i == 0) "\n" else ",\n")
+            to.write(json.encodeToString(ExportedGame(
+                game = entry.game,
+                playthroughs = entry.playthroughs.map { ExportedPlaythrough(it.playthrough, it.sessions) },
+                coverImage = entry.game.coverFile?.let(covers::toBase64),
+                iconImage = entry.game.iconFile?.let(covers::toBase64),
+                photos = entry.photoFiles.mapNotNull { name -> covers.toBase64(name)?.let { name to it } }.toMap(),
+                steps = entry.steps, awards = entry.awards, opinions = entry.opinions,
+            )))
+        }
+        to.write("\n]}\n")
+        to.flush()
+    }
+
+    suspend fun read(text: String): Int? = read(text.reader())
+
+    /** Replaces the library. Returns how many games were read, or null when the file is not ours. */
+    suspend fun read(from: Reader): Int? {
+        val entries = mutableListOf<GameEntry>()
+        var challenges = emptyList<Challenge>()
+        var volumes = emptyList<Volume>()
+        var lists = emptyList<SmartList>()
+        var subscriptions = emptyList<Subscription>()
+        var ours = false
+        try {
+            val file = JsonReader(from)
+            file.beginObject()
+            while (file.hasNext()) when (file.nextName()) {
+                "format" -> if (file.nextInt() !in 1..3) return null
+                "games" -> {
+                    ours = true
+                    file.beginArray()
+                    while (file.hasNext()) entries += entry(json.decodeFromJsonElement<ExportedGame>(inTenths(element(file))))
+                    file.endArray()
+                }
+                "challenges" -> challenges = json.decodeFromJsonElement(element(file))
+                "volumes" -> volumes = json.decodeFromJsonElement(element(file))
+                "smartLists" -> lists = json.decodeFromJsonElement(element(file))
+                "subscriptions" -> subscriptions = json.decodeFromJsonElement(element(file))
+                else -> file.skipValue()
+            }
+            file.endObject()
+        } catch (e: IOException) {
+            return null
+        } catch (e: IllegalStateException) {
+            return null // Something other than what belongs there.
+        } catch (e: SerializationException) {
+            return null
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        if (!ours) return null
+        library.replaceAll(entries, challenges, volumes, lists, subscriptions)
+        return entries.size
+    }
+
+    private fun entry(item: ExportedGame): GameEntry {
+        val photos = item.photos.mapValues { covers.fromBase64(it.value) }
+        return GameEntry(
+            game = item.game.copy(coverFile = item.coverImage?.let(covers::fromBase64), iconFile = item.iconImage?.let(covers::fromBase64)),
+            playthroughs = item.playthroughs.map { p ->
+                PlaythroughWithSessions(p.playthrough, p.sessions.map { s ->
+                    // Files from before 2.3 name who counted the time in the note.
+                    val counted = s.source.isEmpty() && s.note in AUTOMATIC
+                    s.copy(photos = s.photoFiles.mapNotNull(photos::get).joinToString("\n"), source = if (counted) s.note else s.source, note = if (counted) "" else s.note)
+                })
+            },
+            steps = item.steps, awards = item.awards, opinions = item.opinions,
+        )
+    }
+
+    /** Files from before 1.5 hold scores in half points. */
+    private fun inTenths(item: JsonElement): JsonElement {
+        val game = item.jsonObject["game"]?.jsonObject ?: return item
+        val half = game["halfPoints"]?.jsonPrimitive?.intOrNull ?: return item
+        return JsonObject(item.jsonObject + ("game" to JsonObject(game + ("tenths" to JsonPrimitive(half * 5)))))
+    }
+
+    private fun element(from: JsonReader): JsonElement = when (from.peek()) {
+        JsonToken.BEGIN_OBJECT -> {
+            from.beginObject()
+            val fields = buildMap { while (from.hasNext()) put(from.nextName(), element(from)) }
+            from.endObject()
+            JsonObject(fields)
+        }
+        JsonToken.BEGIN_ARRAY -> {
+            from.beginArray()
+            val items = buildList { while (from.hasNext()) add(element(from)) }
+            from.endArray()
+            JsonArray(items)
+        }
+        JsonToken.NULL -> { from.nextNull(); JsonNull }
+        JsonToken.BOOLEAN -> JsonPrimitive(from.nextBoolean())
+        JsonToken.NUMBER -> from.nextString().let { it.toLongOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(it.toDouble()) }
+        else -> JsonPrimitive(from.nextString())
+    }
+}

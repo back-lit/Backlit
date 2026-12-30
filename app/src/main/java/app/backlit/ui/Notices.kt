@@ -1,0 +1,54 @@
+package app.backlit.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.backlit.data.Preferences
+import app.backlit.data.Stopped
+import java.time.Instant
+import java.time.ZoneId
+
+/** Something Backlit has to say on the first screen. There is never more than one. */
+sealed interface Notice {
+    data object Crashed : Notice
+    data class Silent(val what: Stopped) : Notice
+    data class NoBackup(val games: Int) : Notice
+}
+
+/** How many games make a library worth a backup. */
+const val WORTH_A_BACKUP = 10
+
+/** What cannot wait comes first: a crash, then a sync that stopped, then the offer of a backup, which is made once. */
+fun noticeFor(saved: Preferences, games: Int, crashed: Boolean, now: Long = System.currentTimeMillis()): Notice? = when {
+    crashed -> Notice.Crashed
+    saved.stopped(now).isNotEmpty() -> Notice.Silent(saved.stopped(now).first())
+    games >= WORTH_A_BACKUP && !saved.backupAsked && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty() -> Notice.NoBackup(games)
+    else -> null
+}
+
+/** What went wrong with a service, and what becomes of the hours meanwhile. */
+fun reasonFor(what: Stopped): String {
+    val since = what.since.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+    val why = when (what.why) {
+        "KEY_REFUSED" -> "${if (what.service == "Xbox") "OpenXBL" else what.service} no longer accepts your key"
+        "NO_PROFILE" -> "Your Steam profile was not found"
+        "PRIVATE" -> "Your game details on Steam are private"
+        else -> since?.let { "No answer since ${fullDay(it)}" } ?: "No answer yet"
+    }
+    return if (what.service == "RetroAchievements") why else "$why. What you play meanwhile is added once it works again."
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NoticeCard(title: String, text: String, modifier: Modifier = Modifier, answers: @Composable () -> Unit) = Column(modifier.fillMaxWidth().acrylic().padding(top = 16.dp, bottom = 8.dp)) {
+    Text(title, Modifier.padding(horizontal = 20.dp), style = Backlit.section)
+    Muted(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp))
+    FlowRow(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) { answers() }
+}

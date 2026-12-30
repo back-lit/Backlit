@@ -1,0 +1,121 @@
+package app.backlit
+
+import app.backlit.data.Recap
+import app.backlit.ui.hours
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import app.backlit.data.Service
+import app.backlit.ui.money
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.roundToInt
+
+/**
+ * Says that a wished-for game is out, at nine in the morning of its release day. Android may move it by a few minutes.
+ * It also runs after a restart, an update or a change of time zone, which all lose or shift the alarm.
+ */
+class Reminder : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                val app = context.applicationContext as BacklitApp
+                run(app)
+                app.settings.values.first().let { NightRead.set(app, it.steamConnected || it.xboxConnected) }
+                // A restart takes every notification away, and the time is still running.
+                PlayTimer.show(app)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        private const val WEEK = 7 * 86_400_000L
+        private val turn = Mutex()
+
+        fun allowed(context: Context) = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+        /** Tells about every game that is due and sets the alarm for the next one. */
+        suspend fun run(app: BacklitApp, now: Long = System.currentTimeMillis()) = turn.withLock {
+            val waiting = app.library.all().map { it.game }.filter { it.remind && it.releasedOn != null }
+            val (due, later) = waiting.partition { morning(it.releasedOn!!) <= now }
+            due.forEach { game ->
+                // Old news helps nobody, and a blocked reminder waits in case it is allowed soon.
+                if (now - morning(game.releasedOn!!) > WEEK) app.library.reminded(game.id)
+                else if (allowed(app)) {
+                    show(app, "release", "releases", "Release days", game.id, "${game.title} is out", "It is on your wishlist")
+                    app.library.reminded(game.id)
+                }
+            }
+            val alarms = app.getSystemService(AlarmManager::class.java)
+            val wake = PendingIntent.getBroadcast(app, 0, Intent(app, Reminder::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val next = later.minOfOrNull { morning(it.releasedOn!!) }
+            if (next == null) alarms.cancel(wake) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, wake)
+        }
+
+        /** New sales on the wishlist, and games about to leave a subscription. Each is told once. */
+        suspend fun news(app: BacklitApp) = turn.withLock {
+            if (!allowed(app)) return@withLock
+            if (app.settings.values.first().sales) app.library.newSales().forEach { game ->
+                val off = 100 - (game.price!! * 100.0 / game.fullPrice!!).roundToInt()
+                show(app, "sale", "sales", "Sales", game.id, "${game.title} is $off% off", "${money(game.price, game.currency)} on ${game.shop.ifEmpty { "Steam" }}, from ${money(game.fullPrice, game.currency)}")
+                app.library.toldPrice(game.id)
+            }
+            app.library.leaving().forEach { game ->
+                val days = game.leavesOn!! - LocalDate.now().toEpochDay()
+                val service = game.service?.takeIf { it != Service.OTHER }?.label ?: "your subscription"
+                show(app, "leaving", "leaving", "Leaving a subscription", game.id, "${game.title} leaves $service ${when (days) { 0L -> "today"; 1L -> "tomorrow"; else -> "in $days days" }}", game.lengthHours?.let { "It usually takes $it hours" } ?: "It is not finished yet")
+                app.library.toldLeaving(game.id)
+            }
+        }
+
+        /** Says once, in the first week of a month, that the one before can be looked back on. Only when something was played in it. */
+        suspend fun month(app: BacklitApp, today: LocalDate = LocalDate.now()) = turn.withLock {
+            val saved = app.settings.values.first()
+            val last = YearMonth.from(today).minusMonths(1)
+            if (!saved.monthly || saved.monthTold == "$last" || today.dayOfMonth > 7 || !allowed(app)) return@withLock
+            val recap = Recap(app.library.all().map { it.without(saved.hidden) }, last.year, last.monthValue)
+            app.settings.setMonthTold("$last")
+            if (recap.minutes == 0) return@withLock
+            val games = recap.most.size
+            val open = Intent(app, MainActivity::class.java).setAction("$last").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.RECAP, "$last")
+            show(
+                app, "month", "months", "Your month", 0, "Your ${last.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())} in games",
+                recap.most.first().first.game.title.let { most -> if (games == 1) "${hours(recap.minutes)} in $most" else "${hours(recap.minutes)} in $games games, most of it in $most" },
+                PendingIntent.getActivity(app, 4, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+        }
+
+        private fun morning(day: Long) = LocalDate.ofEpochDay(day).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+        /** [tag] keeps two kinds of news about one game apart. */
+        private fun show(context: Context, tag: String, channel: String, channelName: String, id: Long, title: String, text: String, opens: PendingIntent = opens(context, id)) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT))
+            manager.notify(tag, id.toInt(), Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title)
+                .setContentText(text).setAutoCancel(true).setContentIntent(opens).build())
+        }
+
+        /** Opens a game's page. Codes under 1000 belong to the widgets and the timer. */
+        fun opens(context: Context, id: Long): PendingIntent {
+            val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.OPEN, id)
+            return PendingIntent.getActivity(context, 1000 + id.toInt(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+    }
+}

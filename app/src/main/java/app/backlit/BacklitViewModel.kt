@@ -1,0 +1,1102 @@
+package app.backlit
+
+import app.backlit.social.SocialModel
+import app.backlit.data.Hits
+import android.app.Application
+import android.content.ClipData
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.setProgress
+import androidx.core.content.FileProvider
+import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.backlit.data.AwardKind
+import app.backlit.data.Challenge
+import app.backlit.data.FROM_PHONE
+import app.backlit.data.Feel
+import app.backlit.data.Change
+import app.backlit.data.Csv
+import app.backlit.data.DropReason
+import app.backlit.data.Extra
+import app.backlit.data.FROM_STEAM
+import app.backlit.data.FROM_XBOX
+import app.backlit.data.Game
+import app.backlit.data.GameEntry
+import app.backlit.data.InstalledApp
+import app.backlit.data.LibraryView
+import app.backlit.data.LightChoice
+import app.backlit.data.Link
+import app.backlit.data.LinkException
+import app.backlit.data.LinkProblem
+import app.backlit.data.LookupException
+import app.backlit.data.Match
+import app.backlit.data.Mode
+import app.backlit.data.Ownership
+import app.backlit.data.Pace
+import app.backlit.data.PhoneGame
+import app.backlit.data.Picked
+import app.backlit.data.Platform
+import app.backlit.data.PlayState
+import app.backlit.data.Playthrough
+import app.backlit.data.Preferences
+import app.backlit.data.RawgException
+import app.backlit.data.RawgProblem
+import app.backlit.data.Releases
+import app.backlit.data.RetroGame
+import app.backlit.data.RoomChoice
+import app.backlit.data.Session
+import app.backlit.data.Shelf
+import app.backlit.data.SmartList
+import app.backlit.data.SteamException
+import app.backlit.data.SteamGame
+import app.backlit.data.SteamProblem
+import app.backlit.data.Step
+import app.backlit.data.StoreGame
+import app.backlit.data.Subscription
+import app.backlit.data.ThemeChoice
+import app.backlit.data.Volume
+import app.backlit.data.XboxGame
+import app.backlit.data.YearReview
+import app.backlit.data.barcodeIn
+import app.backlit.data.upNext
+import app.backlit.ui.Finished
+import app.backlit.ui.moving
+import app.backlit.ui.exactly
+import app.backlit.ui.score
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList(), val subscriptions: List<Subscription> = emptyList()) {
+    /** The last one played leads. Paused games come after the rest. */
+    val playing: List<GameEntry> get() = seen.filter { it.game.shelf == Shelf.PLAYING }.sortedWith(compareBy({ it.game.id != preferences.timer?.gameId }, { it.game.status == Mode.PAUSED }))
+    fun entry(id: Long) = entries.find { it.game.id == id }
+    /** Every game without what the user chose not to see. Only for showing, never for saving. */
+    /** Whether a part of the app has something to say yet. A new library starts with little on the screen, and more appears as it grows. */
+    fun ready(extra: Extra): Boolean = preferences.shows(extra) && when (extra) {
+        Extra.CHALLENGES -> challenges.isNotEmpty() || entries.count { it.game.shelf == Shelf.FINISHED } >= 3
+        else -> true
+    }
+
+    val seen: List<GameEntry> by lazy { entries.map { it.without(preferences.hidden) } }
+}
+
+sealed interface SearchState {
+    data object Idle : SearchState
+    data object Loading : SearchState
+    data class Nothing(val hits: Hits) : SearchState
+    data class Results(val hits: Hits) : SearchState
+    data class Problem(val problem: RawgProblem) : SearchState
+}
+
+/** [owned] is null until Steam has been read since the app opened. */
+data class SteamState(val busy: Boolean = false, val problem: SteamProblem? = null, val owned: List<SteamGame>? = null)
+
+/** [games] is null until the service has been read since the app opened. */
+data class LinkState<T>(val busy: Boolean = false, val problem: LinkProblem? = null, val games: List<T>? = null)
+
+/** [apps] is null until the picker has asked for them. */
+data class PhoneState(val allowed: Boolean = false, val apps: List<InstalledApp>? = null, val links: Boolean = true)
+
+private const val SYNC_EVERY = 60 * 60 * 1000L
+
+/** A short message at the bottom of the screen, with an undo when there is something to undo. */
+class Message(val text: String, val undo: (suspend () -> Unit)?, val label: String) {
+    constructor(text: String, undo: (suspend () -> Unit)? = null) : this(text, undo, "Undo")
+}
+
+/** What the user has to say about one day of play. */
+data class Said(val words: String, val photos: List<String> = emptyList(), val feel: Feel? = null)
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class BacklitViewModel(app: Application) : AndroidViewModel(app) {
+    private val graph = app as BacklitApp
+    private val library = graph.library
+    private val settings = graph.settings
+    val covers = graph.covers
+    /** Everything with other people. Idle until the user joins. */
+    val social by lazy { SocialModel(graph, viewModelScope) { outbox.send(it) } }
+
+    val state = combine(library.entries, settings.values, library.challenges, library.volumes, ::AppState)
+        .combine(library.smartLists) { state, lists -> state.copy(smartLists = lists) }
+        .combine(library.subscriptions) { state, all -> state.copy(subscriptions = all) }
+        .onStart { if (tab == null) tab = settings.tab() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The tab to open on, known before the first [state]. */
+    var tab: String? = null
+        private set
+    fun setTab(name: String) { if (name != tab) { tab = name; run { settings.setTab(name) } } }
+
+    private val outbox = Channel<Message>(Channel.BUFFERED)
+    val messages = outbox.receiveAsFlow()
+    /** The game that was finished just now, until that has been shown. */
+    val finished = MutableStateFlow<Finished?>(null)
+
+    /** The opening entrance plays once per launch. */
+    var entrancePlayed = false
+
+    // Search
+
+    val query = MutableStateFlow("")
+    private val attempt = MutableStateFlow(0)
+
+    val search = combine(
+        query.map { it.trim() }.distinctUntilChanged(),
+        settings.values.map { listOf(it.rawgKey, it.igdbId, it.igdbSecret) }.distinctUntilChanged(),
+        attempt,
+    ) { text, _, _ -> text }
+        .flatMapLatest { text ->
+            flow {
+                if (text.length < 2) return@flow emit(SearchState.Idle)
+                emit(SearchState.Loading)
+                delay(400)
+                emit(
+                    try {
+                        graph.search.games(text).let { if (it.all.isEmpty()) SearchState.Nothing(it) else SearchState.Results(it) }
+                    } catch (e: RawgException) {
+                        SearchState.Problem(e.problem)
+                    },
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchState.Idle)
+
+    fun retrySearch() { attempt.value++ }
+
+    // Recent changes
+
+    val changes = library.history.changes
+
+    /** Does something to one game and writes it down, so that it can be taken back later. [whole] is for what reaches other games too. */
+    private suspend fun <T> noted(gameId: Long, text: String, key: String = "", whole: Boolean = false, say: (Int) -> String = { text }, block: suspend () -> T): T =
+        library.history.doing(library.entry(gameId)?.game?.title.orEmpty(), if (whole) null else gameId, key, about = gameId, say = say, block = block).result
+
+    /** The same for something that comes with its own way back. Using that takes it out of the list. */
+    private suspend fun undoable(gameId: Long?, title: String, text: String, block: suspend () -> suspend () -> Unit): suspend () -> Unit {
+        val done = library.history.doing(title, null, about = gameId, say = { text }, block = block)
+        return { done.result(); done.id?.let { library.history.forget(it) } }
+    }
+
+    /** The way back is worked out from what changed. */
+    private suspend fun reversible(gameId: Long, text: String, block: suspend () -> Unit): suspend () -> Unit {
+        val id = library.history.doing(title(gameId), gameId, say = { text }, block = block).id
+        return { id?.let { library.history.undo(it) } }
+    }
+
+    /** For something that adds or changes several games. */
+    private suspend fun <T> several(title: String, text: String, block: suspend () -> T): T = library.history.doing(title, null, say = { text }, block = block).result
+
+    fun takeBack(change: Change) = run {
+        val again = library.history.undo(change.id) ?: return@run
+        change.gameId?.let { graph.lookups.forget(it) }
+        outbox.send(Message("Taken back: ${change.title}", again, "Redo"))
+    }
+
+    // Library
+
+    fun add(game: Game, platform: String, startingMinutes: Int, done: (Long) -> Unit) = run {
+        remember(platform)
+        done(added(game) { library.add(game, platform.trim(), startingMinutes) })
+        graph.lookups.covers()
+    }
+
+    private suspend fun added(game: Game, block: suspend () -> Long): Long = several(game.title, if (game.shelf == Shelf.WISHLIST) "Added to your wishlist" else "Added to ${game.shelf.label}", block)
+
+    /** Saves an edited title and year. A new title is a new question for the stores. */
+    fun update(game: Game) = run {
+        val before = library.entry(game.id)?.game
+        if (before?.title != game.title) graph.lookups.forget(game.id)
+        val asked = if (before?.title != game.title) game.copy(igdbAskedAt = 0, seriesAskedAt = 0) else game
+        noted(game.id, "Details changed", "details") { library.update(if (before?.title != game.title && game.about.isEmpty()) asked.copy(aboutAskedAt = 0) else asked) }
+    }
+
+    // Descriptions, screenshots and covers
+
+    val lookingUp = graph.lookups.busy.asStateFlow()
+    val lookupTrouble = graph.lookups.trouble.asStateFlow()
+
+    fun loadAbout(entry: GameEntry) = run { graph.lookups.about(entry) }
+
+    suspend fun live(game: Game) = graph.lookups.live(game)
+
+    fun refreshAbout(entry: GameEntry) = run {
+        // Without a description, the page itself says why.
+        if (!graph.lookups.refresh(entry) && entry.game.about.isNotEmpty()) outbox.send(Message("No new description found"))
+    }
+
+    fun removeAbout(gameId: Long) = run { outbox.send(Message("Description removed", undoable(gameId, title(gameId), "Description removed") { library.removeAbout(gameId) })) }
+
+    suspend fun coverChoices(entry: GameEntry) = graph.lookups.coverChoices(entry)
+
+    fun setCover(gameId: Long, url: String?, file: String?, icon: String? = null) = run {
+        outbox.send(Message("Cover changed", undoable(gameId, title(gameId), "Cover changed") { library.setCover(gameId, url, file, icon) }))
+    }
+
+    fun setCover(game: Game, photo: Uri) = run { importCover(photo)?.let { setCover(game.id, game.coverUrl, it) } }
+
+    private suspend fun title(gameId: Long) = library.entry(gameId)?.game?.title.orEmpty()
+
+    fun rate(gameId: Long, tenths: Int?) = run { noted(gameId, tenths?.let { "Scored ${score(it)}" } ?: "Score removed", "score") { library.rate(gameId, tenths) } }
+
+    /** The same score, given again after a second look. */
+    fun stand(entry: GameEntry) = run { outbox.send(Message("${entry.game.title} keeps its ${score(entry.game.tenths ?: return@run)}", undoable(entry.game.id, entry.game.title, "Score kept") { library.stand(entry.game.id) })) }
+
+    /** A new score for a game the user looked at again. */
+    fun rerate(entry: GameEntry, tenths: Int) = run {
+        noted(entry.game.id, "Scored ${score(tenths)}", "score") { library.rate(entry.game.id, tenths) }
+        outbox.send(Message("${entry.game.title} now has ${score(tenths)}") { noted(entry.game.id, "Score put back", "score") { library.rate(entry.game.id, entry.game.tenths) } })
+    }
+
+    fun stillPlaying(entry: GameEntry) = run { outbox.send(Message("Not asked again for a month", library.stillPlaying(entry.game.id))) }
+
+    fun pause(entry: GameEntry) = run {
+        val before = entry.game.mode
+        noted(entry.game.id, "Paused", "mode") { library.setMode(entry.game.id, Mode.PAUSED) }
+        outbox.send(Message("${entry.game.title} is paused") { noted(entry.game.id, "Pause taken off", "mode") { library.setMode(entry.game.id, before) } })
+    }
+
+    // Series
+
+    fun setSeries(gameId: Long, name: String) = run { noted(gameId, if (name.isBlank()) "Taken out of its series" else "Series: ${name.trim()}", "series", whole = true) { library.setSeries(gameId, name) } }
+
+    fun renameSeries(from: String, to: String) = run { outbox.send(Message("Series renamed", undoable(null, to, "Series renamed from $from") { library.renameSeries(from, to) })) }
+
+    /** Takes a game that is only listed out of a series. */
+    fun leave(volume: Volume) = run {
+        library.leave(volume)
+        outbox.send(Message("${volume.title} taken out") { library.leave(volume, false) })
+    }
+
+    fun wishFor(volume: Volume) = run {
+        val id = added(volume.toGame()) { library.add(volume.toGame()) }
+        outbox.send(Message("${volume.title} is on your wishlist") { noted(id, "Taken off your wishlist", whole = true) { library.deleteGame(id) } })
+        graph.lookups.covers()
+    }
+
+    // Games that are not here
+
+    /** What was found about them, so going back and forth asks nobody twice. */
+    private val visited = mutableMapOf<String, Game>()
+
+    /** A game of a series as its own page, filled in piece by piece. The second value is true while more may come. */
+    fun visit(volume: Volume): Flow<Pair<Game, Boolean>> = flow {
+        val key = "${volume.series}|${volume.title}"
+        visited[key]?.let { emit(it to false); return@flow }
+        var last = volume.toGame()
+        graph.lookups.preview(last).collect { last = it; emit(it to true) }
+        if (last.about.isNotEmpty()) visited[key] = last
+        emit(last to false)
+    }
+
+    /** Puts a visited game on the wishlist with all that was found about it. */
+    fun wishFor(game: Game) = run {
+        val wish = game.copy(shelf = Shelf.WISHLIST)
+        val id = added(wish) { library.add(wish) }
+        outbox.send(Message("${game.title} is on your wishlist") { noted(id, "Taken off your wishlist", whole = true) { library.deleteGame(id) } })
+        graph.lookups.covers()
+    }
+
+    // Which game it is
+
+    suspend fun matches(title: String) = graph.lookups.matches(title)
+
+    fun rematch(entry: GameEntry, match: Match) = run {
+        val undo = undoable(entry.game.id, entry.game.title, "Matched to ${match.title}") { library.rematch(entry.game.id, match) }
+        outbox.send(Message("Matched to ${match.title}${match.year?.let { ", $it" }.orEmpty()}") { undo(); graph.lookups.forget(entry.game.id) })
+        launch { graph.lookups.rematched(entry.game.id); graph.lookups.covers() }
+    }
+
+    fun unlinkSteam(entry: GameEntry) = run { outbox.send(Message("Steam no longer adds hours to ${entry.game.title}", undoable(entry.game.id, entry.game.title, "Unlinked from Steam") { library.unlinkSteam(entry.game.id) })) }
+
+    fun merge(keep: GameEntry, other: GameEntry) = run {
+        settleTimer(other.game.id)
+        outbox.send(Message("${keep.game.title} is one game now", undoable(keep.game.id, keep.game.title, "Merged with ${other.game.title}") { library.merge(keep.game.id, other.game.id) }))
+    }
+
+    fun keepApart(one: GameEntry, other: GameEntry) = run { outbox.send(Message("Kept as two games", library.keepApart(one.game.id, other.game.id))) }
+
+    // Links, lists that update themselves, and subscriptions
+
+    fun setLinks(gameId: Long, links: List<Link>) = run { noted(gameId, "Links changed", "links") { library.setLinks(gameId, links) } }
+
+    fun removeLink(game: Game, link: Link) = run {
+        noted(game.id, "Links changed", "links") { library.setLinks(game.id, game.linkList - link) }
+        outbox.send(Message("${link.name} removed") { noted(game.id, "Links changed", "links") { library.setLinks(game.id, game.linkList) } })
+    }
+
+    fun save(list: SmartList) = run { library.save(list) }
+    fun delete(list: SmartList) = run { outbox.send(Message("${list.name} deleted", undoable(null, list.name, "List deleted") { library.delete(list) })) }
+    fun save(subscription: Subscription) = run { library.save(subscription) }
+    fun delete(subscription: Subscription) = run { outbox.send(Message("${subscription.service.label} removed", undoable(null, subscription.service.label, "Subscription removed") { library.delete(subscription) })) }
+
+    /** A day the diary should turn to, after a note was found. */
+    val dayRequest = MutableStateFlow<Long?>(null)
+
+    /** For what the screen could not do by itself. */
+    fun say(text: String) = run { outbox.send(Message(text)) }
+
+    fun setProgress(gameId: Long, percent: Int?) = run { noted(gameId, percent?.let { "$it% done" } ?: "Progress removed", "progress") { library.setProgress(gameId, percent) } }
+
+    /** [facts] holds what goes with the copy: its price, condition or subscription. */
+    fun setCopy(gameId: Long, platform: String, ownership: Ownership?, facts: Game) = run {
+        noted(gameId, "Your copy changed", "copy") {
+            library.setCopy(gameId, platform, ownership)
+            library.setCollection(gameId) { it.copy(paid = facts.paid, condition = facts.condition, edition = facts.edition.trim(), lentTo = facts.lentTo.trim(), service = facts.service, leavesOn = facts.leavesOn) }
+        }
+    }
+
+    /** Time that is still running belongs to the game before it moves on. */
+    private suspend fun settleTimer(gameId: Long) { if (settings.values.first().timer?.gameId == gameId) PlayTimer.stop(graph) }
+
+    /** Saves quietly, for when the app is left in the middle of a sentence. */
+    fun keepReview(gameId: Long, text: String) = run { noted(gameId, "Review saved", "review") { library.review(gameId, text) } }
+
+    /** Saves on the way out. Undo goes back to [before], what it said when the page opened. */
+    fun review(gameId: Long, text: String, before: String) = run {
+        val said = if (text.isBlank()) "Review removed" else "Review saved"
+        noted(gameId, said, "review") { library.review(gameId, text) }
+        if (text.trim() != before) outbox.send(Message(said) { noted(gameId, "Review put back", "review") { library.review(gameId, before) } })
+    }
+
+    fun start(gameId: Long, platform: String) = run {
+        remember(platform)
+        noted(gameId, "Playthrough started") { library.startPlaythrough(gameId, platform.trim()) }
+    }
+
+    fun log(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
+        noted(gameId, "Session logged, ${exactly(minutes)}") { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
+        outbox.send(Message("Session logged"))
+    }
+
+    /** Notes by day, for time that Steam, Xbox or the phone counts. */
+    fun note(gameId: Long, notes: Map<Long, Said>, source: String) = run {
+        noted(gameId, "Note saved") { notes.forEach { (on, said) -> library.noteOn(gameId, on, said.words, said.photos, source, said.feel) } }
+        outbox.send(Message("Note saved"))
+    }
+
+    /** Saves an entry, and gives [away] some of its minutes to another day. */
+    fun split(gameId: Long, session: Session, away: Pair<Long, Int>) = run {
+        outbox.send(Message("Split over 2 days", reversible(gameId, "Entry split over 2 days") {
+            library.updateSession(session)
+            library.split(session, mapOf(session.playedOn to session.minutes - away.second, away))
+        }))
+    }
+
+    /** Looks for time played just now, so that a note finds its day. */
+    fun recount(source: String) = run {
+        val saved = settings.values.first()
+        fun stale(at: Long) = System.currentTimeMillis() - at > 5 * 60_000L
+        if (source == FROM_STEAM && stale(saved.steamSyncedAt)) sync(quiet = true)
+        if (source == FROM_XBOX && stale(saved.xboxSyncedAt)) xbox(quiet = true)
+        if (source == FROM_PHONE) graph.sync.phone()
+    }
+
+    /** One tap: played today, for as long as this. */
+    fun logNow(entry: GameEntry, minutes: Int) = run {
+        val undo = reversible(entry.game.id, "Session logged, ${exactly(minutes)}") { library.logSession(entry.game.id, LocalDate.now().toEpochDay(), minutes, "") }
+        outbox.send(Message("${exactly(minutes)} logged today", undo))
+    }
+
+    fun update(gameId: Long, session: Session) = run { noted(gameId, "Session changed") { library.updateSession(session) } }
+
+    fun update(playthrough: Playthrough) = run { noted(playthrough.gameId, "Playthrough changed") { library.updatePlaythrough(playthrough) } }
+
+    fun finish(gameId: Long, endedOn: Long, tenths: Int?, review: String) = run {
+        settleTimer(gameId)
+        noted(gameId, "Moved to Finished", whole = true) {
+            library.endCurrent(gameId, PlayState.FINISHED, endedOn)
+            library.rate(gameId, tenths)
+            library.review(gameId, review)
+        }
+        // The moment says it. Where nothing may move, a line does.
+        if (moving()) finished.value = Finished(gameId, tenths) else outbox.send(Message("Moved to Finished"))
+    }
+
+    fun drop(gameId: Long, endedOn: Long, reason: DropReason? = null) = run {
+        settleTimer(gameId)
+        noted(gameId, "Moved to Dropped", whole = true) {
+            library.endCurrent(gameId, PlayState.DROPPED, endedOn)
+            library.setDropReason(gameId, reason)
+        }
+        outbox.send(Message("Moved to Dropped"))
+    }
+
+    fun moveTo(gameId: Long, shelf: Shelf) = run { settleTimer(gameId); noted(gameId, "Moved to ${shelf.label}") { library.moveTo(gameId, shelf) } }
+
+    // Timer
+
+    fun startTimer(gameId: Long) = run { PlayTimer.start(graph, gameId) }
+
+    fun pauseTimer() = run { PlayTimer.pause(graph) }
+
+    /** Logs what the timer says, with the note, and ends it. [minutes] is what the user made of it. */
+    fun logTimer(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
+        PlayTimer.clear(graph)
+        noted(gameId, "Session logged, ${exactly(minutes)}") { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
+        outbox.send(Message("Session logged"))
+    }
+
+    /** Throws the time away, with a way back. */
+    fun dropTimer() = run {
+        val was = settings.values.first().timer ?: return@run
+        PlayTimer.clear(graph)
+        outbox.send(Message("Timer cleared") { settings.setTimer(was); PlayTimer.show(graph) })
+    }
+
+    // How it is played, the queue and the checklist
+
+    fun setMode(gameId: Long, mode: Mode?) = run { noted(gameId, mode?.let { "Marked as ${it.label.lowercase()}" } ?: "Marked as playing", "mode") { library.setMode(gameId, mode) } }
+
+    fun setDropReason(gameId: Long, reason: DropReason?) = run { noted(gameId, "Reason for dropping changed", "reason") { library.setDropReason(gameId, reason) } }
+
+    fun queue(gameId: Long, on: Boolean) = run {
+        val said = if (on) "Added to Up next" else "Taken out of Up next"
+        outbox.send(Message(said, undoable(gameId, title(gameId), said) { library.queue(gameId, on); suspend { library.queue(gameId, !on) } }))
+    }
+
+    fun queue(ids: List<Long>) = run { library.queue(ids) }
+
+    fun addStep(step: Step) = run { noted(step.gameId, "Checklist: ${step.text.trim()} added") { library.addStep(step) } }
+
+    fun setDone(step: Step, done: Boolean) = run { noted(step.gameId, "Checklist: ${step.text} ${if (done) "done" else "not done"}", "step ${step.id}") { library.setDone(step, done) } }
+
+    fun update(step: Step) = run { noted(step.gameId, "Checklist: ${step.text} changed", "step ${step.id}") { library.updateStep(step) } }
+
+    fun delete(step: Step) = run { outbox.send(Message("${step.text} removed", undoable(step.gameId, title(step.gameId), "Checklist: ${step.text} removed") { library.deleteStep(step) })) }
+
+    // Collection, scores and awards
+
+    fun edit(gameId: Long, change: (Game) -> Game) = run { noted(gameId, "Details changed", "details") { library.setCollection(gameId, change) } }
+
+    fun setParts(gameId: Long, story: Int?, play: Int?, art: Int?, sound: Int?) = run { noted(gameId, "Scores by part changed", "parts") { library.setParts(gameId, story, play, art, sound) } }
+
+    fun setFeel(gameId: Long, moods: Collection<String>, pace: Pace?) = run { noted(gameId, "Mood and pace changed", "feel") { library.setFeel(gameId, moods, pace) } }
+
+    fun setParent(gameId: Long, parentId: Long?) = run { noted(gameId, if (parentId == null) "Stands on its own again" else "Filed under another game", whole = true) { library.setParent(gameId, parentId) } }
+
+    fun award(year: Int, kind: AwardKind, gameId: Long?) = run { several(gameId?.let { title(it) } ?: "$year", "${kind.label} of $year ${if (gameId == null) "taken back" else "given"}".replace("of the year of", "of the year")) { library.award(year, kind, gameId) } }
+
+    fun save(challenge: Challenge) = run { library.save(challenge) }
+
+    fun delete(challenge: Challenge) = run { outbox.send(Message("Challenge removed", undoable(null, "${challenge.year}", "Challenge removed") { library.delete(challenge) })) }
+
+    // Barcodes
+
+    /** Where the camera puts a photo of a box. It is deleted once it has been read. */
+    fun barcodePhoto(): Uri = FileProvider.getUriForFile(graph, "app.backlit.files", File(File(graph.cacheDir, "share").apply { mkdirs() }, "barcode.jpg"))
+
+    suspend fun barcodeIn(photo: Uri): String? = covers.barcode(photo).also { withContext(Dispatchers.IO) { File(graph.cacheDir, "share/barcode.jpg").delete() } }
+
+    /** What the box holds. Throws LinkException when the service cannot be asked. */
+    suspend fun product(code: String) = graph.barcodes.find(code)
+
+    /** The box names the system, so the form can start from it. */
+    fun scanned(platform: Platform) = run { settings.setLastPlatform(platform.usual) }
+
+    // Sales
+
+    fun setAskAfter(on: Boolean) = run { settings.setAskAfter(on) }
+
+    fun setSales(on: Boolean) = run {
+        settings.setSales(on)
+        if (on) { graph.sync.prices(); Reminder.news(graph) }
+    }
+
+    // Xbox and RetroAchievements
+
+    private val xboxNow = MutableStateFlow(LinkState<XboxGame>())
+    val xbox = xboxNow.asStateFlow()
+
+    private val retroNow = MutableStateFlow(LinkState<RetroGame>())
+    val retro = retroNow.asStateFlow()
+
+    fun connectXbox(key: String) = run {
+        xboxNow.value = LinkState(busy = true)
+        try {
+            val titles = graph.xbox.titles(key)
+            settings.setXbox(key, titles.player)
+            xbox(quiet = false)
+        } catch (e: LinkException) {
+            xboxNow.value = LinkState(problem = e.problem)
+        }
+    }
+
+    fun syncXbox() = run { xbox(quiet = false) }
+
+    fun loadXbox() { if (xboxNow.value.games == null && !xboxNow.value.busy) syncXbox() }
+
+    fun disconnectXbox() = run { settings.setXbox("", ""); xboxNow.value = LinkState() }
+
+    private suspend fun xbox(quiet: Boolean) {
+        xboxNow.value = xboxNow.value.copy(busy = true, problem = null)
+        try {
+            val read = graph.sync.xbox()
+            xboxNow.value = LinkState(games = read?.games)
+            if (read == null) return
+            if (read.updated > 0) outbox.send(Message("Play time added for ${games(read.updated)} from Xbox"))
+            else if (!quiet) outbox.send(Message("Xbox is up to date"))
+        } catch (e: LinkException) {
+            xboxNow.value = xboxNow.value.copy(busy = false, problem = e.problem)
+        }
+    }
+
+    fun addFromXbox(picked: List<XboxGame>) = run {
+        outbox.send(Message("Reading hours from Xbox"))
+        val without = graph.sync.addFromXbox(picked)
+        outbox.send(Message(if (without == 0) "${games(picked.size)} added" else "${games(picked.size)} added. Hours for $without come with the next sync"))
+        graph.sync.details()
+        graph.lookups.fillAll()
+    }
+
+    fun connectRetro(name: String, key: String) = run {
+        retroNow.value = LinkState(busy = true)
+        try {
+            graph.retro.recent(name, key)
+            settings.setRetro(name, key)
+            retro()
+        } catch (e: LinkException) {
+            retroNow.value = LinkState(problem = e.problem)
+        }
+    }
+
+    fun syncRetro() = run { retro() }
+
+    fun loadRetro() { if (retroNow.value.games == null && !retroNow.value.busy) syncRetro() }
+
+    fun disconnectRetro() = run { settings.setRetro("", ""); retroNow.value = LinkState() }
+
+    private suspend fun retro() {
+        retroNow.value = retroNow.value.copy(busy = true, problem = null)
+        try {
+            retroNow.value = LinkState(games = graph.sync.retro())
+        } catch (e: LinkException) {
+            retroNow.value = retroNow.value.copy(busy = false, problem = e.problem)
+        }
+    }
+
+    fun addFromRetro(picked: List<RetroGame>) = run {
+        several(games(picked.size), "Added from RetroAchievements") { library.addFromRetro(picked) }
+        outbox.send(Message("${games(picked.size)} added"))
+        graph.sync.details()
+        graph.lookups.fillAll()
+    }
+
+    fun setRelease(gameId: Long, on: Long?, remind: Boolean) = run { noted(gameId, "Release day changed", "release") { library.setRelease(gameId, on, remind) } }
+
+    /** A reminder was wanted and Android will not show it. */
+    fun tellBlocked() = run {
+        outbox.send(Message("Android blocks notifications from Backlit. Allow them in the phone's settings to be reminded"))
+    }
+
+    fun delete(gameId: Long, session: Session) = run { outbox.send(Message("Session deleted", undoable(gameId, title(gameId), "Session deleted, ${exactly(session.minutes)}") { library.deleteSession(session) })) }
+
+    fun deletePlaythrough(gameId: Long, id: Long) = run { outbox.send(Message("Playthrough deleted", undoable(gameId, title(gameId), "Playthrough deleted") { library.deletePlaythrough(id) })) }
+
+    fun deleteGame(entry: GameEntry) = run {
+        outbox.send(Message("${entry.game.title} deleted", undoable(entry.game.id, entry.game.title, "Deleted") { library.deleteGame(entry.game.id) }))
+    }
+
+    // Several games at once
+
+    private val chosenNow = MutableStateFlow<Set<Long>?>(null)
+    /** Games picked out in the library, or null while a tap opens a game. */
+    val chosen = chosenNow.asStateFlow()
+
+    fun choose(ids: Set<Long>?) { chosenNow.value = ids }
+
+    fun moveAll(ids: Set<Long>, shelf: Shelf) = run {
+        if (shelf != Shelf.PLAYING) ids.forEach { settleTimer(it) }
+        val undo = undoable(null, games(ids.size), "Moved to ${shelf.label}") { library.moveAll(ids, shelf) }
+        outbox.send(Message("${games(ids.size)} moved to ${shelf.label}", undo))
+    }
+
+    fun setListsAll(ids: Set<Long>, on: Set<String>, off: Set<String>) = run {
+        outbox.send(Message("Lists saved for ${games(ids.size)}", undoable(null, games(ids.size), "Lists changed") { library.setListsAll(ids, on, off) }))
+    }
+
+    /** What is null stays as it is on each game. */
+    fun setCopyAll(ids: Set<Long>, platform: String?, ownership: Ownership?) = run {
+        if (platform != null) remember(platform)
+        outbox.send(Message("Copy saved for ${games(ids.size)}", undoable(null, games(ids.size), "Copy changed") { library.setCopyAll(ids, platform, ownership) }))
+    }
+
+    /** Puts an entry that could be of any of several days on [day]. */
+    fun settle(gameId: Long, session: Session, day: Long) = run {
+        outbox.send(Message("Entry put on its day", reversible(gameId, "Entry put on its day") { library.updateSession(session.copy(playedOn = day, since = null)) }))
+    }
+
+    fun deleteAll(ids: Set<Long>) = run { outbox.send(Message("${games(ids.size)} deleted", undoable(null, games(ids.size), "Deleted") { library.deleteAll(ids) })) }
+
+    fun undo(message: Message) = run { message.undo?.invoke() }
+
+    suspend fun importPhotos(uris: List<Uri>): List<String> {
+        val saved = uris.mapNotNull { covers.importPhoto(it) }
+        if (saved.size < uris.size) outbox.send(Message(if (uris.size == 1) "That picture could not be opened" else "${uris.size - saved.size} of ${uris.size} pictures could not be opened"))
+        return saved
+    }
+
+    suspend fun importCover(uri: Uri): String? = covers.import(uri).also {
+        if (it == null) outbox.send(Message("That image could not be opened"))
+    }
+
+    // Steam
+
+    private val steamNow = MutableStateFlow(SteamState())
+    val steam = steamNow.asStateFlow()
+
+    private val phoneNow = MutableStateFlow(PhoneState())
+    val phone = phoneNow.asStateFlow()
+
+    /** A game the widget asked to log, until the screen has opened its sheet. */
+    val logRequest = MutableStateFlow<Long?>(null)
+
+    /** A game a reminder is about, until its page is open. */
+    val openRequest = MutableStateFlow<Long?>(null)
+    val linkRequest = MutableStateFlow<app.backlit.social.Way?>(null)
+
+    /** A title to search for, until the search is open. */
+    val findRequest = MutableStateFlow<String?>(null)
+
+    /** A month whose recap a notification is about, such as "2026-11", until it is open. */
+    val recapRequest = MutableStateFlow<String?>(null)
+
+    /** The games of the list a page was opened from, in order. Swiping on the page follows it. */
+    var around: List<Long> = emptyList()
+
+    /** The list that is being made into a picture: its name, and the games as they were sorted. */
+    var sharing: Pair<String, List<Long>> = "" to emptyList()
+
+    init {
+        run {
+            library.entries.map { all -> all.filter { it.game.shelf == Shelf.PLAYING }.take(4) }.distinctUntilChanged().collect { PlayTimer.show(graph); Shortcuts.refresh(graph, it) }
+        }
+        run {
+            // What the smaller widgets show. The one with the current game follows it above.
+            combine(library.entries, settings.values) { all, saved ->
+                val today = LocalDate.now()
+                listOf(Releases(all, today.toEpochDay()).next?.game?.let { it.id to it.releasedOn }, all.upNext().firstOrNull()?.game?.id, YearReview(all, today.year).finished.size, saved.goal,
+                    saved.widgets.values.toSet().mapNotNull { id -> all.find { it.game.id == id } }.map { listOf(it.game.id, it.game.title, it.current?.minutes, it.game.coverUrl, it.game.coverFile) })
+            }.flowOn(Dispatchers.Default).distinctUntilChanged().collect { HomeWidget.refresh(graph) }
+        }
+        run {
+            library.entries.map { all -> all.filter { it.game.remind }.map { it.game.id to it.game.releasedOn }.toSet() }.distinctUntilChanged().collect { Reminder.run(graph) }
+        }
+        run {
+            combine(library.entries, settings.values) { all, saved ->
+                saved.steamConnected || saved.xboxConnected || saved.retroConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
+            }.distinctUntilChanged().collect { DailyJob.schedule(graph, it) }
+        }
+        run { settings.values.map { it.steamConnected || it.xboxConnected }.distinctUntilChanged().collect { TimeJob.schedule(graph, it) } }
+        run {
+            withContext(Dispatchers.IO) {
+                library.all().map { it.game }.filter { it.iconFile == null && it.coverFile != null }.forEach { game ->
+                    val old = covers.iconInTile(game.coverFile!!) ?: return@forEach
+                    library.setIcon(game.id, covers.saveIcon(game.phonePackage?.let(graph.phone::icon) ?: old))
+                }
+            }
+            val used = library.all().flatMap { listOfNotNull(it.game.coverFile, it.game.iconFile) + it.photoFiles }.toSet() + library.history.files()
+            withContext(Dispatchers.IO) { covers.prune(used) }
+        }
+    }
+
+    /** Runs each time the app comes to the front. */
+    fun onOpen() = run {
+        phoneNow.value = phoneNow.value.copy(allowed = graph.phone.allowed(), links = graph.phone.links())
+        val gained = graph.sync.phone()
+        if (gained > 0) outbox.send(Message("Play time added for ${games(gained)} on this phone"))
+        val saved = settings.values.first()
+        if (saved.steamConnected && System.currentTimeMillis() - saved.steamSyncedAt > SYNC_EVERY) sync(quiet = true)
+        if (saved.xboxConnected && System.currentTimeMillis() - saved.xboxSyncedAt > SYNC_EVERY) xbox(quiet = true)
+        if (saved.retroConnected && System.currentTimeMillis() - saved.retroSyncedAt > SYNC_EVERY) retro()
+        graph.autoBackup.runIfDue()
+        graph.lookups.boxes()
+        graph.sync.details()
+        graph.sync.releases()
+        run { graph.sync.prices(); Reminder.news(graph) }
+        this@BacklitViewModel.social.refresh()
+        graph.lookups.covers()
+        run { graph.lookups.gather() }
+        graph.lookups.fillAll()
+    }
+
+    // The tour
+
+    /** Null when Steam's store cannot be reached. */
+    suspend fun searchStore(title: String): List<StoreGame>? = try { graph.steamStore.search(title) } catch (e: IOException) { null }
+
+    /** [notPlaying] were marked as being played and are not. With [rest], everything else on Steam comes along too. */
+    fun endTour(finished: List<Picked>, playing: List<Picked>, notPlaying: List<Picked>, rest: Boolean) = run {
+        val picked = (finished + playing).mapNotNull { it.appId }.toSet()
+        library.addFromSteam(steamNow.value.owned.orEmpty().filter { rest || it.appId in picked })
+        val ids = library.all().mapNotNull { e -> e.game.steamAppId?.let { it to e.game.id } }.toMap()
+        fun placed(pick: Picked) = pick.copy(gameId = pick.gameId ?: ids[pick.appId])
+        library.addPicked(finished.map(::placed), playing.map(::placed), notPlaying.mapNotNull { placed(it).gameId }.toSet())
+        settings.setWelcomed(true)
+        graph.lookups.boxes()
+        graph.sync.details()
+        graph.lookups.covers()
+        run { graph.lookups.gather() }
+        graph.lookups.fillAll()
+    }
+
+    // Phone games
+
+    fun loadPhone() = run {
+        phoneNow.value = phoneNow.value.copy(apps = withContext(Dispatchers.IO) { graph.phone.apps() })
+    }
+
+    fun addFromPhone(packages: Set<String>) = run {
+        val picked = phoneNow.value.apps.orEmpty().filter { it.packageName in packages }
+        val games = withContext(Dispatchers.IO) {
+            picked.map { PhoneGame(it.packageName, it.title, it.minutes, it.lastPlayed, it.icon?.let(covers::saveIcon)) }
+        }
+        graph.sync.addFromPhone(games)
+        outbox.send(Message("${games(picked.size)} added"))
+        graph.sync.details()
+        graph.lookups.fillAll()
+    }
+
+    fun stopPhone(gameId: Long) = run {
+        library.entry(gameId)?.let { library.update(it.game.copy(phonePackage = null)) }
+        outbox.send(Message("Play time on this phone is no longer counted"))
+    }
+
+    fun connectSteam(key: String, profile: String) = run {
+        steamNow.value = SteamState(busy = true)
+        try {
+            val id = graph.steam.resolve(profile, key)
+            graph.steam.owned(id, key)
+            settings.connectSteam(key, id)
+        } catch (e: SteamException) {
+            steamNow.value = SteamState(problem = e.problem)
+            return@run
+        }
+        sync(quiet = false)
+    }
+
+    fun disconnectSteam() = run {
+        settings.disconnectSteam()
+        steamNow.value = SteamState()
+    }
+
+    fun syncSteam() = run { sync(quiet = false) }
+
+    /** Fetches the owned games for the picker, unless a recent sync already did. */
+    fun loadSteam() { if (steamNow.value.owned == null && !steamNow.value.busy) syncSteam() }
+
+    fun addFromSteam(games: List<SteamGame>) = run {
+        several(games(games.size), "Added from Steam") { library.addFromSteam(games) }
+        outbox.send(Message("${games(games.size)} added"))
+        graph.sync.details()
+        graph.lookups.fillAll()
+    }
+
+    private val wishesNow = MutableStateFlow(LinkState<StoreGame>())
+    /** The user's wishlist on Steam, without what is in the library already. */
+    val wishes = wishesNow.asStateFlow()
+
+    fun loadWishes() = run {
+        if (wishesNow.value.busy) return@run
+        wishesNow.value = LinkState(busy = true)
+        wishesNow.value = try {
+            val all = graph.steam.wishlist(settings.values.first().steamId).map { it.appId }
+            val names = if (all.isEmpty()) emptyMap() else graph.steam.names(all)
+            LinkState(games = all.mapNotNull { id -> names[id]?.let { StoreGame(it, null, id) } })
+        } catch (e: SteamException) {
+            LinkState(problem = when (e.problem) { SteamProblem.LIMIT -> LinkProblem.LIMIT; SteamProblem.OFFLINE -> LinkProblem.OFFLINE; else -> LinkProblem.SERVER })
+        }
+    }
+
+    fun addWishes(picked: List<StoreGame>) = run {
+        val added = several(games(picked.size), "Added to your wishlist") { library.addWishes(picked) }
+        outbox.send(Message("${games(added)} added to your wishlist"))
+        graph.sync.details()
+        graph.lookups.fillAll()
+        run { graph.sync.prices() }
+    }
+
+    private suspend fun sync(quiet: Boolean) {
+        steamNow.value = steamNow.value.copy(busy = true, problem = null)
+        try {
+            val read = graph.sync.steam()
+            steamNow.value = SteamState(owned = read?.owned)
+            if (read == null) return
+            if (read.updated > 0) outbox.send(Message("Play time added for ${games(read.updated)} from Steam"))
+            else if (!quiet) outbox.send(Message("Steam is up to date"))
+        } catch (e: SteamException) {
+            steamNow.value = steamNow.value.copy(busy = false, problem = e.problem)
+        }
+    }
+
+    // Sorting and lists
+
+    private val sortedNow = MutableStateFlow(emptyList<suspend () -> Unit>())
+    val sorted = sortedNow.asStateFlow()
+
+    fun sort(gameId: Long, shelf: Shelf, endedOn: Long?, tenths: Int?) = run {
+        sortedNow.value += undoable(gameId, title(gameId), "Sorted into ${shelf.label}") { library.sort(gameId, shelf, endedOn, tenths) }
+    }
+
+    fun undoSort() = run {
+        val last = sortedNow.value.lastOrNull() ?: return@run
+        sortedNow.value = sortedNow.value.dropLast(1)
+        last()
+    }
+
+    /** Going back over old decisions stops when the screen closes, as the games may have changed since. */
+    fun endSort() { sortedNow.value = emptyList() }
+
+    fun setLists(gameId: Long, names: List<String>) = run { noted(gameId, "Lists changed", "lists") { library.setLists(gameId, names) } }
+
+    // Settings
+
+    fun setShown(extra: Extra, shown: Boolean) = run { settings.setShown(extra, shown) }
+
+    fun setKey(key: String) = run {
+        settings.setRawgKey(key)
+        graph.lookups.forget()
+        if (key.isNotBlank()) library.askAgainAboutUnknown()
+        graph.sync.details()
+        run { graph.lookups.gather() }
+        graph.lookups.fillAll()
+    }
+
+    fun setGridKey(key: String) = run {
+        settings.setGridKey(key)
+        graph.lookups.covers()
+    }
+
+    /** Null when the key works. */
+    suspend fun checkGridKey(key: String): RawgProblem? = try {
+        graph.gridDb.check(key)
+        null
+    } catch (e: IOException) {
+        if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
+    }
+
+    /** Null when the key works. */
+    suspend fun checkDealKey(key: String): RawgProblem? = try {
+        graph.deals.check(key)
+        null
+    } catch (e: IOException) {
+        if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
+    }
+
+    /** With another set of shops every price is worth a new look. */
+    fun setDealKey(key: String) = run {
+        settings.setDealKey(key)
+        library.forgetPrices()
+        graph.sync.prices()
+    }
+
+    fun setMonthly(on: Boolean) = run { settings.setMonthly(on) }
+
+    fun setIgdb(id: String, secret: String) = run {
+        settings.setIgdb(id, secret)
+        graph.lookups.forget()
+        graph.lookups.gather()
+    }
+
+    /** Null when the key works. */
+    suspend fun checkIgdb(id: String, secret: String): RawgProblem? = try {
+        graph.igdb.check(id, secret)
+        null
+    } catch (e: IOException) {
+        if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
+    }
+
+    fun setGoal(games: Int) = run { settings.setGoal(games) }
+
+    fun deleteLibrary() = run {
+        endSort()
+        outbox.send(Message("Library deleted", library.deleteAll()))
+    }
+
+    fun emptyBacklog() = run {
+        endSort()
+        outbox.send(Message("Backlog removed", undoable(null, "Backlog", "All its games deleted") { library.deleteShelf(Shelf.BACKLOG) }))
+    }
+
+    fun backUpTo(folder: Uri) = run {
+        val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            graph.contentResolver.takePersistableUriPermission(folder, access)
+        } catch (e: SecurityException) {
+            outbox.send(Message("Backlit cannot keep access to that folder. Choose another"))
+            return@run
+        }
+        settings.setBackupFolder(folder.toString())
+        graph.autoBackup.run()
+        outbox.send(Message(if (settings.values.first().backupFailed) "The backup could not be written. Choose another folder" else "Weekly backup is on"))
+    }
+
+    /** The offer is made once, whatever the answer. */
+    fun backupAsked() = run { settings.setBackupAsked() }
+
+    /** What was written down when the app closed by itself, or null. */
+    private val crashNow = MutableStateFlow(Crash.last(graph))
+    val crash = crashNow.asStateFlow()
+
+    fun dropCrash() { Crash.forget(graph); crashNow.value = null }
+
+    fun sendCrash() = run {
+        val text = crashNow.value ?: return@run
+        if (send("backlit-problem.txt", "text/plain") { it.write(text.toByteArray()); true }) dropCrash()
+    }
+
+    /** Files already written stay where they are. */
+    fun stopBackups() = run { settings.setBackupFolder("") }
+
+    fun share(image: Bitmap, name: String) = run {
+        val saved = send("backlit-$name.png", "image/png") { image.copy(Bitmap.Config.ARGB_8888, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!saved) outbox.send(Message("The image could not be saved"))
+    }
+
+    /** Writes a file and lets the user choose the app it goes to. False when it could not be written. */
+    private suspend fun send(name: String, type: String, write: (java.io.OutputStream) -> Boolean): Boolean {
+        val uri = withContext(Dispatchers.IO) {
+            try {
+                val file = File(File(graph.cacheDir, "share").apply { mkdirs() }, name)
+                file.outputStream().use(write)
+                FileProvider.getUriForFile(graph, "app.backlit.files", file)
+            } catch (e: IOException) {
+                null
+            }
+        } ?: return false
+        val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        graph.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        return true
+    }
+
+    fun setTheme(theme: ThemeChoice) = run { settings.setTheme(theme) }
+    fun setLight(light: LightChoice) = run { settings.setLight(light) }
+    fun setSpark(on: Boolean) = run { settings.setSpark(on) }
+    fun setRoom(room: RoomChoice) = run { settings.setRoom(room) }
+    fun setView(view: LibraryView) = run { settings.setView(view) }
+    fun welcome() = run { settings.setWelcomed(true) }
+    fun setMoves(on: Boolean) = run { settings.setMoves(on) }
+
+    /** Null when the key works. */
+    suspend fun checkKey(key: String): RawgProblem? = try {
+        graph.rawg.search("tetris", key, pageSize = 1)
+        null
+    } catch (e: RawgException) {
+        e.problem
+    }
+
+    /** Keeps writing to one file the user has just made, in Google Drive or elsewhere. */
+    fun backUpToFile(file: Uri) = run {
+        try {
+            graph.contentResolver.takePersistableUriPermission(file, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            outbox.send(Message("That app does not let Backlit keep writing to the file. Choose another place"))
+            return@run
+        }
+        settings.setBackupFile(file.toString())
+        graph.autoBackup.runFile()
+        outbox.send(Message(if (settings.values.first().fileFailed) "The file could not be written. Choose another place" else "Weekly backup to this file is on"))
+    }
+
+    fun stopFile() = run { settings.setBackupFile("") }
+
+    fun exportTable(to: Uri) = run {
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { Csv.write(library.all(), it) } != null
+            } catch (e: IOException) {
+                false
+            }
+        }
+        outbox.send(Message(if (saved) "Spreadsheet saved" else "The file could not be written. Try another folder"))
+    }
+
+    /** Adds the games of a spreadsheet to the library. */
+    fun importTable(from: Uri, then: () -> Unit = {}) = run {
+        val rows = withContext(Dispatchers.IO) {
+            try {
+                graph.contentResolver.openInputStream(from)?.use { Csv.read(it.bufferedReader().readText()) }
+            } catch (e: IOException) {
+                null
+            }
+        }
+        if (rows == null) return@run outbox.send(Message("No column with titles found. Save it as CSV with a first row of names, one of them Title"))
+        val added = several("Spreadsheet", "Games added") { library.addRows(rows) }
+        val here = rows.size - added
+        outbox.send(Message(listOfNotNull("${games(added)} added", if (here > 0) "${games(here)} already here" else null).joinToString(", ")))
+        if (added > 0) then()
+        graph.lookups.covers()
+        graph.lookups.fillAll()
+    }
+
+    fun export(to: Uri) = run {
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { graph.backup.write(it) } != null
+            } catch (e: IOException) {
+                false
+            }
+        }
+        outbox.send(Message(if (saved) "Library exported" else "The file could not be written. Try another folder"))
+    }
+
+    /** [then] runs when the library holds games afterwards. */
+    fun import(from: Uri, then: () -> Unit = {}) = run {
+        val count = withContext(Dispatchers.IO) {
+            try {
+                graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }
+            } catch (e: IOException) {
+                null
+            } catch (e: android.database.SQLException) {
+                null // Damaged file. The transaction rolled back, so the library is as it was.
+            }
+        }
+        outbox.send(
+            Message(
+                when (count) {
+                    null -> "That is not a Backlit export. Your library was not changed"
+                    1 -> "1 game imported"
+                    else -> "$count games imported"
+                },
+            ),
+        )
+        if (count != null && count > 0) then()
+    }
+
+    private suspend fun remember(platform: String) {
+        if (platform.isNotBlank()) settings.setLastPlatform(platform)
+    }
+
+    private fun games(count: Int) = if (count == 1) "1 game" else "$count games"
+
+    private fun run(block: suspend CoroutineScope.() -> Unit) {
+        viewModelScope.launch { block() }
+    }
+}

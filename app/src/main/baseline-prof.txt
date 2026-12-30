@@ -1,0 +1,19 @@
+# What Android prepares ahead of time, so the app opens without working it out first.
+# Written by hand: everything of the app itself, and the parts of the libraries that opening it, scrolling and changing pages go through.
+HSPLapp/backlit/**->**(**)**
+Lapp/backlit/**;
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/compose/foundation/pager/**->**(**)**
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+HSPLandroidx/navigation/**->**(**)**
+HSPLandroidx/room/**->**(**)**
+HSPLandroidx/sqlite/**->**(**)**
+HSPLandroidx/datastore/**->**(**)**
+HSPLdev/chrisbanes/haze/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLkotlinx/serialization/json/**->**(**)**
+Landroidx/navigation/**;
+Landroidx/room/**;
+Landroidx/datastore/**;
+Lcoil3/**;

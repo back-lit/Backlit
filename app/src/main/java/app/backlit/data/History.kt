@@ -1,0 +1,172 @@
+package app.backlit.data
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * Remembers what was done to the library, by the user or by a sync, so that it can be taken back days later.
+ * It compares the library before and after, so it needs to know nothing about what was done.
+ */
+class History(private val db: BacklitDatabase, private val now: () -> Long) {
+    private val dao = db.library()
+
+    val changes: Flow<List<Change>> = dao.observeChanges()
+
+    /** How one table is read and written. [parent] is false when what a row hangs from is gone. */
+    private inner class Kind<T : Any>(
+        val name: String, val form: KSerializer<T>, val key: (T) -> String, val find: suspend (String) -> T?,
+        val put: suspend (T) -> Unit, val delete: suspend (T) -> Unit, val parent: suspend (T) -> Boolean = { true },
+    ) {
+        fun text(item: Any?): String? = item?.let { @Suppress("UNCHECKED_CAST") JSON.encodeToString(form, it as T) }
+
+        suspend fun restore(row: ChangeRow) {
+            val before = row.before ?: return
+            val current = find(row.item)
+            if (current == null) {
+                // Gone for another reason since: that was a decision of its own.
+                if (row.after != null) return
+                val item = JSON.decodeFromString(form, before)
+                if (parent(item)) put(item)
+            } else if (row.after != null) {
+                val was = JSON.parseToJsonElement(before).jsonObject
+                val became = JSON.parseToJsonElement(row.after).jsonObject
+                val here = JSON.encodeToJsonElement(form, current).jsonObject
+                val back = here.toMutableMap()
+                // Only what this change touched, and only where nobody has touched it since.
+                was.forEach { (field, value) -> if (value != became[field] && here[field] == became[field] && field !in KEPT) back[field] = value }
+                if (back != here) put(JSON.decodeFromJsonElement(form, JsonObject(back)))
+            }
+        }
+
+        suspend fun remove(row: ChangeRow) {
+            val current = find(row.item) ?: return
+            // Later sessions keep the playthrough they are in.
+            if (current is Playthrough && dao.sessionsOf(current.id).isNotEmpty()) return
+            delete(current)
+        }
+    }
+
+    /** Parents come first. */
+    private val kinds: List<Kind<*>> = listOf(
+        Kind("games", Game.serializer(), { "${it.id}" }, { dao.entry(it.toLong())?.game }, { dao.put(it) }, { dao.delete(it) }),
+        Kind("playthroughs", Playthrough.serializer(), { "${it.id}" }, { dao.playthrough(it.toLong()) }, { dao.put(it) }, { dao.delete(it) }, { dao.entry(it.gameId) != null }),
+        Kind("sessions", Session.serializer(), { "${it.id}" }, { dao.session(it.toLong()) }, { dao.put(it) }, { dao.delete(it) }, { dao.playthrough(it.playthroughId) != null }),
+        Kind("steps", Step.serializer(), { "${it.id}" }, { id -> dao.step(id.toLong()) }, { dao.put(it) }, { dao.delete(it) }, { dao.entry(it.gameId) != null }),
+        Kind("awards", Award.serializer(), { "${it.year} ${it.kind}" }, { key -> key.split(" ").let { (year, kind) -> dao.award(year.toInt(), AwardKind.valueOf(kind)) } }, { dao.put(it) }, { dao.delete(it) }, { dao.entry(it.gameId) != null }),
+        Kind("opinions", Opinion.serializer(), { "${it.id}" }, { dao.opinion(it.toLong()) }, { dao.put(it) }, { dao.delete(it) }, { dao.entry(it.gameId) != null }),
+        Kind("challenges", Challenge.serializer(), { "${it.id}" }, { id -> dao.challenges().find { "${it.id}" == id } }, { dao.save(it) }, { dao.delete(it) }),
+        Kind("volumes", Volume.serializer(), { "${it.series}\n${it.title}" }, { key -> dao.volumes().find { "${it.series}\n${it.title}" == key } }, { dao.save(it) }, { dao.delete(it) }),
+        Kind("smart_lists", SmartList.serializer(), { "${it.id}" }, { id -> dao.smartLists().find { "${it.id}" == id } }, { dao.save(it) }, { dao.delete(it) }),
+        Kind("subscriptions", Subscription.serializer(), { it.service.name }, { name -> dao.subscriptions().find { it.service.name == name } }, { dao.save(it) }, { dao.delete(it) }),
+    )
+
+    private suspend fun look(gameId: Long?): Map<Pair<String, String>, Any> {
+        val entries = if (gameId != null) listOfNotNull(dao.entry(gameId)) else dao.all()
+        val found = HashMap<Pair<String, String>, Any>()
+        fun <T : Any> put(kind: String, key: String, item: T) { found[kind to key] = item }
+        entries.forEach { entry ->
+            put("games", "${entry.game.id}", entry.game)
+            entry.playthroughs.forEach { p -> put("playthroughs", "${p.playthrough.id}", p.playthrough); p.sessions.forEach { put("sessions", "${it.id}", it) } }
+            entry.steps.forEach { put("steps", "${it.id}", it) }
+            entry.awards.forEach { put("awards", "${it.year} ${it.kind}", it) }
+            entry.opinions.forEach { put("opinions", "${it.id}", it) }
+        }
+        if (gameId == null) {
+            dao.challenges().forEach { put("challenges", "${it.id}", it) }
+            dao.volumes().forEach { put("volumes", "${it.series}\n${it.title}", it) }
+            dao.smartLists().forEach { put("smart_lists", "${it.id}", it) }
+            dao.subscriptions().forEach { put("subscriptions", it.service.name, it) }
+        }
+        return found
+    }
+
+    private fun differences(before: Map<Pair<String, String>, Any>, after: Map<Pair<String, String>, Any>): List<ChangeRow> =
+        kinds.flatMap { kind ->
+            (before.keys + after.keys).filter { it.first == kind.name && before[it] != after[it] }.map { ChangeRow(kind = kind.name, item = it.second, before = kind.text(before[it]), after = kind.text(after[it])) }
+        }
+
+    class Done<T>(val result: T, /** Null when nothing changed. */ val id: Long?)
+
+    /**
+     * Does [block] and writes down what came of it. With a [gameId], only that game is compared, so anything that reaches
+     * other games leaves it to [about]. [say] gets the minutes gained. A change with the same [key] as the one before it
+     * for this game joins that one, for as long as [within].
+     */
+    suspend fun <T> doing(title: String, gameId: Long?, key: String = "", within: Long = SOON, about: Long? = gameId, say: (Int) -> String, block: suspend () -> T): Done<T> = db.withTransaction {
+        val before = look(gameId)
+        val result = block()
+        var rows = differences(before, look(gameId))
+        if (rows.isEmpty()) return@withTransaction Done(result, null)
+        val last = if (key.isEmpty() || about == null) null else dao.lastChange(about)?.takeIf { it.key == key && it.gameId == about && now() - it.at < within }
+        if (last != null) {
+            rows = joined(dao.changeRows(last.id), rows)
+            dao.deleteChange(last.id)
+        }
+        // Back where it started: nothing to take back.
+        if (rows.all { it.kind == "games" && onlyKept(it) }) return@withTransaction Done(result, null)
+        val gained = rows.filter { it.kind == "sessions" }.sumOf { minutes(it.after) - minutes(it.before) }
+        val id = dao.insert(Change(at = now(), title = title, text = say(gained), gameId = about, key = key))
+        dao.insertChangeRows(rows.map { it.copy(id = 0, changeId = id) })
+        dao.pruneChanges(now() - KEEP_FOR, KEEP_MOST)
+        Done(result, id)
+    }
+
+    private fun minutes(text: String?) = text?.let { JSON.decodeFromString(Session.serializer(), it).minutes } ?: 0
+
+    private fun onlyKept(row: ChangeRow): Boolean {
+        val was = JSON.parseToJsonElement(row.before ?: return false).jsonObject
+        val became = JSON.parseToJsonElement(row.after ?: return false).jsonObject
+        return was.all { (field, value) -> field in KEPT || field == "touchedAt" || value == became[field] }
+    }
+
+    private fun joined(earlier: List<ChangeRow>, later: List<ChangeRow>): List<ChangeRow> {
+        val rows = earlier.associateByTo(LinkedHashMap()) { it.kind to it.item }
+        later.forEach { row -> rows[row.kind to row.item] = rows[row.kind to row.item]?.copy(after = row.after) ?: row }
+        return rows.values.filter { it.before != it.after }
+    }
+
+    /** Takes a change back and returns what does it again. Anything done to the same things since then stays. */
+    suspend fun undo(id: Long): (suspend () -> Unit)? = db.withTransaction {
+        val change = dao.change(id) ?: return@withTransaction null
+        val rows = dao.changeRows(id)
+        val before = look(null)
+        reverse(rows)
+        val done = differences(before, look(null))
+        dao.deleteChange(id)
+        suspend {
+            db.withTransaction {
+                reverse(done)
+                if (dao.change(id) == null) { dao.insert(change); dao.insertChangeRows(rows) }
+            }
+        }
+    }
+
+    private suspend fun reverse(rows: List<ChangeRow>) {
+        kinds.forEach { kind -> rows.filter { it.kind == kind.name }.forEach { kind.restore(it) } }
+        kinds.reversed().forEach { kind -> rows.filter { it.kind == kind.name && it.before == null }.forEach { kind.remove(it) } }
+    }
+
+    /** For a change that was taken back some other way. */
+    suspend fun forget(id: Long) = dao.deleteChange(id)
+
+    suspend fun clear() = dao.clearChanges()
+
+    /** Pictures that would be wanted again if something were taken back. */
+    suspend fun files(): Set<String> = dao.changeRowsWithFiles().flatMap { listOfNotNull(it.before, it.after).flatMap { text ->
+        if (it.kind == "games") JSON.decodeFromString(Game.serializer(), text).let { game -> listOfNotNull(game.coverFile, game.iconFile) }
+        else JSON.decodeFromString(Session.serializer(), text).photoFiles
+    } }.toSet()
+
+    companion object {
+        const val SOON = 10 * 60_000L
+        const val KEEP_FOR = 30 * 86_400_000L
+        private const val KEEP_MOST = 300
+        /** Where counting stands. Going back here would add the same hours a second time. */
+        private val KEPT = setOf("steamMinutes", "xboxMinutes")
+        private val JSON = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+    }
+}

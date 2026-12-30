@@ -1,0 +1,344 @@
+package app.backlit.social
+
+import app.backlit.data.core
+import app.backlit.data.favored
+import app.backlit.data.rankOrder
+import app.backlit.data.YearReview
+import java.time.LocalDate
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import app.backlit.BacklitApp
+import app.backlit.BuildConfig
+import app.backlit.Message
+import app.backlit.data.GameArt
+import app.backlit.data.GameEntry
+import app.backlit.data.Shelf
+import app.backlit.data.artOf
+import app.backlit.ui.score
+import app.backlit.ui.hours
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** What the social screens do, with a word to the user when something went wrong. */
+class SocialModel(private val graph: BacklitApp, private val scope: CoroutineScope, private val say: suspend (Message) -> Unit) {
+    private val social = graph.social
+    val state = social.state
+    /** Where others can get the app, or empty while it has no page. */
+    val home = BuildConfig.SIGN_IN_PAGE.substringBeforeLast("/", "")
+
+    private fun doing(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: SocialException) { say(Message(wordsFor(e.trouble))) } }
+
+    // Joining
+
+    /** Opens the browser at Bluesky, where the user signs in. */
+    fun join(handle: String?) = scope.launch {
+        val page = social.join(handle) ?: return@launch
+        val visit = Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { graph.startActivity(visit) } catch (e: android.content.ActivityNotFoundException) { say(Message("There is no browser on this phone")) }
+    }
+
+    fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { social.arrive(query, graph.settings.values.first().face) } } }
+    /** Kept on the phone, and with the profile for whoever signed in, where others see it. */
+    fun setFace(name: String) = doing { if (state.value.joined) social.setIcon(name); graph.settings.setFace(name) }
+    fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
+    fun forgetProblem() = social.forgetProblem()
+    fun leave(erase: Boolean, then: () -> Unit) = doing { social.leave(erase); then(); say(Message(if (erase) "Everything you shared in Backlit is deleted" else "Signed out of Bluesky")) }
+
+    // Reading
+
+    fun refresh(force: Boolean = false) = scope.launch { social.refresh(force); if (state.value.signedIn) { settle(); keepUp() } }
+    /** The next page of everyone's shares. */
+    fun more() = scope.launch { social.more() }
+    suspend fun notice(post: Post) = social.notice(post)
+    fun visit(did: String) = doing { social.visit(did) }
+    fun open(post: Post) = doing { social.open(post) }
+    suspend fun picture(name: String, by: String, friends: Boolean): File? = social.picture(name, by, friends)
+
+    private val suggestedNow = MutableStateFlow<Suggestions?>(null)
+    val suggested = suggestedNow.asStateFlow()
+    fun suggest() = doing { suggestedNow.value = social.suggestions() }
+    /** Null when Bluesky did not answer. */
+    suspend fun search(words: String): List<Found>? = try { social.search(words) } catch (e: SocialException) { null }
+
+    // Doing
+
+    /** Who is being followed or let go right now. */
+    private val changingNow = MutableStateFlow(emptySet<String>())
+    val changing = changingNow.asStateFlow()
+
+    private fun changing(did: String, block: suspend () -> Unit) = doing { changingNow.value += did; try { block() } finally { changingNow.value -= did } }
+    fun follow(person: Person) = changing(person.did) { social.follow(person) }
+    fun unfollow(person: Person) = changing(person.did) { social.unfollow(person.did); say(Message("You no longer follow ${person.short}") { social.follow(person) }) }
+    fun block(person: Person) = doing { social.block(person.did); say(Message("${person.short} is blocked") { social.unblock(person.did) }) }
+    fun unblock(did: String) = doing { social.unblock(did) }
+    fun report(person: Person, reason: Reason, words: String, post: Post?) = doing { social.report(person.did, reason, words, post); say(Message("Sent to Bluesky\u2019s moderators")) }
+    fun like(post: Post, on: Boolean) = doing { social.like(post, on) }
+    fun like(reply: Reply, on: Boolean) = doing { social.like(reply, on) }
+    fun reply(post: Post, text: String, to: Reply?, then: () -> Unit) = doing { social.reply(post, text, to); then() }
+    fun edit(post: Post, words: String, spoilers: Boolean, then: () -> Unit) = doing { social.edit(post, words, spoilers); then(); say(Message("Post changed")) }
+    fun looked() = scope.launch { social.looked() }
+
+    /** Fetches a share that is not on this phone. False when there is none, which the user has been told by then. */
+    suspend fun find(uri: String): Boolean = try { (social.find(uri) != null).also { if (!it) say(Message("This post is not there any more")) } } catch (e: SocialException) { say(Message(wordsFor(e.trouble))); false }
+
+    fun linkTo(post: Post) = Way.to(home, post)
+    fun linkTo(person: Person) = Way.to(home, person.did)
+    fun wayOf(query: String?) = Way.read(query, social.client.share)
+    fun send(link: String) = graph.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun remove(reply: Reply) = doing { social.remove(reply) }
+    fun remove(post: Post, then: () -> Unit = {}) = doing { social.remove(post); then(); say(Message(if (post.bluesky != null) "Deleted here and on Bluesky" else "Post deleted")) }
+    fun setAudience(audience: Audience) = social.setAudience(audience)
+
+    fun invite() {
+        val me = state.value.me ?: return
+        send("I share the games I play on Backlit. Follow me there as ${me.at.ifEmpty { me.short }}." + linkTo(me)?.let { " $it" }.orEmpty())
+    }
+
+    // Ratings
+
+    /** Games whose review is being written. What others see waits until that is done. */
+    private val writing = MutableStateFlow(emptySet<Long>())
+    fun writing(gameId: Long, on: Boolean) = writing.update { if (on) it + gameId else it - gameId }
+    private val turn = Mutex()
+
+    init { scope.launch { state.map { it.joined && it.signedIn }.distinctUntilChanged().collectLatest { if (it) watch() } } }
+
+    private fun said(entry: GameEntry) = entry.game.let { listOf(it.title, it.year, it.tenths, it.review.trim(), it.shelf) }
+
+    /** Keeps shared ratings in step with the library. Only what changes from here on counts, so nothing old or brought in goes online by itself. */
+    private suspend fun watch() = coroutineScope {
+        launch {
+            var before: Map<Long, GameEntry>? = null
+            graph.library.entries.collect { all ->
+                val prev = before
+                before = all.associateBy { it.game.id }
+                if (prev == null) return@collect
+                val owed = mutableMapOf<Long, Boolean>()
+                for (e in all) {
+                    val old = prev[e.game.id] ?: continue
+                    if (said(old) == said(e)) continue
+                    val shared = state.value.rated(old.game.title)
+                    val first = old.game.tenths == null && e.game.tenths != null && state.value.known.rates.let { it != null && it != Seen.PHONE }
+                    val renamed = shared != null && core(old.game.title) != core(e.game.title)
+                    if (renamed) doing { social.remove(shared!!) }
+                    if (shared != null || first) owed[e.game.id] = first || renamed
+                }
+                if (owed.isNotEmpty()) { social.owe(owed); social.keepOwed() }
+            }
+        }
+        launch { combine(state.map { it.known.owed.keys }, writing) { owed, busy -> owed - busy }.distinctUntilChanged().collectLatest { if (it.isNotEmpty()) { delay(SETTLES); scope.launch { settle() } } } }
+    }
+
+    /** Brings online what changed on this phone. What does not get through waits for the next time. */
+    private suspend fun settle() = turn.withLock {
+        for ((id, first) in state.value.known.owed) {
+            if (id in writing.value) continue
+            val entry = graph.library.entry(id)
+            val now = entry?.let { state.value.rated(it.game.title) }
+            val to = if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first }
+            if (entry != null && to != null && to != Seen.PHONE) try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message("Bluesky did not accept your rating of ${entry.game.title}")) else return@withLock }
+            social.paid(id)
+        }
+        social.keepOwed()
+    }
+
+    private suspend fun bring(entry: GameEntry, to: Seen, spoilers: Boolean) {
+        val had = state.value.rated(entry.game.title)
+        val bare = draftOf(entry, showScore = true, showHours = true, spoilers, rating = true)
+        if (bare.tenths == null && bare.words.isEmpty()) { if (had != null) social.rate(bare, Seen.PHONE); return }
+        if (had != null && to == state.value.seen(entry.game.title) && had.tenths == bare.tenths && had.words == bare.words && had.kind == bare.kind && had.spoilers == bare.spoilers) return
+        social.rate(if (to == Seen.PHONE || had?.cover != null) bare else draftOf(entry, true, true, spoilers, jpeg(graph.covers.art(entry.game), 480, 720, 82), rating = true), to)
+    }
+
+    /** What the user decided about one rating, which is also what happens with the next ones. */
+    fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false) = scope.launch {
+        social.setRates(to)
+        turn.withLock { try { bring(entry, to, spoilers); social.paid(entry.game.id) } catch (e: SocialException) {
+            // Taking something back must not wait in silence.
+            if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true))
+            say(Message(wordsFor(e.trouble)))
+        } }
+        social.keepOwed()
+    }
+
+    /** The user's own words, beside those of others. */
+    fun look(title: String) = scope.launch { if (state.value.joined) { launch { social.count(title) }; social.talk(title) } }
+    fun moreReviews(title: String) = scope.launch { social.talk(title, further = true) }
+    fun findBest() = scope.launch { social.findBest() }
+
+    // The user's page
+
+    private val publishingNow = MutableStateFlow(false)
+    val publishing = publishingNow.asStateFlow()
+
+    fun setPublic(on: Boolean) {
+        if (publishingNow.value) return
+        publishingNow.value = true
+        doing { try { if (on) publish(page()) else social.publish(null) } finally { publishingNow.value = false } }
+    }
+
+    private suspend fun page(): PublicPage = pageFor(graph.library.entries.first(), graph.settings.values.first().goal, LocalDate.now().year) { state.value.rated(it)?.takeIf { p -> !p.friends }?.tenths }
+
+    private suspend fun publish(page: PublicPage) {
+        val own = graph.library.entries.first().associateBy { it.game.title }
+        social.publish(page) { title -> own[title]?.let { jpeg(graph.covers.art(it.game), 240, 360, 80) } }
+    }
+
+    /** A page that is shown keeps up with the library, and says when the goal of the year is reached. */
+    private suspend fun keepUp() {
+        // Two at once would send the same covers twice.
+        if (!keeping.tryLock()) return
+        try { catchUp() } finally { keeping.unlock() }
+    }
+    private val keeping = Mutex()
+
+    private suspend fun catchUp() {
+        val shown = state.value.known.let { it.pages[it.me] } ?: return
+        try {
+            val page = page()
+            // A new phone starts empty, and that is no news.
+            if (page.shelves.isEmpty()) return
+            if (page.plain != shown.plain) publish(page)
+            val goal = page.goal ?: return
+            if (goal.done < goal.target || goal.year in state.value.known.told || state.value.known.let { k -> k.posts[k.me].orEmpty().any { it.kind == Kind.GOAL && it.year == goal.year } }) return
+            val best = YearReview(graph.library.entries.first(), goal.year).finished.mapNotNull { e -> state.value.rated(e.game.title)?.takeIf { !it.friends }?.tenths?.let { e to it } }.maxByOrNull { it.second }
+            social.tell(Draft(Kind.GOAL, "", goal.year, size = goal.target, done = goal.done, games = listOfNotNull(best?.let { (e, t) -> Listed(e.game.title, e.game.year, t) to jpeg(graph.covers.art(e.game), 240, 360, 80) })))
+        } catch (e: SocialException) { }
+    }
+
+    // Sharing
+
+    private val sharingNow = MutableStateFlow(false)
+    val sharing = sharingNow.asStateFlow()
+
+    fun share(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, audience: Audience, then: () -> Unit) {
+        if (sharingNow.value) return
+        sharingNow.value = true
+        doing {
+            try {
+                val art = graph.covers.art(entry.game)
+                // To everyone, a score is a rating. There is one of them for each game, so this takes the place of an earlier one.
+                val draft = draftOf(entry, showScore, showHours, spoilers, jpeg(art, 480, 720, 82), rating = audience != Audience.FRIENDS && showScore && entry.game.tenths != null)
+                val words = wordsFor(draft)
+                social.share(draft, audience, words, if (audience == Audience.BLUESKY) jpeg(art, 1000, 1500, 86, 950_000) else null, 2 to 3, "Cover of ${entry.game.title}")
+                then()
+                say(Message(sharedWith(audience)))
+            } finally { sharingNow.value = false }
+        }
+    }
+
+    /** A list, with the covers of its first games. [image] is the picture of it for a post. */
+    fun share(name: String, games: List<GameEntry>, scores: Boolean, audience: Audience, image: Bitmap?, then: () -> Unit) {
+        if (sharingNow.value) return
+        sharingNow.value = true
+        doing {
+            try {
+                val listed = games.take(MOST).mapIndexed { i, e -> Listed(e.game.title, e.game.year, e.game.tenths.takeIf { scores }) to if (i < COVERED) jpeg(graph.covers.art(e.game), 240, 360, 80) else null }
+                val picture = image?.takeIf { audience == Audience.BLUESKY }?.let { shrunk(it, 950_000) }
+                social.share(Draft(Kind.LIST, name, games = listed, size = games.size), audience, "$name, ${games.size} games", picture, (image?.width ?: 1) to (image?.height ?: 1), "Covers of " + games.take(8).joinToString(", ") { it.game.title })
+                then()
+                say(Message(sharedWith(audience)))
+            } finally { sharingNow.value = false }
+        }
+    }
+
+    private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> "Shared with your friends"; Audience.BACKLIT -> "Shared on Backlit"; Audience.BLUESKY -> "Shared on Backlit and Bluesky" }
+
+    /** The best cover there is, cut to this size. */
+    private suspend fun jpeg(art: GameArt, wide: Int, high: Int, quality: Int, most: Int = 400_000): ByteArray? {
+        for (one in art.covers) {
+            val request = ImageRequest.Builder(graph).data(one).size(wide, high).allowHardware(false).build()
+            val image = (SingletonImageLoader.get(graph).execute(request) as? SuccessResult)?.image?.toBitmap() ?: continue
+            return withContext(Dispatchers.Default) {
+                val scale = max(wide / image.width.toFloat(), high / image.height.toFloat()).coerceAtLeast(.01f)
+                val cut = Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(cut).drawBitmap(image, null, android.graphics.RectF((wide - image.width * scale) / 2, (high - image.height * scale) / 2, (wide + image.width * scale) / 2, (high + image.height * scale) / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                shrunk(cut, most, quality)
+            }
+        }
+        return null
+    }
+
+    private suspend fun shrunk(image: Bitmap, most: Int, from: Int = 88): ByteArray = withContext(Dispatchers.Default) {
+        var quality = from
+        while (true) {
+            val bytes = ByteArrayOutputStream().also { image.copy(Bitmap.Config.ARGB_8888, false).compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+            if (bytes.size <= most || quality <= 30) return@withContext bytes
+            quality -= 10
+        }
+        @Suppress("UNREACHABLE_CODE") ByteArray(0)
+    }
+
+    companion object {
+        private const val MOST = 100
+        private const val SETTLES = 2_500L
+        /** As many covers as a list shows in the feed. */
+        const val COVERED = 4
+
+        fun wordsFor(trouble: Trouble) = when (trouble) {
+            Trouble.OFFLINE -> "Bluesky did not answer. Try again in a moment"
+            Trouble.ENDED -> "Your Bluesky sign-in has ended. Sign in again on your profile"
+            Trouble.REFUSED -> "Bluesky did not accept this"
+            Trouble.BUSY -> "That was a lot at once for Bluesky. Try again in an hour"
+        }
+
+        private fun kindOf(shelf: Shelf) = when (shelf) { Shelf.PLAYING -> Kind.STARTED; Shelf.FINISHED -> Kind.FINISHED; Shelf.BACKLOG -> Kind.PLANNED; Shelf.WISHLIST -> Kind.WISHED; Shelf.DROPPED -> Kind.DROPPED }
+
+        fun draftOf(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, cover: ByteArray? = null, rating: Boolean = false): Draft {
+            val game = entry.game
+            return Draft(
+                kindOf(game.shelf), game.title, game.year, game.steamAppId, game.igdbId, game.rawgId, game.tenths.takeIf { showScore }, entry.minutes.takeIf { showHours && it > 0 }, entry.platform,
+                game.review.trim(), spoilers && game.review.isNotBlank(), cover, rating = rating, progress = progressOf(entry), studio = tidy(game.studio, 80),
+            )
+        }
+
+        /** What the user said, or else what the hours and the usual length come to. */
+        private fun progressOf(entry: GameEntry): Int? = if (entry.game.shelf != Shelf.PLAYING) null else entry.game.progress?.takeIf { it in 1..100 } ?: entry.game.toStory?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes * 100 / it).coerceIn(1, 99) }
+
+        /** What others see of the library. A score is only on it when that is public. */
+        fun pageFor(entries: List<GameEntry>, target: Int, year: Int, publicScore: (String) -> Int?): PublicPage {
+            fun listed(e: GameEntry, tenths: Int? = null) = Listed(e.game.title, e.game.year, tenths)
+            val lately = entries.sortedWith(compareByDescending<GameEntry> { it.lastPlayedOn ?: Long.MIN_VALUE }.thenByDescending { it.game.id })
+            val shelves = listOf("playing" to setOf(Shelf.PLAYING), "want" to setOf(Shelf.WISHLIST, Shelf.BACKLOG), "finished" to setOf(Shelf.FINISHED)).mapNotNull { (id, of) -> lately.filter { it.game.shelf in of }.takeIf { it.isNotEmpty() }?.let { ShelfPage(id, it.size, it.take(MOST_SHELVED).map(::listed)) } }
+            val chosen = entries.favored().sortedWith(rankOrder)
+            val best = chosen.ifEmpty { entries.filter { publicScore(it.game.title) != null }.sortedByDescending { publicScore(it.game.title) } }.take(4)
+            return PublicPage(target.takeIf { it > 0 }?.let { Goal(year, it, YearReview(entries, year).finishes) }, shelves, best.map { listed(it, publicScore(it.game.title)) })
+        }
+
+        /** The text of a post on Bluesky, where nobody can fold spoilers away, so they stay out. */
+        fun wordsFor(draft: Draft): String {
+            val lead = when (draft.kind) { Kind.STARTED -> "Playing"; Kind.FINISHED -> "Finished"; Kind.DROPPED -> "Dropped"; Kind.PLANNED -> "Next up:"; Kind.WISHED -> "On my wishlist:"; Kind.LIST, Kind.GOAL -> "" }
+            val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " on $it" }.orEmpty()
+            val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", ${hours(it)} so far" else if (draft.kind == Kind.FINISHED) " in ${hours(it)}" else " after ${hours(it)}" }.orEmpty()
+            val points = draft.tenths?.let { ", ${score(it)} out of 10" }.orEmpty()
+            val said = if (draft.spoilers) "Spoilers in my review, so it stays in Backlit." else draft.words
+            return fitting(listOf("$lead ${draft.title}$on$time$points.", said).filter { it.isNotBlank() }.joinToString(" ").trim())
+        }
+
+        /** Pictures for a share: the user's own cover of the same game when there is one, else the one that came with it. */
+        fun artFor(title: String, own: GameArt?, file: File?): GameArt = own ?: artOf(title, file)
+    }
+}

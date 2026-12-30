@@ -1,0 +1,298 @@
+package app.backlit.social
+
+import java.text.BreakIterator
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** What happened, in the words that follow a name. */
+enum class Kind(val id: String, val did: String, val alone: String) {
+    FINISHED("finished", "finished", "Finished"), STARTED("started", "is playing", "Playing"), DROPPED("dropped", "dropped", "Dropped"),
+    PLANNED("planned", "wants to play", "In the backlog"), WISHED("wished", "wants to get", "On the wishlist"), LIST("list", "made a list", "List"),
+    /** As many games finished in a year as someone set out to. */
+    GOAL("goal", "reached a goal", "Goal")
+}
+
+/** Who sees a score and the review with it. */
+enum class Seen(val label: String, val under: String) {
+    EVERYONE("Everyone", "Counts in the average"), FRIENDS("Friends only", "You follow each other"), PHONE("Just this phone", "Nobody else sees it")
+}
+
+/** Who gets to see a share. */
+enum class Audience(val label: String, val under: String) {
+    FRIENDS("Friends only", "You follow each other"), BACKLIT("Everyone on Backlit", "Stays off Bluesky, but not secret"), BLUESKY("Backlit and Bluesky", "Also a public post on your profile")
+}
+
+/** A game in a shared list. [cover] is the name of a picture on the server of whoever shared it. */
+@Serializable
+data class Listed(val title: String, val year: Int? = null, val tenths: Int? = null, val cover: String? = null)
+
+/** Something shared, by the user or by someone else. */
+@Serializable
+data class Post(
+    val uri: String, val cid: String, val by: String, val at: Long, val kind: Kind, val title: String,
+    val year: Int? = null, val steam: Long? = null, val igdb: Long? = null, val rawg: Long? = null, val tenths: Int? = null, val minutes: Int? = null, val platform: String = "",
+    val words: String = "", val spoilers: Boolean = false, val cover: String? = null, val friends: Boolean = false,
+    val games: List<Listed> = emptyList(), val size: Int = 0, val bluesky: String? = null,
+    /** What someone thinks of a game. There is one of these for each of their games, and it changes with their mind. */
+    val rating: Boolean = false,
+    /** How far through the game they are, in percent. */
+    val progress: Int? = null,
+    /** For a goal: how many games were finished, out of [size]. */
+    val done: Int = 0,
+    /** Who made the game, or who brought it out. Shares from before version 3.0 do not say. */
+    val studio: String = "",
+    /** The words were changed after it was shared. */
+    val edited: Boolean = false,
+) {
+    val key: String get() = uri.substringAfterLast('/')
+    /** What happened, in the words that follow a name. The game stands below, so it is "it" here. */
+    val did: String get() {
+        val rated = tenths?.let { "rated it ${app.backlit.ui.score(it)}" }
+        return when {
+            kind == Kind.GOAL -> "reached a goal for $year"
+            rating -> rated ?: "reviewed"
+            rated != null && kind != Kind.LIST -> "${kind.did} and $rated"
+            else -> kind.did
+        }
+    }
+    val about: String get() = app.backlit.data.core(title)
+}
+
+@Serializable data class Like(val uri: String, val by: String, val subject: String)
+@Serializable data class Reply(
+    val uri: String, val by: String, val subject: String, val text: String, val at: Long, val friends: Boolean = false, val cid: String = "",
+    /** The comment this one answers. [subject] is the share either way, so versions that know no answers still show it. */
+    val parent: String? = null,
+)
+
+/** What the user is about to share. The pictures are small JPEGs. */
+class Draft(
+    val kind: Kind, val title: String, val year: Int? = null, val steam: Long? = null, val igdb: Long? = null, val rawg: Long? = null, val tenths: Int? = null, val minutes: Int? = null,
+    val platform: String = "", val words: String = "", val spoilers: Boolean = false, val cover: ByteArray? = null, val games: List<Pair<Listed, ByteArray?>> = emptyList(), val size: Int = 0,
+    val rating: Boolean = false, val progress: Int? = null, val done: Int = 0, val studio: String = "",
+)
+
+const val MOST_WORDS = 3000
+const val MOST_REPLY = 500
+private const val MOST_LISTED = 100
+
+/**
+ * Every public share points at this, so the index of links knows them all, newest first. It is no page, and nobody sees it.
+ * It must never change: shares that point elsewhere are not found.
+ */
+const val MARK = "backlit:app"
+
+/** The same for one game, whatever the shop it came from calls it, so all that was shared about it can be found. */
+fun markOf(title: String): String = "backlit:game/" + sha256(app.backlit.data.core(title).toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+
+/** Every rating points at its score, so the index can add up all ratings of a game without anyone reading them. */
+private const val SCORE = "backlit:score/"
+internal fun scoreIn(mark: String): Int? = mark.takeIf { it.startsWith(SCORE) }?.removePrefix(SCORE)?.toIntOrNull()?.takeIf { it in 1..100 }
+
+internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean): JsonObject = buildJsonObject {
+    put("\$type", type)
+    if (marked) { put("app", MARK); if (draft.kind != Kind.LIST && draft.kind != Kind.GOAL) put("about", markOf(draft.title)) }
+    if (draft.rating) {
+        put("rating", true)
+        if (marked) { draft.tenths?.let { put("scored", "$SCORE$it") }; if (draft.words.isNotBlank()) put("said", markOf(draft.title)) }
+    }
+    put("kind", draft.kind.id)
+    if (draft.kind == Kind.LIST) put("list", buildJsonObject {
+        put("name", draft.title); put("size", draft.size)
+        put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
+    }) else if (draft.kind == Kind.GOAL) put("goal", buildJsonObject {
+        put("year", draft.year); put("target", draft.size); put("done", draft.done)
+        put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
+    }) else put("game", buildJsonObject {
+        put("title", draft.title); draft.year?.let { put("year", it) }
+        draft.steam?.let { put("steam", it) }; draft.igdb?.let { put("igdb", it) }; draft.rawg?.let { put("rawg", it) }
+        if (draft.studio.isNotBlank()) put("studio", draft.studio)
+    })
+    draft.tenths?.let { put("score", it) }
+    draft.minutes?.let { put("minutes", it) }
+    if (draft.platform.isNotBlank()) put("platform", draft.platform)
+    if (draft.words.isNotBlank()) put("text", draft.words)
+    if (draft.spoilers) put("spoilers", true)
+    draft.progress?.let { put("progress", it) }
+    if (cover != null) put("cover", cover)
+    if (bluesky != null) put("bluesky", bluesky)
+    put("createdAt", Instant.ofEpochMilli(now).toString())
+}
+
+internal fun gameOf(title: String, year: Int?, tenths: Int?, cover: JsonObject?) = buildJsonObject {
+    put("title", title); year?.let { put("year", it) }; tenths?.let { put("score", it) }; cover?.let { put("cover", it) }
+}
+
+/** Reads a share. Null for anything that is not one, as everyone writes to their own server whatever they like. */
+internal fun postOf(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? {
+    val kind = Kind.entries.find { it.id == value.text("kind") } ?: return null
+    val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; else -> "game" }].obj() ?: return null
+    val games = listed(about, "games", MOST_LISTED)
+    if (kind == Kind.GOAL) {
+        val goal = goalOf(about)?.takeIf { it.done >= it.target } ?: return null
+        return Post(uri, cid, by, timeOf(value, now), kind, "${goal.done} of ${goal.target} games finished", goal.year, friends = friends, games = games.take(1), size = goal.target, done = goal.done)
+    }
+    val title = tidy(about.text(if (kind == Kind.LIST) "name" else "title"), 200).ifEmpty { return null }
+    return Post(
+        uri, cid, by, timeOf(value, now), kind, title, about.year(), about.number("steam"), about.number("igdb"), about.number("rawg"), value.points(),
+        value.number("minutes")?.takeIf { it in 1..6_000_000 }?.toInt(), tidy(value.text("platform"), 40), tidy(value.text("text"), MOST_WORDS, lines = true), value.yes("spoilers"), picture(value["cover"]), friends,
+        games, (about.number("size") ?: 0).coerceIn(games.size.toLong(), 100_000).toInt(), value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") },
+        value.yes("rating") && kind != Kind.LIST, value.number("progress")?.takeIf { it in 1..100 }?.toInt(),
+        studio = if (kind == Kind.LIST) "" else tidy(about.text("studio"), 80), edited = value.text("editedAt") != null,
+    )
+}
+
+private fun listed(from: JsonObject, name: String, most: Int) = from.all(name).take(most).mapNotNull { g -> tidy(g.text("title"), 200).ifEmpty { null }?.let { Listed(it, g.year(), g.points(), picture(g["cover"])) } }
+
+/** How many games someone wants to finish in a year. */
+@Serializable data class Goal(val year: Int, val target: Int, val done: Int)
+@Serializable data class ShelfPage(val id: String, val size: Int, val games: List<Listed>) { val label get() = NAMES[id] ?: id; companion object { val NAMES = linkedMapOf("playing" to "Playing", "want" to "Want to play", "finished" to "Finished") } }
+
+/** What someone chose to show of their library on their page. */
+@Serializable data class PublicPage(val goal: Goal? = null, val shelves: List<ShelfPage> = emptyList(), val favorites: List<Listed> = emptyList()) {
+    /** The same without the pictures, to see whether anything has changed. */
+    val plain: PublicPage get() = pageOf(JsonObject(mapOf("page" to recordOf(this) { null }))) ?: this
+}
+
+internal const val MOST_SHELVED = 60
+
+private fun goalOf(value: JsonObject): Goal? {
+    return Goal(value.year() ?: return null, value.number("target")?.takeIf { it in 1..10_000 }?.toInt() ?: return null, value.number("done")?.takeIf { it in 0..10_000 }?.toInt() ?: return null)
+}
+
+internal fun pageOf(value: JsonObject): PublicPage? {
+    val page = value["page"].obj() ?: return null
+    return PublicPage(
+        page["goal"].obj()?.let(::goalOf),
+        page.all("shelves").mapNotNull { s -> val id = s.text("id")?.takeIf { it in ShelfPage.NAMES } ?: return@mapNotNull null; val games = listed(s, "games", MOST_SHELVED); ShelfPage(id, (s.number("size") ?: 0).coerceIn(games.size.toLong(), 100_000).toInt(), games) }.distinctBy { it.id },
+        listed(page, "favorites", 4),
+    )
+}
+
+/** [cover] gives back the picture of a title that is on the server already. */
+internal fun recordOf(page: PublicPage, cover: (String) -> JsonObject?): JsonObject = buildJsonObject {
+    fun games(all: List<Listed>) = buildJsonArray { all.forEach { add(gameOf(it.title, it.year, it.tenths, cover(it.title))) } }
+    page.goal?.let { g -> put("goal", buildJsonObject { put("year", g.year); put("target", g.target); put("done", g.done) }) }
+    put("shelves", buildJsonArray { page.shelves.forEach { s -> add(buildJsonObject { put("id", s.id); put("size", s.size); put("games", games(s.games)) }) } })
+    put("favorites", games(page.favorites))
+}
+
+/** All ratings of one game: how many there are of each score, in tenths. [at] is when they were counted. */
+@Serializable data class Tally(val scores: Map<Int, Int>, val at: Long = 0) {
+    val count get() = scores.values.sum()
+    /** Too few say more about who they are from than about the game. */
+    val enough get() = count >= ENOUGH
+    val average: Int get() = Math.round(scores.entries.sumOf { it.key.toDouble() * it.value } / count.coerceAtLeast(1)).toInt()
+    /** How many ratings are at 1, at 2 and so on up to 10. 8.0 to 8.9 are at 8. */
+    val spread: List<Int> get() = IntArray(10).also { all -> scores.forEach { (score, n) -> all[bucketOf(score) - 1] += n } }.toList()
+    fun with(old: Int?, new: Int?): Tally = copy(scores = (scores + listOfNotNull(old?.let { it to (scores[it] ?: 0) - 1 })).let { all -> all + listOfNotNull(new?.let { it to (all[it] ?: 0) + 1 }) }.filterValues { it > 0 })
+    companion object { const val ENOUGH = 5 }
+}
+
+fun bucketOf(tenths: Int) = (tenths / 10).coerceIn(1, 10)
+fun spreadOf(all: List<Int>): List<Int> = IntArray(10).also { n -> all.forEach { n[bucketOf(it) - 1]++ } }.toList()
+
+/** What people here began in the last week, with how many of them did, the most played first. */
+fun playedNow(posts: List<Post>, now: Long): List<Pair<Post, Int>> = posts.filter { it.kind == Kind.STARTED && now - it.at < 7 * 24 * 60 * 60_000L }.groupBy { it.about }.values
+    .map { all -> (all.find { it.cover != null } ?: all.first()) to all.distinctBy { it.by }.size }.sortedByDescending { it.second }.take(9)
+
+/** Games that people the user follows scored 9 or higher, less those the user has. Each comes with who they are. */
+fun lovedBy(state: SocialState, has: (String) -> Boolean): List<Pair<Post, List<Post>>> = state.known.let { k -> k.follows.filter { !k.hidden(it) }.flatMap { k.posts[it].orEmpty() } }
+    .filter { it.kind != Kind.LIST && (it.tenths ?: 0) >= 90 }.sortedByDescending { it.at }.groupBy { it.about }.values.filter { !has(it.first().title) }
+    .map { all -> (all.find { it.cover != null } ?: all.first()) to all.distinctBy { it.by }.sortedByDescending { it.tenths } }
+    .sortedWith(compareByDescending<Pair<Post, List<Post>>> { it.second.size }.thenByDescending { it.second.first().tenths }).take(4)
+
+/** One line of the feed: a share, or several ratings somebody gave in one go. */
+class Bundle(val posts: List<Post>) { val first get() = posts.first(); val key get() = first.uri }
+
+/** Ratings without a word that one person gave within half a day stand together, where the newest of them is. */
+fun bundled(feed: List<Post>): List<Bundle> {
+    val held = mutableMapOf<String, MutableList<Post>>()
+    val lines = mutableListOf<MutableList<Post>>()
+    for (post in feed) {
+        if (!post.rating || post.words.isNotEmpty() || post.tenths == null || post.friends) { lines += mutableListOf(post); continue }
+        val open = held[post.by]?.takeIf { it.first().at - post.at <= 12 * 60 * 60_000L && it.size < 12 }
+        if (open != null) open += post else lines += mutableListOf(post).also { held[post.by] = it }
+    }
+    // Two are still two cards, each with its own picture.
+    return lines.flatMap { if (it.size >= 3) listOf(Bundle(it)) else it.map { one -> Bundle(listOf(one)) } }.sortedByDescending { it.first.at }
+}
+
+internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = subject(value)?.let { Like(uri, by, it) }
+
+internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? {
+    val text = tidy(value.text("text"), MOST_REPLY, lines = true).ifEmpty { return null }
+    return Reply(uri, by, subject(value) ?: return null, text, timeOf(value, now), friends, cid, value["parent"].obj()?.text("uri")?.takeIf { it.length < 600 && it != uri })
+}
+
+private fun subject(value: JsonObject) = value["subject"].obj()?.text("uri")?.takeIf { it.length < 600 }
+private fun JsonObject.points() = number("score")?.takeIf { it in 1..100 }?.toInt()
+private fun JsonObject.year() = number("year")?.takeIf { it in 1950..2100 }?.toInt()
+
+/** The name of a picture, which also becomes a file name, so it may hold nothing but letters and digits. */
+internal fun picture(value: JsonElement?): String? = value.obj()?.get("ref").obj()?.text("\$link")?.takeIf { CID.matches(it) }
+private val CID = Regex("""[a-z0-9]{30,100}""")
+
+/** Nobody is from the future, so nobody can hold the top of the list. */
+private fun timeOf(value: JsonObject, now: Long): Long = try { value.text("createdAt")?.let { Instant.parse(it).toEpochMilli() } ?: 0 } catch (e: DateTimeParseException) { 0 }.coerceIn(0, now)
+
+/** Shortens to what fits in a Bluesky post, counting as Bluesky does: what looks like one character is one. */
+fun fitting(text: String, most: Int = 300): String {
+    val steps = BreakIterator.getCharacterInstance().apply { setText(text) }
+    var count = 0
+    var cut = 0
+    while (true) {
+        val next = steps.next()
+        if (next == BreakIterator.DONE) return text
+        count++
+        if (count == most) cut = steps.previous().also { steps.next() }
+        if (count > most) return text.substring(0, cut).trimEnd() + "\u2026"
+    }
+}
+
+/** Two libraries side by side: what both have scored, the closest pair first. */
+class Common(val pairs: List<Pair>) {
+    class Pair(val title: String, val mine: Int, val theirs: Int, val gameId: Long?, val post: Post) { val apart get() = kotlin.math.abs(mine - theirs) }
+    /** How far apart the scores are on average, in tenths. */
+    val average: Double get() = pairs.map { it.apart }.average()
+    val closest get() = pairs.first()
+    val furthest get() = pairs.last()
+    /** One or two games say nothing about two people. */
+    val enough get() = pairs.size >= 3
+}
+
+/** Everything that answers [uri], and what answers that. */
+internal fun below(uri: String, replies: List<Reply>): List<Reply> {
+    val under = replies.filter { it.parent != null }.groupBy { it.parent }
+    val all = linkedMapOf<String, Reply>()
+    val next = ArrayDeque(listOf(uri))
+    // Anyone can write anything, also two comments that answer each other.
+    while (next.isNotEmpty()) under[next.removeFirst()].orEmpty().forEach { if (it.uri != uri && all.put(it.uri, it) == null) next += it.uri }
+    return all.values.toList()
+}
+
+/** [replies] without the ones in [gone] and all that was said below them. */
+internal fun standing(replies: List<Reply>, gone: Set<String>): List<Reply> {
+    if (gone.isEmpty()) return replies
+    val out = gone.flatMap { below(it, replies) }.map { it.uri }.toSet() + gone
+    return replies.filter { it.uri !in out }
+}
+
+/** The comments on a share as they are read: each with its answers under it, oldest first. An answer to an answer stands with the rest of them. */
+fun threads(replies: List<Reply>): List<Pair<Reply, List<Reply>>> {
+    val by = replies.associateBy { it.uri }
+    fun top(reply: Reply): String {
+        var at = reply
+        // Anyone can write anything, also two comments that answer each other.
+        val been = mutableSetOf(at.uri)
+        while (true) { val up = at.parent?.let(by::get) ?: return at.uri; if (!been.add(up.uri)) return reply.uri; at = up }
+    }
+    val all = replies.sortedBy { it.at }.groupBy(::top)
+    return replies.sortedBy { it.at }.filter { top(it) == it.uri }.map { head -> head to all[head.uri].orEmpty().filter { it.uri != head.uri } }
+}
