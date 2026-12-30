@@ -78,5 +78,3 @@ Releases are signed with `signing/backlit.jks` and `signing/keystore.properties`
 Backlit is free software under the GNU General Public License, version 3 (`LICENSE`). You may use, change and share it, and what you share must stay under the same license, with its source.
 
 The typefaces, Hanken Grotesk and Anton, are under the SIL Open Font License (`FONT-LICENSE.txt`).
-
-The glass bars and the aurora are Backlit's own code. Their look was inspired by Liquid Glass and Aurora Background from Aceternity UI (https://ui.aceternity.com).
