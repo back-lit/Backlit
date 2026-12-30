@@ -82,6 +82,9 @@ Needs JDK 17 or newer and the Android SDK, with its path in `local.properties` a
 
 Releases are signed with `signing/backlit.jks` and `signing/keystore.properties`. Neither is in git. Keep both safe: an update installs over the old version only when it is signed with the same key. Without them, the build falls back to a debug key.
 
+### Releases
+`.github/workflows/release.yml` builds, signs and publishes a release on GitHub when the version in `app/build.gradle.kts` changes on `main`, or by hand under Actions, Release, Run workflow. What a release says stands in `.github/release-notes.md`. The key comes from the repository secret `SIGNING_KEY`: a zip of the two files above, as base64. A copy of the project under another name needs its own key, with its fingerprint in `site/make.py`.
+
 `BRAND.md` holds the visual system.
 
 ## License
