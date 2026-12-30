@@ -1,9 +1,9 @@
 # Backlit
 
-A private game log for Android 8.0 and newer. What you are playing, how long you have played, what you finished, and what you thought of it, scored out of 10.
+A personal video game log for Android. What you are playing, how long you have played, what you finished, and what you thought of it, scored out of 10.
 
 ## Install
-Take the newest APK from Releases, or build one as described below. Copy it to your phone and open it. Android asks once for permission to install apps from that source. It installs over any earlier version and keeps your library.
+Take the newest APK from Releases, or build one as described below. Copy it to your phone and open it. Android asks once for permission to install apps from that source. 
 
 ## Connect the services (all optional)
 All are set up in Settings, inside the app. Keys stay on the phone and are left out of exports.
