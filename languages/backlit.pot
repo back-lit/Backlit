@@ -16,6 +16,11 @@ msgstr ""
 msgid "Taken back: {1}"
 msgstr ""
 
+#. {1} is games(undone.stayed)
+#: BacklitViewModel.kt
+msgid "{1} kept, changed since then"
+msgstr ""
+
 #: BacklitViewModel.kt
 msgid "Redo"
 msgstr ""
@@ -573,7 +578,7 @@ msgstr ""
 msgid "{1} games imported"
 msgstr ""
 
-#: BacklitViewModel.kt Challenges.kt Selecting.kt SettingsScreen.kt
+#: BacklitViewModel.kt Challenges.kt SocialModel.kt Selecting.kt
 msgctxt "With: {n} games"
 msgid "1 game"
 msgid_plural "{n} games"
@@ -1648,9 +1653,11 @@ msgstr ""
 
 #. {1} is kind.did
 #. {2} is rated
+#. {1} is games
+#. {2} is scores
 #. {1} is names[0]
 #. {2} is names[1]
-#: Records.kt ActivityScreen.kt
+#: Records.kt SocialModel.kt ActivityScreen.kt
 msgid "{1} and {2}"
 msgstr ""
 
@@ -1746,6 +1753,15 @@ msgstr ""
 msgid "Bluesky did not accept your rating of {1}"
 msgstr ""
 
+#: SocialModel.kt
+msgid "Brought back from your posts"
+msgstr ""
+
+#. {1} is what(missing)
+#: SocialModel.kt
+msgid "{1} brought back"
+msgstr ""
+
 #. {1} is entry.game.title
 #: SocialModel.kt
 msgid "Cover of {1}"
@@ -1791,6 +1807,13 @@ msgstr ""
 #: SocialModel.kt
 msgid "That was a lot at once for Bluesky. Try again in an hour"
 msgstr ""
+
+#: SocialModel.kt
+msgctxt "With: {n} scores"
+msgid "1 score"
+msgid_plural "{n} scores"
+msgstr[0] ""
+msgstr[1] ""
 
 #: SocialModel.kt
 msgid "Next up:"
@@ -3977,7 +4000,7 @@ msgstr ""
 msgid "Install Backlit {1}"
 msgstr ""
 
-#: HomeScreens.kt
+#: HomeScreens.kt ProfileScreen.kt
 msgid "Not now"
 msgstr ""
 
@@ -5296,6 +5319,19 @@ msgstr ""
 msgid "Choose a day"
 msgstr ""
 
+#. {1} is SocialModel.what(missing)
+#: ProfileScreen.kt
+msgid "{1} from your posts"
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "Scores, reviews and hours come back. Your play log is only in a backup."
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "Bring back"
+msgstr ""
+
 #: ProfileScreen.kt
 msgid "Search your notes"
 msgstr ""
@@ -6371,7 +6407,11 @@ msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here 
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Constellation, a public index, is asked who replied. Once a day Backlit asks GitHub for a newer version, unless you turn that off under Updates."
+msgid "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under Updates. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -7820,13 +7860,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Refreshing Home also checks for a new version of Backlit."
+msgid "Signing out or deleting Backlit loses nothing now. Sign in again and your posts, saved lists and blocked people are back, and your posts can bring your games and scores back too."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "A score you change while the last one is still being sent now reaches others too."
+msgid "Android's own backup now holds your library, if your phone has a screen lock and Google backup is on. Google cannot read it."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "New since 3.4: save lists others share, and mute a person or a game."
+msgid "Fixed: hours that went missing when linking Steam, Xbox or phone games, public ratings changing after opening a backup, and links printed over the text of a game page."
 msgstr ""

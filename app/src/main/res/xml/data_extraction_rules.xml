@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing goes to cloud backup. Moving to a new phone copies the library, never the RAWG key. -->
+<!-- Android's own backup holds the library, and whom the user blocked or muted. It is made only where Google cannot read it, which takes a screen lock. Never a key and never a sign-in. -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="root" path="." />
-        <exclude domain="file" path="." />
-        <exclude domain="database" path="." />
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="external" path="." />
+    <!-- Pictures the user chose would soon be more than Android takes, and then it would keep nothing at all. -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="." />
+        <include domain="file" path="accounts" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
         <include domain="file" path="covers" />
+        <include domain="file" path="accounts" />
     </device-transfer>
 </data-extraction-rules>

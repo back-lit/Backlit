@@ -4,6 +4,7 @@ import android.util.Base64
 import app.backlit.social.Client
 import app.backlit.social.Known
 import app.backlit.social.MARK
+import app.backlit.social.Pending
 import app.backlit.social.Person
 import app.backlit.social.Session
 import app.backlit.social.SigningKey
@@ -100,6 +101,12 @@ class FakeNet(private val app: TestApp) {
         File(folder, "known.json").writeText(Json.encodeToString(Known(me = me, names = names)))
     }
 
+    /** Leaves the app waiting for the browser and returns the end of the address it would come back to. */
+    fun pending(): String {
+        File(app.filesDir, "social").apply { mkdirs() }.resolve("pending.json").writeText(Json.encodeToString(Pending(me, url, url, "$url/token", null, client.id(true), "http://localhost", SigningKey.kept().first, "state", "secret", System.currentTimeMillis())))
+        return "state=state&code=code&iss=" + java.net.URLEncoder.encode(url, "UTF-8")
+    }
+
     private fun rows(where: String, kind: String, uri: String) = box(where).filterKeys { it.startsWith("$kind/") }.entries.reversed().map { (key, value) -> buildJsonObject { put("uri", "$uri/$key"); put("rkey", key.substringAfter("/")); put("collection", kind); put("cid", "bafy$key"); put("value", value) } }
 
     private fun answer(path: String, q: Map<String, List<String>>, raw: ByteArray): Any? {
@@ -110,6 +117,8 @@ class FakeNet(private val app: TestApp) {
         fun written(uri: String, where: String, key: String): JsonObject { put(where, said("collection"), key, sent["record"]!!.jsonObject); return buildJsonObject { put("uri", "$uri/${said("collection")}/$key"); put("cid", "bafy$key") } }
         if (path.startsWith("/did:")) return buildJsonObject { put("id", path.drop(1)); put("alsoKnownAs", buildJsonArray { add("at://" + people[path.drop(1)]?.handle) }); put("service", buildJsonArray { add(buildJsonObject { put("id", "#atproto_pds"); put("type", "AtprotoPersonalDataServer"); put("serviceEndpoint", url) }) }) }
         return when (path.substringAfterLast('/')) {
+            "token" -> buildJsonObject { put("access_token", "access"); put("refresh_token", "refresh"); put("token_type", "DPoP"); put("sub", me); put("expires_in", 3600); put("scope", client.scope(true)) }
+            "oauth-protected-resource" -> buildJsonObject { put("authorization_servers", buildJsonArray { add(url) }) }
             "com.atproto.identity.resolveHandle" -> people.values.find { it.handle == arg("handle") }?.let { p -> buildJsonObject { put("did", p.did) } }
             "app.bsky.actor.getProfiles" -> buildJsonObject { put("profiles", buildJsonArray { q["actors"].orEmpty().mapNotNull { people[it] }.forEach { add(profile(it)) } }) }
             "app.bsky.actor.searchActorsTypeahead" -> buildJsonObject { put("actors", buildJsonArray { people.values.filter { arg("q").lowercase() in it.handle }.sortedBy { it.handle }.forEach { add(profile(it)) } }) }

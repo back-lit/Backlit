@@ -210,7 +210,7 @@ class AskForVotes : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL("UPDATE games SET igdbAskedAt = 0")
 }
 
-@Database(entities = [Game::class, Playthrough::class, Session::class, Step::class, Award::class, Challenge::class, Opinion::class, Volume::class, SmartList::class, Subscription::class, Change::class, ChangeRow::class], version = 12, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5, ScoresInTenths::class), AutoMigration(5, 6, AskOnceMore::class), AutoMigration(6, 7, AskForFacts::class), AutoMigration(7, 8), AutoMigration(8, 9, AskForVotes::class), AutoMigration(9, 10, NotesApart::class), AutoMigration(10, 11), AutoMigration(11, 12)])
+@Database(entities = [Game::class, Playthrough::class, Session::class, Step::class, Award::class, Challenge::class, Opinion::class, Volume::class, SmartList::class, Subscription::class, Change::class, ChangeRow::class], version = 13, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5, ScoresInTenths::class), AutoMigration(5, 6, AskOnceMore::class), AutoMigration(6, 7, AskForFacts::class), AutoMigration(7, 8), AutoMigration(8, 9, AskForVotes::class), AutoMigration(9, 10, NotesApart::class), AutoMigration(10, 11), AutoMigration(11, 12), AutoMigration(12, 13)])
 abstract class BacklitDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
 }

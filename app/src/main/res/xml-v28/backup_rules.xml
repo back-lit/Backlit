@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Google cannot read goes to the user's own account: the library, and whom they blocked or muted. Never a key and never a sign-in. -->
+<full-backup-content>
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
+    <include domain="file" path="accounts" requireFlags="clientSideEncryption" />
+</full-backup-content>

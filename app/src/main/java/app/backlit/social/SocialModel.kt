@@ -5,6 +5,9 @@ import app.backlit.tr
 import app.backlit.data.core
 import app.backlit.data.favored
 import app.backlit.data.rankOrder
+import app.backlit.data.Returned
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import app.backlit.data.YearReview
 import java.time.LocalDate
 import kotlinx.coroutines.coroutineScope
@@ -44,6 +47,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** [opinions] are for games that are here without a score or a review, by their id. */
+data class Missing(val games: List<Returned> = emptyList(), val opinions: Map<Long, Returned> = emptyMap()) { val none get() = games.isEmpty() && opinions.isEmpty() }
+
 /** What the social screens do, with a word to the user when something went wrong. */
 class SocialModel(private val graph: BacklitApp, private val scope: CoroutineScope, private val say: suspend (Message) -> Unit) {
     private val social = graph.social
@@ -62,7 +68,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         try { graph.startActivity(visit) } catch (e: android.content.ActivityNotFoundException) { say(Message(tr("There is no browser on this phone"))) }
     }
 
-    fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { social.arrive(query, graph.settings.values.first().face) } } }
+    fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { social.arrive(query, graph.settings.values.first().face); offer() } } }
     /** Kept on the phone, and with the profile for whoever signed in, where others see it. */
     fun setFace(name: String) = doing { if (state.value.joined) social.setIcon(name); graph.settings.setFace(name) }
     fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
@@ -71,7 +77,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
     // Reading
 
-    fun refresh(force: Boolean = false) = scope.launch { social.refresh(force); if (state.value.signedIn) { settle(); keepUp() } }
+    fun refresh(force: Boolean = false) = scope.launch { social.refresh(force); offer(); if (state.value.signedIn) { settle(); keepUp() } }
     /** The next page of everyone's shares. */
     fun more() = scope.launch { social.more() }
     suspend fun notice(post: Post) = social.notice(post)
@@ -131,32 +137,53 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun writing(gameId: Long, on: Boolean) = writing.update { if (on) it + gameId else it - gameId }
     private val turn = Mutex()
 
-    init { scope.launch { state.map { it.joined && it.signedIn }.distinctUntilChanged().collectLatest { if (it) watch() } } }
+    init { scope.launch { state.map { it.known.me }.distinctUntilChanged().collectLatest { if (it != null) watch() } } }
 
     private fun said(entry: GameEntry) = entry.game.let { listOf(it.title, it.year, it.tenths, it.review.trim(), it.shelf) }
+    private fun opinion(entry: GameEntry) = entry.game.tenths to entry.game.review.trim()
+    private val none = null to ""
 
     /** Keeps shared ratings in step with the library. Only what changes from here on counts, so nothing old or brought in goes online by itself. */
     private suspend fun watch() = coroutineScope {
         launch {
             var before: Map<Long, GameEntry>? = null
-            graph.library.entries.collect { all ->
+            var library = graph.library.restored.value
+            combine(graph.library.entries, graph.library.restored) { all, _ -> all }.collect { all ->
+                val count = graph.library.restored.value
+                // Another library is not a change of this one. Counting starts over once all of it is here.
+                if (count % 2 == 1) { before = null; return@collect }
+                if (count != library) { library = count; before = graph.library.all().associateBy { it.game.id }; return@collect }
                 val prev = before
                 before = all.associateBy { it.game.id }
-                if (prev == null) return@collect
-                val owed = mutableMapOf<Long, Boolean>()
-                for (e in all) {
-                    val old = prev[e.game.id] ?: continue
-                    if (said(old) == said(e)) continue
-                    val shared = state.value.rated(old.game.title)
-                    val first = old.game.tenths == null && e.game.tenths != null && state.value.known.rates.let { it != null && it != Seen.PHONE }
-                    val renamed = shared != null && core(old.game.title) != core(e.game.title)
-                    if (renamed) doing { social.remove(shared!!) }
-                    if (shared != null || first) owed[e.game.id] = first || renamed
-                }
-                if (owed.isNotEmpty()) { social.owe(owed); social.keepOwed() }
+                if (prev != null) compare(prev, all)
             }
         }
-        launch { combine(state.map { it.known.owed.keys }, writing) { owed, busy -> owed - busy }.distinctUntilChanged().collectLatest { if (it.isNotEmpty()) { delay(SETTLES); scope.launch { settle() } } } }
+        launch { combine(state.map { it.signedIn to it.known.owed.keys }, writing) { (on, owed), busy -> if (on) owed - busy else emptySet() }.distinctUntilChanged().collectLatest { if (it.isNotEmpty()) { delay(SETTLES); scope.launch { settle() } } } }
+    }
+
+    private suspend fun compare(prev: Map<Long, GameEntry>, all: List<GameEntry>) {
+        val owed = mutableMapOf<Long, Boolean>()
+        val due = mutableMapOf<Long, Due>()
+        val titles by lazy { all.mapTo(HashSet()) { core(it.game.title) } }
+        for (e in all) {
+            val old = prev[e.game.id] ?: continue
+            if (old === e || said(old) == said(e)) continue
+            val shared = state.value.rated(old.game.title)
+            val rates = state.value.known.rates
+            val first = old.game.tenths == null && e.game.tenths != null && rates != null && rates != Seen.PHONE
+            if (shared != null) {
+                // A game that was added again knows nothing of what was shared about it. That is a gap here, and no reason to take anything back there.
+                if (opinion(old) == none && (opinion(e) == none || opinion(e) == shared.tenths to shared.words)) continue
+                val tenths = shared.tenths.takeIf { old.game.tenths == null && e.game.tenths == null }
+                val words = shared.words.takeIf { it.isNotEmpty() && old.game.review.isBlank() && e.game.review.isBlank() }
+                if (tenths != null || words != null) graph.library.adopt(e.game.id, tenths, words)
+            }
+            val renamed = shared != null && core(old.game.title) != core(e.game.title) && core(old.game.title) !in titles
+            if (renamed) { due[e.game.id] = Due(if (shared!!.friends) Seen.FRIENDS else Seen.EVERYONE, shared.spoilers); doing { social.remove(shared) } }
+            else if (first && shared == null && e.game.id !in state.value.known.due) due[e.game.id] = Due(rates!!)
+            if (shared != null || first) owed[e.game.id] = first || renamed
+        }
+        if (owed.isNotEmpty()) { social.owe(owed, due); social.keepOwed() }
     }
 
     /** Brings online what changed on this phone. What does not get through waits for the next time. */
@@ -167,8 +194,9 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             while (entry != null) {
                 val first = new || state.value.known.owed[id] == true
                 val now = state.value.rated(entry.game.title)
-                val to = (if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first })?.takeIf { it != Seen.PHONE } ?: break
-                try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
+                val due = state.value.known.due[id]
+                val to = (due?.to ?: if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first })?.takeIf { it != Seen.PHONE } ?: break
+                try { bring(entry, to, due?.spoilers ?: now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
                 // Changed on this phone while it was on its way.
                 val sent = entry
                 entry = graph.library.entry(id)?.takeIf { said(it) != said(sent) }
@@ -191,12 +219,15 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false) = scope.launch {
         social.setRates(to)
         turn.withLock { try {
-            bring(entry, to, spoilers); social.paid(entry.game.id)
+            // With nothing said here there is nothing to show, and what was shared before stays as it is.
+            if (to == Seen.PHONE || opinion(entry) != none) bring(entry, to, spoilers)
+            social.paid(entry.game.id)
             // Changed on this phone while it was on its way.
             if (to != Seen.PHONE && graph.library.entry(entry.game.id)?.let { said(it) != said(entry) } == true) social.owe(mapOf(entry.game.id to true))
         } catch (e: SocialException) {
             // Taking something back must not wait in silence.
-            if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true))
+            if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true), mapOf(entry.game.id to Due(to, spoilers)))
+            else if (to == Seen.PHONE) social.paid(entry.game.id)
             say(Message(wordsFor(e.trouble)))
         } }
         social.keepOwed()
@@ -206,6 +237,26 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun look(title: String) = scope.launch { if (state.value.joined) { launch { social.count(title) }; social.talk(title) } }
     fun moreReviews(title: String) = scope.launch { social.talk(title, further = true) }
     fun findBest() = scope.launch { social.findBest() }
+
+    // Coming back
+
+    /** Games and scores the user's own posts still know and this library does not. Only after signing in, and until the user answered. */
+    val missing: Flow<Missing> = combine(state.map { it.known }.map { k -> if (!k.returning || k.me !in k.marks) null else Told(k.posts[k.me].orEmpty(), k.pages[k.me]) }.distinctUntilChanged(), graph.library.entries) { told, all -> if (told == null) Missing() else missingFrom(told.posts, told.page, all) }.flowOn(Dispatchers.Default)
+    private data class Told(val posts: List<Post>, val page: PublicPage?)
+
+    /** With nothing to bring back there is nothing to ask, now or later. */
+    private suspend fun offer() { val k = state.value.known; if (k.returning && k.me in k.marks && missing.first().none) social.returned() }
+
+    fun dismissMissing() = scope.launch { social.returned() }
+
+    fun bringBack(missing: Missing) = scope.launch {
+        social.returned()
+        val done = graph.library.history.doing(what(missing), null, say = { tr("Brought back from your posts") }) { graph.library.bringBack(missing.games, missing.opinions) }
+        say(Message(tr("{1} brought back", what(missing)), done.id?.let { id -> suspend { graph.library.history.undo(id); Unit } }))
+        graph.sync.details()
+        graph.lookups.covers()
+        graph.lookups.fillAll()
+    }
 
     // The user's page
 
@@ -235,6 +286,8 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
     private suspend fun catchUp() {
         val shown = state.value.known.let { it.pages[it.me] } ?: return
+        // It may be the only place that still knows the library from before.
+        if (state.value.known.returning) return
         try {
             val page = page()
             // A new phone starts empty, and that is no news.
@@ -332,6 +385,27 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
                 game.review.trim(), spoilers && game.review.isNotBlank(), cover, rating = rating, progress = progressOf(entry), studio = tidy(game.studio, 80),
             )
         }
+
+        /** "14 games and 5 scores" */
+        fun what(missing: Missing): String {
+            val games = trn(missing.games.size, "1 game", "{n} games"); val scores = trn(missing.opinions.size, "1 score", "{n} scores")
+            return if (missing.opinions.isEmpty()) games else if (missing.games.isEmpty()) scores else tr("{1} and {2}", games, scores)
+        }
+
+        /** The newest post about a game says where it stood, and its rating what the user thought of it. The public shelves know the rest. */
+        fun missingFrom(posts: List<Post>, page: PublicPage?, library: List<GameEntry>): Missing {
+            val here = library.groupBy { core(it.game.title) }
+            val told = posts.filter { it.ofGame }.groupBy { it.about }.mapValues { (_, all) ->
+                val sorted = all.sortedByDescending { it.at }; val last = sorted.first(); val opinion = sorted.find { it.rating } ?: sorted.find { it.tenths != null || it.words.isNotEmpty() }
+                Returned(last.title, last.year, shelfOf(last.kind), opinion?.tenths, opinion?.words.orEmpty(), sorted.mapNotNull { it.minutes }.maxOrNull() ?: 0, sorted.firstOrNull { it.platform.isNotEmpty() }?.platform.orEmpty(), last.progress, last.at, last.studio, last.igdb, last.rawg)
+            }
+            val shelved = page?.shelves.orEmpty().flatMap { s -> val shelf = when (s.id) { "playing" -> Shelf.PLAYING; "finished" -> Shelf.FINISHED; else -> Shelf.BACKLOG }; s.games.map { Returned(it.title, it.year, shelf) } }
+            val games = told.filterKeys { it !in here }.values + shelved.filter { core(it.title).let { key -> key !in here && key !in told } }.distinctBy { core(it.title) }
+            val opinions = told.mapNotNull { (key, one) -> here[key]?.singleOrNull()?.takeIf { it.game.tenths == null && it.game.review.isBlank() && (one.tenths != null || one.review.isNotEmpty()) }?.let { it.game.id to one } }.toMap()
+            return Missing(games, opinions)
+        }
+
+        private fun shelfOf(kind: Kind) = when (kind) { Kind.STARTED -> Shelf.PLAYING; Kind.FINISHED -> Shelf.FINISHED; Kind.WISHED -> Shelf.WISHLIST; Kind.DROPPED -> Shelf.DROPPED; else -> Shelf.BACKLOG }
 
         /** What the user said, or else what the hours and the usual length come to. */
         private fun progressOf(entry: GameEntry): Int? = if (entry.game.shelf != Shelf.PLAYING) null else entry.game.progress?.takeIf { it in 1..100 } ?: entry.game.toStory?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes * 100 / it).coerceIn(1, 99) }

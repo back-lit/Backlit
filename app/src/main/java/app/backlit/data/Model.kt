@@ -174,6 +174,9 @@ data class Game(
     /** Where [price] was found, when that is another shop than Steam, and the page to buy it on. */
     @ColumnInfo(defaultValue = "") val shop: String = "",
     val shopLink: String? = null,
+    /** How much more time was here than Steam or Xbox knew of when it was linked. Null until the next read finds out. */
+    val steamAhead: Int? = null,
+    val xboxAhead: Int? = null,
 ) {
     /** What other players think, from the source that asks them best. Null when too few of them have said. */
     val crowd: Crowd? get() = crowdOf("IGDB", igdbPlayers, igdbVotes) ?: crowdOf("RAWG", others, othersVotes)

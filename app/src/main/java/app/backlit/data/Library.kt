@@ -4,8 +4,11 @@ import app.backlit.tr
 import androidx.datastore.preferences.core.edit
 import androidx.room.withTransaction
 import app.backlit.ui.exactly
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 private const val STEAM_PLATFORM = "PC"
@@ -97,6 +100,30 @@ class Library(
         dao.update(entry.game.copy(ownedOn = platform.trim(), ownership = ownership))
         val latest = (entry.current ?: entry.playthroughs.maxByOrNull { it.playthrough.id })?.playthrough
         if (latest != null && latest.platform != platform.trim()) dao.update(latest.copy(platform = platform.trim()))
+    }
+
+    /** What was shared about a game that lost it here. It is no change of mind, so it leaves no trace among the scores. */
+    suspend fun adopt(gameId: Long, tenths: Int?, words: String?) = edit(gameId) { g -> g.copy(tenths = g.tenths ?: tenths, review = g.review.ifBlank { words.orEmpty() }) }
+
+    /** Adds games known from the user's own posts, and gives those that are here their score and review back. Nothing here is overwritten. */
+    suspend fun bringBack(games: List<Returned>, opinions: Map<Long, Returned>) = db.withTransaction {
+        val known = dao.games().mapTo(mutableSetOf()) { core(it.title) }
+        fun day(at: Long) = if (at > 0) Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() else null
+        games.filter { known.add(core(it.title)) }.sortedBy { it.at }.forEach { one ->
+            val id = dao.insert(Game(
+                title = one.title, year = one.year, platforms = one.platform, igdbId = one.igdb, rawgId = one.rawg, developer = one.studio, shelf = one.shelf, tenths = one.tenths, review = one.review,
+                ratedOn = one.tenths?.let { day(one.at) }, progress = if (one.shelf == Shelf.FINISHED) 100 else one.progress.takeIf { one.shelf == Shelf.PLAYING }, touchedAt = one.at, sorted = true,
+            ))
+            val state = when (one.shelf) { Shelf.PLAYING -> PlayState.IN_PROGRESS; Shelf.FINISHED -> PlayState.FINISHED; Shelf.DROPPED -> PlayState.DROPPED; else -> PlayState.IN_PROGRESS.takeIf { one.minutes > 0 } }
+            // When it began and ended is not known, and the diary should not invent it.
+            if (state != null) dao.insert(Playthrough(gameId = id, platform = one.platform, state = state, startingMinutes = one.minutes))
+        }
+        opinions.forEach { (id, one) ->
+            val entry = dao.entry(id) ?: return@forEach
+            if (entry.game.shelf == Shelf.BACKLOG && one.shelf == Shelf.FINISHED) endCurrent(id, PlayState.FINISHED, null)
+            else if (entry.game.shelf == Shelf.BACKLOG && one.shelf == Shelf.DROPPED) endCurrent(id, PlayState.DROPPED, null)
+            edit(id) { g -> g.copy(tenths = g.tenths ?: one.tenths, review = g.review.ifBlank { one.review }, ratedOn = if (g.tenths == null && one.tenths != null) day(one.at) else g.ratedOn) }
+        }
     }
 
     suspend fun review(gameId: Long, text: String) = edit(gameId) { it.copy(review = text.trim()) }
@@ -213,7 +240,7 @@ class Library(
                 Game(
                     title = steam.name, platforms = STEAM_PLATFORM, coverUrl = steam.coverUrl,
                     shelf = if (steam.recentMinutes > 0) Shelf.PLAYING else Shelf.BACKLOG,
-                    touchedAt = steam.lastPlayed * 1000, steamAppId = steam.appId, steamMinutes = steam.minutes, ownership = Ownership.DIGITAL,
+                    touchedAt = steam.lastPlayed * 1000, steamAppId = steam.appId, steamMinutes = steam.minutes, steamAhead = 0, ownership = Ownership.DIGITAL,
                 ),
             )
             if (steam.minutes > 0) dao.insert(Playthrough(gameId = id, platform = STEAM_PLATFORM, startingMinutes = steam.minutes))
@@ -225,7 +252,7 @@ class Library(
      *
      * A session is added only for time Steam gained since the last read, and never more than Steam's total
      * minus what is already here. So time logged by hand is not counted twice, and a session the user
-     * deletes does not come back.
+     * deletes does not come back. Hours that were here before Steam came along are left out of that.
      */
     suspend fun syncSteam(owned: List<SteamGame>, readAt: Long = 0, playing: Long? = null, touched: MutableCollection<Long> = mutableSetOf()): Int = db.withTransaction {
         val byId = owned.associateBy { it.appId }
@@ -243,21 +270,24 @@ class Library(
                 val steam = byTitle[plain(entry.game.title)]?.takeIf { linked.add(it.appId) } ?: continue
                 // Once it is owned it is no longer a wish.
                 val shelf = if (entry.game.shelf == Shelf.WISHLIST) Shelf.BACKLOG else entry.game.shelf
-                dao.update(entry.game.copy(shelf = shelf, steamAppId = steam.appId, steamMinutes = steam.minutes, ownership = entry.game.ownership ?: Ownership.DIGITAL, coverUrl = entry.game.coverUrl ?: steam.coverUrl.takeIf { !entry.game.coverSettled }))
+                dao.update(entry.game.copy(shelf = shelf, steamAppId = steam.appId, steamMinutes = steam.minutes, steamAhead = maxOf(0, counted - steam.minutes), ownership = entry.game.ownership ?: Ownership.DIGITAL, coverUrl = entry.game.coverUrl ?: steam.coverUrl.takeIf { !entry.game.coverSettled }))
                 val latest = here.maxByOrNull { it.playthrough.id }?.playthrough
-                if (counted == 0 && latest != null) dao.update(latest.copy(startingMinutes = steam.minutes))
+                // The hours so far are where counting starts, so they have to be here.
+                if (counted == 0 && steam.minutes > 0) if (latest != null) dao.update(latest.copy(startingMinutes = steam.minutes)) else dao.insert(Playthrough(gameId = entry.game.id, platform = STEAM_PLATFORM, startingMinutes = steam.minutes))
                 continue
             }
             val steam = byId[appId] ?: continue
-            val gained = minOf(steam.minutes - entry.game.steamMinutes, steam.minutes - counted)
+            val ahead = entry.game.steamAhead ?: maxOf(0, counted - steam.minutes)
+            val game = entry.game.copy(steamMinutes = steam.minutes, steamAhead = ahead)
+            val gained = minOf(steam.minutes - entry.game.steamMinutes, steam.minutes + ahead - counted)
             if (gained <= 0) {
-                if (steam.minutes != entry.game.steamMinutes) dao.update(entry.game.copy(steamMinutes = steam.minutes))
+                if (game != entry.game) dao.update(game)
                 continue
             }
             // Steam says when a game was last played, and that is now while it runs.
             val last = if (playing == appId) now() else steam.lastPlayed * 1000
             val parts = playDays(gained, last, readAt, now(), before(here), STEAM_LAG, startsToo = true)
-            told(entry.game, FROM_STEAM, "Steam", parts) { record(entry.game.copy(steamMinutes = steam.minutes), here, STEAM_PLATFORM, parts, FROM_STEAM, last, touched) }
+            told(entry.game, FROM_STEAM, "Steam", parts) { record(game, here, STEAM_PLATFORM, parts, FROM_STEAM, last, touched) }
             added++
         }
         added
@@ -290,7 +320,8 @@ class Library(
                 val latest = same.playthroughs.filter { Device.of(it.playthrough.platform).let { d -> d == null || d == Device.MOBILE } }
                     .maxByOrNull { it.playthrough.id }
                 dao.update(same.game.copy(phonePackage = phone.packageName, iconFile = same.game.iconFile ?: phone.iconFile))
-                if (latest != null && latest.minutes == 0) dao.update(latest.playthrough.copy(startingMinutes = phone.minutes))
+                if (latest == null) { if (phone.minutes > 0) dao.insert(Playthrough(gameId = same.game.id, platform = PHONE_PLATFORM, startingMinutes = phone.minutes)) }
+                else if (latest.minutes == 0) dao.update(latest.playthrough.copy(startingMinutes = phone.minutes))
                 return@forEach
             }
             val recent = phone.lastPlayed > now() - 14 * DAY_MILLIS
@@ -347,15 +378,16 @@ class Library(
         games.filter { it.id !in known }.forEach { xbox ->
             val same = entries.find { plain(it.game.title) == plain(xbox.name) && it.game.xboxId == null && it.on(Platform.XBOX) }
             if (same != null) {
-                val latest = same.playthroughs.maxByOrNull { it.playthrough.id }
-                dao.update(same.game.copy(xboxId = xbox.id, xboxMinutes = xbox.minutes ?: UNREAD))
-                if (latest != null && latest.minutes == 0) dao.update(latest.playthrough.copy(startingMinutes = xbox.minutes ?: 0))
+                val here = same.playthroughs.filter { it.playthrough.platform.isBlank() || Platform.of(it.playthrough.platform) == Platform.XBOX }
+                val counted = here.sumOf { it.minutes }; val latest = here.maxByOrNull { it.playthrough.id }?.playthrough; val total = xbox.minutes ?: 0
+                dao.update(same.game.copy(xboxId = xbox.id, xboxMinutes = xbox.minutes ?: UNREAD, xboxAhead = xbox.minutes?.let { maxOf(0, counted - it) }))
+                if (counted == 0 && total > 0) if (latest != null) dao.update(latest.copy(startingMinutes = total)) else dao.insert(Playthrough(gameId = same.game.id, platform = XBOX_PLATFORM, startingMinutes = total))
                 return@forEach
             }
             val recent = xbox.lastPlayed > now() - 14 * DAY_MILLIS
             val id = dao.insert(
                 Game(
-                    title = xbox.name, platforms = XBOX_PLATFORM, coverUrl = xbox.picture, xboxId = xbox.id, xboxMinutes = xbox.minutes ?: UNREAD, ownedOn = XBOX_PLATFORM, ownership = Ownership.DIGITAL,
+                    title = xbox.name, platforms = XBOX_PLATFORM, coverUrl = xbox.picture, xboxId = xbox.id, xboxMinutes = xbox.minutes ?: UNREAD, xboxAhead = xbox.minutes?.let { 0 }, ownedOn = XBOX_PLATFORM, ownership = Ownership.DIGITAL,
                     shelf = if (recent) Shelf.PLAYING else Shelf.BACKLOG, touchedAt = xbox.lastPlayed,
                 ),
             )
@@ -373,7 +405,8 @@ class Library(
             val total = xbox.minutes?.takeIf { it > 0 } ?: continue
             val here = entry.playthroughs.filter { it.playthrough.platform.isBlank() || Platform.of(it.playthrough.platform) == Platform.XBOX }
             val counted = here.sumOf { it.minutes }
-            val game = entry.game.copy(xboxMinutes = total)
+            val ahead = entry.game.xboxAhead ?: maxOf(0, counted - total)
+            val game = entry.game.copy(xboxMinutes = total, xboxAhead = ahead)
             if (entry.game.xboxMinutes == UNREAD) {
                 // The first total holds years of play, so it is where counting starts and not something played today.
                 val latest = here.maxByOrNull { it.playthrough.id }?.playthrough
@@ -381,7 +414,7 @@ class Library(
                 dao.update(game)
                 continue
             }
-            val gained = minOf(total - entry.game.xboxMinutes, total - counted)
+            val gained = minOf(total - entry.game.xboxMinutes, total + ahead - counted)
             if (gained <= 0) {
                 if (game != entry.game) dao.update(game)
                 continue
@@ -559,7 +592,7 @@ class Library(
                 // Back to what was known, with what the user did since.
                 before.copy(
                     shelf = now.shelf, tenths = now.tenths, ratedOn = now.ratedOn, place = now.place, review = now.review, touchedAt = now.touchedAt, lists = now.lists, progress = now.progress,
-                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes,
+                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamAhead = now.steamAhead, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes, xboxAhead = now.xboxAhead,
                     links = now.links, apart = now.apart, moods = now.moods, pace = now.pace,
                 )
             }
@@ -569,8 +602,8 @@ class Library(
     /** Steam adds no more hours to this game, and does not find it again by its title. */
     suspend fun unlinkSteam(gameId: Long): suspend () -> Unit = db.withTransaction {
         val before = dao.entry(gameId)?.game ?: return@withTransaction {}
-        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamOff = true))
-        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamOff = before.steamOff) } }
+        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamAhead = null, steamOff = true))
+        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamAhead = before.steamAhead, steamOff = before.steamOff) } }
     }
 
     // Two that are one
@@ -762,6 +795,17 @@ class Library(
     }
 
     /** Games with no box art: an app icon, a wide RAWG picture or nothing. Steam brings its own. */
+    /** Android's own backup brings the library back without the pictures, and what is not there must not stand in the way of a cover that is. */
+    suspend fun dropLost(there: (String) -> Boolean) {
+        fun lost(name: String?) = name != null && !there(name)
+        val some = all().filter { e -> lost(e.game.coverFile) || lost(e.game.iconFile) || e.photoFiles.any(::lost) }
+        if (some.isEmpty()) return
+        db.withTransaction { some.forEach { e ->
+            edit(e.game.id) { g -> g.copy(coverFile = g.coverFile?.takeIf(there), iconFile = g.iconFile?.takeIf(there), coverSettled = g.coverSettled && !lost(g.coverFile)) }
+            e.playthroughs.flatMap { it.sessions }.filter { it.photoFiles.any(::lost) }.forEach { s -> dao.update(s.copy(photos = s.photoFiles.filter(there).joinToString("\n"))) }
+        } }
+    }
+
     suspend fun wantingCovers(): List<Game> = dao.games().filter { !it.coverSettled && it.coverFile == null && it.steamAppId == null && !isToldBySteam(it.coverUrl) }
 
     suspend fun fillCover(gameId: Long, url: String?) = edit(gameId) {
@@ -974,19 +1018,27 @@ class Library(
     /** Every game in the order they came in. In the middle of a change it is what that change has made so far. */
     suspend fun all(): List<GameEntry> = if (db.inTransaction()) dao.all() else held.now().sortedBy { it.game.id }
 
-    suspend fun replaceAll(entries: List<GameEntry>, challenges: List<Challenge> = emptyList(), volumes: List<Volume> = emptyList(), lists: List<SmartList> = emptyList(), subscriptions: List<Subscription> = emptyList()) = db.withTransaction {
-        dao.clear()
-        dao.clearChanges()
-        dao.clearChallenges()
-        entries.forEach { insertAll(it) }
-        dao.insertChallenges(challenges)
-        dao.clearVolumes()
-        dao.insertVolumes(volumes)
-        dao.clearSmartLists()
-        dao.insertSmartLists(lists)
-        dao.clearSubscriptions()
-        dao.insertSubscriptions(subscriptions)
+    suspend fun replaceAll(entries: List<GameEntry>, challenges: List<Challenge> = emptyList(), volumes: List<Volume> = emptyList(), lists: List<SmartList> = emptyList(), subscriptions: List<Subscription> = emptyList()) {
+        restored.value++
+        try {
+            db.withTransaction {
+                dao.clear()
+                dao.clearChanges()
+                dao.clearChallenges()
+                entries.forEach { insertAll(it) }
+                dao.insertChallenges(challenges)
+                dao.clearVolumes()
+                dao.insertVolumes(volumes)
+                dao.clearSmartLists()
+                dao.insertSmartLists(lists)
+                dao.clearSubscriptions()
+                dao.insertSubscriptions(subscriptions)
+            }
+        } finally { restored.value++ }
     }
+
+    /** Odd while another library takes the place of this one, and even again once it is there. */
+    val restored = MutableStateFlow(0)
 
     private suspend fun insertAll(entry: GameEntry) {
         dao.insert(entry.game)
@@ -1021,6 +1073,12 @@ fun List<GameEntry>.upNext(): List<GameEntry> = filter { it.game.queued != null 
 
 /** Expansions and other editions filed under a game. */
 fun List<GameEntry>.under(gameId: Long): List<GameEntry> = filter { it.game.parentId == gameId }
+
+/** What the user's own posts say about one game. [at] is when they last did, or 0. */
+data class Returned(
+    val title: String, val year: Int?, val shelf: Shelf, val tenths: Int? = null, val review: String = "", val minutes: Int = 0, val platform: String = "", val progress: Int? = null, val at: Long = 0,
+    val studio: String = "", val igdb: Long? = null, val rawg: Long? = null,
+)
 
 /** One row of a spreadsheet, read. */
 data class Row(val game: Game, val minutes: Int = 0, val startedOn: Long? = null, val endedOn: Long? = null)

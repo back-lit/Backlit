@@ -42,12 +42,23 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
             }
         }
 
-        suspend fun remove(row: ChangeRow) {
-            val current = find(row.item) ?: return
-            // Later sessions keep the playthrough they are in.
-            if (current is Playthrough && dao.sessionsOf(current.id).isNotEmpty()) return
+        /** False when it stays, because the user has done something with it since. */
+        suspend fun remove(row: ChangeRow): Boolean {
+            val current = find(row.item) ?: return true
+            val then = row.after?.let { JSON.decodeFromString(form, it) }
+            // Later sessions keep the playthrough they are in, and so does an end it has come to.
+            if (current is Playthrough && (dao.sessionsOf(current.id).isNotEmpty() || then is Playthrough && current.state != then.state)) return true
+            if (current is Game && then is Game && lived(current, then)) return false
             delete(current)
+            return true
         }
+    }
+
+    /** What came with the game is gone by now, so whatever still hangs from it came later. */
+    private suspend fun lived(game: Game, then: Game): Boolean {
+        if (game.tenths != null && game.tenths != then.tenths || game.review.isNotBlank() && game.review != then.review) return true
+        val entry = dao.entry(game.id) ?: return false
+        return entry.playthroughs.isNotEmpty() || entry.steps.isNotEmpty() || entry.awards.isNotEmpty() || entry.opinions.isNotEmpty()
     }
 
     /** Parents come first. */
@@ -129,25 +140,30 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         return rows.values.filter { it.before != it.after }
     }
 
-    /** Takes a change back and returns what does it again. Anything done to the same things since then stays. */
-    suspend fun undo(id: Long): (suspend () -> Unit)? = db.withTransaction {
+    /** [again] does it once more. [stayed] counts games that were not removed, as something was done with them since. */
+    class Undone(val again: suspend () -> Unit, val stayed: Int)
+
+    /** Takes a change back. Anything done to the same things since then stays. */
+    suspend fun undo(id: Long): Undone? = db.withTransaction {
         val change = dao.change(id) ?: return@withTransaction null
         val rows = dao.changeRows(id)
         val before = look(null)
-        reverse(rows)
+        val stayed = reverse(rows)
         val done = differences(before, look(null))
         dao.deleteChange(id)
-        suspend {
+        Undone({
             db.withTransaction {
                 reverse(done)
                 if (dao.change(id) == null) { dao.insert(change); dao.insertChangeRows(rows) }
             }
-        }
+        }, stayed)
     }
 
-    private suspend fun reverse(rows: List<ChangeRow>) {
+    private suspend fun reverse(rows: List<ChangeRow>): Int {
+        var stayed = 0
         kinds.forEach { kind -> rows.filter { it.kind == kind.name }.forEach { kind.restore(it) } }
-        kinds.reversed().forEach { kind -> rows.filter { it.kind == kind.name && it.before == null }.forEach { kind.remove(it) } }
+        kinds.reversed().forEach { kind -> rows.filter { it.kind == kind.name && it.before == null }.forEach { if (!kind.remove(it)) stayed++ } }
+        return stayed
     }
 
     /** For a change that was taken back some other way. */
@@ -166,7 +182,7 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         const val KEEP_FOR = 30 * 86_400_000L
         private const val KEEP_MOST = 300
         /** Where counting stands. Going back here would add the same hours a second time. */
-        private val KEPT = setOf("steamMinutes", "xboxMinutes")
+        private val KEPT = setOf("steamMinutes", "xboxMinutes", "steamAhead", "xboxAhead")
         private val JSON = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     }
 }

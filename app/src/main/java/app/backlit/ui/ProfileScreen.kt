@@ -4,7 +4,9 @@ import app.backlit.within
 import app.backlit.dates
 import app.backlit.Language
 import app.backlit.tr
+import app.backlit.social.Missing
 import app.backlit.social.Post
+import app.backlit.social.SocialModel
 import java.time.Instant
 import java.time.ZoneId
 import androidx.compose.animation.Crossfade
@@ -181,8 +183,9 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val mine = rememberMine(state)
     val wide = twoPanes && (days.isNotEmpty() || people.joined)
+    val missing by remember(model) { model.social.missing }.collectAsStateWithLifecycle(Missing())
     // What stands above the entries. Beside them, on something wide.
-    val lead = if (wide) 0 else (if (state.entries.isEmpty()) 1 else 2) + if (days.isEmpty()) 0 else 1
+    val lead = if (wide) 0 else (if (state.entries.isEmpty()) 1 else 2) + (if (days.isEmpty()) 0 else 1) + if (missing.none) 0 else 1
     val at by remember(items, lead) { derivedStateOf { items.getOrNull((list.firstVisibleItemIndex - lead).coerceAtLeast(0))?.on } }
     val month = monthOf(at ?: today)
     fun goTo(day: Long, slowly: Boolean) {
@@ -237,6 +240,11 @@ fun ProfileScreen(
     val onArt by remember(art != null, wide) { derivedStateOf { art != null && gone() < with(density) { 96.dp.toPx() } } }
     // With nothing in the library, who it is stands at the very top.
     val bare = art == null && days.isEmpty()
+    val back = @Composable {
+        NoticeCard(tr("{1} from your posts", SocialModel.what(missing)), tr("Scores, reviews and hours come back. Your play log is only in a backup.")) {
+            Pill(tr("Bring back"), { model.social.bringBack(missing) }); Pill(tr("Not now"), { model.social.dismissMissing() })
+        }
+    }
     val face = @Composable {
         Column(Modifier.padding(top = if (art != null) ABOVE else 0.dp), Arrangement.spacedBy(16.dp)) {
             if (!bare) WhoAmI(model, people, state.preferences.face, open)
@@ -257,6 +265,7 @@ fun ProfileScreen(
             fun part(key: String, above: Dp = 0.dp, content: @Composable () -> Unit) = item(key = key) { Box(Modifier.widthIn(max = 600.dp).padding(top = above)) { content() } }
             if (!wide) {
                 part("who") { face() }
+                if (!missing.none) part("back", 12.dp) { back() }
                 if (state.entries.isNotEmpty()) part("numbers", if (people.joined) 12.dp else 4.dp) { numbers() }
             }
             if (days.isEmpty()) part("none", 12.dp) { Empty(tr("No entries yet"), if (people.joined) tr("Sessions, finished games and posts show up here.") else tr("Sessions and finished games show up here.")) }
@@ -284,6 +293,7 @@ fun ProfileScreen(
         Column(Modifier.fillMaxSize().verticalScroll(left).padding(bars), Arrangement.spacedBy(12.dp)) {
             header()
             face()
+            if (!missing.none) back()
             if (state.entries.isNotEmpty()) numbers()
             if (days.isNotEmpty()) Slab(Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) { Calendar(model, days, month, at, today) { goTo(it, slowly = true) } }
         }

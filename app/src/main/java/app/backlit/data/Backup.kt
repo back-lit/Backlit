@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.Reader
 import java.io.StringWriter
 import java.io.Writer
+import app.backlit.social.Choices
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -20,10 +21,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The export file: the whole library, never the RAWG or Steam key.
+ * The export file: the whole library and what the user chose about people on Bluesky, never a key and never a sign-in.
  * It is written and read one game at a time, because pictures would not all fit in a phone's memory at once.
  */
-class Backup(private val library: Library, private val covers: Covers) {
+class Backup(private val library: Library, private val covers: Covers, private val accounts: suspend () -> List<Choices> = { emptyList() }, private val remember: suspend (List<Choices>) -> Unit = {}) {
     @Serializable
     private data class ExportedGame(
         val game: Game,
@@ -45,7 +46,7 @@ class Backup(private val library: Library, private val covers: Covers) {
     suspend fun write(): String = StringWriter().also { write(it) }.toString()
 
     suspend fun write(to: Writer) {
-        to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"subscriptions\":${json.encodeToString(library.allSubscriptions())},\"games\":[")
+        to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"subscriptions\":${json.encodeToString(library.allSubscriptions())},\"accounts\":${json.encodeToString(accounts())},\"games\":[")
         library.all().forEachIndexed { i, entry ->
             to.write(if (i == 0) "\n" else ",\n")
             to.write(json.encodeToString(ExportedGame(
@@ -70,6 +71,7 @@ class Backup(private val library: Library, private val covers: Covers) {
         var volumes = emptyList<Volume>()
         var lists = emptyList<SmartList>()
         var subscriptions = emptyList<Subscription>()
+        var people = emptyList<Choices>()
         var ours = false
         try {
             val file = JsonReader(from)
@@ -85,6 +87,7 @@ class Backup(private val library: Library, private val covers: Covers) {
                 "challenges" -> challenges = json.decodeFromJsonElement(element(file))
                 "volumes" -> volumes = json.decodeFromJsonElement(element(file))
                 "smartLists" -> lists = json.decodeFromJsonElement(element(file))
+                "accounts" -> people = try { json.decodeFromJsonElement(element(file)) } catch (e: SerializationException) { emptyList() }
                 "subscriptions" -> subscriptions = json.decodeFromJsonElement(element(file))
                 else -> file.skipValue()
             }
@@ -100,6 +103,7 @@ class Backup(private val library: Library, private val covers: Covers) {
         }
         if (!ours) return null
         library.replaceAll(entries, challenges, volumes, lists, subscriptions)
+        remember(people)
         return entries.size
     }
 

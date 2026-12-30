@@ -84,7 +84,7 @@ private val SHOT_HEIGHT = 160.dp
 fun About(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
     Column(modifier.animateContentSize(Springs.fold)) {
         val wait = rememberWait()
-        if (game.about.isNotEmpty() || !loading) Box(Modifier.after(wait)) { Description(game) }
+        if (game.about.isNotEmpty() || !loading) Column(Modifier.after(wait)) { Description(game) }
         else Waiting(tr("Looking for a description"), wait, Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { FaintLines(1f, .94f, .98f, .56f) }
     }
 }

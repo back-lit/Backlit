@@ -246,8 +246,9 @@ private fun Sources(
                         Icons.Phone, tr("Games on this phone"), if (counted > 0) (trn(counted, "1 game counted", "{n} games counted")) else tr("Counts how long each is open"),
                         if (phone.allowed) tr("Linked") else null, tr("Link"), tr("Link games on this phone"),
                     ) { if (phone.allowed) choose("phone") else open(Connection.PHONE) }
-                    Line()
-                    SourceRow(Icons.File, tr("A Backlit backup"), tr("The library from your last phone"), null, null, tr("Open a backup")) { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+                    // It would take the place of games that are here.
+                    if (state.entries.isEmpty()) Line()
+                    if (state.entries.isEmpty()) SourceRow(Icons.File, tr("A Backlit backup"), tr("The library from your last phone"), null, null, tr("Open a backup")) { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).acrylic().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Pad, null, Modifier.size(24.dp), Backlit.colors.muted)

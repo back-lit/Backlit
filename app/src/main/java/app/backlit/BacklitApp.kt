@@ -55,7 +55,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library(database) }
     val covers by lazy { Covers(this) }
     val settings by lazy { Settings(this) }
-    val backup by lazy { Backup(library, covers) }
+    val backup by lazy { Backup(library, covers, { social.kept() }, { social.remember(it) }) }
     val autoBackup by lazy { AutoBackup(this, backup, library, settings) }
     open val rawg by lazy { Rawg() }
     open val steam by lazy { Steam() }

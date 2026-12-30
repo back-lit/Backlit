@@ -40,7 +40,7 @@ A game's average shows once five people have rated it. Anyone can make several a
 The [web app](https://back-lit.github.io/backlit/) has the feed, profiles and reviews. Your library stays in the Android app.
 
 ## Your data
-Your library is only on your phone, and Android's cloud backup is turned off for Backlit. Turn on the weekly backup in Settings if you want a copy somewhere else.
+Your library is on your phone. If Google backup is on and the phone has a screen lock, Android also keeps a copy in your Google account that Google can't read. It has no pictures you added yourself, so turn on the weekly backup in Settings for a full copy.
 
 ## Translate it
 The app is in English so far, and anyone can add a language. It takes one text file and no coding: see [languages](languages/README.md).

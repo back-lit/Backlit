@@ -150,7 +150,7 @@ class DaysTest {
         library.syncSteam(listOf(portal(30, at(0, 19))), at(0, 18)); clock = at(0, 21); library.syncSteam(listOf(portal(80, at(0, 21))), at(0, 20))
         val change = library.history.changes.first().single()
         assertEquals(listOf("Portal", "Steam added ${exactly(80)}", id), listOf(change.title, change.text, change.gameId))
-        val again = library.history.undo(change.id)!!
+        val again = library.history.undo(change.id)!!.again
         assertTrue(sessions().isEmpty()); assertEquals(0, library.syncSteam(listOf(portal(80, at(0, 21))), clock)); assertTrue(library.history.changes.first().isEmpty())
         again(); assertEquals(listOf(80), sessions().map { it.minutes }); assertEquals(1, library.history.changes.first().size)
     }

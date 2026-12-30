@@ -387,7 +387,8 @@ private fun Credits() {
         SectionTitle(tr("What leaves this phone"))
         Muted(
             tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
-                tr("Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Constellation, a public index, is asked who replied. Once a day Backlit asks GitHub for a newer version, unless you turn that off under Updates."),
+                tr("Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
+                tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under Updates. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
             Modifier.padding(top = 6.dp),
         )
     }

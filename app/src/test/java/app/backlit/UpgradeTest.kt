@@ -128,6 +128,16 @@ class UpgradeTest {
             assertEquals("" to null, entry.game.shop to entry.game.shopLink)
         }
 
+    @Test fun `a library from version 12 keeps everything, and the next read finds out what was here first`() =
+        upgrade(12, "7,'Celeste',2018,'Platformer','PC',3,'celeste',NULL,'c.jpg','FINISHED',85,'Look up',99,504230,600,'com.celeste',8,1,1,'Cozy|Hard','','','','STEAM','https://a',0,0,'i.png','https://w',17556,1,0,92,100,'DISC','PC','Maddy Makes Games','EXOK','Single player',88,97,90,26226,500,900,2300,5,0,3,'PAUSED',2,NULL,1999,NULL,NULL,NULL,'',0,NULL,NULL,NULL,NULL,NULL,'','','',NULL,90,80,NULL,NULL,'Cozy','FAST',NULL,0,NULL,NULL,NULL,2000,5,93,1400,20500,NULL,'Celeste',1,7,1,0,'https://a.b Wiki','3','GOG','https://g'") { entry ->
+            with(entry.game) {
+                assertEquals(listOf<Any?>("Celeste", true, 7L, 20500L, 1400, 2000), listOf<Any?>(series, seriesSet, seriesAskedAt, ratedOn, igdbVotes, othersVotes))
+                assertEquals(listOf<Any?>(true, false, "https://a.b Wiki", "3"), listOf<Any?>(matched, steamOff, links, apart))
+                assertNull("Matched by hand to nothing in the store", storeId)
+            }
+            assertEquals(listOf<Any?>("GOG", "https://g", null, null), entry.game.let { listOf(it.shop, it.shopLink, it.steamAhead, it.xboxAhead) })
+        }
+
     private fun upgrade(from: Int, game: String, check: (GameEntry) -> Unit) = runBlocking {
         val app = ApplicationProvider.getApplicationContext<TestApp>()
         val shipped = Json.parseToJsonElement(File("schemas/app.backlit.data.BacklitDatabase/$from.json").readText()).jsonObject["database"]!!.jsonObject

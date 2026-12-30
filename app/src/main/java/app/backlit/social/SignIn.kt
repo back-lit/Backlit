@@ -6,6 +6,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -179,10 +181,9 @@ class Account(private val signIn: SignIn, private val load: () -> Session?, priv
     private suspend fun session(stale: String? = null): Session = turn.withLock {
         val held = load() ?: throw AtpException(401, ENDED, "Signed out")
         if (held.access != stale && held.until > now() + 60_000) return held
-        val fresh = signIn.renew(held)
-        if (fresh == null) { SigningKey.drop(held.key); save(null); throw AtpException(401, ENDED, "The sign-in has ended") }
-        save(fresh)
-        fresh
+        // Once the server has given out the next token, it has to be written down, or this sign-in is lost.
+        val fresh = withContext(NonCancellable) { signIn.renew(held).also { if (it == null) SigningKey.drop(held.key); save(it) } }
+        fresh ?: throw AtpException(401, ENDED, "The sign-in has ended")
     }
 
     internal suspend fun call(name: String, params: List<Pair<String, String>> = emptyList(), body: Body? = null, headers: Map<String, String> = emptyMap(), post: Boolean = body != null): Answer {

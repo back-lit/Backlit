@@ -14,7 +14,12 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,6 +84,10 @@ data class Known(
     val rates: Seen? = null,
     /** Games whose score or review changed on this phone and not yet online, and whether the score is their first. */
     val owed: Map<Long, Boolean> = emptyMap(),
+    /** How they are to be shown, where that is settled already. The choice made for one game never holds for another that waits. */
+    val due: Map<Long, Due> = emptyMap(),
+    /** Someone signed in just now, so what their posts know and the library does not is offered once. */
+    val returning: Boolean = false,
     /** The ratings of a game, by its mark. */
     val tallies: Map<String, Tally> = emptyMap(),
     /** What people show of their library. The user's own is here once they turned it on. */
@@ -98,6 +107,23 @@ data class Known(
     /** What people said, less whatever answers a comment that is gone. */
     fun standing(): List<Reply> = standing(replies, gone)
 }
+
+@Serializable data class Due(val to: Seen, val spoilers: Boolean = false)
+
+/** What only this phone knows about an account. It is still there when the same person signs in again, and it is part of a backup. */
+@Serializable
+data class Choices(
+    val me: String, val blocked: Set<String> = emptySet(), val muted: Set<String> = emptySet(), val mutedGames: Map<String, String> = emptyMap(), val saved: List<Post> = emptyList(),
+    val rates: Seen? = null, val audience: Audience = Audience.BACKLIT, val everyone: Boolean = true, val told: Set<Int> = emptySet(),
+    /** These name games of this library, so they never leave the phone. */
+    val owed: Map<Long, Boolean> = emptyMap(), val due: Map<Long, Due> = emptyMap(),
+) {
+    /** What both know. Where only one of them can be right, it is this one. */
+    fun and(other: Choices) = copy(blocked = blocked + other.blocked, muted = muted + other.muted, mutedGames = other.mutedGames + mutedGames, saved = (saved + other.saved).distinctBy { it.uri }, rates = rates ?: other.rates, told = told + other.told)
+}
+
+internal val Known.choices get() = me?.let { Choices(it, blocked, muted, mutedGames, saved, rates, audience, everyone, told, owed, due) }
+private fun Known.with(c: Choices) = copy(blocked = c.blocked, muted = c.muted, mutedGames = c.mutedGames, saved = c.saved, rates = c.rates, audience = c.audience, everyone = c.everyone, told = c.told, owed = c.owed, due = c.due)
 
 enum class Trouble { OFFLINE, ENDED, REFUSED, BUSY }
 
@@ -180,10 +206,12 @@ class Suggestions(val fromBluesky: List<Person>, val followedBy: Pair<Person, Li
  */
 class Social(context: Context, private val hosts: Hosts, val client: Client, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
     private val folder = File(context.filesDir, "social")
-    private val pictures = File(context.cacheDir, "social")
+    /** One file for each person who has signed in here. */
+    private val accounts = File(context.filesDir, "accounts")
+    private val pictures by lazy { File(context.cacheDir, "social").apply { mkdirs(); listFiles()?.forEach { if (it.isFile) it.delete() } } }
     private val book = AddressBook(hosts)
     private val signIn = SignIn(hosts, book, client, now)
-    private val account = Account(signIn, { session }, ::keep, now)
+    private val account = Account(signIn, { session }, { fresh -> if (session != null) keep(fresh) }, now)
     private val limit = Semaphore(6)
 
     @Volatile private var session: Session? = read("session.json")
@@ -211,7 +239,36 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     private fun change(block: (Known) -> Known) = live.update { it.copy(known = block(it.known)) }
-    private suspend fun store() = change { it.noted(now()) }.let { withContext(Dispatchers.IO) { write("known.json", lenient.encodeToString(known)) } }
+    private suspend fun store() = change { it.noted(now()) }.let { withContext(Dispatchers.IO) { val all = known; write("known.json", lenient.encodeToString(all)); all.choices?.let(::write) } }
+
+    private fun fileOf(did: String) = sha256(did.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    @Volatile private var written: Choices? = null
+    @Synchronized private fun write(choices: Choices) {
+        if (choices == written) return
+        val fresh = File(accounts.apply { mkdirs() }, "${fileOf(choices.me)}.new")
+        fresh.writeText(lenient.encodeToString(choices))
+        if (fresh.renameTo(File(accounts, "${fileOf(choices.me)}.json"))) written = choices
+    }
+    private fun choicesOf(did: String): Choices? = try { File(accounts, "${fileOf(did)}.json").takeIf { it.exists() }?.let { lenient.decodeFromString<Choices>(it.readText()) }?.takeIf { it.me == did } } catch (e: Exception) { null }
+
+    /** For a backup: what is kept about everyone who has signed in here. */
+    suspend fun kept(): List<Choices> = withContext(Dispatchers.IO) {
+        val here = known.choices
+        val others = accounts.listFiles().orEmpty().filter { it.name.endsWith(".json") }.mapNotNull { try { lenient.decodeFromString<Choices>(it.readText()) } catch (e: Exception) { null } }.filter { it.me != here?.me }
+        (listOfNotNull(here) + others).map { it.copy(owed = emptyMap(), due = emptyMap()) }
+    }
+
+    /** From a backup, which has put another library here. What waited to go online was about the one before it. */
+    suspend fun remember(all: List<Choices>) {
+        withContext(Dispatchers.IO) {
+            val files = accounts.listFiles().orEmpty().filter { it.name.endsWith(".json") }.mapNotNull { try { lenient.decodeFromString<Choices>(it.readText()) } catch (e: Exception) { null } }.associateBy { it.me }
+            val given = all.filter { AddressBook.isDid(it.me) }.associateBy { it.me }
+            (files.keys + given.keys - setOfNotNull(known.me)).forEach { did -> val had = files[did]; val new = given[did]; write((if (had != null && new != null) had.and(new) else had ?: new!!).copy(owed = emptyMap(), due = emptyMap())) }
+        }
+        if (known.me == null) return
+        change { k -> k.copy(owed = emptyMap(), due = emptyMap()).let { bare -> all.find { it.me == k.me }?.let { bare.with(bare.choices!!.and(it)) } ?: bare } }
+        store()
+    }
 
     /** Runs something the user asked for, and says what went wrong in words the screens know. */
     private suspend fun <T> doing(block: suspend () -> T): T = try { block().also { store() } } catch (e: AtpException) {
@@ -273,7 +330,12 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             val fresh = signIn.finish(pending, back)
             session?.let { old -> SigningKey.drop(old.key) }
             keep(fresh)
-            if (known.me != fresh.did) change { Known(me = fresh.did, names = client.root) }
+            if (known.me != fresh.did) {
+                stopReading()
+                passes.clear()
+                val kept = withContext(Dispatchers.IO) { known.choices?.let(::write); choicesOf(fresh.did) }
+                change { Known(me = fresh.did, names = client.root, returning = true).let { if (kept == null) it else it.with(kept) } }
+            }
             change { it.copy(friendsWork = null) }
             live.update { it.copy(joining = false, trouble = null) }
             store()
@@ -338,12 +400,16 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     /** Signs out, and first takes everything back when [erase] is true. */
     suspend fun leave(erase: Boolean) {
+        val mine = known.choices
         if (erase) doing { erase() }
+        stopReading()
         session?.let { signIn.end(it) }
         keep(null)
+        withContext(Dispatchers.IO) { if (erase) mine?.let { File(accounts, "${fileOf(it.me)}.json").delete(); written = null } else mine?.let(::write) }
         change { Known() }
         live.update { it.copy(trouble = null, joinProblem = null) }
-        withContext(Dispatchers.IO) { folder.deleteRecursively(); pictures.deleteRecursively() }
+        withContext(Dispatchers.IO) { folder.deleteRecursively(); pictures.listFiles()?.forEach { it.deleteRecursively() } }
+        passes.clear()
     }
 
     private suspend fun erase() {
@@ -397,7 +463,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     private suspend fun upload(jpeg: ByteArray): JsonObject? {
         val blob = account.call("com.atproto.repo.uploadBlob", body = Body("image/jpeg", jpeg)).json["blob"].obj() ?: return null
-        picture(blob)?.let { name -> withContext(Dispatchers.IO) { File(pictures.apply { mkdirs() }, name).writeBytes(jpeg) } }
+        picture(blob)?.let { name -> withContext(Dispatchers.IO) { shelf(known.me ?: return@withContext).let { File(it, name).writeBytes(jpeg) } } }
         return blob
     }
 
@@ -518,17 +584,18 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     private fun Known.with(did: String, read: Read): Known = copy(
-        posts = posts + (did to (read.posts + posts[did].orEmpty().filter { it.friends || read.from != null && it.key < read.from }).sortedByDescending { it.at }),
-        likes = likes.filter { it.by != did || it.uri.startsWith("at:space/") } + read.likes,
-        replies = replies.filter { it.by != did || it.friends } + read.replies,
+        // Something that was added while the pages were read can stand on two of them.
+        posts = posts + (did to (read.posts + posts[did].orEmpty().filter { it.friends || read.from != null && it.key < read.from }).distinctBy { it.uri }.sortedByDescending { it.at }),
+        likes = (likes.filter { it.by != did || it.uri.startsWith("at:space/") } + read.likes).distinctBy { it.uri },
+        replies = (replies.filter { it.by != did || it.friends } + read.replies).distinctBy { it.uri },
         followers = if (did == me) followers else if (read.followsMe) followers + did else followers - did,
         marks = if (read.mark == null) marks - did else marks + (did to read.mark),
     ).let { if (read.front == null) it else it.with(did, read.front) }
 
     private fun Known.withRoom(owner: String, heard: Heard): Known = copy(
-        posts = posts + (owner to (posts[owner].orEmpty().filter { !it.friends } + heard.posts).sortedByDescending { it.at }),
-        likes = likes.filter { !it.subject.startsWith(room(owner) + "/") } + heard.likes,
-        replies = replies.filter { !it.subject.startsWith(room(owner) + "/") } + heard.replies,
+        posts = posts + (owner to (posts[owner].orEmpty().filter { !it.friends } + heard.posts).distinctBy { it.uri }.sortedByDescending { it.at }),
+        likes = (likes.filter { !it.subject.startsWith(room(owner) + "/") } + heard.likes).distinctBy { it.uri },
+        replies = (replies.filter { !it.subject.startsWith(room(owner) + "/") } + heard.replies).distinctBy { it.uri },
         // Everything in a room is read at once, so a comment that is not there was deleted.
     ).let { k -> val there = heard.replies.map { it.uri }.toSet(); k.without(heard.replies.mapNotNull { it.parent }.filter { it !in there }) }
 
@@ -540,13 +607,27 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     /** Reads what is new. Does nothing before the user has joined, or when it was read a moment ago. */
     suspend fun refresh(force: Boolean = false) {
+        val work = scope.async(start = CoroutineStart.LAZY) { readAll(force) }
+        reading += work
+        try { work.await() } catch (e: CancellationException) {
+            // Whoever signs out stops the reading, and not what was waiting for it.
+            if (currentCoroutineContext().isActive) return
+            work.cancel(); throw e
+        } finally { reading -= work }
+    }
+
+    private val reading = java.util.concurrent.CopyOnWriteArrayList<Job>()
+    /** What is still on its way belongs to the account before. It must not be written down for the next one, nor keep that one waiting. */
+    private suspend fun stopReading() = reading.toList().forEach { it.cancelAndJoin() }
+
+    private suspend fun readAll(force: Boolean) {
         val me = known.me ?: return
         if (!force && now() - known.readAt < 5 * 60_000) { try { meet() } catch (e: IOException) { }; return }
         if (!refreshing.tryLock()) return
         live.update { it.copy(busy = true) }
         var trouble: Trouble? = null
         /** One part that fails leaves the others standing. */
-        suspend fun part(block: suspend () -> Unit) { try { block() } catch (e: CancellationException) { throw e } catch (e: AtpException) { if (e.code == Account.ENDED) trouble = Trouble.ENDED else if (trouble == null && e.status >= 500) trouble = Trouble.OFFLINE } catch (e: IOException) { if (trouble == null) trouble = Trouble.OFFLINE } }
+        suspend fun part(block: suspend () -> Unit) { try { block() } catch (e: CancellationException) { throw e } catch (e: AtpException) { if (e.code == Account.ENDED) trouble = Trouble.ENDED else if (trouble == null && e.status >= 500) trouble = Trouble.OFFLINE } catch (e: IOException) { if (trouble == null) trouble = Trouble.OFFLINE } catch (e: RuntimeException) { /* An answer nobody foresaw. */ } }
         try {
             part { every(me, client.follow, 20).mapNotNull { it.value.text("subject")?.takeIf(AddressBook::isDid) }.toSet().let { all -> change { it.copy(follows = all - me) } } }
             part { meet(anew = force) }
@@ -796,15 +877,19 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     /** The user has seen what is new. */
     suspend fun looked() { change { it.copy(lookedAt = now()) }; store() }
 
+    private fun shelf(did: String) = File(pictures, fileOf(did)).apply { mkdirs() }
+
     /** The picture of a share as a file, or null when there is none. */
     suspend fun picture(name: String, by: String, friends: Boolean): File? = withContext(Dispatchers.IO) {
-        val file = File(pictures.apply { mkdirs() }, name)
+        // A server can call its picture anything, so each person has a place of their own.
+        val place = shelf(by)
+        val file = File(place, name)
         if (file.exists()) return@withContext file
         try {
             limit.withPermit {
                 val bytes = if (friends) inRoom(by, "com.atproto.space.getBlob", listOf("repo" to by, "cid" to name), by, MOST_PICTURE).body
                 else ask("${book.server(by)}/xrpc/com.atproto.sync.getBlob?" + query(listOf("did" to by, "cid" to name)), most = MOST_PICTURE).orThrow().body
-                val part = File.createTempFile("picture", null, pictures)
+                val part = File.createTempFile("picture", null, place)
                 part.writeBytes(bytes)
                 part.renameTo(file)
             }
@@ -968,9 +1053,12 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         recount(draft.title, old, made)
     }
 
-    fun owe(games: Map<Long, Boolean>) = change { k -> k.copy(owed = k.owed + games.mapValues { (id, first) -> first || k.owed[id] == true }) }
+    fun owe(games: Map<Long, Boolean>, due: Map<Long, Due> = emptyMap()) = change { k -> k.copy(owed = k.owed + games.mapValues { (id, first) -> first || k.owed[id] == true }, due = k.due + due) }
     suspend fun keepOwed() = store()
-    fun paid(id: Long) = change { it.copy(owed = it.owed - id) }
+    fun paid(id: Long) = change { it.copy(owed = it.owed - id, due = it.due - id) }
+
+    /** What the posts of someone who came back can tell the library was offered, or there was nothing. */
+    suspend fun returned() { change { it.copy(returning = false) }; store() }
 
     /** Counts the ratings of a game, unless that was done a moment ago. */
     suspend fun count(title: String): Tally? {

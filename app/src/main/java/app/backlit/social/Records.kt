@@ -4,7 +4,7 @@ import app.backlit.mark
 import app.backlit.tr
 import java.text.BreakIterator
 import java.time.Instant
-import java.time.format.DateTimeParseException
+import java.time.DateTimeException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -143,7 +143,12 @@ internal fun gameOf(title: String, year: Int?, tenths: Int?, cover: JsonObject?)
 }
 
 /** Reads a share. Null for anything that is not one, as everyone writes to their own server whatever they like. */
-internal fun postOf(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? {
+internal fun postOf(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? = reading { postIn(uri, cid, by, value, friends, now) }
+
+/** What cannot be read is left out, whatever it is that is wrong with it. */
+private inline fun <T> reading(block: () -> T?): T? = try { block() } catch (e: RuntimeException) { null }
+
+private fun postIn(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? {
     val kind = Kind.entries.find { it.id == value.text("kind") } ?: return null
     val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; else -> "game" }].obj() ?: return null
     val games = listed(about, "games", MOST_LISTED)
@@ -179,7 +184,9 @@ private fun goalOf(value: JsonObject): Goal? {
     return Goal(value.year() ?: return null, value.number("target")?.takeIf { it in 1..10_000 }?.toInt() ?: return null, value.number("done")?.takeIf { it in 0..10_000 }?.toInt() ?: return null)
 }
 
-internal fun pageOf(value: JsonObject): PublicPage? {
+internal fun pageOf(value: JsonObject): PublicPage? = reading { pageIn(value) }
+
+private fun pageIn(value: JsonObject): PublicPage? {
     val page = value["page"].obj() ?: return null
     return PublicPage(
         page["goal"].obj()?.let(::goalOf),
@@ -237,9 +244,11 @@ fun bundled(feed: List<Post>): List<Bundle> {
     return lines.flatMap { if (it.size >= 3) listOf(Bundle(it)) else it.map { one -> Bundle(listOf(one)) } }.sortedByDescending { it.first.at }
 }
 
-internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = subject(value)?.let { Like(uri, by, it) }
+internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it) } }
 
-internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? {
+internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? = reading { replyIn(uri, by, value, friends, now, cid) }
+
+private fun replyIn(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String): Reply? {
     val text = tidy(value.text("text"), MOST_REPLY, lines = true).ifEmpty { return null }
     return Reply(uri, by, subject(value) ?: return null, text, timeOf(value, now), friends, cid, value["parent"].obj()?.text("uri")?.takeIf { it.length < 600 && it != uri })
 }
@@ -253,7 +262,7 @@ internal fun picture(value: JsonElement?): String? = value.obj()?.get("ref").obj
 private val CID = Regex("""[a-z0-9]{30,100}""")
 
 /** Nobody is from the future, so nobody can hold the top of the list. */
-private fun timeOf(value: JsonObject, now: Long): Long = try { value.text("createdAt")?.let { Instant.parse(it).toEpochMilli() } ?: 0 } catch (e: DateTimeParseException) { 0 }.coerceIn(0, now)
+private fun timeOf(value: JsonObject, now: Long): Long = try { value.text("createdAt")?.let { Instant.parse(it).toEpochMilli() } ?: 0 } catch (e: DateTimeException) { 0 } catch (e: ArithmeticException) { 0 }.coerceIn(0, now)
 
 /** Shortens to what fits in a Bluesky post, counting as Bluesky does: what looks like one character is one. */
 fun fitting(text: String, most: Int = 300): String {

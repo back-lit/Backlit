@@ -513,6 +513,9 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Tunic"))
         ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performClick()
         waitFor("Read more"); shoot("about")
+        // Below the words, not over them.
+        val words = ui.onNode(hasText(app.library.let { l -> meanwhile { l.all() }.single { it.game.title == "Tunic" }.game.about.take(30) }, substring = true)).fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(ui.onNodeWithText("Read more").fetchSemanticsNode().boundsInRoot.top >= words.bottom - 1)
         ui.onNodeWithText("Read more").press(ui); waitFor("Show less"); shoot("about-whole")
         ui.onNodeWithContentDescription("Screenshot 2 of 4").press(ui)
         shoot("about-shots")

@@ -218,9 +218,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun <T> several(title: String, text: String, block: suspend () -> T): T = library.history.doing(title, null, say = { text }, block = block).result
 
     fun takeBack(change: Change) = run {
-        val again = library.history.undo(change.id) ?: return@run
+        val undone = library.history.undo(change.id) ?: return@run
         change.gameId?.let { graph.lookups.forget(it) }
-        outbox.send(Message(tr("Taken back: {1}", change.title), again, tr("Redo")))
+        val text = if (undone.stayed == 0) tr("Taken back: {1}", change.title) else tr("{1} kept, changed since then", games(undone.stayed))
+        outbox.send(Message(text, undone.again, tr("Redo")))
     }
 
     // Library
@@ -721,6 +722,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         run { settings.values.map { it.steamConnected || it.xboxConnected }.distinctUntilChanged().collect { TimeJob.schedule(graph, it) } }
         run {
             withContext(Dispatchers.IO) {
+                library.dropLost { covers.file(it).exists() }
                 library.all().map { it.game }.filter { it.iconFile == null && it.coverFile != null }.forEach { game ->
                     val old = covers.iconInTile(game.coverFile!!) ?: return@forEach
                     library.setIcon(game.id, covers.saveIcon(game.phonePackage?.let(graph.phone::icon) ?: old))
