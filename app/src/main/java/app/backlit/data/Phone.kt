@@ -110,6 +110,8 @@ open class Phone(private val context: Context) {
     }
 }
 
+private const val NIGHT = 12 * 3_600_000L
+
 fun startOfDay(at: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
     Instant.ofEpochMilli(at).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
@@ -149,7 +151,7 @@ fun playTime(events: List<UseEvent>, games: Set<String>, readTo: Long, now: Long
                 if (open?.first == event.packageName) {
                     span(open.first, open.second, event.at)
                     shown = null
-                } else if (first) span(event.packageName, from, event.at) // On screen since before midnight.
+                } else if (first && event.at - from < NIGHT) span(event.packageName, from, event.at) // On screen since before midnight. Android forgets after a week, and what is left then can start anywhere.
             }
             UseEvent.Kind.SHUTDOWN -> {
                 if (open != null) span(open.first, open.second, event.at)

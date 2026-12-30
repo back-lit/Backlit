@@ -40,7 +40,9 @@ A game's average shows once five people have rated it. Anyone can make several a
 The [web app](https://back-lit.github.io/backlit/) has the feed, profiles and reviews. Your library stays in the Android app.
 
 ## Your data
-Your library is on your phone. If Google backup is on and the phone has a screen lock, Android also keeps a copy in your Google account that Google can't read. It has no pictures you added yourself, so turn on the weekly backup in Settings for a full copy.
+Without an account, your library is only on your phone. If you sign in with Bluesky, it is also kept in your Bluesky account and comes back when you sign in on another phone. Other people and other apps can't see it, but whoever runs your Bluesky server technically could. What you share is a separate post.
+
+If Google backup is on and the phone has a screen lock, Android also keeps a copy in your Google account that Google can't read. It has no pictures you added yourself, so without an account, turn on the weekly backup in Settings for a full copy.
 
 ## Translate it
 The app is in English so far, and anyone can add a language. It takes one text file and no coding: see [languages](languages/README.md).

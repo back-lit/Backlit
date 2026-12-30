@@ -37,7 +37,8 @@ class NightRead : BroadcastReceiver() {
                 val saved = app.settings.values.first()
                 val needed = saved.steamConnected || saved.xboxConnected
                 set(app, needed)
-                if (needed) TimeJob.read(app)
+                // A job has the time that a receiver has not, and may wait for another one that is at work.
+                if (needed) TimeJob.now(app)
             } finally {
                 pending.finish()
             }

@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.5
+
+Sign in and your whole library is kept in your Bluesky account: games, scores, play log and photos. Other people can't see it. It comes back on a new phone, and two phones stay the same.
+
+With an account there are no backups or exports to think of. Without one, nothing changes.
+
+Fixed: hours logged on the wrong day, Xbox games without hours, dates lost from a spreadsheet, and posts that went out twice on a slow connection. Home can be pulled down without an account.
+
 ## 3.4.2
 
 Signing out loses nothing now. Sign in again and your posts, saved lists and blocked people are back. After deleting Backlit, your posts can bring back your games and scores.

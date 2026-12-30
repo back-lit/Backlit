@@ -121,6 +121,8 @@ private fun List<Picked>.toggled(pick: Picked) = if (any { it.key == pick.key })
 fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (Connection) -> Unit, choose: (String) -> Unit, done: () -> Unit) {
     var tour by rememberSaveable(stateSaver = TourSaver) { mutableStateOf(Tour()) }
     val steam by model.steam.collectAsStateWithLifecycle()
+    val people by model.social.state.collectAsStateWithLifecycle()
+    val copy by model.vault.collectAsStateWithLifecycle()
     LaunchedEffect(state.preferences.steamConnected) { if (state.preferences.steamConnected) model.loadSteam() }
 
     // On Steam, but not in the library yet.
@@ -154,6 +156,8 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
         else if (to == 3 && tour.assumed == null) tour = tour.copy(step = to, assumed = recent, playing = recent.filter { r -> tour.finished.none { it.key == r.key } })
         else tour = tour.copy(step = to)
     }
+    // The library came back, so there is nothing left to fill in.
+    LaunchedEffect(copy, state.entries.isEmpty()) { if (!again && copy.found && copy.safe && state.entries.isNotEmpty()) { model.welcome(); done() } }
     val back = { if (tour.step > 1) tour = tour.copy(step = tour.step - 1) else done() }
     BackHandler(tour.step > 1) { back() }
     val art = { pick: Picked -> state.entry(pick.gameId ?: -1)?.let { model.covers.art(it.game) } ?: artOf(pick.title, pick.coverUrl) }
@@ -168,7 +172,7 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
     ) { step ->
         val top = @Composable { TourTop(step, if (step > 1 || again) back else null, ::finish) }
         when (step) {
-            1 -> Sources(model, state, owned.size, steam.busy, tour.rest, { tour = tour.copy(rest = it) }, open, choose, top, ::next)
+            1 -> Sources(model, state, owned.size, steam.busy, tour.rest, { tour = tour.copy(rest = it) }, people.joined, open, choose, top, ::next)
             2 -> PickStep(
                 model, here, tr("Which have you finished"), { trn(it, "game finished", "games finished") }, tour.finished, candidates, art, top, tr("Next"), ::next,
             ) { tour = tour.copy(finished = tour.finished.toggled(it)) }
@@ -212,7 +216,7 @@ private fun TourBottom(modifier: Modifier, tall: Boolean = false, content: @Comp
 
 @Composable
 private fun Sources(
-    model: BacklitViewModel, state: AppState, onSteam: Int, reading: Boolean, rest: Boolean, setRest: (Boolean) -> Unit,
+    model: BacklitViewModel, state: AppState, onSteam: Int, reading: Boolean, rest: Boolean, setRest: (Boolean) -> Unit, joined: Boolean,
     open: (Connection) -> Unit, choose: (String) -> Unit, top: @Composable () -> Unit, next: () -> Unit,
 ) {
     val phone by model.phone.collectAsStateWithLifecycle()
@@ -246,6 +250,8 @@ private fun Sources(
                         Icons.Phone, tr("Games on this phone"), if (counted > 0) (trn(counted, "1 game counted", "{n} games counted")) else tr("Counts how long each is open"),
                         if (phone.allowed) tr("Linked") else null, tr("Link"), tr("Link games on this phone"),
                     ) { if (phone.allowed) choose("phone") else open(Connection.PHONE) }
+                    if (state.entries.isEmpty() && !joined) Line()
+                    if (state.entries.isEmpty() && !joined) SourceRow(Icons.Person, tr("Your Bluesky account"), tr("Brings back what you had"), null, tr("Sign in"), tr("Sign in with Bluesky")) { choose("join") }
                     // It would take the place of games that are here.
                     if (state.entries.isEmpty()) Line()
                     if (state.entries.isEmpty()) SourceRow(Icons.File, tr("A Backlit backup"), tr("The library from your last phone"), null, null, tr("Open a backup")) { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }

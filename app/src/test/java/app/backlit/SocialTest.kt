@@ -21,7 +21,8 @@ import androidx.test.espresso.Espresso
 
 /** What other people share, how it looks, and that none of it is there for someone who never joined. */
 @RunWith(AndroidJUnit4::class)
-abstract class SocialRenders(private val look: Look) : Renders(look) {
+/** The app next to a few people who use it as well. */
+abstract class SocialScreens(look: Look) : Renders(look) {
     protected val net = FakeNet(app)
     @After fun end() = net.stop()
     protected fun tab(name: String) = ui.onNode(hasContentDescription(name) and isSelectable()).performClick()
@@ -31,7 +32,9 @@ abstract class SocialRenders(private val look: Look) : Renders(look) {
     protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.onAllNodes(hasContentDescription(title, substring = true) or hasText(title)).onFirst().performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
     protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
+}
 
+abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     @Test fun join() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); shoot("social-none")
         tab("Profile"); waitFor("Sign in or sign up"); shoot("profile-none")
@@ -558,6 +561,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertEquals("A score from before that was never shared stays here", 2, own().size)
 
         // Brought in from elsewhere is not shared either
+        runBlocking { assertEquals(2, app.library.addRows(Csv.read("Title,Status,Score,Review\nInside,Finished,9.5,Quiet and exact\nFez,Finished,8,")!!)) }
         runBlocking { app.library.add(Game(title = "Cocoon", shelf = Shelf.FINISHED, tenths = 88), "PC", 0) }; repeat(20) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }; assertEquals(2, own().size)
 
         // Without a score and without words there is nothing left to show
@@ -584,6 +588,34 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertNull(app.social.state.value.rated("Celeste"))
     }
 
+    @Test fun `what was sent without an answer is not sent twice`() = joined {
+        val said = Draft(Kind.FINISHED, "Celeste", 2018, tenths = 80, words = "Once")
+        // It arrives, and the answer gets lost.
+        net.lose = "createRecord"; runBlocking { assertThrows(SocialException::class.java) { runBlocking { app.social.share(said, Audience.BACKLIT) } } }; assertEquals(1, own().size)
+        net.lose = null; val made = runBlocking { app.social.share(said, Audience.BACKLIT) }; assertEquals(1, own().size); assertEquals(own().keys.single().substringAfter("/"), made.key)
+        runBlocking { app.social.share(said, Audience.BACKLIT) }; assertEquals("Meant twice is written twice", 2, own().size)
+        val post = app.social.state.value.postsBy(net.me).first()
+        net.lose = "createRecord"; runBlocking { assertThrows(SocialException::class.java) { runBlocking { app.social.reply(post, "Hm") } } }
+        net.lose = null; runBlocking { app.social.reply(post, "Hm") }; assertEquals(1, net.records[net.me]!!.keys.count { it.startsWith(net.client.reply + "/") })
+    }
+
+    @Test fun `a like given while everything is read again stays`() = joined {
+        until("quiet") { !app.social.state.value.busy && app.social.state.value.feed.isNotEmpty() }; val post = app.social.state.value.feed.first { it.by != net.me && !it.friends }
+        net.behind = net.client.like
+        val read = kotlin.concurrent.thread { runBlocking { app.social.refresh(force = true) } }
+        until("reading") { net.held > 0 }; runBlocking { app.social.like(post, true) }; net.behind = null; read.join()
+        assertTrue(app.social.state.value.liked(post.uri))
+    }
+
+    @Test fun `what nothing leads to any more is let go of`() {
+        fun post(by: String, n: Int) = Post(uri = "at://$by/x/$n", cid = "", by = by, at = n.toLong(), kind = Kind.STARTED, title = "G$n")
+        val k = Known(me = "me", follows = setOf("a"), others = setOf("b"), posts = mapOf("me" to List(900) { post("me", 900 - it) }, "a" to List(600) { post("a", 600 - it) }, "b" to List(90) { post("b", 90 - it) }),
+            likes = listOf(Like("1", "me", "at://b/x/1"), Like("2", "c", "at://b/x/1"), Like("3", "c", "at://b/x/90")), hearts = mapOf("at://b/x/1" to 4, "at://b/x/90" to 2), people = mapOf("c" to Person("c", askedAt = 5), "old" to Person("old", askedAt = 5)), icons = mapOf("old" to "fox"), marks = mapOf("some b" to "1", "old" to "2"))
+        val t = k.trimmed(now = 9_000_000_000L)
+        assertEquals(listOf(900, 500, 60), listOf("me", "a", "b").map { t.posts[it]!!.size }); assertEquals("The newest stay", 90L, t.posts["b"]!!.first().at)
+        assertEquals("The user's own likes stay", listOf("1", "3"), t.likes.map { it.uri }); assertEquals(setOf("at://b/x/90"), t.hearts.keys); assertEquals(setOf("c"), t.people.keys); assertTrue(t.icons.isEmpty()); assertEquals(setOf("some b"), t.marks.keys)
+    }
+
     @Test fun `the average counts people, and waits until there are enough`() = joined {
         listOf("Ines", "Lou", "Sami", "Tess").forEachIndexed { i, n -> net.rate(net.person(n), "Celeste", 70 + i * 10, 9) }
         net.rate(net.did("Tess"), "Celeste", 20, 5) // The same person again, as a tampered app would.
@@ -593,8 +625,8 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertEquals("The user's own counts at once", 72, app.social.state.value.tally("Celeste")!!.average); assertTrue(app.social.state.value.tally("Celeste")!!.enough)
         assertEquals(app.social.state.value.tally("Celeste")!!.scores, fresh().scores)
         runBlocking { app.social.remove(app.social.state.value.rated("Celeste")!!) }; assertFalse(app.social.state.value.tally("Celeste")!!.enough)
-        // With more than a hundred the index does the sums
-        repeat(110) { net.rate(net.person("Many" + named(it)), "Celeste", 90, 9) }; assertEquals(111, fresh().scores[90]); assertEquals(114, fresh().scores.values.sum() - 1)
+        // Nobody counts twice among hundreds either
+        repeat(110) { net.rate(net.person("Many" + named(it)), "Celeste", 90, 9) }; assertEquals(111, fresh().scores[90]); assertEquals(114, fresh().scores.values.sum())
     }
 
     @Test fun `reviews can be sorted, narrowed and searched, and spoilers stay shut`() = inTown {

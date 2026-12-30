@@ -37,7 +37,9 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
                 val here = JSON.encodeToJsonElement(form, current).jsonObject
                 val back = here.toMutableMap()
                 // Only what this change touched, and only where nobody has touched it since.
-                was.forEach { (field, value) -> if (value != became[field] && here[field] == became[field] && field !in KEPT) back[field] = value }
+                // A link that comes back brings its count along, or what was counted before would be added again.
+                val linked = COUNTS.filter { (link, _) -> was[link] != became[link] && here[link] == became[link] }.flatMap { it.value }
+                was.forEach { (field, value) -> if (value != became[field] && (field in linked || here[field] == became[field] && field !in KEPT)) back[field] = value }
                 if (back != here) put(JSON.decodeFromJsonElement(form, JsonObject(back)))
             }
         }
@@ -182,7 +184,8 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         const val KEEP_FOR = 30 * 86_400_000L
         private const val KEEP_MOST = 300
         /** Where counting stands. Going back here would add the same hours a second time. */
-        private val KEPT = setOf("steamMinutes", "xboxMinutes", "steamAhead", "xboxAhead")
+        private val COUNTS = mapOf("steamAppId" to listOf("steamMinutes", "steamAhead"), "xboxId" to listOf("xboxMinutes", "xboxAhead"))
+        private val KEPT = COUNTS.values.flatten().toSet()
         private val JSON = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     }
 }

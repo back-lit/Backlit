@@ -76,6 +76,8 @@ import app.backlit.data.Extra
 import app.backlit.data.Hues
 import app.backlit.data.LightChoice
 import app.backlit.data.Preferences
+import app.backlit.social.Copy
+import app.backlit.social.SocialState
 import app.backlit.data.RawgProblem
 import app.backlit.data.RoomChoice
 import app.backlit.data.Shelf
@@ -106,6 +108,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     val xbox by model.xbox.collectAsStateWithLifecycle()
     val retro by model.retro.collectAsStateWithLifecycle()
     val people by model.social.state.collectAsStateWithLifecycle()
+    val copy by model.vault.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val changes by model.changes.collectAsStateWithLifecycle(emptyList())
     val counted = state.entries.count { it.game.phonePackage != null }
@@ -159,8 +162,12 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
         tr("Connections") to linked + if (find.isNotBlank()) others else emptyList(),
         tr("Your data") to listOfNotNull(
             Setting(tr("Recent changes"), if (changes.isEmpty()) tr("None") else null, tr("undo history sync take back restore")) { Changes(model, changes) },
-            Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) },
-            Setting(tr("Export and import"), null, tr("file spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) },
+            if (people.signedIn && (copy.on || copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Setting(
+                tr("Your library"), if (!people.keeps || copy.stranger || copy.declined) tr("Only on this phone") else if (copy.waiting) tr("Waiting") else if (copy.safe) tr("In your account") else tr("Saving"), tr("backup sync cloud bluesky private copy new phone export import"),
+            ) { Account(model, people, copy) } else null,
+            // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
+            if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) },
+            if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) },
             Setting(tr("Tidy up"), if (untidy > 0) "$untidy" else null, tr("duplicates twice merge combine missing covers finish dates platforms unknown days"), { open("tidy") }).takeIf { state.entries.isNotEmpty() },
             Setting(tr("Delete games"), null, tr("remove backlog library everything clear")) { Removing(model, state) },
         ),
@@ -359,6 +366,18 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     )
 }
 
+/** Where the library is besides this phone. */
+@Composable
+private fun Account(model: BacklitViewModel, people: SocialState, copy: Copy) = Slab(Modifier.fillMaxWidth()) {
+    val out = copy.stranger || copy.declined
+    Muted(
+        if (!people.keeps || out) tr("Keep it in your Bluesky account and it comes back when you sign in. Other people can\u2019t see it.")
+        else if (copy.waiting) tr("Some changes are not in your account yet. They are sent as soon as it answers.")
+        else tr("Other people can\u2019t see it. It comes back when you sign in, on any phone."),
+    )
+    if (!people.keeps || out) MainButton(if (people.joining) tr("Opening Bluesky") else tr("Keep it in {1}", people.me?.at.orEmpty()), { if (out) model.addToAccount() else model.keepLibrary() }, Modifier.fillMaxWidth().padding(top = 16.dp), !people.joining)
+}
+
 /** The backlog can be brought back from Recent changes, so it goes without a question. The whole library cannot. */
 @Composable
 private fun Removing(model: BacklitViewModel, state: AppState) = Slab(Modifier.fillMaxWidth()) {
@@ -373,7 +392,7 @@ private fun Removing(model: BacklitViewModel, state: AppState) = Slab(Modifier.f
         text = {
             Text(
                 trn(state.entries.size, "This removes your game, with every session, rating, review and list.", "This removes all {n} games, with every session, rating, review and list.") + " " +
-                    tr("After a few seconds, only an export or backup brings {1} back.", if (state.entries.size == 1) "it" else "them"),
+                    if (model.vault.collectAsStateWithLifecycle().value.on) tr("It also goes from your account.") else tr("After a few seconds, only an export or backup brings {1} back.", if (state.entries.size == 1) "it" else "them"),
             )
         },
         confirmButton = { TextButton({ askDelete = false; model.deleteLibrary() }) { Text(tr("Delete everything"), color = Backlit.colors.ink) } },
@@ -386,8 +405,8 @@ private fun Credits() {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("What leaves this phone"))
         Muted(
-            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
-                tr("Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
+            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
+                tr("Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
                 tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under Updates. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
             Modifier.padding(top = 6.dp),
         )

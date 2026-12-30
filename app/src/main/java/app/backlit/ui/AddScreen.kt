@@ -87,7 +87,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                 RoundAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true })
                 Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From RetroAchievements") to openRetro, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
             }
-            SearchField(query, { model.query.value = it }, tr("Search by title"), Modifier.fillMaxWidth().focusRequester(focus))
+            SearchField(query, { model.query.value = it; if (it.isBlank()) barcode = "" }, tr("Search by title"), Modifier.fillMaxWidth().focusRequester(focus))
         }
         LazyColumn(
             Modifier.widthIn(max = 600.dp).weight(1f).fillMaxWidth(),
@@ -148,6 +148,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
         PlaceForm(model, picked, state) { game, platform, minutes ->
             model.add(game, platform, minutes) { id ->
                 model.query.value = ""
+                barcode = ""
                 placing = null
                 openGame(id)
             }

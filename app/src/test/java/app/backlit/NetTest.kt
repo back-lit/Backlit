@@ -2,6 +2,7 @@ package app.backlit
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.backlit.data.*
 import app.backlit.social.*
 import java.io.File
 import java.net.URL
@@ -32,8 +33,8 @@ class NetTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private var clock = 0L
 
-    private inner class User(val name: String, pds: Int, val client: Client = Client("")) {
-        val who = Json.parseToJsonElement(URL("$helper/person?name=$name&pds=$pds").readText()).jsonObject.mapValues { it.value.jsonPrimitive.content }
+    private inner class User(val name: String, pds: Int, val client: Client = Client(""), had: Map<String, String>? = null) {
+        val who = had ?: Json.parseToJsonElement(URL("$helper/person?name=$name&pds=$pds").readText()).jsonObject.mapValues { it.value.jsonPrimitive.content }
         val did = who.getValue("did"); val handle = who.getValue("handle")
         private val home = object : android.content.ContextWrapper(app) {
             override fun getFilesDir() = File(app.filesDir, name).apply { mkdirs() }
@@ -112,6 +113,35 @@ class NetTest {
         robin.social.refresh(force = true); assertTrue(robin.s.postsBy(mira.did).isEmpty()); assertNull(robin.s.trouble)
         robin.social.unfollow(mira.did); robin.social.leave(erase = false); assertEquals(SocialState(), robin.s)
         assertFalse(File(app.filesDir, "robin/social").exists())
+    }
+
+    @Test fun `the library is kept in the account, for its owner alone`() = runBlocking {
+        assumeTrue(helper.isNotEmpty())
+        val uma = User("uma", 1); uma.join(); assertTrue(uma.s.keeps); val vic = User("vic", 2); vic.join()
+        class Phone(val name: String, val social: Social) {
+            val home = object : android.content.ContextWrapper(app) { override fun getFilesDir() = File(app.filesDir, "lib-$name").apply { mkdirs() } }
+            val db = androidx.room.Room.inMemoryDatabaseBuilder(app, BacklitDatabase::class.java).allowMainThreadQueries().build()
+            val library = Library(db); val covers = Covers(home); val vault = Vault(home, social, library, covers, app.settings, CoroutineScope(Dispatchers.IO))
+            suspend fun titles() = library.all().map { it.game.title }.sorted()
+        }
+        val one = Phone("one", uma.social); one.covers.file("own.jpg").writeBytes(jpeg)
+        one.library.replaceAll(app.sampleLibrary().map { it.copy(game = it.game.copy(coverFile = if (it.game.title == "Hades") "own.jpg" else null)) } + (1000L..1250L).map { GameEntry(Game(id = it, title = "Game $it", shelf = Shelf.BACKLOG, review = "\u00fc\n\"${"\uD83C\uDFAE"}\" $it"), emptyList()) })
+        one.library.save(SmartList(name = "Short")); assertEquals(0, one.vault.sync(always = true)); assertTrue(one.vault.state.value.toString(), one.vault.state.value.safe)
+        // Another phone, with a sign-in of its own
+        val again = User("uma-again${clock++}", 1, had = uma.who).also { it.join() }
+        val two = Phone("two", again.social); assertEquals(one.titles().size, two.vault.sync(always = true)); assertEquals(one.titles(), two.titles()); assertEquals("Short", two.library.rest().lists.single().name)
+        val cover = two.library.all().single { it.game.title == "Hades" }.game.coverFile!!; assertTrue(two.covers.file(cover).readBytes().contentEquals(jpeg)); assertEquals(one.library.all().sumOf { it.minutes }, two.library.all().sumOf { it.minutes })
+        two.library.rate(two.library.all().first { it.game.title == "Tunic" }.game.id, 77); two.library.deleteGame(two.library.all().first { it.game.title == "Game 1003" }.game.id); two.vault.sync(always = true); one.vault.sync(always = true)
+        assertEquals(77, one.library.all().first { it.game.title == "Tunic" }.game.tenths); assertEquals(two.titles(), one.titles()); assertFalse("Game 1003" in one.titles())
+        // Nobody else gets at it, whether signed in or not, and nothing of it is public.
+        val space = Vault.space(uma.client, uma.did); val who = uma.who.getValue("pds")
+        for ((name, more) in listOf("listRecords" to "&collection=${uma.client.game}", "getLatestCommit" to "")) {
+            val other = runCatching { vic.social.asMe(vic.did, "com.atproto.space.$name", listOf("space" to space, "repo" to uma.did) + if (more.isEmpty()) emptyList() else listOf("collection" to uma.client.game)) }; assertTrue("$name $other", other.isFailure)
+            with(URL("$who/xrpc/com.atproto.space.$name?space=${space.percent()}&repo=${uma.did}$more").openConnection() as java.net.HttpURLConnection) { assertTrue("$name $responseCode", responseCode >= 400) }
+        }
+        assertFalse(uma.client.root + ".game" in URL("$who/xrpc/com.atproto.repo.describeRepo?repo=${uma.did}").readText())
+        one.vault.forget(uma.did) { uma.social.leave(erase = true) }; assertEquals("What is on the phone stays", two.titles(), one.titles())
+        val third = Phone("three", User("uma-again${clock++}", 1, had = uma.who).also { it.join() }.social); assertEquals(0, third.vault.sync(always = true)); assertTrue(third.titles().isEmpty())
     }
 
     @Test fun `replies, liked comments, edited posts and links across two servers`() = runBlocking {

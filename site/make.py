@@ -11,7 +11,8 @@ root = owner + ".backlit"
 # The same words as Client.scope in SignIn.kt. A test compares them.
 scope = ("atproto " + " ".join(f"repo:{root}.{kind}" for kind in ("profile", "share", "follow", "like", "reply"))
          + " repo:app.bsky.feed.post?action=create&action=delete blob:image/* rpc:com.atproto.moderation.createReport?aud=*"
-         + f" space:{root}.friends?authority=*&collection={root}.share&collection={root}.like&collection={root}.reply&manage=create&manage=update&manage=delete")
+         + f" space:{root}.friends?authority=*&collection={root}.share&collection={root}.like&collection={root}.reply&manage=create&manage=update&manage=delete"
+         + f" space:{root}.library?collection={root}.game&collection={root}.extras&manage=create&manage=update&manage=delete")
 
 # The web app has no library, so all it may touch is what it needs: follows, likes, comments, the picture, and taking back what was shared.
 # It cannot post to Bluesky, and it does not reach what is for friends only.

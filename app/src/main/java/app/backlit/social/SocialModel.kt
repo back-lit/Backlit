@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** [opinions] are for games that are here without a score or a review, by their id. */
 data class Missing(val games: List<Returned> = emptyList(), val opinions: Map<Long, Returned> = emptyMap()) { val none get() = games.isEmpty() && opinions.isEmpty() }
@@ -68,16 +69,38 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         try { graph.startActivity(visit) } catch (e: android.content.ActivityNotFoundException) { say(Message(tr("There is no browser on this phone"))) }
     }
 
-    fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { social.arrive(query, graph.settings.values.first().face); offer() } } }
+    fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { arrive(query) } } }
+    private suspend fun arrive(query: String) {
+        lookingNow.value = true
+        try {
+            // Nothing new here means the library here is the one to go there.
+            val fresh = !graph.vault.state.value.safe
+            social.arrive(query, graph.settings.values.first().face)
+            val back = graph.vault.sync(always = true) ?: 0
+            if (fresh && back > 0) say(Message(trn(back, "1 game is back", "{n} games are back")))
+        } finally { lookingNow.value = false }
+        offer()
+    }
+    /** While the account is asked for the library, nothing is offered from anywhere else. */
+    private val lookingNow = MutableStateFlow(false)
     /** Kept on the phone, and with the profile for whoever signed in, where others see it. */
     fun setFace(name: String) = doing { if (state.value.joined) social.setIcon(name); graph.settings.setFace(name) }
     fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
     fun forgetProblem() = social.forgetProblem()
-    fun leave(erase: Boolean, then: () -> Unit) = doing { social.leave(erase); then(); say(Message(if (erase) tr("Everything you shared in Backlit is deleted") else tr("Signed out of Bluesky"))) }
+    fun leave(erase: Boolean, then: () -> Unit) = doing {
+        val me = state.value.known.me
+        if (erase && me != null) graph.vault.forget(me) { social.leave(true) }
+        // What was done last goes along, as nothing is sent afterwards.
+        else { withTimeoutOrNull(10_000) { graph.vault.sync(look = false) }; social.leave(false) }
+        then(); say(Message(if (erase) tr("Everything you shared in Backlit is deleted") else tr("Signed out of Bluesky")))
+    }
 
     // Reading
 
-    fun refresh(force: Boolean = false) = scope.launch { social.refresh(force); offer(); if (state.value.signedIn) { settle(); keepUp() } }
+    fun refresh(force: Boolean = false) = scope.launch {
+        val copy = launch { graph.vault.sync(always = force); if (!lookingNow.value) graph.vault.state.value.let { if (it.on && it.safe && it.found && state.value.known.returning) social.returned() } }
+        social.refresh(force); copy.join(); if (!lookingNow.value) offer(); if (state.value.signedIn) { settle(); keepUp() }
+    }
     /** The next page of everyone's shares. */
     fun more() = scope.launch { social.more() }
     suspend fun notice(post: Post) = social.notice(post)
@@ -137,6 +160,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun writing(gameId: Long, on: Boolean) = writing.update { if (on) it + gameId else it - gameId }
     private val turn = Mutex()
 
+    init { scope.launch { graph.following = true; graph.vault.watch() } }
     init { scope.launch { state.map { it.known.me }.distinctUntilChanged().collectLatest { if (it != null) watch() } } }
 
     private fun said(entry: GameEntry) = entry.game.let { listOf(it.title, it.year, it.tenths, it.review.trim(), it.shelf) }
@@ -241,11 +265,21 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     // Coming back
 
     /** Games and scores the user's own posts still know and this library does not. Only after signing in, and until the user answered. */
-    val missing: Flow<Missing> = combine(state.map { it.known }.map { k -> if (!k.returning || k.me !in k.marks) null else Told(k.posts[k.me].orEmpty(), k.pages[k.me]) }.distinctUntilChanged(), graph.library.entries) { told, all -> if (told == null) Missing() else missingFrom(told.posts, told.page, all) }.flowOn(Dispatchers.Default)
+    val missing: Flow<Missing> by lazy { combine(lost, lookingNow) { all, looking -> if (looking) Missing() else all } }
+    private val lost: Flow<Missing> = combine(state.map { it.known }.map { k -> if (!k.returning || k.me !in k.marks) null else Told(k.posts[k.me].orEmpty(), k.pages[k.me]) }.distinctUntilChanged(), graph.library.entries) { told, all -> if (told == null) Missing() else missingFrom(told.posts, told.page, all) }.flowOn(Dispatchers.Default)
     private data class Told(val posts: List<Post>, val page: PublicPage?)
 
     /** With nothing to bring back there is nothing to ask, now or later. */
-    private suspend fun offer() { val k = state.value.known; if (k.returning && k.me in k.marks && missing.first().none) social.returned() }
+    private suspend fun offer() {
+        val k = state.value.known
+        if (!k.returning) return
+        // The library that came back knows better than any post what the user still wants.
+        if (graph.vault.state.value.let { it.safe && it.found }) return social.returned()
+        if (k.me !in k.marks) return
+        val lost = lost.first()
+        // Into an empty library everything may come without a question.
+        if (lost.none) social.returned() else if (graph.library.all().isEmpty()) bringBack(lost)
+    }
 
     fun dismissMissing() = scope.launch { social.returned() }
 

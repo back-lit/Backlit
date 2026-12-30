@@ -57,6 +57,9 @@ class Updater(
     @Serializable private class Release(@SerialName("tag_name") val tag: String, val assets: List<Asset> = emptyList())
     @Serializable private class Asset(val name: String, @SerialName("browser_download_url") val url: String, val size: Long = 0, val digest: String? = null)
 
+    /** It came whole, and is not what it should be. */
+    private class Unfit : IOException("Not a newer Backlit")
+
     private val now = MutableStateFlow(UpdateState())
     val state = now.asStateFlow()
     private val turn = Mutex()
@@ -85,9 +88,15 @@ class Updater(
                 val release = if (status == 200) JSON.decodeFromString<Release>(body) else null
                 val version = release?.tag?.removePrefix("v")?.takeIf { it.matches(VERSION) && it newerThan current }
                 val asset = release?.assets?.find { it.name.endsWith(".apk") && it.url.startsWith(gives) }
-                if (version != null && asset != null && now.value.ready != version) {
+                // One that was taken back must not be installed any more.
+                now.value.ready?.let { had -> if (version == null || had newerThan version) { file(had).delete(); now.update { it.copy(ready = null) } } }
+                if (version != null && asset != null && now.value.ready != version) try {
                     fetch(asset, version)
                     now.update { it.copy(ready = version) }
+                } catch (e: Unfit) {
+                    // The same file would be no better the next time the app opens. Tomorrow there may be another.
+                    app.settings.setUpdateCheckedAt(System.currentTimeMillis())
+                    throw e
                 }
                 app.settings.setUpdateCheckedAt(System.currentTimeMillis())
                 if (now.value.ready != null) Answer.READY else Answer.NEWEST
@@ -125,8 +134,8 @@ class Updater(
                 }
             }
             val found = "sha256:" + sum.digest().joinToString("") { "%02x".format(it) }
-            if (size != asset.size || asset.digest != null && asset.digest != found) throw IOException("Not what was sent")
-            if (!installer.fits(part)) throw IOException("Not a newer Backlit")
+            if (size != asset.size || asset.digest != null && asset.digest != found) throw Unfit()
+            if (!installer.fits(part)) throw Unfit()
             if (!part.renameTo(file(version))) throw IOException("Not kept")
         } finally {
             connection.disconnect(); part.delete()
@@ -141,7 +150,9 @@ class Updater(
         load()
         val saved = app.settings.values.first()
         val version = state.value.ready ?: return
-        if (on && saved.updates && !needsTap(saved) && app.shown == 0) app.quiet.withLock { if (app.shown == 0) install(version, tapped = false) }
+        if (!on || !saved.updates || needsTap(saved)) return
+        // The daily look can come seconds after the app was left.
+        if (app.away) app.quiet.withLock { app.exporting.withLock { if (app.away) install(version, tapped = false) } } else if (app.shown == 0) UpdateJob.left(app)
     }
 
     suspend fun installNow() { state.value.ready?.let { now.update { was -> was.copy(failed = false) }; install(it, tapped = true) } }
@@ -260,14 +271,14 @@ class UpdateJob : JobService() {
         const val DAILY = 3
         const val SOON = 4
         /** Long enough to come back from a browser or a file list that Backlit opened. */
-        private const val AWAY = 900_000L
+        const val AWAY = 900_000L
 
         private fun job(context: Context, id: Int) = JobInfo.Builder(id, ComponentName(context, UpdateJob::class.java))
 
         fun schedule(context: Context, needed: Boolean) {
             val jobs = context.getSystemService(JobScheduler::class.java)
             if (!needed) { jobs.cancel(DAILY); jobs.cancel(SOON) }
-            else if (jobs.getPendingJob(DAILY) == null) jobs.schedule(job(context, DAILY).setPeriodic(86_400_000L).setPersisted(true).build())
+            else if (jobs.getPendingJob(DAILY)?.networkType != JobInfo.NETWORK_TYPE_ANY) jobs.schedule(job(context, DAILY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(86_400_000L).setPersisted(true).build())
         }
 
         fun left(context: Context) { context.getSystemService(JobScheduler::class.java).schedule(job(context, SOON).setMinimumLatency(AWAY).build()) }

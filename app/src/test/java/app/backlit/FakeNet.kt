@@ -37,11 +37,59 @@ class FakeNet(private val app: TestApp) {
     @Volatile var slow = 0L
     @Volatile var arriving = 0
     @Volatile var refuse: Pair<String, Int>? = null
+    /** What is done, and never answered. */
+    @Volatile var lose: String? = null
+    /** Lists of this kind are looked up at once, and come only when this changes. */
+    @Volatile var behind: String? = null
+    @Volatile var held = 0
     private var next = 0
     /** The most the index names at once. */
     @Volatile var pageOf = 100
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val url = "http://127.0.0.1:${socket.localPort}"
+
+    // The library in someone's account
+    class No(val code: String, val status: Int = 400)
+    val shelf = "at:space/$me/${client.library}/self"
+    /** Spaces that were made, and how often something was written to them. */
+    val rooms = ConcurrentHashMap<String, Int>()
+    val files = ConcurrentHashMap<String, ByteArray>()
+    /** Titles the server will not take, as it would something too large. */
+    val unwanted = CopyOnWriteArrayList<String>()
+    fun kept() = box("$shelf/$me").toMap()
+    fun games() = kept().filterKeys { it.startsWith(client.game + "/") }.values.filter { it["gone"] == null }
+    private fun cidOf(value: JsonObject) = "bafy" + java.security.MessageDigest.getInstance("SHA-256").digest(value.toString().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    private fun shelfAnswer(what: String, arg: (String) -> String, sent: JsonObject): Any? {
+        fun said(name: String) = sent[name]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val space = arg("space").ifEmpty { said("space") }
+        if (what == "createSpace") return if (rooms.putIfAbsent(shelf, 0) == null) buildJsonObject { put("uri", shelf) } else No("SpaceAlreadyExists")
+        if (!rooms.containsKey(space)) return No("SpaceNotFound")
+        val box = box("$space/$me")
+        return when (what) {
+            "deleteSpace" -> { rooms.remove(space); records.remove("$space/$me"); JsonObject(emptyMap()) }
+            "getLatestCommit" -> if (rooms[space] == 0) No("RepoNotFound") else buildJsonObject { put("commit", buildJsonObject { put("rev", "rev${rooms[space]}") }) }
+            "getRecord" -> box["${arg("collection")}/${arg("rkey")}"]?.let { buildJsonObject { put("uri", "x"); put("cid", cidOf(it)); put("value", it) } }
+            "getBlob" -> files[arg("cid")] ?: No("BlobNotFound")
+            "listRecords" -> {
+                val all = box.filterKeys { it.startsWith(arg("collection") + "/") }.entries.toList(); val from = arg("cursor").ifEmpty { "0" }.toInt(); val most = arg("limit").ifEmpty { "50" }.toInt().also { require(it <= 1000) }
+                buildJsonObject {
+                    put("records", buildJsonArray { all.drop(from).take(most).forEach { (key, value) -> add(buildJsonObject { put("rkey", key.substringAfter("/")); put("collection", arg("collection")); put("cid", cidOf(value)); if (arg("excludeValues") != "true") put("value", value) }) } })
+                    if (from + most < all.size) put("cursor", "${from + most}")
+                }
+            }
+            "applyWrites" -> {
+                val writes = sent["writes"]!!.jsonArray.map { it.jsonObject }; if (writes.size > 200 || sent.toString().toByteArray().size > 1_000_000) return No("InvalidRequest")
+                writes.forEach { w ->
+                    val at = "${w["collection"]!!.jsonPrimitive.content}/${w["rkey"]!!.jsonPrimitive.content}"; val kind = w["\$type"]!!.jsonPrimitive.content.substringAfter("#")
+                    if (kind == "create" && at in box) return No("RecordAlreadyExists"); if (kind != "create" && at !in box) return No("RecordNotFound")
+                    if (w["value"]?.jsonObject?.get("game")?.jsonObject?.get("title")?.jsonPrimitive?.content in unwanted) return No("InvalidRecord")
+                }
+                rooms.merge(space, 1, Int::plus)
+                buildJsonObject { put("results", buildJsonArray { writes.forEach { w -> val value = w["value"]!!.jsonObject; box["${w["collection"]!!.jsonPrimitive.content}/${w["rkey"]!!.jsonPrimitive.content}"] = value; add(buildJsonObject { put("cid", cidOf(value)) }) } }) }
+            }
+            else -> null
+        }
+    }
 
     fun did(name: String) = "did:plc:" + name.lowercase().padEnd(24, 'a').take(24)
     private fun box(where: String) = records.getOrPut(where) { java.util.concurrent.ConcurrentSkipListMap() }
@@ -94,10 +142,10 @@ class FakeNet(private val app: TestApp) {
     private fun blob(name: String) = buildJsonObject { put("\$type", "blob"); put("ref", buildJsonObject { put("\$link", "bafkrei" + name.replace("-", "2").padEnd(40, '7')) }); put("mimeType", "image/jpeg"); put("size", 100) }
 
     /** Puts the app in the state it has after joining. */
-    fun joined(ended: Boolean = false, names: String = client.root) {
+    fun joined(ended: Boolean = false, names: String = client.root, home: File = app.filesDir, scope: String = client.scope(true)) {
         app.netUrl = url
-        val folder = File(app.filesDir, "social").apply { mkdirs() }
-        if (!ended) File(folder, "session.json").writeText(Json.encodeToString(Session(me, url, url, "$url/token", null, "http://localhost", SigningKey.kept().first, "access", "refresh", System.currentTimeMillis() + 3_600_000, client.scope(true))))
+        val folder = File(home, "social").apply { mkdirs() }
+        if (!ended) File(folder, "session.json").writeText(Json.encodeToString(Session(me, url, url, "$url/token", null, "http://localhost", SigningKey.kept().first, "access", "refresh", System.currentTimeMillis() + 3_600_000, scope)))
         File(folder, "known.json").writeText(Json.encodeToString(Known(me = me, names = names)))
     }
 
@@ -116,6 +164,7 @@ class FakeNet(private val app: TestApp) {
         fun profile(p: Person) = buildJsonObject { put("did", p.did); put("handle", p.handle); put("displayName", p.name); put("description", p.about); p.avatar?.let { put("avatar", it) }; if (p.flagged) put("labels", buildJsonArray { add(buildJsonObject { put("val", "porn") }) }) }
         fun written(uri: String, where: String, key: String): JsonObject { put(where, said("collection"), key, sent["record"]!!.jsonObject); return buildJsonObject { put("uri", "$uri/${said("collection")}/$key"); put("cid", "bafy$key") } }
         if (path.startsWith("/did:")) return buildJsonObject { put("id", path.drop(1)); put("alsoKnownAs", buildJsonArray { add("at://" + people[path.drop(1)]?.handle) }); put("service", buildJsonArray { add(buildJsonObject { put("id", "#atproto_pds"); put("type", "AtprotoPersonalDataServer"); put("serviceEndpoint", url) }) }) }
+        if ("atproto.space." in path && (client.library in arg("space") || client.library in said("space") || said("spaceType") == client.library)) return shelfAnswer(path.substringAfterLast('.'), ::arg, sent)
         return when (path.substringAfterLast('/')) {
             "token" -> buildJsonObject { put("access_token", "access"); put("refresh_token", "refresh"); put("token_type", "DPoP"); put("sub", me); put("expires_in", 3600); put("scope", client.scope(true)) }
             "oauth-protected-resource" -> buildJsonObject { put("authorization_servers", buildJsonArray { add(url) }) }
@@ -128,7 +177,7 @@ class FakeNet(private val app: TestApp) {
                 val (kind, field) = arg("source").split(":"); val to = arg("pathToOther"); require(!to.startsWith("."))
                 val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && (value[field] as? JsonPrimitive)?.content == arg("subject") }.mapNotNull { (key, value) -> (value[to] as? JsonPrimitive)?.let { Triple(did, key.substringAfter("/"), it.content) } } }
                 if (path.endsWith("Counts")) buildJsonObject { put("counts_by_other_subject", buildJsonArray { hits.groupBy { it.third }.toSortedMap().forEach { (score, all) -> add(buildJsonObject { put("subject", score); put("total", all.size); put("distinct", all.distinctBy { it.first }.size) }) } }); put("cursor", JsonNull) }
-                else buildJsonObject { put("items", buildJsonArray { hits.take(arg("limit").toInt()).forEach { (did, key, score) -> add(buildJsonObject { put("linkRecord", buildJsonObject { put("did", did); put("collection", kind); put("rkey", key) }); put("otherSubject", score) }) } }); if (hits.size > arg("limit").toInt()) put("cursor", "more") else put("cursor", JsonNull) }
+                else buildJsonObject { put("items", buildJsonArray { hits.drop(arg("cursor").ifEmpty { "0" }.toInt()).take(arg("limit").toInt()).forEach { (did, key, score) -> add(buildJsonObject { put("linkRecord", buildJsonObject { put("did", did); put("collection", kind); put("rkey", key) }); put("otherSubject", score) }) } }); (arg("cursor").ifEmpty { "0" }.toInt() + arg("limit").toInt()).let { on -> if (hits.size > on) put("cursor", "$on") else put("cursor", JsonNull) } }
             }
             "blue.microcosm.links.getBacklinks" -> {
                 val (kind, field) = arg("source").split(":")
@@ -140,11 +189,11 @@ class FakeNet(private val app: TestApp) {
             "com.atproto.sync.getLatestCommit" -> buildJsonObject { put("rev", box(arg("did")).hashCode().toString()) }
             "com.atproto.repo.listRecords" -> buildJsonObject { put("records", JsonArray(rows(arg("repo"), arg("collection"), "at://${arg("repo")}").take(arg("limit").toInt()))) }
             "com.atproto.repo.getRecord" -> box(arg("repo"))["${arg("collection")}/${arg("rkey")}"]?.let { buildJsonObject { put("uri", "at://x"); put("cid", "bafy"); put("value", it) } }
-            "com.atproto.repo.createRecord" -> written("at://${said("repo")}", said("repo"), "z%05d".format(next++))
+            "com.atproto.repo.createRecord" -> written("at://${said("repo")}", said("repo"), said("rkey").also { next++ })
             "com.atproto.repo.putRecord" -> { arriving++; Thread.sleep(slow); written("at://${said("repo")}", said("repo"), said("rkey")) }
             "com.atproto.repo.deleteRecord" -> { box(said("repo")).remove("${said("collection")}/${said("rkey")}"); JsonObject(emptyMap()) }
             "com.atproto.repo.applyWrites" -> { sent["writes"]!!.jsonArray.map { it.jsonObject }.forEach { box(said("repo")).remove("${it["collection"]!!.jsonPrimitive.content}/${it["rkey"]!!.jsonPrimitive.content}") }; JsonObject(emptyMap()) }
-            "com.atproto.repo.uploadBlob" -> buildJsonObject { put("blob", blob("up${next++}")) }
+            "com.atproto.repo.uploadBlob" -> buildJsonObject { blob("up${next++}").let { files[it["ref"]!!.jsonObject["\$link"]!!.jsonPrimitive.content] = raw; put("blob", it) } }
             "com.atproto.sync.getBlob", "com.atproto.space.getBlob" -> app.javaClass.classLoader!!.getResourceAsStream("covers/${arg("cid").removePrefix("bafkrei").trimEnd('7').replace("2", "-")}.png")?.readBytes()
             "com.atproto.memberspace.listMembers" -> buildJsonObject { put("members", buildJsonArray { members.forEach { add(buildJsonObject { put("did", it) }) } }) }
             "com.atproto.memberspace.putMembers" -> { sent["members"]!!.jsonArray.forEach { members.addIfAbsent(it.jsonObject["did"]!!.jsonPrimitive.content) }; JsonObject(emptyMap()) }
@@ -153,7 +202,7 @@ class FakeNet(private val app: TestApp) {
             "com.atproto.space.authorizeSpaceSync" -> buildJsonObject { put("credential", "e30." + Base64.encodeToString("{\"exp\":${System.currentTimeMillis() / 1000 + 600}}".toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) + ".x") }
             "com.atproto.space.listWriters" -> buildJsonObject { put("repos", buildJsonArray { records.keys.filter { it.startsWith(arg("space") + "/") }.forEach { add(buildJsonObject { put("repo", it.substringAfterLast('/')) }) } }) }
             "com.atproto.space.listRecords" -> buildJsonObject { put("records", JsonArray(rows("${arg("space")}/${arg("repo")}", arg("collection"), "${arg("space")}/${arg("repo")}"))) }
-            "com.atproto.space.createRecord" -> written("${said("space")}/${said("repo")}", "${said("space")}/${said("repo")}", "z%05d".format(next++))
+            "com.atproto.space.createRecord" -> written("${said("space")}/${said("repo")}", "${said("space")}/${said("repo")}", said("rkey").also { next++ })
             "com.atproto.space.putRecord" -> written("${said("space")}/${said("repo")}", "${said("space")}/${said("repo")}", said("rkey"))
             "com.atproto.space.deleteRecord" -> { box("${said("space")}/${said("repo")}").remove("${said("collection")}/${said("rkey")}"); JsonObject(emptyMap()) }
             "com.atproto.space.createSpace", "com.atproto.space.deleteSpace", "com.atproto.moderation.createReport" -> JsonObject(emptyMap())
@@ -177,8 +226,11 @@ class FakeNet(private val app: TestApp) {
         if (body.isNotEmpty()) sent += path.substringAfterLast('/') to body.decodeToString()
         val no = refuse?.takeIf { it.first in path }
         val answer = if (no != null) null else synchronized(this) { answer(path, q, body) }
-        val bytes = answer as? ByteArray ?: (answer ?: buildJsonObject { put("error", if (no?.second == 401) "invalid_token" else "RecordNotFound") }).toString().toByteArray()
-        to.write("HTTP/1.1 ${no?.second ?: if (answer == null) 400 else 200} Reply\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
+        if (lose?.let { it in path } == true) return
+        if ("listRecords" in path && behind != null && q["collection"]?.first() == behind) { held++; while (behind != null) Thread.sleep(20) }
+        val off = answer as? No
+        val bytes = answer as? ByteArray ?: (off?.let { buildJsonObject { put("error", it.code) } } ?: answer ?: buildJsonObject { put("error", if (no?.second == 401) "invalid_token" else "RecordNotFound") }).toString().toByteArray()
+        to.write("HTTP/1.1 ${no?.second ?: off?.status ?: if (answer == null) 400 else 200} Reply\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
         to.write(bytes); to.flush()
     }
 

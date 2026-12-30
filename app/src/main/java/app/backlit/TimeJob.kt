@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import app.backlit.data.LinkException
 import app.backlit.data.SteamException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ class TimeJob : JobService() {
 
     companion object {
         private const val ID = 2
+        private const val NIGHT = 5
         private const val EVERY = 3_600_000L
 
         /** Reads both totals, then asks about an evening that is over. */
@@ -52,12 +54,19 @@ class TimeJob : JobService() {
             if (gained > 0) HomeWidget.refresh(app)
         }
 
+        /** Reads right away. */
+        fun now(context: Context) {
+            val job = JobInfo.Builder(NIGHT, ComponentName(context, TimeJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            if (Build.VERSION.SDK_INT >= 31) job.setExpedited(true) else job.setOverrideDeadline(60_000)
+            context.getSystemService(JobScheduler::class.java).schedule(job.build())
+        }
+
         fun schedule(context: Context, needed: Boolean) {
             NightRead.set(context, needed)
             val jobs = context.getSystemService(JobScheduler::class.java)
             if (!needed) jobs.cancel(ID)
-            else if (jobs.getPendingJob(ID)?.intervalMillis != EVERY) jobs.schedule(
-                JobInfo.Builder(ID, ComponentName(context, TimeJob::class.java)).setPeriodic(EVERY).setPersisted(true).build(),
+            else if (jobs.getPendingJob(ID)?.let { it.intervalMillis == EVERY && it.networkType != JobInfo.NETWORK_TYPE_NONE } != true) jobs.schedule(
+                JobInfo.Builder(ID, ComponentName(context, TimeJob::class.java)).setPeriodic(EVERY).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build(),
             )
         }
     }

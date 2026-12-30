@@ -34,14 +34,16 @@ class DailyJob : JobService() {
                 }
                 try { app.sync.xbox() } catch (e: LinkException) { /* The same. */ }
                 try { app.sync.retro() } catch (e: LinkException) { /* The same. */ }
+                app.vault.sync()
                 app.autoBackup.runIfDue()
-                app.sync.releases()
-                app.sync.prices()
-                app.lookups.gather()
-                Reminder.run(app)
-                Reminder.news(app)
                 Reminder.month(app)
+                app.sync.releases()
+                Reminder.run(app)
                 HomeWidget.refresh(app)
+                // These can take minutes, and Android may stop the job in the middle.
+                app.sync.prices()
+                Reminder.news(app)
+                app.lookups.gather()
             }
             jobFinished(params, false)
         }

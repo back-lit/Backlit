@@ -14,6 +14,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import java.io.File
 import java.io.IOException
+import java.io.Writer
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
@@ -93,6 +94,29 @@ class Covers(private val context: Context) {
 
     fun toBase64(name: String): String? =
         file(name).takeIf { it.exists() }?.let { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
+
+    fun has(name: String) = file(name).exists()
+
+    /** A picture that comes from the user's account under the name it has everywhere. */
+    fun keep(name: String, bytes: ByteArray) {
+        val fresh = File(folder, "${file(name).name}.new")
+        fresh.writeBytes(bytes)
+        fresh.renameTo(file(name))
+    }
+
+    /** The same, a piece at a time, so that a large picture never stands in memory whole. False when it is gone. */
+    fun toBase64(name: String, to: Writer): Boolean {
+        val from = file(name).takeIf { it.exists() } ?: return false
+        // Whole groups of three bytes fit together without a gap.
+        val some = ByteArray(3 * 8_192)
+        from.inputStream().use { while (true) {
+            var filled = 0
+            while (filled < some.size) { val read = it.read(some, filled, some.size - filled); if (read < 0) break; filled += read }
+            if (filled == 0) break
+            to.write(Base64.encodeToString(some, 0, filled, Base64.NO_WRAP))
+        } }
+        return true
+    }
 
     fun fromBase64(data: String): String {
         val name = "${UUID.randomUUID()}.jpg"

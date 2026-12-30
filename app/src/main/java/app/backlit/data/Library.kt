@@ -16,6 +16,8 @@ private const val PHONE_PLATFORM = "Android"
 private const val XBOX_PLATFORM = "Xbox"
 /** An Xbox game whose hours could not be read yet. */
 private const val UNREAD = -1
+/** Asked, and Xbox keeps no hours for it. Below zero as well, so a total that comes one day is where counting starts. */
+private const val NO_HOURS = -2
 private const val DAY_MILLIS = 86_400_000L
 
 /** Every rule about shelves, playthroughs and hours lives here. */
@@ -210,8 +212,12 @@ class Library(
             dao.update(playthrough.copy(state = state, endedOn = endedOn))
             // Two games made one can be under way on two systems. It was over on the other one without an end there.
             entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.IN_PROGRESS && it.id != playthrough.id }.forEach { dao.update(it.copy(state = PlayState.DROPPED, endedOn = endedOn)) }
-        } else if (entry.playthroughs.none { it.playthrough.state == state }) {
-            dao.insert(Playthrough(gameId = gameId, state = state, endedOn = endedOn))
+        } else {
+            val before = entry.playthroughs.map { it.playthrough }.filter { it.state == state }
+            val open = before.filter { it.endedOn == null }.maxByOrNull { it.id }
+            // A day that is new is another time through, or the one that was missing.
+            if (before.isEmpty() || endedOn != null && open == null && before.none { it.endedOn == endedOn }) dao.insert(Playthrough(gameId = gameId, state = state, endedOn = endedOn))
+            else if (endedOn != null && open != null) dao.update(open.copy(endedOn = endedOn))
         }
         val over = entry.game.copy(mode = null, upNext = null)
         dao.update(if (state == PlayState.DROPPED) over.copy(shelf = Shelf.DROPPED) else over.copy(shelf = Shelf.FINISHED, progress = 100, dropReason = null))
@@ -401,13 +407,14 @@ class Library(
         var added = 0
         for (entry in dao.all()) {
             val xbox = byId[entry.game.xboxId ?: continue] ?: continue
-            // Some games never report time.
+            // Some games never report time. One that said so is asked again only once it is played.
+            if (xbox.minutes == 0 && entry.game.xboxMinutes == UNREAD) { dao.update(entry.game.copy(xboxMinutes = NO_HOURS)); continue }
             val total = xbox.minutes?.takeIf { it > 0 } ?: continue
             val here = entry.playthroughs.filter { it.playthrough.platform.isBlank() || Platform.of(it.playthrough.platform) == Platform.XBOX }
             val counted = here.sumOf { it.minutes }
             val ahead = entry.game.xboxAhead ?: maxOf(0, counted - total)
             val game = entry.game.copy(xboxMinutes = total, xboxAhead = ahead)
-            if (entry.game.xboxMinutes == UNREAD) {
+            if (entry.game.xboxMinutes < 0) {
                 // The first total holds years of play, so it is where counting starts and not something played today.
                 val latest = here.maxByOrNull { it.playthrough.id }?.playthrough
                 if (counted == 0) if (latest != null) dao.update(latest.copy(startingMinutes = total)) else dao.insert(Playthrough(gameId = game.id, platform = XBOX_PLATFORM, startingMinutes = total))
@@ -462,8 +469,13 @@ class Library(
 
     /** Adds rows from a spreadsheet. A title that is here already is left alone. Returns how many were added. */
     suspend fun addRows(rows: List<Row>): Int = db.withTransaction {
-        val known = dao.games().mapTo(mutableSetOf()) { plain(it.title) }
-        val fresh = rows.filter { known.add(plain(it.game.title)) }
+        val known = dao.games().groupByTo(HashMap(), { plain(it.title) }, { it.year })
+        // Two games can share a title, years apart. Trackers do not always agree on the year, so one year off is the same game.
+        val fresh = rows.filter { row ->
+            val years = known.getOrPut(plain(row.game.title)) { mutableListOf() }
+            val year = row.game.year
+            (years.isEmpty() || year != null && years.all { it != null && kotlin.math.abs(it - year) > 1 }).also { if (it) years += year }
+        }
         fresh.forEach { row ->
             val id = dao.insert(row.game.copy(id = 0, touchedAt = 0, sorted = true))
             val state = when (row.game.shelf) {
@@ -844,10 +856,13 @@ class Library(
         }
     }
 
-    /** Adds a game to the end of the queue, or takes it out. */
-    suspend fun queue(gameId: Long, on: Boolean) = db.withTransaction {
-        val now = dao.all().upNext().map { it.game.id } - gameId
+    /** Adds a game to the end of the queue, or takes it out. Taking that back puts it where it was. */
+    suspend fun queue(gameId: Long, on: Boolean): suspend () -> Unit = db.withTransaction {
+        val before = dao.all().upNext().map { it.game.id }
+        val now = before - gameId
         queue(if (on) now + gameId else now)
+        val at = before.indexOf(gameId)
+        suspend { db.withTransaction { queue((dao.all().upNext().map { it.game.id } - gameId).toMutableList().apply { if (at >= 0) add(minOf(at, size), gameId) }) } }
     }
 
     // Checklist
@@ -947,8 +962,8 @@ class Library(
         it.copy(releasedOn = on, year = on?.let { day -> LocalDate.ofEpochDay(day).year } ?: it.year, releaseSet = it.releaseSet || on != it.releasedOn, remind = remind && on != null)
     }
 
-    /** Dates of games that are not out yet move, so they are read again. */
-    suspend fun moveRelease(gameId: Long, on: Long?) = edit(gameId) { if (it.releaseSet) it else it.copy(releasedOn = on) }
+    /** Dates of games that are not out yet move, so they are read again. No date is no news: another source may have given the one here. */
+    suspend fun moveRelease(gameId: Long, on: Long?) = edit(gameId) { if (it.releaseSet || on == null) it else it.copy(releasedOn = on) }
 
     suspend fun unreleased(): List<Game> = dao.games().filter {
         it.shelf == Shelf.WISHLIST && it.rawgId != null && !it.releaseSet && (it.releasedOn == null || it.releasedOn > today())
@@ -1039,6 +1054,86 @@ class Library(
 
     /** Odd while another library takes the place of this one, and even again once it is there. */
     val restored = MutableStateFlow(0)
+
+    // The copy in the user's account
+
+    /** What belongs to no game. */
+    class Rest(val challenges: List<Challenge>, val volumes: List<Volume>, val lists: List<SmartList>, val subscriptions: List<Subscription>)
+    suspend fun rest() = db.withTransaction { Rest(dao.challenges(), dao.volumes(), dao.smartLists(), dao.subscriptions()) }
+
+    /** A game as the account and this phone know it together. [over] is the one here it is about, as it was when they were put together. */
+    class Came(val key: String, val entry: GameEntry, val over: GameEntry?)
+
+    /** Changes that come from another phone. The user did not make them here, so whoever watches for that starts over. */
+    private suspend fun <T> brought(block: suspend () -> T): T { restored.value++; try { return db.withTransaction { block() } } finally { restored.value++ } }
+
+    /** Puts games from the account here and says which ones they are now. One that changed in the meantime is left out, and comes with the next look. */
+    suspend fun take(all: List<Came>): Map<String, Long> = brought { buildMap {
+        all.forEach { came -> if (came.over == null) put(came.key, insertNew(came.entry)) else if (dao.entry(came.over.game.id) == came.over) { over(came.over, came.entry); put(came.key, came.over.game.id) } }
+    } }
+
+    /** Which games belong together, once all of them are here. */
+    suspend fun link(all: List<Triple<Long, Long?, Set<Long>>>) = brought {
+        all.forEach { (id, parent, apart) -> dao.entry(id)?.game?.let { game ->
+            val linked = game.copy(parentId = parent?.takeIf { it != id && dao.entry(it) != null }, apart = if (apart == game.apartIds) game.apart else apart.sorted().joinToString("|"))
+            if (linked != game) dao.update(linked)
+        } }
+    }
+
+    /** Games that were deleted on another phone. One that changed here since stays. */
+    suspend fun drop(all: List<GameEntry>): Set<Long> = brought { all.filter { dao.entry(it.game.id) == it }.onEach { dao.delete(it.game) }.mapTo(mutableSetOf()) { it.game.id } }
+
+    suspend fun take(rest: Rest) = brought {
+        val lists = dao.smartLists(); val goals = dao.challenges(); val paid = dao.subscriptions(); val known = dao.volumes().associateBy { it.series to it.title }
+        apart(goals, rest.challenges) { it.copy(id = 0) }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertChallenges(new) }
+        apart(lists, rest.lists) { it.copy(id = 0) }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertSmartLists(new) }
+        apart(paid, rest.subscriptions) { it }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertSubscriptions(new) }
+        // What a series holds is looked up again anyway, so nothing of it is taken away.
+        dao.insertVolumes(rest.volumes.filter { known[it.series to it.title] != it })
+    }
+
+    /** What is only [here], and what is only [there]. The same thing can be in both twice. */
+    private fun <T> apart(here: List<T>, there: List<T>, bare: (T) -> T): Pair<List<T>, List<T>> {
+        val left = there.map(bare).toMutableList()
+        return here.filter { !left.remove(bare(it)) } to left
+    }
+
+    private suspend fun insertNew(entry: GameEntry): Long {
+        val id = dao.insert(entry.game.copy(id = 0))
+        entry.playthroughs.forEach { insertNew(id, it) }
+        dao.insertSteps(entry.steps.map { it.copy(id = 0, gameId = id) })
+        dao.insertAwards(entry.awards.map { it.copy(gameId = id) })
+        dao.insertOpinions(entry.opinions.map { it.copy(id = 0, gameId = id) })
+        return id
+    }
+
+    private suspend fun insertNew(gameId: Long, p: PlaythroughWithSessions) {
+        val id = dao.insert(p.playthrough.copy(id = 0, gameId = gameId))
+        dao.insertSessions(p.sessions.map { it.copy(id = 0, playthroughId = id) })
+    }
+
+    /** Only what differs is written, so what is here keeps its number, and earlier changes can still be taken back. */
+    private suspend fun over(here: GameEntry, new: GameEntry) {
+        val id = here.game.id
+        dao.update(new.game.copy(id = id, parentId = here.game.parentId, apart = here.game.apart))
+        fun bare(p: Playthrough) = p.copy(id = 0, gameId = 0)
+        val left = here.playthroughs.sortedBy { it.playthrough.id }.toMutableList()
+        val same = new.playthroughs.associateWith { p -> left.find { bare(it.playthrough) == bare(p.playthrough) }?.also { left.remove(it) } }.toMutableMap()
+        new.playthroughs.filter { same[it] == null }.forEach { p -> same[p] = (left.find { it.playthrough.startedOn == p.playthrough.startedOn && it.playthrough.platform == p.playthrough.platform } ?: left.firstOrNull())?.also { left.remove(it) } }
+        left.forEach { dao.delete(it.playthrough) }
+        new.playthroughs.forEach { p ->
+            val had = same[p] ?: return@forEach insertNew(id, p)
+            val own = had.playthrough.id
+            if (bare(had.playthrough) != bare(p.playthrough)) dao.update(p.playthrough.copy(id = own, gameId = id))
+            apart(had.sessions, p.sessions) { it.copy(id = 0, playthroughId = 0) }.let { (old, more) -> old.forEach { dao.delete(it) }; dao.insertSessions(more.map { it.copy(playthroughId = own) }) }
+        }
+        apart(here.steps, new.steps) { it.copy(id = 0, gameId = 0) }.let { (old, more) -> old.forEach { dao.delete(it) }; dao.insertSteps(more.map { it.copy(gameId = id) }) }
+        apart(here.awards, new.awards) { it.copy(gameId = 0) }.let { (old, more) -> old.forEach { dao.delete(it) }; dao.insertAwards(more.map { it.copy(gameId = id) }) }
+        apart(here.opinions, new.opinions) { it.copy(id = 0, gameId = 0) }.let { (old, more) -> old.forEach { dao.delete(it) }; dao.insertOpinions(more.map { it.copy(gameId = id) }) }
+    }
+
+    /** The highest number a game has had here. Lower than one that is remembered means this is another database. */
+    suspend fun lastId(): Long = db.withTransaction { db.query("SELECT seq FROM sqlite_sequence WHERE name = 'games'", null).use { if (it.moveToFirst()) it.getLong(0) else 0 } }
 
     private suspend fun insertAll(entry: GameEntry) {
         dao.insert(entry.game)

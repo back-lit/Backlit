@@ -46,8 +46,9 @@ fun HomeScreen(
     LaunchedEffect(Unit) { model.entrancePlayed = true }
     val crash by model.crash.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
+    val copy by model.vault.collectAsStateWithLifecycle()
     val waits = update.ready?.takeIf { model.updateNeedsTap(state.preferences) }?.let { Notice.NewVersion(it, update.failed) }
-    val notice = noticeFor(state.preferences, state.entries.size, crash != null, waits = waits, newer = model.updated)
+    val notice = noticeFor(state.preferences, state.entries.size, crash != null, waits = waits, newer = model.updated, account = noticeFor(state.preferences, state.entries.size, people, copy), kept = copy.safe || copy.on)
     // One question at a time.
     val asked = if (notice == null && state.preferences.shows(Extra.QUIET)) state.seen.quiet(today).firstOrNull { it.entry.game.id != state.preferences.timer?.gameId } else null
     val memories = remember(state.entries, state.preferences.hidden, today) { if (state.preferences.shows(Extra.MEMORIES)) state.entries.memories(LocalDate.ofEpochDay(today)) else emptyList() }
@@ -102,7 +103,8 @@ fun HomeScreen(
     val list = rememberLazyListState()
     OnAgain(Tab.HOME) { list.toTop() }
     val page = @Composable { LazyColumn(Modifier.fillMaxSize(), list, tabPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) { own(); library(); feed() } }
-    if (people.joined) PullToRefreshBox(people.busy && people.known.readAt > 0, model::refreshHome, Modifier.fillMaxSize()) { page() } else page()
+    val pulling by model.pulling.collectAsStateWithLifecycle()
+    PullToRefreshBox(pulling || people.busy && people.known.readAt > 0, model::refreshHome, Modifier.fillMaxSize()) { page() }
 }
 
 /** What of the feed is shown, with the page's buttons at its end. Where that is too narrow, or the letters are large, the choice has a line of its own. */

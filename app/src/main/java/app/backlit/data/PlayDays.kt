@@ -12,6 +12,8 @@ private const val WHOLE_DAY = 24 * HOUR
 /** How far a total can be behind the playing. Players see Steam catch up every half hour, and Xbox can take longer. */
 internal const val STEAM_LAG = 30 * MINUTE
 internal const val XBOX_LAG = 2 * HOUR
+/** More than this over what fits was not played since the last read, whatever the lag. */
+private const val SPARE = 3 * HOUR
 /** A piece this short on the far side of midnight is as likely rounding as play. */
 private const val SLIVER = 5
 
@@ -40,7 +42,7 @@ fun playDays(minutes: Int, last: Long, from: Long, now: Long, before: Long?, lag
     val earliest = when {
         runsOn -> null
         // The total grew without the time of the last play moving into view: played offline, or never read before.
-        from <= 0 || opened - ended > WHOLE_DAY || !fits && length > ended - opened + 2 * lag + WHOLE_DAY -> before
+        from <= 0 || opened - ended > WHOLE_DAY || !fits && length > ended - opened + 2 * lag + SPARE -> before
         // Room for a break of two hours or more that may have been midnight.
         ended - opened - length > 2 * HOUR + lag -> dayOf(opened + lag)
         else -> null

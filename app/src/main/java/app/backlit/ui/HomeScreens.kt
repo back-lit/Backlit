@@ -166,6 +166,14 @@ internal fun NoticeOf(model: BacklitViewModel, notice: Notice, open: (String) ->
         Pill(tr("Not now"), { model.updateLater(notice.version) })
     }
     Notice.News -> NoticeCard(tr("New in Backlit {1}", BuildConfig.VERSION_NAME), BuildConfig.NEWS.split("\n").map { tr(it) }, modifier) { Pill(tr("OK"), model::newsSeen, does = tr("Close the news")) }
+    Notice.Keep -> NoticeCard(tr("Keep your library in your account"), tr("Other people can\u2019t see it, and it comes back when you sign in."), modifier) {
+        Pill(tr("Allow"), model::keepLibrary, does = tr("Allow it on Bluesky"))
+        Pill(tr("Not now"), model::keepAsked)
+    }
+    is Notice.Stranger -> NoticeCard(tr("Add this library to {1}?", notice.account), tr("It is kept in another account so far."), modifier) {
+        Pill(tr("Add it"), model::addToAccount)
+        Pill(tr("Not now"), model::leaveOutOfAccount)
+    }
     is Notice.NoBackup -> NoticeCard(tr("{1} games and no backup", notice.games), tr("Save a copy every week, to Google Drive or a folder."), modifier) {
         Pill(tr("Set up a backup"), { model.backupAsked(); open("backup") })
         Pill(tr("Not now"), model::backupAsked)

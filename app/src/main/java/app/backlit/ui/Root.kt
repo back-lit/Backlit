@@ -300,7 +300,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                         if (people.joined) ShareOnlineScreen(model, people, entry, open, back) else ShareScreen(model, entry, back)
                     }
                     composable("card/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack -> ShareScreen(model, state.entry(stack.arguments?.getLong("id") ?: 0), back) }
-                    composable("join") { JoinScreen(model, state, { nav.popBackStack("home", false) }, back) }
+                    composable("join") { JoinScreen(model, state, { if (!nav.popBackStack("home", false)) back() }, back) }
                     composable("activity") { ActivityScreen(model, open, back) }
                     composable("people") { FindPeopleScreen(model, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }

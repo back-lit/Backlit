@@ -63,12 +63,21 @@ class ReturnTest : SocialRenders(Look.DARK) {
         }
     }
 
-    @Test fun `whoever has it all is not asked, and no is an answer`() {
+    @Test fun `whoever has it all is not asked`() {
         fresh { net.rate(net.me, "Celeste", 92, 50); meanwhile { app.library.add(Game(title = "Celeste", tenths = 90, shelf = Shelf.FINISHED)) }; arrive(); model.refresh(true); until("settled") { !known.returning } }
-        fresh {
-            meanwhile { app.library.deleteAll() }; runBlocking { app.social.leave(false) }; arrive(); model.refresh(true); tab("Profile"); waitFor("1 game from your posts"); ui.onNodeWithText("Not now").press(ui)
-            until("told") { !known.returning }; ui.onAllNodesWithText("Bring back").assertCountEquals(0); assertTrue(all().isEmpty())
-        }
+    }
+
+    @Test fun `no is an answer`() = fresh {
+        meanwhile { app.library.add(Game(title = "Sable", shelf = Shelf.BACKLOG)) }
+        net.rate(net.me, "Hades", 80, 40); arrive(); model.refresh(true); tab("Profile"); waitFor("1 game from your posts"); ui.onNodeWithText("Not now").press(ui)
+        until("told") { !known.returning }; ui.onAllNodesWithText("Bring back").assertCountEquals(0); assertEquals(1, all().size)
+    }
+
+    /** Asked for by the owner: nothing to press. */
+    @Test fun `into an empty library everything comes back by itself, and can be undone`() = fresh {
+        net.rate(net.me, "Celeste", 92, 50); net.share(net.me, "Hades", 30, "wished"); model.arrive(android.net.Uri.parse("app://back?" + net.pending()))
+        until("back") { all().size == 2 && !known.returning }; waitFor("2 games brought back"); ui.onAllNodesWithText("Bring back").assertCountEquals(0)
+        ui.onNodeWithText("Undo").performClick(); until("undone") { all().isEmpty() }
     }
 
     @Test fun `a game that was added again keeps what was shared about it`() = joined {

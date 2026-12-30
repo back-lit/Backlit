@@ -297,7 +297,7 @@ fun JoinScreen(model: BacklitViewModel, state: AppState, joined: () -> Unit, bac
         ScreenTitle(tr("Follow what others play"))
         Column(Modifier.padding(top = 16.dp)) {
             listOf(
-                Triple(Icons.Talk, tr("Posts stay in Backlit"), tr("Nothing is posted to Bluesky unless you say so")), Triple(Icons.Phone, tr("Your library stays on this phone"), tr("Only what you share goes online")),
+                Triple(Icons.Talk, tr("Posts stay in Backlit"), tr("Nothing is posted to Bluesky unless you say so")), Triple(Icons.Phone, tr("Your library comes with you"), tr("Kept in your account, where other people can\u2019t see it")),
                 Triple(Icons.Lock, tr("Friends only when you want it"), tr("Other posts are not secret, only kept off Bluesky")),
             ).forEachIndexed { i, (icon, title, under) ->
                 if (i > 0) HorizontalDivider(color = Backlit.colors.line)
@@ -349,7 +349,7 @@ internal fun ColumnScope.SocialSettings(model: BacklitViewModel, people: SocialS
     }
     if (asking) AlertDialog(
         { asking = false }, title = { Text(tr("Delete what you shared?")) },
-        text = { Text(tr("Every post, comment, like and follow you made in Backlit goes. This cannot be undone. Your library and posts on Bluesky stay.")) },
+        text = { Text(tr("Every post, comment, like and follow you made in Backlit goes, and so does the library in your account. This cannot be undone. The library on this phone and posts on Bluesky stay.")) },
         confirmButton = { TextButton({ asking = false; model.social.leave(true) {} }) { Text(tr("Delete and sign out"), color = Backlit.colors.ink) } },
         dismissButton = { TextButton({ asking = false }) { Text(tr("Cancel"), color = Backlit.colors.ink) } },
     )

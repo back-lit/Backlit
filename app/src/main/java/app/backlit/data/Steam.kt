@@ -85,7 +85,7 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com") {
     suspend fun owned(steamId: String, key: String): List<SteamGame> {
         val reply = get<Owned>(
             "/IPlayerService/GetOwnedGames/v1/?key=${key.trim().encoded()}&steamid=${steamId.encoded()}" +
-                "&include_appinfo=1&include_played_free_games=1&format=json",
+                "&include_appinfo=1&include_played_free_games=1&skip_unvetted_apps=false&format=json",
         )
         // Steam answers with an empty object, not an error, when game details are private.
         if (reply.count == null) throw SteamException(SteamProblem.PRIVATE)

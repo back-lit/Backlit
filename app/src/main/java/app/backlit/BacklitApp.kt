@@ -3,6 +3,7 @@ package app.backlit
 import app.backlit.social.Client
 import app.backlit.social.Hosts
 import app.backlit.social.Social
+import app.backlit.social.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,6 +12,7 @@ import app.backlit.data.Search
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.SystemClock
 import android.content.Context
 import android.content.res.Configuration
 import androidx.room.Room
@@ -55,7 +57,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library(database) }
     val covers by lazy { Covers(this) }
     val settings by lazy { Settings(this) }
-    val backup by lazy { Backup(library, covers, { social.kept() }, { social.remember(it) }) }
+    val backup by lazy { Backup(library, covers, { social.kept() }, { social.remember(it) }, { vault.apart(it) }) }
     val autoBackup by lazy { AutoBackup(this, backup, library, settings) }
     open val rawg by lazy { Rawg() }
     open val steam by lazy { Steam() }
@@ -71,13 +73,18 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     /** Asks nobody anything until the user has joined. */
     open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
 
+    /** The library in the user's account. It does nothing for anyone who has none. */
+    open val vault by lazy { Vault(this, social, library, covers, settings, CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+    /** Set once the app was opened, so that nothing is started only to be left. */
+    @Volatile var following = false
+
     override fun onCreate() {
         super.onCreate()
         Crash.watch(this)
         Language.choose(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { if (shown++ == 0) UpdateJob.back(this@BacklitApp) }
-            override fun onActivityStopped(activity: Activity) { if (--shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
+            override fun onActivityStopped(activity: Activity) { if (--shown == 0) left = SystemClock.elapsedRealtime(); if (shown == 0 && following) vault.left(); if (shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityResumed(activity: Activity) {}
             override fun onActivityPaused(activity: Activity) {}
@@ -94,9 +101,14 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     /** How many pages of the app are on the screen. */
     @Volatile var shown = 0
         private set
+    @Volatile private var left = -UpdateJob.AWAY
+    /** Whether nobody has looked at the app for long enough to come back from a browser or a file list that it opened. */
+    val away get() = shown == 0 && SystemClock.elapsedRealtime() - left >= UpdateJob.AWAY - 5_000
 
     /** Held by whatever writes in the background, so that no update closes the app in the middle of it. */
     val quiet = Mutex()
+    /** The same for an export, which must not have to wait for the daily job. */
+    val exporting = Mutex()
     /** Android remembers when an app first came and when it last changed. */
     open val updated get() = packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime < it.lastUpdateTime }
     open val updater by lazy { Updater(this) }

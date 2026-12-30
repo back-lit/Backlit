@@ -123,6 +123,18 @@ data class Choices(
 }
 
 internal val Known.choices get() = me?.let { Choices(it, blocked, muted, mutedGames, saved, rates, audience, everyone, told, owed, due) }
+/** Lets go of what nothing on the screen can lead to any more, or the file grows for as long as the app is used. */
+internal fun Known.trimmed(now: Long): Known {
+    val shares = posts.mapValues { (did, all) -> if (did == me) all else all.take(if (did in follows) 500 else 60) }.filterValues { it.isNotEmpty() }
+    val there = shares.values.flatten().mapTo(HashSet()) { it.uri }.apply { saved.forEach { add(it.uri) } }
+    val said = replies.filter { it.by == me || it.subject in there }
+    val all = there + said.map { it.uri }
+    val hands = likes.filter { it.by == me || it.subject in all }
+    val near = follows + others + followers + blocked + muted + shares.keys + said.map { it.by } + hands.map { it.by } + saved.map { it.by } + listOfNotNull(me)
+    return copy(posts = shares, replies = said, likes = hands, hearts = hearts.filterKeys { it in all }, people = people.filter { (did, p) -> did in near || p.askedAt > now - 7 * 24 * 60 * 60_000L },
+        icons = icons.filterKeys { it in near }, pages = pages.filterKeys { it in near }, marks = marks.filterKeys { it.removePrefix("some ") in near })
+}
+
 private fun Known.with(c: Choices) = copy(blocked = c.blocked, muted = c.muted, mutedGames = c.mutedGames, saved = c.saved, rates = c.rates, audience = c.audience, everyone = c.everyone, told = c.told, owed = c.owed, due = c.due)
 
 enum class Trouble { OFFLINE, ENDED, REFUSED, BUSY }
@@ -131,6 +143,8 @@ data class SocialState(
     val known: Known = Known(),
     /** False once the sign-in has run out. What was read stays, and reading goes on. */
     val signedIn: Boolean = false,
+    /** Whether the user let Backlit keep their library in their account. */
+    val keeps: Boolean = false,
     val busy: Boolean = false,
     /** While the next page of the feed is on its way, and when it did not come. */
     val further: Boolean = false,
@@ -215,9 +229,10 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private val limit = Semaphore(6)
 
     @Volatile private var session: Session? = read("session.json")
-    private val live = MutableStateFlow((read<Known>("known.json")?.takeIf { it.names == client.root } ?: Known().also { session = null }).let { SocialState(it, session != null) })
+    private val live = MutableStateFlow((read<Known>("known.json")?.takeIf { it.names == client.root } ?: Known().also { session = null }).let { SocialState(it, session != null, keeps(session)) })
     val state = live.asStateFlow()
     private val known get() = live.value.known
+    private fun keeps(session: Session?) = session != null && client.library in session.scope
 
     // Files
 
@@ -235,7 +250,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private fun keep(value: Session?) {
         session = value
         write("session.json", value?.let { lenient.encodeToString(it) })
-        live.update { it.copy(signedIn = value != null) }
+        live.update { it.copy(signedIn = value != null, keeps = keeps(value)) }
     }
 
     private fun change(block: (Known) -> Known) = live.update { it.copy(known = block(it.known)) }
@@ -268,6 +283,15 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         if (known.me == null) return
         change { k -> k.copy(owed = emptyMap(), due = emptyMap()).let { bare -> all.find { it.me == k.me }?.let { bare.with(bare.choices!!.and(it)) } ?: bare } }
         store()
+    }
+
+    /** What the user chose on another phone. What this one still owes stays its own. */
+    internal suspend fun adopt(choices: Choices, instead: Choices) { change { k -> if (k.me == choices.me && k.choices == instead) k.with(choices.copy(owed = k.owed, due = k.due)) else k }; store() }
+
+    /** Asks the server of [did], for as long as they are the one who is signed in. */
+    internal suspend fun asMe(did: String, name: String, params: List<Pair<String, String>> = emptyList(), body: Body? = null, most: Int = 3_000_000): Answer {
+        if (session?.did != did) throw AtpException(401, Account.ENDED, "Someone else is signed in")
+        return account.call(name, params, body, most = most)
     }
 
     /** Runs something the user asked for, and says what went wrong in words the screens know. */
@@ -414,6 +438,12 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     private suspend fun erase() {
         val me = known.me ?: return
+        // What was said in friends' rooms first, as finding it needs the friendships that go below. Someone who closed theirs has nothing to show.
+        if (known.friendsWork == true) {
+            val there = known.friends.flatMap { owner -> listOf(client.like, client.reply).flatMap { kind -> try { roomRows(owner, me, kind).map { it.key } } catch (e: AtpException) { emptyList() } } }
+            val here = (known.likes.filter { it.by == me }.map { it.uri } + known.replies.filter { it.by == me }.map { it.uri }).filter { it.startsWith("at:space/") && !it.startsWith(room(me)) }
+            (there + here).distinct().forEach { try { delete(it) } catch (e: AtpException) { if (e.code == Account.ENDED) throw e } }
+        }
         for (kind in client.kinds) while (true) {
             val keys = list(me, kind, 100).records.map { it.key }
             if (keys.isEmpty()) break
@@ -422,7 +452,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 put("writes", buildJsonArray { keys.forEach { key -> add(buildJsonObject { put("\$type", "com.atproto.repo.applyWrites#delete"); put("collection", kind); put("rkey", key) }) } })
             }))
         }
-        if (known.friendsWork == true) try { account.call("com.atproto.space.deleteSpace", body = Body.json(buildJsonObject { put("space", room(me)) })) } catch (e: AtpException) { if (e.code != "SpaceNotFound") throw e }
+        for (space in listOfNotNull(room(me).takeIf { known.friendsWork == true }, Vault.space(client, me).takeIf { live.value.keeps }))
+            try { account.call("com.atproto.space.deleteSpace", body = Body.json(buildJsonObject { put("space", space) })) } catch (e: AtpException) { if (e.code != "SpaceNotFound") throw e }
     }
 
     // Records
@@ -448,8 +479,40 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private suspend fun put(kind: String, key: String, record: JsonObject): JsonObject =
         account.call("com.atproto.repo.putRecord", body = Body.json(buildJsonObject { put("repo", known.me); put("collection", kind); put("rkey", key); put("record", record) })).json
 
-    private suspend fun create(kind: String, record: JsonObject): JsonObject =
-        account.call("com.atproto.repo.createRecord", body = Body.json(buildJsonObject { put("repo", known.me); put("collection", kind); put("record", record) })).json
+    private fun same(kind: String, record: JsonObject, owner: String? = null) = "$owner $kind ${JsonObject(record - "createdAt")}"
+    /** The address of something public that may have arrived without an answer, and is not to be tried again. */
+    private fun unsend(kind: String, record: JsonObject) = sending.remove(same(kind, record))?.let { uri(known.me!!, kind, it.key) }
+    private class Sending(val key: String, val at: Long)
+    /** What was sent and never answered. */
+    private val sending = java.util.concurrent.ConcurrentHashMap<String, Sending>()
+    private var lastKey = 0L
+
+    /** A key as servers make them: it goes up with time. */
+    @Synchronized internal fun freshKey(): String {
+        lastKey = maxOf(now() * 1000, lastKey + 1)
+        val all = (lastKey shl 10) or 7
+        return (12 downTo 0).joinToString("") { "${KEYS[(all shr (it * 5)).toInt() and 31]}" }
+    }
+
+    /**
+     * Writes something new, in a friend's room when there is an [owner]. The phone chooses the key, so when an answer is lost on
+     * the way and the user sends the same thing once more, it is found instead of being written twice.
+     */
+    private suspend fun create(kind: String, record: JsonObject, owner: String? = null): JsonObject {
+        val me = known.me!!
+        val same = same(kind, record, owner)
+        val before = sending[same]?.takeIf { now() - it.at < 24 * 60 * 60_000 }
+        val key = before?.key ?: freshKey()
+        sending[same] = Sending(key, now())
+        val answer = (if (before == null) null else if (owner != null) roomRows(owner, me, kind).find { it.key.endsWith("/$key") }?.let { row -> buildJsonObject { put("uri", row.key); put("cid", row.cid) } }
+            else ask("${book.server(me)}/xrpc/com.atproto.repo.getRecord?" + query(listOf("repo" to me, "collection" to kind, "rkey" to key))).takeIf { it.ok }?.json)
+            ?: try { account.call(if (owner != null) "com.atproto.space.createRecord" else "com.atproto.repo.createRecord", body = Body.json(buildJsonObject {
+                if (owner != null) put("space", room(owner)); put("repo", me); put("collection", kind); put("rkey", key); put("record", record)
+            })).json } catch (e: AtpException) { sending.remove(same); throw e }
+        sending.remove(same)
+        // The address is always known here, whatever the answer calls it.
+        return JsonObject(answer + ("uri" to JsonPrimitive(if (owner != null) "${room(owner)}/$me/$kind/$key" else uri(me, kind, key))))
+    }
 
     private suspend fun delete(uri: String) {
         val key = uri.substringAfterLast('/')
@@ -459,6 +522,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             if (space != null) put("space", space)
             put("repo", known.me); put("collection", kind); put("rkey", key)
         }))
+        touch(uri)
     }
 
     private suspend fun upload(jpeg: ByteArray): JsonObject? {
@@ -512,16 +576,16 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private suspend fun readRoom(owner: String): Heard {
         val at = now()
         val posts = roomRows(owner, owner, client.share).mapNotNull { postOf(it.key, it.cid, owner, it.value, true, at) }
-        if (posts.isEmpty()) return Heard()
+        if (posts.isEmpty()) return Heard(at)
         val uris = posts.map { it.uri }.toSet()
         val writers = inRoom(owner, "com.atproto.space.listWriters", listOf("limit" to "200"), owner).json.all("repos").filter { it.text("\$type")?.endsWith("#repoRemoved") != true }.mapNotNull { it.text("repo")?.takeIf(AddressBook::isDid) }.filter { !known.hidden(it) }
         val said = coroutineScope { writers.map { w -> async { limit.withPermit { try { roomRows(owner, w, client.like).mapNotNull { likeOf(it.key, w, it.value) } to roomRows(owner, w, client.reply).mapNotNull { replyOf(it.key, w, it.value, true, at, it.cid) } } catch (e: IOException) { null } } } }.awaitAll() }.filterNotNull()
         val talk = said.flatMap { it.second }.filter { it.subject in uris }
         val liked = uris + talk.map { it.uri }
-        return Heard(posts, said.flatMap { it.first }.filter { it.subject in liked }, talk)
+        return Heard(at, posts, said.flatMap { it.first }.filter { it.subject in liked }, talk)
     }
 
-    private class Heard(val posts: List<Post> = emptyList(), val likes: List<Like> = emptyList(), val replies: List<Reply> = emptyList())
+    private class Heard(val began: Long, val posts: List<Post> = emptyList(), val likes: List<Like> = emptyList(), val replies: List<Reply> = emptyList())
 
     /** Makes the user's own room if there is none, and lets exactly their friends in. */
     private suspend fun openRoom() {
@@ -553,7 +617,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     // Reading
 
     /** [from] is the key of the oldest share that was read, when there are older ones. */
-    private class Read(val mark: String?, val posts: List<Post>, val from: String?, val likes: List<Like>, val replies: List<Reply>, val followsMe: Boolean, val front: Front?)
+    private class Read(val began: Long, val mark: String?, val posts: List<Post>, val from: String?, val likes: List<Like>, val replies: List<Reply>, val followsMe: Boolean, val front: Front?)
 
     /** Everything public by one person, or null when nothing changed since the last time. */
     private suspend fun readPerson(did: String, always: Boolean): Read? {
@@ -564,12 +628,12 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             // All of the user's own, as a rating has to find the one before it.
             val pages = if (did == known.me) 20 else if (always) 5 else 1
             val shares = async { every(did, client.share, pages) }
-            val likes = async { list(did, client.like, 100).records.mapNotNull { likeOf(uri(did, client.like, it.key), did, it.value) } }
-            val replies = async { list(did, client.reply, 100).records.mapNotNull { replyOf(uri(did, client.reply, it.key), did, it.value, false, at, it.cid) } }
+            val likes = async { every(did, client.like, if (did == known.me) 20 else 1).mapNotNull { likeOf(uri(did, client.like, it.key), did, it.value) } }
+            val replies = async { every(did, client.reply, if (did == known.me) 20 else 1).mapNotNull { replyOf(uri(did, client.reply, it.key), did, it.value, false, at, it.cid) } }
             val follows = async { did != known.me && followsMe(did) }
             val front = async { frontOf(did) }
             val rows = shares.await()
-            Read(mark, rows.mapNotNull { postOf(uri(did, client.share, it.key), it.cid, did, it.value, false, at) }, if (rows.size < pages * 100) null else rows.last().key, likes.await(), replies.await(), follows.await(), front.await())
+            Read(at, mark, rows.mapNotNull { postOf(uri(did, client.share, it.key), it.cid, did, it.value, false, at) }, if (rows.size < pages * 100) null else rows.last().key, likes.await(), replies.await(), follows.await(), front.await())
         }
     }
 
@@ -583,21 +647,26 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         return answer.orThrow().json["value"].obj()?.text("subject") == me
     }
 
+    /** When the user last liked, said or deleted something, by its address. What was read before that knows nothing of it. */
+    private val mine = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun touch(uri: String) { mine[uri] = now() }
+    private fun later(uri: String, than: Long) = (mine[uri] ?: -1) >= than
+
     private fun Known.with(did: String, read: Read): Known = copy(
         // Something that was added while the pages were read can stand on two of them.
-        posts = posts + (did to (read.posts + posts[did].orEmpty().filter { it.friends || read.from != null && it.key < read.from }).distinctBy { it.uri }.sortedByDescending { it.at }),
-        likes = (likes.filter { it.by != did || it.uri.startsWith("at:space/") } + read.likes).distinctBy { it.uri },
-        replies = (replies.filter { it.by != did || it.friends } + read.replies).distinctBy { it.uri },
+        posts = posts + (did to (read.posts.filter { !later(it.uri, read.began) } + posts[did].orEmpty().filter { it.friends || read.from != null && it.key < read.from || later(it.uri, read.began) }).distinctBy { it.uri }.sortedByDescending { it.at }),
+        likes = (likes.filter { it.by != did || it.uri.startsWith("at:space/") || later(it.uri, read.began) } + read.likes.filter { !later(it.uri, read.began) }).distinctBy { it.uri },
+        replies = (replies.filter { it.by != did || it.friends || later(it.uri, read.began) } + read.replies.filter { !later(it.uri, read.began) }).distinctBy { it.uri },
         followers = if (did == me) followers else if (read.followsMe) followers + did else followers - did,
         marks = if (read.mark == null) marks - did else marks + (did to read.mark),
     ).let { if (read.front == null) it else it.with(did, read.front) }
 
     private fun Known.withRoom(owner: String, heard: Heard): Known = copy(
         posts = posts + (owner to (posts[owner].orEmpty().filter { !it.friends } + heard.posts).distinctBy { it.uri }.sortedByDescending { it.at }),
-        likes = (likes.filter { !it.subject.startsWith(room(owner) + "/") } + heard.likes).distinctBy { it.uri },
-        replies = (replies.filter { !it.subject.startsWith(room(owner) + "/") } + heard.replies).distinctBy { it.uri },
+        likes = (likes.filter { !it.subject.startsWith(room(owner) + "/") || later(it.uri, heard.began) } + heard.likes.filter { !later(it.uri, heard.began) }).distinctBy { it.uri },
+        replies = (replies.filter { !it.subject.startsWith(room(owner) + "/") || later(it.uri, heard.began) } + heard.replies.filter { !later(it.uri, heard.began) }).distinctBy { it.uri },
         // Everything in a room is read at once, so a comment that is not there was deleted.
-    ).let { k -> val there = heard.replies.map { it.uri }.toSet(); k.without(heard.replies.mapNotNull { it.parent }.filter { it !in there }) }
+    ).let { k -> val there = k.replies.map { it.uri }.toSet(); k.without(heard.replies.mapNotNull { it.parent }.filter { it !in there }) }
 
     /** Remembers comments that are gone for as long as something still answers them. */
     private fun Known.without(more: Collection<String>): Known { val asked = replies.mapNotNull { it.parent }.toSet(); return copy(gone = (gone + more).filter { it in asked }.toSet()) }
@@ -643,7 +712,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             var named = false
             if (known.everyone) part { named = page(null) }
             part { meet() }
-            part { hear((known.posts[me].orEmpty().take(8) + live.value.feed.take(8)).distinctBy { it.uri }) }
+            // The newest each time, and of the older ones those that nobody asked about for longest.
+            val own = known.posts[me].orEmpty().filter { !it.friends }
+            part { hear((own.take(8) + own.drop(8).shuffled().sortedBy { heardAt[it.uri] ?: 0 }.take(6) + live.value.feed.take(8)).distinctBy { it.uri }) }
             part { listen(known.replies.filter { it.by == me && !it.friends }.sortedByDescending { it.at }.take(5)) }
             // Shares from before the mark, and all of them while the index is away.
             if (known.everyone) part { crowd(force, if (named) CROWD else CROWD * 5) }
@@ -652,6 +723,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             change { all -> val near = all.friends + me; all.copy(readAt = now(), posts = all.posts.filterKeys { it == me || it in all.follows || it in visited || it in all.others }.mapValues { (did, posts) -> if (did in near) posts else posts.filter { !it.friends } }) }
             // What is there the first time is no news. After a reading with holes in it, or while the index is away, that cannot be told yet.
             if (trouble == null) change { it.noted(now(), begin = indexed) }
+            change { it.trimmed(now()) }
             store()
         } finally {
             live.update { it.copy(busy = false, trouble = if (session == null) Trouble.ENDED else trouble) }
@@ -754,7 +826,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     suspend fun setEveryone(on: Boolean) { change { it.copy(everyone = on) }; store(); if (on && known.others.isEmpty()) refresh(force = true) }
 
     /** A friend whose server has no such room, or who has not let the user in yet, simply has nothing there. */
-    private suspend fun roomOf(did: String) { try { readRoom(did).let { heard -> change { it.withRoom(did, heard) } } } catch (e: AtpException) { if (e.code == "SpaceNotFound") change { it.withRoom(did, Heard()) } } catch (e: IOException) { } }
+    private suspend fun roomOf(did: String) { try { readRoom(did).let { heard -> change { it.withRoom(did, heard) } } } catch (e: AtpException) { if (e.code == "SpaceNotFound") change { it.withRoom(did, Heard(now())) } } catch (e: IOException) { } }
 
     /** What people the user does not follow said about these. */
     private suspend fun hear(posts: List<Post>) = coroutineScope {
@@ -944,7 +1016,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         lockOut(did)
     }
 
-    private suspend fun lockOut(did: String) { if (known.friendsWork == true) letOut(listOf(did)); change { it.withRoom(did, Heard()) } }
+    private suspend fun lockOut(did: String) { if (known.friendsWork == true) letOut(listOf(did)); change { it.withRoom(did, Heard(now() + 1)) } }
 
     /** Hides someone here and now, even without a connection. The rest is made up for at the next refresh. */
     suspend fun block(did: String) {
@@ -980,14 +1052,15 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         }).text("uri") else null
         val friends = audience == Audience.FRIENDS
         val record = recordOf(draft, client.share, cover, covers, post, now(), marked = !friends)
-        val answer = try { if (friends) inOwnRoom(client.share, null, record) else create(client.share, record) } catch (e: IOException) {
+        val answer = try { create(client.share, record, me.takeIf { friends }) } catch (e: IOException) {
             // Half of it would be a post nobody can find again from here.
-            if (post != null) try { delete(post) } catch (again: IOException) { }
+            if (post != null) try { delete(post); unsend(client.share, record)?.let { delete(it) } } catch (again: IOException) { }
             throw e
         }
         val made = postOf(answer.text("uri").orEmpty(), answer.text("cid").orEmpty(), me, record, friends, now()) ?: throw AtpException(0, "Unreadable", "The share cannot be read back")
         val before = if (made.rating) ratingsOf(made.about).filter { it.uri != made.uri } else emptyList()
-        change { it.copy(posts = it.posts + (me to listOf(made) + it.posts[me].orEmpty()), audience = if (audience == Audience.BLUESKY) Audience.BACKLIT else audience) }
+        touch(made.uri)
+        change { it.copy(posts = it.posts + (me to (listOf(made) + it.posts[me].orEmpty()).distinctBy { p -> p.uri }), audience = if (audience == Audience.BLUESKY) Audience.BACKLIT else audience) }
         if (made.rating) { retire(before); recount(made.title, before, made) }
         made
     }
@@ -1010,6 +1083,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         for (post in old) {
             val kept = if (live.value.hearts(post.uri) + known.replies.count { it.subject == post.uri } == 0 && post.bluesky == null) null else raw(post)
             if (kept == null) delete(post.uri) else overwrite(post, JsonObject(kept - "rating" - "scored" - "said"))
+            touch(post.uri)
             change { k -> k.copy(posts = k.posts + (post.by to k.posts[post.by].orEmpty().mapNotNull { if (it.uri != post.uri) it else if (kept == null) null else it.copy(rating = false) })) }
         }
     }
@@ -1043,8 +1117,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             val news = same == null || same.kind != draft.kind || same.words.isEmpty() && draft.words.isNotBlank()
             val cover = same?.let { raw(it) }?.get("cover").obj() ?: draft.cover?.let { upload(it) }
             val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends)
-            val answer = if (!news) overwrite(same!!, record) else if (friends) inOwnRoom(client.share, null, record) else create(client.share, record)
+            val answer = if (!news) overwrite(same!!, record) else create(client.share, record, me.takeIf { friends })
             made = postOf(if (news) answer.text("uri").orEmpty() else same!!.uri, answer.text("cid").orEmpty(), me, record, friends, now()) ?: throw AtpException(0, "Unreadable", "The rating cannot be read back")
+            touch(made.uri)
             change { k -> k.copy(posts = k.posts + (me to (k.posts[me].orEmpty().filter { it.uri != made.uri } + made).sortedByDescending { it.at })) }
             if (news) retire(listOfNotNull(same))
         }
@@ -1112,8 +1187,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         change { it.copy(told = it.told + draft.year!!) }
     }
 
-    private suspend fun inOwnRoom(kind: String, key: String?, record: JsonObject, owner: String = known.me!!): JsonObject =
-        account.call(if (key == null) "com.atproto.space.createRecord" else "com.atproto.space.putRecord", body = Body.json(buildJsonObject { put("space", room(owner)); put("repo", known.me); put("collection", kind); if (key != null) put("rkey", key); put("record", record) })).json
+    private suspend fun inOwnRoom(kind: String, key: String, record: JsonObject, owner: String = known.me!!): JsonObject =
+        account.call("com.atproto.space.putRecord", body = Body.json(buildJsonObject { put("space", room(owner)); put("repo", known.me); put("collection", kind); put("rkey", key); put("record", record) })).json
 
     /** Takes a share back, and the post on Bluesky with it. */
     suspend fun remove(post: Post) = doing {
@@ -1137,11 +1212,13 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val key = sha256(subject.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
         val uri = if (friends) "${room(owner)}/$me/${client.like}/$key" else uri(me, client.like, key)
         fun set(all: List<Like>) = change { k -> k.copy(likes = k.likes.filter { !(it.subject == subject && it.by == me) } + all, hearts = k.hearts[subject]?.let { n -> k.hearts + (subject to (n + all.size - k.likes.count { it.subject == subject && it.by == me }).coerceAtLeast(0)) } ?: k.hearts) }
+        touch(uri)
         set(if (on) listOf(Like(uri, me, subject)) else emptyList())
         try {
             doing {
                 if (on) buildJsonObject { put("\$type", client.like); put("subject", pointer(subject, cid)); put("createdAt", stamp()) }.let { if (friends) inOwnRoom(client.like, key, it, owner) else put(client.like, key, it) }
                 else delete(uri)
+                touch(uri)
             }
         } catch (e: SocialException) { set(before); throw e }
     }
@@ -1153,9 +1230,10 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             put("\$type", client.reply); put("subject", pointer(post.uri, post.cid)); if (to != null) put("parent", pointer(to.uri, to.cid))
             put("text", text.trim().take(MOST_REPLY)); put("createdAt", stamp())
         }
-        val answer = if (post.friends) inOwnRoom(client.reply, null, record, post.by) else create(client.reply, record)
+        val answer = create(client.reply, record, post.by.takeIf { post.friends })
         val made = replyOf(answer.text("uri").orEmpty(), me, record, post.friends, now(), answer.text("cid").orEmpty()) ?: throw AtpException(0, "Unreadable", "The reply cannot be read back")
-        change { it.copy(replies = it.replies + made) }
+        touch(made.uri)
+        change { it.copy(replies = (it.replies + made).distinctBy { r -> r.uri }) }
         made
     }
 
@@ -1167,6 +1245,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val record = JsonObject(had - "text" - "spoilers" + buildJsonObject { if (text.isNotEmpty()) { put("text", text); if (spoilers) put("spoilers", true) }; put("editedAt", stamp()) })
         val answer = overwrite(post, record)
         val made = postOf(post.uri, answer.text("cid").orEmpty(), me, record, post.friends, now()) ?: throw AtpException(0, "Unreadable", "The share cannot be read back")
+        touch(made.uri)
         change { k -> k.copy(posts = k.posts + (me to k.posts[me].orEmpty().map { if (it.uri == post.uri) made else it })) }
         made
     }
@@ -1202,6 +1281,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         /** How many games of a shelf come with their picture. */
         const val PICTURED = 9
         const val CANDIDATES = 12
+        const val KEYS = "234567abcdefghijklmnopqrstuvwxyz"
     }
 }
 

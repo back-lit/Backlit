@@ -140,7 +140,8 @@ object Csv {
         val h = Regex("(\\d+(?:[.,]\\d+)?)\\s*h").find(word)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
         val m = Regex("(\\d+)\\s*m").find(word)?.groupValues?.get(1)?.toIntOrNull()
         if (h != null || m != null) return ((h ?: 0.0) * 60).roundToInt() + (m ?: 0)
-        return ((number(word) ?: 0.0) * 60).roundToInt()
+        // "12.333" is twelve and a third. Only a comma stands between thousands here.
+        return ((Regex("^\\d+\\.\\d+$").find(word)?.value?.toDoubleOrNull() ?: number(word) ?: 0.0) * 60).roundToInt()
     }
 
     /** Whether 03/04 is the third of April. One date in the file that can only be read one way settles it for all. */
@@ -150,7 +151,8 @@ object Csv {
     }
 
     private fun date(text: String, dayFirst: Boolean): Long? {
-        val word = text.trim().substringBefore('T').substringBefore(" 0").trim()
+        // The time of day, if there is one, comes last.
+        val word = text.trim().replace(Regex("[T ]+\\d{1,2}:\\d{2}.*$"), "").replace(Regex("\\s+"), " ").trim()
         if (word.isEmpty()) return null
         val short = if (dayFirst) "d/M/yyyy" else "M/d/yyyy"
         val plain = if (Regex("^\\d{1,2}[.-]\\d{1,2}[.-]\\d{4}$").matches(word)) word.replace('.', '/').replace('-', '/') else word

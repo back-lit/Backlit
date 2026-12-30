@@ -82,9 +82,10 @@ class UpdatesTest : Renders(Look.DARK) {
     @Test fun `nothing is kept that is not what GitHub promised`() = meanwhile {
         val android = Android(app); val updater = updater(android)
         suspend fun refused(why: String) { assertEquals(why, Updater.Answer.SILENT, updater.check()); assertNull(why, updater.state.value.ready); assertEquals(why, emptyList<String>(), kept()); assertFalse(updater.state.value.busy) }
-        says = "\"${sum(byteArrayOf(1))}\""; refused("Another sum")
-        says = "null"; size = 5; refused("Another size"); size = null
-        android.genuine = false; refused("Another key, app or an older one"); android.genuine = true
+        suspend fun waits(why: String) { assertTrue("$why, so not again right away", saved().updateCheckedAt > 0); app.settings.setUpdateCheckedAt(0) }
+        says = "\"${sum(byteArrayOf(1))}\""; refused("Another sum"); waits("Another sum")
+        says = "null"; size = 5; refused("Another size"); size = null; waits("Another size")
+        android.genuine = false; refused("Another key, app or an older one"); android.genuine = true; waits("Another key")
         status = 403; refused("Asked too often"); status = 500; refused("Out of order")
         assertEquals("None of it counts as a look", 0L, saved().updateCheckedAt)
         status = 200; from = "http://127.0.0.1:1/elsewhere/"; assertEquals("A file from elsewhere is none", Updater.Answer.NEWEST, updater.check()); from = "$url/get/"
@@ -93,12 +94,19 @@ class UpdatesTest : Renders(Look.DARK) {
         socket.close(); answers.join(5_000); assertFalse(answers.isAlive); assertEquals("Offline", Updater.Answer.SILENT, updater.check()); assertEquals("What is there stays", "3.4", updater.state.value.ready)
     }
 
+    @Test fun `one that was taken back is not kept`() = meanwhile {
+        val updater = updater(Android(app)); tag = "v3.5"; updater.check(); assertEquals("3.5", updater.state.value.ready)
+        status = 500; updater.check(); assertEquals("No answer changes nothing", "3.5", updater.state.value.ready); status = 200
+        tag = "v3.4"; updater.check(); assertEquals("3.4", updater.state.value.ready); assertEquals(listOf("3.4.apk"), kept())
+        tag = "v3.3"; assertEquals(Updater.Answer.NEWEST, updater.check()); assertNull(updater.state.value.ready); assertTrue(kept().isEmpty())
+    }
+
     @Test fun `it installs only when nobody is looking, and asks once Android wants to ask`() = meanwhile {
         val android = Android(app); val updater = updater(android); updater.check()
         app.settings.setUpdates(false); updater.installQuietly(); assertTrue("Turned off", android.installed.isEmpty())
         app.settings.setUpdates(true)
         app.quiet.lock(); val waits = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { updater.installQuietly() }
-        kotlinx.coroutines.delay(300); assertTrue("Not while a backup is written", android.installed.isEmpty()); app.quiet.unlock(); waits.join()
+        kotlinx.coroutines.delay(300); assertTrue("Not while a backup is written", android.installed.isEmpty()); app.exporting.lock(); app.quiet.unlock(); kotlinx.coroutines.delay(200); assertTrue("Nor while something is exported", android.installed.isEmpty()); app.exporting.unlock(); waits.join()
         assertEquals(listOf("3.4" to false), android.installed)
         updater.refused("3.4", tapped = false); updater.installQuietly(); assertEquals("Not again by itself", 1, android.installed.size); assertTrue(updater.needsTap(saved())); assertFalse(updater.state.value.failed)
         updater.installNow(); assertEquals("3.4" to true, android.installed.last())
@@ -149,10 +157,12 @@ class UpdatesTest : Renders(Look.DARK) {
         open(before = { meanwhile { app.settings.setUpdates(false) } }) { ui.atHome(); ui.waitUntil(5_000) { ui.waitForIdle(); jobs.getPendingJob(UpdateJob.DAILY) == null } }
     }
 
+    private fun model() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().let { androidx.lifecycle.ViewModelProvider(it as MainActivity)[BacklitViewModel::class.java] }
+
     @Test fun `pulling the feed down looks too, but not every time`() {
         val android = Android(app); app.updates = { updater(android) }; tag = "v3.3"; val net = FakeNet(app)
         fun looks() = asked.count { it == "/latest" }
-        fun pull() { val read = app.social.state.value.known.readAt; ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > read && !app.social.state.value.busy } }
+        fun pull() { val read = app.social.state.value.known.readAt; ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > read && !app.social.state.value.busy && !model().pulling.value } }
         val lately = System.currentTimeMillis() - 60_000
         try {
             open(before = { net.neighbourhood(); net.joined(); meanwhile { app.settings.setUpdateCheckedAt(lately) } }) {

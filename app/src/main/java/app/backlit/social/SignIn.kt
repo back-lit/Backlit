@@ -34,10 +34,15 @@ data class Client(
     val like = "$root.like"
     val reply = "$root.reply"
     val friends = "$root.friends"
+    /** The user's own library, in a place only they can read. */
+    val library = "$root.library"
+    val game = "$root.game"
+    val extras = "$root.extras"
     val kinds get() = listOf(profile, share, follow, like, reply)
 
     private val base get() = "atproto " + kinds.joinToString(" ") { "repo:$it" } + " repo:$POST?action=create&action=delete blob:image/* rpc:com.atproto.moderation.createReport?aud=*"
-    private val space get() = " space:$friends?authority=*&collection=$share&collection=$like&collection=$reply&manage=create&manage=update&manage=delete"
+    private val space get() = " space:$friends?authority=*&collection=$share&collection=$like&collection=$reply&manage=create&manage=update&manage=delete" +
+        " space:$library?collection=$game&collection=$extras&manage=create&manage=update&manage=delete"
     fun scope(withFriends: Boolean) = if (withFriends) base + space else base
 
     fun id(withFriends: Boolean) = if (hosted) page else "http://localhost?" + query(listOf("redirect_uri" to "http://127.0.0.1$BACK", "scope" to scope(withFriends)))
@@ -153,12 +158,12 @@ class SignIn(private val hosts: Hosts, private val book: AddressBook, val client
     private suspend fun form(url: String, key: SigningKey, fields: Map<String, String>): Answer = proven(url, "POST", key, null, emptyMap(), Body.form(fields))
 
     /** A request with its proof. The server may first want its own number in it, so it is sent twice at most. */
-    internal suspend fun proven(url: String, method: String, key: SigningKey, token: String?, headers: Map<String, String>, body: Body?): Answer {
+    internal suspend fun proven(url: String, method: String, key: SigningKey, token: String?, headers: Map<String, String>, body: Body?, most: Int = 3_000_000): Answer {
         val origin = url.split("/").take(3).joinToString("/")
         repeat(2) { turn ->
             val used = nonces[origin]
             val early = skew
-            val answer = ask(url, headers + buildMap { put("DPoP", key.proof(method, url, used, token, now() + early)); if (token != null) put("Authorization", "DPoP $token") }, body, method = method)
+            val answer = ask(url, headers + buildMap { put("DPoP", key.proof(method, url, used, token, now() + early)); if (token != null) put("Authorization", "DPoP $token") }, body, most, method)
             answer.header("dpop-nonce")?.let { nonces[origin] = it }
             // A proof carries the time, and a phone's clock may be wrong. The server's own counts.
             answer.header("date")?.let { day -> try { ZonedDateTime.parse(day, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now() } catch (e: DateTimeParseException) { null } }?.let { off -> skew = if (abs(off) > 5_000) off else 0 }
@@ -186,10 +191,10 @@ class Account(private val signIn: SignIn, private val load: () -> Session?, priv
         fresh ?: throw AtpException(401, ENDED, "The sign-in has ended")
     }
 
-    internal suspend fun call(name: String, params: List<Pair<String, String>> = emptyList(), body: Body? = null, headers: Map<String, String> = emptyMap(), post: Boolean = body != null): Answer {
+    internal suspend fun call(name: String, params: List<Pair<String, String>> = emptyList(), body: Body? = null, headers: Map<String, String> = emptyMap(), post: Boolean = body != null, most: Int = 3_000_000): Answer {
         suspend fun go(s: Session): Answer {
             val key = SigningKey.find(s.key) ?: throw AtpException(401, ENDED, "The key is gone")
-            return signIn.proven("${s.server}/xrpc/$name" + if (params.isEmpty()) "" else "?" + query(params), if (post) "POST" else "GET", key, s.access, headers, body)
+            return signIn.proven("${s.server}/xrpc/$name" + if (params.isEmpty()) "" else "?" + query(params), if (post) "POST" else "GET", key, s.access, headers, body, most)
         }
         val first = session()
         val answer = go(first)

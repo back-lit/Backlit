@@ -11,8 +11,15 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 enum class ThemeChoice(val english: String) { DARK(mark("Dark")), LIGHT(mark("Light")), PHONE(mark("Follow phone")); val label get() = tr(english) }
 
@@ -33,8 +40,8 @@ enum class LightChoice(val english: String, val hues: Hues?) {
 /** What the light in the room is made of. */
 enum class RoomChoice(val english: String) { AURORA(mark("Aurora")), LAMPS(mark("Two lights")), LAVA(mark("Lava lamp")), DUST(mark("Dust")); val label get() = tr(english) }
 
-/** Time being kept on a game. [at] is when it last started, or 0 while it is paused, and [spent] what came before that. Both in milliseconds. */
-data class Running(val gameId: Long, val at: Long, val spent: Long) {
+/** Time being kept on a game. [at] is when it last started, or 0 while it is paused, and [spent] what came before that. [began] is when it started first. All in milliseconds. */
+data class Running(val gameId: Long, val at: Long, val spent: Long, val began: Long = 0) {
     val paused get() = at == 0L
     fun millis(now: Long = System.currentTimeMillis()) = spent + if (paused) 0 else (now - at).coerceAtLeast(0)
     /** Whole minutes, rounded, and never more than a day. */
@@ -120,6 +127,8 @@ data class Preferences(
     val retroTrouble: LinkProblem? = null,
     /** The user has been asked once whether to keep a backup. */
     val backupAsked: Boolean = false,
+    /** The same for keeping the library in their account, for someone who signed in before that was there. */
+    val keepAsked: Boolean = false,
     /** Says on the first of a month that the recap of the last one is ready. */
     val monthly: Boolean = true,
     /** The month told about last, such as "2026-11". */
@@ -205,6 +214,7 @@ class Settings(private val context: Context) {
     private val timerGame = longPreferencesKey("timer_game")
     private val timerAt = longPreferencesKey("timer_at")
     private val timerSpent = longPreferencesKey("timer_spent")
+    private val timerBegan = longPreferencesKey("timer_began")
     private val sales = booleanPreferencesKey("sales")
     private val pricesReadAt = longPreferencesKey("prices_read_at")
     private val xboxKey = stringPreferencesKey("xbox_key")
@@ -221,6 +231,7 @@ class Settings(private val context: Context) {
     private val xboxTrouble = stringPreferencesKey("xbox_trouble")
     private val retroTrouble = stringPreferencesKey("retro_trouble")
     private val backupAsked = booleanPreferencesKey("backup_asked")
+    private val keepAsked = booleanPreferencesKey("keep_asked")
     private val monthly = booleanPreferencesKey("monthly")
     private val tab = stringPreferencesKey("tab")
     private val monthTold = stringPreferencesKey("month_told")
@@ -259,7 +270,7 @@ class Settings(private val context: Context) {
             welcomed = p[welcomed] ?: false,
             igdbId = p[igdbId].orEmpty(),
             igdbSecret = p[igdbSecret].orEmpty(),
-            timer = p[timerGame]?.let { Running(it, p[timerAt] ?: 0, p[timerSpent] ?: 0) },
+            timer = p[timerGame]?.let { Running(it, p[timerAt] ?: 0, p[timerSpent] ?: 0, p[timerBegan] ?: 0) },
             sales = p[sales] ?: false,
             pricesReadAt = p[pricesReadAt] ?: 0,
             xboxKey = p[xboxKey].orEmpty(),
@@ -276,6 +287,7 @@ class Settings(private val context: Context) {
             xboxTrouble = LinkProblem.entries.find { it.name == p[xboxTrouble] },
             retroTrouble = LinkProblem.entries.find { it.name == p[retroTrouble] },
             backupAsked = p[backupAsked] ?: false,
+            keepAsked = p[keepAsked] ?: false,
             monthly = p[monthly] ?: true,
             monthTold = p[monthTold].orEmpty(),
             dealKey = p[dealKey].orEmpty(),
@@ -286,6 +298,24 @@ class Settings(private val context: Context) {
             updateLater = p[updateLater].orEmpty(),
             newsSeen = p[newsSeen].orEmpty(),
         )
+    }
+
+    /** How the app looks, what it shows and the goal of the year: what another phone of the user should know too. Never a key. */
+    private val looks: List<androidx.datastore.preferences.core.Preferences.Key<*>> = listOf(goal, theme, light, spark, face, moves, room, view, hidden, monthly)
+    val look: Flow<JsonObject> = context.store.data.map { p ->
+        JsonObject(looks.mapNotNull { key -> when (val value = p[key]) {
+            is String -> JsonPrimitive(value); is Boolean -> JsonPrimitive(value); is Int -> JsonPrimitive(value); is Set<*> -> JsonArray(value.map { "$it" }.sorted().map(::JsonPrimitive)); else -> null
+        }?.let { key.name to it } }.toMap())
+    }.distinctUntilChanged()
+
+    suspend fun take(look: JsonObject) {
+        fun word(key: androidx.datastore.preferences.core.Preferences.Key<*>) = look[key.name] as? JsonPrimitive
+        context.store.edit { p ->
+            word(goal)?.intOrNull?.let { p[goal] = it.coerceIn(0, 9_999) }
+            listOf(theme, light, face, room, view).forEach { key -> word(key)?.contentOrNull?.let { p[key] = it.take(60) } }
+            listOf(spark, moves, monthly).forEach { key -> word(key)?.booleanOrNull?.let { p[key] = it } }
+            (look[hidden.name] as? JsonArray)?.let { all -> p[hidden] = all.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet() }
+        }
     }
 
     /** The tab that was open last. Not one of the [values], as nothing on the screen follows it. */
@@ -374,8 +404,8 @@ class Settings(private val context: Context) {
 
     suspend fun setTimer(value: Running?) {
         context.store.edit {
-            if (value == null) { it.remove(timerGame); it.remove(timerAt); it.remove(timerSpent) }
-            else { it[timerGame] = value.gameId; it[timerAt] = value.at; it[timerSpent] = value.spent }
+            if (value == null) { it.remove(timerGame); it.remove(timerAt); it.remove(timerSpent); it.remove(timerBegan) }
+            else { it[timerGame] = value.gameId; it[timerAt] = value.at; it[timerSpent] = value.spent; it[timerBegan] = value.began }
         }
     }
 
@@ -431,6 +461,10 @@ class Settings(private val context: Context) {
 
     suspend fun setBackupAsked() {
         context.store.edit { it[backupAsked] = true }
+    }
+
+    suspend fun setKeepAsked(value: Boolean = true) {
+        context.store.edit { it[keepAsked] = value }
     }
 
     suspend fun setMonthly(value: Boolean) {

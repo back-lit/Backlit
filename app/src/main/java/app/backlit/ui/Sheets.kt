@@ -193,6 +193,15 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     var certain by rememberSaveable { mutableStateOf(session?.since == null) }
     var otherDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var otherMinutes by rememberSaveable { mutableIntStateOf(0) }
+    // A sync can add time or a note while this is open. It counts wherever the user has not said something else.
+    var had by rememberSaveable { mutableIntStateOf(session?.minutes ?: 0) }
+    var said by rememberSaveable { mutableStateOf(session?.note.orEmpty()) }
+    LaunchedEffect(session?.minutes, session?.note) {
+        if (session == null) return@LaunchedEffect
+        if (minutes == had) minutes = session.minutes
+        if (note == said) note = session.note
+        had = session.minutes; said = session.note
+    }
     val away = otherDay?.takeIf { it != on && otherMinutes in 1 until minutes }?.let { it to otherMinutes }
 
     SheetTitle(if (session == null) tr("Log session") else tr("Edit session"), joinDetails(entry.game.title, session?.source?.replaceFirstChar(Char::lowercase)))

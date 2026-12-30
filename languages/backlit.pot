@@ -450,6 +450,11 @@ msgstr ""
 msgid "GitHub did not answer. Try again later"
 msgstr ""
 
+#. {1} is games(gained)
+#: BacklitViewModel.kt
+msgid "Play time added for {1} on this phone"
+msgstr ""
+
 #. {1} is version
 #: BacklitViewModel.kt
 msgid "Backlit {1} is now available"
@@ -457,11 +462,6 @@ msgstr ""
 
 #: BacklitViewModel.kt
 msgid "Install now"
-msgstr ""
-
-#. {1} is games(gained)
-#: BacklitViewModel.kt
-msgid "Play time added for {1} on this phone"
 msgstr ""
 
 #: BacklitViewModel.kt
@@ -578,7 +578,7 @@ msgstr ""
 msgid "{1} games imported"
 msgstr ""
 
-#: BacklitViewModel.kt Challenges.kt SocialModel.kt Selecting.kt
+#: BacklitViewModel.kt Challenges.kt SocialModel.kt Vault.kt
 msgctxt "With: {n} games"
 msgid "1 game"
 msgid_plural "{n} games"
@@ -1696,6 +1696,13 @@ msgid "There is no browser on this phone"
 msgstr ""
 
 #: SocialModel.kt
+msgctxt "With: {n} games are back"
+msgid "1 game is back"
+msgid_plural "{n} games are back"
+msgstr[0] ""
+msgstr[1] ""
+
+#: SocialModel.kt
 msgid "Everything you shared in Backlit is deleted"
 msgstr ""
 
@@ -1848,6 +1855,10 @@ msgstr ""
 
 #: SocialModel.kt
 msgid "Spoilers in my review, so it stays in Backlit."
+msgstr ""
+
+#: Vault.kt
+msgid "Deleted on another phone"
 msgstr ""
 
 #: About.kt
@@ -2906,7 +2917,7 @@ msgstr ""
 msgid "Sign in again to share, comment and follow."
 msgstr ""
 
-#: Following.kt People.kt
+#: Following.kt People.kt SettingsScreen.kt
 msgid "Opening Bluesky"
 msgstr ""
 
@@ -3203,7 +3214,7 @@ msgstr ""
 msgid "Hidden until someone taps it"
 msgstr ""
 
-#: Following.kt
+#: Following.kt SettingsScreen.kt
 msgid "Saving"
 msgstr ""
 
@@ -4015,6 +4026,35 @@ msgstr ""
 
 #: HomeScreens.kt
 msgid "Close the news"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Keep your library in your account"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Other people can’t see it, and it comes back when you sign in."
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Allow"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Allow it on Bluesky"
+msgstr ""
+
+#. {1} is notice.account
+#: HomeScreens.kt
+msgid "Add this library to {1}?"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "It is kept in another account so far."
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Add it"
 msgstr ""
 
 #. {1} is notice.games
@@ -4973,7 +5013,7 @@ msgstr ""
 msgid "{1}, not on Backlit"
 msgstr ""
 
-#: People.kt
+#: People.kt TourScreen.kt
 msgid "Sign in"
 msgstr ""
 
@@ -5016,11 +5056,11 @@ msgid "Nothing is posted to Bluesky unless you say so"
 msgstr ""
 
 #: People.kt
-msgid "Your library stays on this phone"
+msgid "Your library comes with you"
 msgstr ""
 
 #: People.kt
-msgid "Only what you share goes online"
+msgid "Kept in your account, where other people can’t see it"
 msgstr ""
 
 #: People.kt
@@ -5093,7 +5133,7 @@ msgid "Delete what you shared?"
 msgstr ""
 
 #: People.kt
-msgid "Every post, comment, like and follow you made in Backlit goes. This cannot be undone. Your library and posts on Bluesky stay."
+msgid "Every post, comment, like and follow you made in Backlit goes, and so does the library in your account. This cannot be undone. The library on this phone and posts on Bluesky stay."
 msgstr ""
 
 #: People.kt
@@ -6175,6 +6215,26 @@ msgid "undo history sync take back restore"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "Your library"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Only on this phone"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Waiting"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "In your account"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "backup sync cloud bluesky private copy new phone export import"
+msgstr ""
+
+#: SettingsScreen.kt
 msgid "Backup"
 msgstr ""
 
@@ -6191,7 +6251,7 @@ msgid "Export and import"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "file spreadsheet csv excel sheets goodreads move new phone"
+msgid "file backup spreadsheet csv excel sheets goodreads move new phone"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6364,6 +6424,23 @@ msgid "Choose a file"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "Keep it in your Bluesky account and it comes back when you sign in. Other people can’t see it."
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Some changes are not in your account yet. They are sent as soon as it answers."
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Other people can’t see it. It comes back when you sign in, on any phone."
+msgstr ""
+
+#. {1} is people.me?.at.orEmpty()
+#: SettingsScreen.kt
+msgid "Keep it in {1}"
+msgstr ""
+
+#: SettingsScreen.kt
 msgctxt "With: Remove {n} backlog games"
 msgid "Remove 1 backlog game"
 msgid_plural "Remove {n} backlog games"
@@ -6389,6 +6466,10 @@ msgid_plural "This removes all {n} games, with every session, rating, review and
 msgstr[0] ""
 msgstr[1] ""
 
+#: SettingsScreen.kt
+msgid "It also goes from your account."
+msgstr ""
+
 #. {1} is if (state.entries.size == 1) "it" else "them"
 #: SettingsScreen.kt
 msgid "After a few seconds, only an export or backup brings {1} back."
@@ -6403,11 +6484,11 @@ msgid "What leaves this phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
+msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, what you share, like, reply to and follow is kept on your Bluesky server, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
+msgid "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -7592,6 +7673,18 @@ msgid "Link games on this phone"
 msgstr ""
 
 #: TourScreen.kt
+msgid "Your Bluesky account"
+msgstr ""
+
+#: TourScreen.kt
+msgid "Brings back what you had"
+msgstr ""
+
+#: TourScreen.kt
+msgid "Sign in with Bluesky"
+msgstr ""
+
+#: TourScreen.kt
 msgid "A Backlit backup"
 msgstr ""
 
@@ -7860,13 +7953,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Signing out loses nothing now. Sign in again and your posts, saved lists and blocked people are back. After deleting Backlit, your posts can bring back your games and scores."
+msgid "Sign in and your whole library is kept in your Bluesky account: games, scores, play log and photos. Other people can't see it. It comes back on a new phone, and two phones stay the same."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Android's own backup now holds your library, if your phone has a screen lock and Google backup is on. Google cannot read it."
+msgid "With an account there are no backups or exports to think of. Without one, nothing changes."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Fixed: hours that went missing when linking Steam, Xbox or phone games, public ratings changing after opening a backup, and links printed over the text of a game page."
+msgid "Fixed: hours logged on the wrong day, Xbox games without hours, dates lost from a spreadsheet, and posts that went out twice on a slow connection. Home can be pulled down without an account."
 msgstr ""

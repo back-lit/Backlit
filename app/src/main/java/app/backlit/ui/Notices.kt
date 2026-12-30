@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import app.backlit.BuildConfig
 import app.backlit.data.Preferences
 import app.backlit.data.Stopped
+import app.backlit.social.Copy
+import app.backlit.social.SocialState
 import java.time.Instant
 import java.time.ZoneId
 
@@ -23,6 +25,10 @@ sealed interface Notice {
     data class Silent(val what: Stopped) : Notice
     data class NewVersion(val version: String, val failed: Boolean) : Notice
     data object News : Notice
+    /** The library can be kept in the user's account, and they have not been asked. */
+    data object Keep : Notice
+    /** The library here belongs to another account than [account]. */
+    data class Stranger(val account: String) : Notice
     data class NoBackup(val games: Int) : Notice
 }
 
@@ -30,12 +36,21 @@ sealed interface Notice {
 const val WORTH_A_BACKUP = 10
 
 /** What cannot wait comes first: a crash, then a sync that stopped, then a new version that needs a tap, then what the one just installed brought, then the offer of a backup, which is made once. */
-fun noticeFor(saved: Preferences, games: Int, crashed: Boolean, now: Long = System.currentTimeMillis(), waits: Notice.NewVersion? = null, newer: Boolean = false): Notice? = when {
+fun noticeFor(saved: Preferences, games: Int, crashed: Boolean, now: Long = System.currentTimeMillis(), waits: Notice.NewVersion? = null, newer: Boolean = false, account: Notice? = null, kept: Boolean = false): Notice? = when {
     crashed -> Notice.Crashed
     saved.stopped(now).isNotEmpty() -> Notice.Silent(saved.stopped(now).first())
     waits != null && saved.updates && saved.updateLater != waits.version -> waits
     newer && saved.newsSeen != BuildConfig.VERSION_NAME -> Notice.News
-    games >= WORTH_A_BACKUP && !saved.backupAsked && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty() -> Notice.NoBackup(games)
+    account != null -> account
+    !kept && games >= WORTH_A_BACKUP && !saved.backupAsked && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty() -> Notice.NoBackup(games)
+    else -> null
+}
+
+/** What there is to say about the library and the account, if anything. */
+fun noticeFor(saved: Preferences, games: Int, people: SocialState, copy: Copy): Notice? = when {
+    !people.signedIn || games == 0 -> null
+    copy.stranger -> Notice.Stranger(people.me?.at.orEmpty())
+    !people.keeps && people.known.friendsWork == true && !saved.keepAsked -> Notice.Keep
     else -> null
 }
 

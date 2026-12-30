@@ -75,6 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,7 +93,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList(), val subscriptions: List<Subscription> = emptyList()) {
     /** The last one played leads. Paused games come after the rest. */
@@ -145,6 +148,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = graph.settings
     val covers = graph.covers
     /** Everything with other people. Idle until the user joins. */
+    val vault = graph.vault.state
     val social by lazy { SocialModel(graph, viewModelScope) { outbox.send(it) } }
 
     val state = combine(library.entries, settings.values, library.challenges, library.volumes, ::AppState)
@@ -483,7 +487,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun queue(gameId: Long, on: Boolean) = run {
         val said = if (on) tr("Added to Up next") else tr("Taken out of Up next")
-        outbox.send(Message(said, undoable(gameId, title(gameId), said) { library.queue(gameId, on); suspend { library.queue(gameId, !on) } }))
+        outbox.send(Message(said, undoable(gameId, title(gameId), said) { library.queue(gameId, on) }))
     }
 
     fun queue(ids: List<Long>) = run { library.queue(ids) }
@@ -714,8 +718,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             library.entries.map { all -> all.filter { it.game.remind }.map { it.game.id to it.game.releasedOn }.toSet() }.distinctUntilChanged().collect { Reminder.run(graph) }
         }
         run {
-            combine(library.entries, settings.values) { all, saved ->
-                saved.steamConnected || saved.xboxConnected || saved.retroConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
+            combine(library.entries, settings.values, graph.social.state.map { it.keeps }.distinctUntilChanged()) { all, saved, keeps ->
+                keeps || saved.steamConnected || saved.xboxConnected || saved.retroConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
             }.distinctUntilChanged().collect { DailyJob.schedule(graph, it) }
         }
         run { settings.values.map { it.updates && updates }.distinctUntilChanged().collect { UpdateJob.schedule(graph, it) } }
@@ -757,16 +761,37 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if (graph.updater.state.value.ready != null && graph.shown == 0) UpdateJob.left(graph)
     }
 
-    /** Home was pulled down: what others shared, and with it a new version of Backlit. */
-    fun refreshHome() = run {
+    private val pullingNow = MutableStateFlow(false)
+    val pulling = pullingNow.asStateFlow()
+
+    /** Home was pulled down: hours and prices, what others shared, and with it a new version of Backlit. */
+    fun refreshHome() {
+        // With an account the feed shows how far it is. Without one, Home is made of the games alone.
         social.refresh(force = true)
-        val saved = settings.values.first()
-        val before = update.value
-        if (!updates || !saved.updates || before.busy || System.currentTimeMillis() - saved.updateCheckedAt <= UPDATE_PULLED) return@run
-        graph.updater.check()
-        val version = update.value.ready?.takeIf { it != before.ready } ?: return@run
-        // Where Android asks first, Home has a card for it.
-        if (!updateNeedsTap(saved)) outbox.send(Message(tr("Backlit {1} is now available", version), { graph.updater.installNow() }, tr("Install now")))
+        run {
+            val saved = settings.values.first()
+            pullingNow.value = true
+            try {
+                withTimeoutOrNull(20_000) { coroutineScope {
+                    // Any shorter, and the turning ring would miss that it began.
+                    launch { delay(600) }
+                    launch { val gained = graph.sync.phone(); if (gained > 0) outbox.send(Message(tr("Play time added for {1} on this phone", games(gained)))) }
+                    if (saved.steamConnected) launch { sync(quiet = true) }
+                    if (saved.xboxConnected) launch { xbox(quiet = true) }
+                    if (saved.retroConnected) launch { retro() }
+                } }
+            } finally { pullingNow.value = false }
+            graph.sync.releases(); graph.sync.prices()
+        }
+        run {
+            val saved = settings.values.first()
+            val before = update.value
+            if (!updates || !saved.updates || before.busy || System.currentTimeMillis() - saved.updateCheckedAt <= UPDATE_PULLED) return@run
+            graph.updater.check()
+            val version = update.value.ready?.takeIf { it != before.ready } ?: return@run
+            // Where Android asks first, Home has a card for it.
+            if (!updateNeedsTap(saved)) outbox.send(Message(tr("Backlit {1} is now available", version), { graph.updater.installNow() }, tr("Install now")))
+        }
     }
 
     /** Runs each time the app comes to the front. */
@@ -1004,6 +1029,12 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** The offer is made once, whatever the answer. */
     fun backupAsked() = run { settings.setBackupAsked() }
 
+    // The library in the user's account
+    fun keepLibrary() { val people = social.state.value; keepAsked(); social.join(people.me?.handle?.ifEmpty { null } ?: people.known.me) }
+    fun keepAsked() = run { settings.setKeepAsked() }
+    fun addToAccount() { graph.vault.add() }
+    fun leaveOutOfAccount() { graph.vault.decline() }
+
     /** What was written down when the app closed by itself, or null. */
     private val crashNow = MutableStateFlow(Crash.last(graph))
     val crash = crashNow.asStateFlow()
@@ -1074,7 +1105,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun exportTable(to: Uri) = run {
         val saved = withContext(Dispatchers.IO) {
             try {
-                graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { Csv.write(library.all(), it) } != null
+                graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { Csv.write(library.all(), it) } } != null
             } catch (e: IOException) {
                 false
             }
@@ -1103,7 +1134,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun export(to: Uri) = run {
         val saved = withContext(Dispatchers.IO) {
             try {
-                graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { graph.backup.write(it) } != null
+                graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { graph.backup.write(it) } } != null
             } catch (e: IOException) {
                 false
             }

@@ -102,11 +102,13 @@ class AddressBook(private val hosts: Hosts) {
         Links(answer.number("total")?.toInt() ?: 0, answer.all("records").mapNotNull { r -> r.text("did")?.takeIf(::isDid)?.let { did -> r.text("rkey")?.let { did to it } } }, answer.text("cursor"))
     } catch (e: IOException) { null }
 
-    /** Every rating of a game: how many people gave each score. Null when the index is away. Up to a hundred are counted by person, so nobody counts twice. */
+    /** Every rating of a game: how many people gave each score. Null when the index is away. Up to five hundred are counted by person, so nobody counts twice. */
     suspend fun scores(game: String, collection: String): Map<Int, Int>? = try {
         val asked = listOf("subject" to game, "source" to "$collection:about", "pathToOther" to "scored", "limit" to "100")
-        val some = ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToMany?" + query(asked)).orThrow().json
-        if (some.text("cursor") == null) some.all("items")
+        val some = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        var on: String? = null
+        for (page in 0 until 5) { val json = ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToMany?" + query(asked + listOfNotNull(on?.let { "cursor" to it }))).orThrow().json; some += json.all("items"); on = json.text("cursor"); if (on == null) break }
+        if (on == null) some
             .mapNotNull { r -> val by = r["linkRecord"].obj(); by?.text("did")?.let { did -> scoreIn(r.text("otherSubject").orEmpty())?.let { Triple(did, by.text("rkey").orEmpty(), it) } } }
             // Keys go up with time, so the last word of each person counts.
             .groupBy { it.first }.values.map { all -> all.maxBy { it.second }.third }.groupingBy { it }.eachCount()

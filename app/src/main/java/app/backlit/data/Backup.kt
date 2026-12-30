@@ -24,15 +24,11 @@ import kotlinx.serialization.json.jsonPrimitive
  * The export file: the whole library and what the user chose about people on Bluesky, never a key and never a sign-in.
  * It is written and read one game at a time, because pictures would not all fit in a phone's memory at once.
  */
-class Backup(private val library: Library, private val covers: Covers, private val accounts: suspend () -> List<Choices> = { emptyList() }, private val remember: suspend (List<Choices>) -> Unit = {}) {
+class Backup(private val library: Library, private val covers: Covers, private val accounts: suspend () -> List<Choices> = { emptyList() }, private val remember: suspend (List<Choices>) -> Unit = {}, private val apart: suspend (suspend () -> Unit) -> Unit = { it() }) {
     @Serializable
     private data class ExportedGame(
         val game: Game,
         val playthroughs: List<ExportedPlaythrough>,
-        val coverImage: String? = null,
-        val iconImage: String? = null,
-        /** The pictures in this game's sessions, by file name. */
-        val photos: Map<String, String> = emptyMap(),
         val steps: List<Step> = emptyList(),
         val awards: List<Award> = emptyList(),
         val opinions: List<Opinion> = emptyList(),
@@ -40,6 +36,9 @@ class Backup(private val library: Library, private val covers: Covers, private v
 
     @Serializable
     private data class ExportedPlaythrough(val playthrough: Playthrough, val sessions: List<Session>)
+
+    /** The pictures of one game as files on this phone. [photos] are those of its sessions, by the name they had. */
+    private class Pictures(var cover: String? = null, var icon: String? = null, val photos: MutableMap<String, String> = mutableMapOf())
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -49,14 +48,14 @@ class Backup(private val library: Library, private val covers: Covers, private v
         to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"subscriptions\":${json.encodeToString(library.allSubscriptions())},\"accounts\":${json.encodeToString(accounts())},\"games\":[")
         library.all().forEachIndexed { i, entry ->
             to.write(if (i == 0) "\n" else ",\n")
-            to.write(json.encodeToString(ExportedGame(
-                game = entry.game,
-                playthroughs = entry.playthroughs.map { ExportedPlaythrough(it.playthrough, it.sessions) },
-                coverImage = entry.game.coverFile?.let(covers::toBase64),
-                iconImage = entry.game.iconFile?.let(covers::toBase64),
-                photos = entry.photoFiles.mapNotNull { name -> covers.toBase64(name)?.let { name to it } }.toMap(),
-                steps = entry.steps, awards = entry.awards, opinions = entry.opinions,
-            )))
+            to.write(json.encodeToString(ExportedGame(entry.game, entry.playthroughs.map { ExportedPlaythrough(it.playthrough, it.sessions) }, steps = entry.steps, awards = entry.awards, opinions = entry.opinions)).removeSuffix("}"))
+            // The pictures follow one by one. Letters, digits, + / and = need no care in JSON.
+            fun picture(name: String?) { if (name == null || !covers.has(name)) to.write("null") else { to.write("\""); covers.toBase64(name, to); to.write("\"") } }
+            to.write(",\"coverImage\":"); picture(entry.game.coverFile)
+            to.write(",\"iconImage\":"); picture(entry.game.iconFile)
+            to.write(",\"photos\":{")
+            entry.photoFiles.filter(covers::has).distinct().forEachIndexed { n, name -> if (n > 0) to.write(","); to.write(json.encodeToString(name)); to.write(":"); picture(name) }
+            to.write("}}")
         }
         to.write("\n]}\n")
         to.flush()
@@ -81,7 +80,7 @@ class Backup(private val library: Library, private val covers: Covers, private v
                 "games" -> {
                     ours = true
                     file.beginArray()
-                    while (file.hasNext()) entries += entry(json.decodeFromJsonElement<ExportedGame>(inTenths(element(file))))
+                    while (file.hasNext()) entries += entry(file)
                     file.endArray()
                 }
                 "challenges" -> challenges = json.decodeFromJsonElement(element(file))
@@ -102,15 +101,30 @@ class Backup(private val library: Library, private val covers: Covers, private v
             return null
         }
         if (!ours) return null
-        library.replaceAll(entries, challenges, volumes, lists, subscriptions)
+        apart { library.replaceAll(entries, challenges, volumes, lists, subscriptions) }
         remember(people)
         return entries.size
     }
 
-    private fun entry(item: ExportedGame): GameEntry {
-        val photos = item.photos.mapValues { covers.fromBase64(it.value) }
+    /** Each picture goes straight into its file, so a game with many of them needs no more memory than one. */
+    private fun entry(from: JsonReader): GameEntry {
+        val pictures = Pictures()
+        fun picture() = if (from.peek() == JsonToken.NULL) { from.nextNull(); null } else covers.fromBase64(from.nextString())
+        from.beginObject()
+        val rest = buildMap { while (from.hasNext()) when (val name = from.nextName()) {
+            "coverImage" -> pictures.cover = picture()
+            "iconImage" -> pictures.icon = picture()
+            "photos" -> { from.beginObject(); while (from.hasNext()) { val of = from.nextName(); picture()?.let { pictures.photos[of] = it } }; from.endObject() }
+            else -> put(name, element(from))
+        } }
+        from.endObject()
+        return entry(json.decodeFromJsonElement<ExportedGame>(inTenths(JsonObject(rest))), pictures)
+    }
+
+    private fun entry(item: ExportedGame, pictures: Pictures): GameEntry {
+        val photos = pictures.photos
         return GameEntry(
-            game = item.game.copy(coverFile = item.coverImage?.let(covers::fromBase64), iconFile = item.iconImage?.let(covers::fromBase64)),
+            game = item.game.copy(coverFile = pictures.cover, iconFile = pictures.icon),
             playthroughs = item.playthroughs.map { p ->
                 PlaythroughWithSessions(p.playthrough, p.sessions.map { s ->
                     // Files from before 2.3 name who counted the time in the note.

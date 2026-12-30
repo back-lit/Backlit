@@ -36,7 +36,7 @@ object PlayTimer {
         if (now?.gameId == gameId) { if (now.paused) app.settings.setTimer(now.copy(at = System.currentTimeMillis())) }
         else {
             if (now != null) log(app, now, "")
-            app.settings.setTimer(Running(gameId, System.currentTimeMillis(), 0))
+            app.settings.setTimer(System.currentTimeMillis().let { Running(gameId, it, 0, it) })
         }
         shown(app)
     }
@@ -66,7 +66,7 @@ object PlayTimer {
     }
 
     /** A night's play belongs to the day it began. */
-    fun day(timer: Running): Long = Instant.ofEpochMilli(System.currentTimeMillis() - timer.millis()).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    fun day(timer: Running): Long = Instant.ofEpochMilli(timer.began.takeIf { it > 0 } ?: (System.currentTimeMillis() - timer.millis())).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
     /** What the tile and the widget start: the game on the Playing screen, or the next one whose time nobody else counts. */
     suspend fun lead(app: BacklitApp): GameEntry? = app.settings.values.first().let { saved -> app.library.all().filter { saved.countedBy(it) == null }.lead() }
