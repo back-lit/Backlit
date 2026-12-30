@@ -1,5 +1,5 @@
 'use strict'
-const ROOT = '%ROOT%', SCHEME = '%SCHEME%', APK = '%APK%', PLACES = %PLACES%
+const ROOT = '%ROOT%', SCHEME = '%SCHEME%', SOURCE = '%SOURCE%', PLACES = %PLACES%
 // Every public share points at this, which is how the index of links knows them all.
 const MARK = 'backlit:app', POST = 'app.bsky.feed.post'
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+)$/, KEY = /^[A-Za-z0-9._:~-]{1,512}$/, CID = /^[a-z0-9]{30,100}$/
@@ -628,13 +628,21 @@ const render = async anew => {
     shine(null); main.replaceChildren(el('div', 'still-big', el('h1', '', name === 'post' ? 'This post is not there anymore' : 'This page cannot be shown'), el('p', '', name === 'post' && lost ? 'It was deleted by whoever shared it.' : 'The server it is on does not answer right now.'), lost ? null : el('button', { class: 'button quiet', onclick: () => render(true) }, 'Try again')))
   }
 }
+// The newest release on GitHub. Until it is known, and if GitHub does not answer, the buttons open its page there.
+let apk = SOURCE + '/releases/latest'
+const latest = async () => {
+  const r = await get(SOURCE.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest', { cache: 'default' })
+  const file = r.assets.find(a => a.name.endsWith('.apk') && a.browser_download_url.startsWith(SOURCE + '/releases/download/')); if (!file) return
+  const before = apk; apk = file.browser_download_url; for (const a of [$('open'), $('get')]) if (a.href === before) a.href = apk
+  $('version').textContent = `Version ${cut(r.tag_name, 20).replace(/^v/, '')}, ${(file.size / 1e6).toFixed(1)} MB, for`
+}
 const header = (name, q) => {
   const open = $('open'), shared = name === 'post' || name === 'person'
   $('back').hidden = !depth || name === 'home' || name === 'you'
   open.hidden = !!S.me && !(android && shared)
-  if (android && shared) { const link = SCHEME + ':/open?' + (name === 'post' ? 'post=' + q.get('post') : 'person=' + q.get('person')); open.textContent = 'Open in app'; open.href = link; open.removeAttribute('download'); open.onclick = () => setTimeout(() => { if (document.visibilityState === 'visible') { toast('Backlit does not seem to be on this phone'); open.onclick = null; open.textContent = 'Get the app'; open.href = APK; open.setAttribute('download', '') } }, 2000) }
-  else if (android || innerWidth >= 820) { open.textContent = innerWidth >= 820 ? 'Get Backlit for Android' : 'Get the app'; open.href = APK; open.setAttribute('download', ''); open.onclick = null }
-  else { open.textContent = 'Sign in'; open.href = '?show=you'; open.removeAttribute('download'); open.onclick = null; if (name === 'you') open.hidden = true }
+  if (android && shared) { const link = SCHEME + ':/open?' + (name === 'post' ? 'post=' + q.get('post') : 'person=' + q.get('person')); open.textContent = 'Open in app'; open.href = link; open.onclick = () => setTimeout(() => { if (document.visibilityState === 'visible') { toast('Backlit does not seem to be on this phone'); open.onclick = null; open.textContent = 'Get the app'; open.href = apk } }, 2000) }
+  else if (android || innerWidth >= 820) { open.textContent = innerWidth >= 820 ? 'Get Backlit for Android' : 'Get the app'; open.href = apk; open.onclick = null }
+  else { open.textContent = 'Sign in'; open.href = '?show=you'; open.onclick = null; if (name === 'you') open.hidden = true }
 }
 const go = href => {
   const to = new URL(href, location.href)
@@ -697,7 +705,7 @@ const begin = async () => {
   const me = framed ? null : shelf('me')
   if (me || asked()[0] !== 'home') { $('hello').hidden = true; if (!main.firstChild) main.replaceChildren(faint(3)) }
   if (me) { const s = await kept('session'); if (s && s.did === me) S.me = me; else shelf('me', null) }
-  aurora()
+  aurora(); if (!S.me) latest().catch(none)
   const first = asked()[0]
   if (S.me) { const all = settle(S.me); if (first === 'home' && shelf('feed') !== 'following') { document.body.classList.add('in'); $('hello').hidden = true } await all }
   await render()

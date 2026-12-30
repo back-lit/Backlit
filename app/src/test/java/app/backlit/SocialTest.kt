@@ -452,7 +452,6 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         val script = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "site/make.py") }.first { it.exists() }
         val copy = java.io.File(app.cacheDir, "site/make.py").apply { parentFile!!.mkdirs(); writeText(script.readText()) }
         java.io.File(script.parentFile, "page").copyRecursively(java.io.File(copy.parentFile, "page"), overwrite = true)
-        java.io.File(script.parentFile.parentFile, "app/build.gradle.kts").copyTo(java.io.File(app.cacheDir, "app/build.gradle.kts"), overwrite = true)
         val run = ProcessBuilder("python3", copy.path, "https://someone.github.io/backlit").redirectErrorStream(true).start()
         val said = run.inputStream.bufferedReader().readText(); assertEquals(said, 0, run.waitFor())
         val client = Client("https://someone.github.io/backlit/oauth-client-metadata.json")

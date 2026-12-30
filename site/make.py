@@ -43,16 +43,11 @@ places = {
 }
 # The page itself, with the look of the app. Only the script written here may run on it.
 parts = pathlib.Path(__file__).parent / "page"
-project = pathlib.Path(__file__).parent.parent
-version = re.search(r'versionName = "([^"]+)"', (project / "app" / "build.gradle.kts").read_text())[1]
-apk = f"Backlit-{version}.apk"
-if (project / "dist" / apk).exists():
-    for old in out.glob("Backlit-*.apk"): old.unlink()
-    shutil.copy(project / "dist" / apk, out)
-size = f"{(out / apk).stat().st_size / 1e6:.1f} MB" if (out / apk).exists() else "under 5 MB"
-script = (parts / "script.js").read_text().replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%APK%", apk).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
+# Where the source is, and the releases the page offers for download.
+source = "https://github.com/back-lit/Backlit"
+script = (parts / "script.js").read_text().replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
 allowed = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-words = {"%ALLOWED%": allowed, "%APK%": apk, "%VERSION%": version, "%SIZE%": size, "%SOURCE%": "https://github.com/back-lit/Backlit", "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
+words = {"%ALLOWED%": allowed, "%SOURCE%": source, "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
 text = (parts / "index.html").read_text()
 for name, value in words.items(): text = text.replace(name, value)
 (out / "index.html").write_text(text)
