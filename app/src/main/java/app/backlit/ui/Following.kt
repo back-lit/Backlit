@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.mark
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -82,10 +85,10 @@ import java.time.ZoneId
 /** "2 h ago" for today, and the day for anything older. */
 internal fun since(at: Long, now: Long = System.currentTimeMillis()): String {
     val minutes = ((now - at) / 60_000).toInt()
-    if (minutes < 1) return "Just now"
-    if (minutes < 60) return "$minutes min ago"
-    if (minutes < 12 * 60) return "${minutes / 60} h ago"
-    return "${day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())} at ${timeAt(at)}"
+    if (minutes < 1) return tr("Just now")
+    if (minutes < 60) return tr("{1} min ago", minutes)
+    if (minutes < 12 * 60) return tr("{1} h ago", minutes / 60)
+    return tr("{1} at {2}", day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()), timeAt(at))
 }
 
 /** The time of day, the way the phone writes it. */
@@ -126,18 +129,18 @@ internal fun artOf(model: BacklitViewModel, mine: OwnGames, title: String, cover
 /** Shown once the sign-in has run out. Reading goes on without it. */
 @Composable
 internal fun Ended(model: BacklitViewModel, people: SocialState) = Slab(Modifier.fillMaxWidth()) {
-    SectionTitle("Your Bluesky sign-in has ended")
-    Muted("Sign in again to share, comment and follow.", Modifier.padding(top = 4.dp, bottom = 16.dp))
-    MainButton(if (people.joining) "Opening Bluesky" else "Sign in again", { model.social.join(people.me?.handle?.ifEmpty { null } ?: people.known.me) }, Modifier.fillMaxWidth(), !people.joining)
+    SectionTitle(tr("Your Bluesky sign-in has ended"))
+    Muted(tr("Sign in again to share, comment and follow."), Modifier.padding(top = 4.dp, bottom = 16.dp))
+    MainButton(if (people.joining) tr("Opening Bluesky") else tr("Sign in again"), { model.social.join(people.me?.handle?.ifEmpty { null } ?: people.known.me) }, Modifier.fillMaxWidth(), !people.joining)
     people.joinProblem?.let { Muted(wordsFor(it), Modifier.padding(top = 12.dp)) }
 }
 
 internal fun wordsFor(problem: SignInProblem) = when (problem) {
-    SignInProblem.NO_SUCH_HANDLE -> "No Bluesky account has this handle. It looks like name.bsky.social"
-    SignInProblem.OFFLINE -> "Bluesky did not answer. Check your connection and try again"
-    SignInProblem.REFUSED -> "Bluesky did not accept the sign-in. Try again in a moment"
-    SignInProblem.CANCELLED -> "You turned the sign-in down on Bluesky"
-    SignInProblem.STALE -> "The sign-in took too long. Start it again"
+    SignInProblem.NO_SUCH_HANDLE -> tr("No Bluesky account has this handle. It looks like name.bsky.social")
+    SignInProblem.OFFLINE -> tr("Bluesky did not answer. Check your connection and try again")
+    SignInProblem.REFUSED -> tr("Bluesky did not accept the sign-in. Try again in a moment")
+    SignInProblem.CANCELLED -> tr("You turned the sign-in down on Bluesky")
+    SignInProblem.STALE -> tr("The sign-in took too long. Start it again")
 }
 
 /** A name, and what whoever has it did. */
@@ -147,7 +150,7 @@ internal fun named(name: String, did: String) = buildAnnotatedString { withStyle
 /** Who made a game, under its title. */
 @Composable
 internal fun By(studio: String, modifier: Modifier = Modifier) {
-    if (studio.isNotEmpty()) Text(buildAnnotatedString { withStyle(SpanStyle(color = Backlit.colors.muted)) { append("by ") }; append(studio) }, modifier, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (studio.isNotEmpty()) Text(buildAnnotatedString { withStyle(SpanStyle(color = Backlit.colors.muted)) { append(tr("by {1}", "\u0000").substringBefore("\u0000")) }; append(studio); withStyle(SpanStyle(color = Backlit.colors.muted)) { append(tr("by {1}", "\u0000").substringAfter("\u0000")) } }, modifier, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** The frame of every post: who did what and when, then the post itself, and at the foot what others make of it. */
@@ -161,23 +164,23 @@ internal fun PostFrame(
     val c = Backlit.colors
     val own = post.by == people.known.me
     val go = { open("post/${Uri.encode(post.uri)}") }
-    Column(Modifier.fillMaxWidth().acrylic().then(if (whole) Modifier else Modifier.clickable(onClickLabel = "Open the post", role = Role.Button, onClick = go)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().acrylic().then(if (whole) Modifier else Modifier.clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = "Open the page of ${by.short}") { open("person/${post.by}") }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(by, 40)
                 Column {
                     Text(named(by.short, did), style = Backlit.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Muted(joinDetails(if (underDay) timeAt(post.at) else since(post.at), "friends only".takeIf { post.friends }, "also on Bluesky".takeIf { own && post.bluesky != null }, "edited".takeIf { post.edited }), style = Backlit.meta)
+                    Muted(joinDetails(if (underDay) timeAt(post.at) else since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { own && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
                 }
             }
-            if (own && !whole) Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, review) {} }
+            if (!whole) Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, review) {} }
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = content)
         Marks(model, people, post, people.signedIn || !whole, comment)
         if (!whole) people.replies(post.uri).firstOrNull()?.let { first ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open the comments", onClick = go), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the comments"), onClick = go), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(people.person(first.by), 32)
-                Text(buildAnnotatedString { withStyle(SpanStyle(color = c.ink, fontWeight = Backlit.nav.fontWeight)) { append(if (first.by == people.known.me) "You" else people.person(first.by).short) }; append(" "); append(first.text) }, color = c.muted, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(buildAnnotatedString { withStyle(SpanStyle(color = c.ink, fontWeight = Backlit.nav.fontWeight)) { append(if (first.by == people.known.me) tr("You") else people.person(first.by).short) }; append(" "); append(first.text) }, color = c.muted, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -189,7 +192,7 @@ internal fun PostCard(
     model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit, whole: Boolean = false, underDay: Boolean = false,
     comment: () -> Unit = { open("post/${Uri.encode(post.uri)}?write=true") },
 ) = PostFrame(model, people, post, post.did, open, whole, underDay, comment, reviewOf(mine, post, open)) {
-    if (post.kind == Kind.LIST) ListCard(model, mine, post, whole)
+    if (post.kind == Kind.LIST) ListCard(model, mine, post, whole, open)
     else if (post.kind == Kind.GOAL) GoalCard(post)
     else {
         val own = mine.find(post.title)?.game
@@ -202,8 +205,8 @@ internal fun PostCard(
                 if (post.progress != null) Progress(post)
                 else joinDetails(post.platform, post.minutes?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(4.dp))
-                if (own != null) Pill(own.shelf.label, { open("game/${own.id}?from=shelf") }, icon = Icons.Next, does = "Open your copy")
-                else if (post.by != people.known.me) Pill("Want to play", { model.add(Game(title = post.title, year = post.year, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg, shelf = Shelf.BACKLOG), "", 0) { } }, icon = Icons.Add, does = "Add to your backlog")
+                if (own != null) Pill(own.shelf.label, { open("game/${own.id}?from=shelf") }, icon = Icons.Next, does = tr("Open your copy"))
+                else if (post.by != people.known.me) Pill(tr("Want to play"), { model.add(Game(title = post.title, year = post.year, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg, shelf = Shelf.BACKLOG), "", 0) { } }, icon = Icons.Add, does = tr("Add to your backlog"))
             }
         }
         Words(post, whole)
@@ -220,8 +223,9 @@ internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, tal
     val hearts = people.hearts(post.uri)
     val replies = people.replies(post.uri).size
     Row(Modifier.padding(top = 4.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-        Count(hearts, if (liked) "Take back your like" else "Like", if (hearts == 1) "1 like" else "$hearts likes", people.signedIn, { model.social.like(post, !liked) }) { HeartMark(liked) }
-        Count(replies, "Comment", if (replies == 1) "1 comment" else "$replies comments", talks, comment) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
+        Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }) { HeartMark(liked) }
+        Count(replies, tr("Comment"), trn(replies, "1 comment", "{n} comments"), talks, comment) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
+        if (post.kind == Kind.LIST && people.joined && post.by != people.known.me) people.saved(post.uri).let { saved -> Mark(if (saved) tr("Do not save this list") else tr("Save this list"), if (saved) tr("Saved") else tr("Not saved"), true, { model.social.save(post, !saved) }, { Icon(if (saved) Icons.SaveFull else Icons.Save, null, Modifier.size(22.dp)) }) { Text(if (saved) tr("Saved") else tr("Save"), style = Backlit.secondary, maxLines = 1) } }
     }
 }
 
@@ -230,20 +234,26 @@ internal fun Words(post: Post, whole: Boolean, above: androidx.compose.ui.unit.D
     if (post.words.isEmpty()) return
     var shown by rememberSaveable(post.uri) { mutableStateOf(!post.spoilers) }
     if (shown) Text(post.words, Modifier.padding(top = above), style = Backlit.body, maxLines = if (whole) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
-    else Pill("Show the review, it has spoilers", { shown = true }, Modifier.padding(top = above))
+    else Pill(tr("Show the review, it has spoilers"), { shown = true }, Modifier.padding(top = above))
 }
 
 /** A mark with its name, or with how many there are of it. The line rolls the way it went. */
 @Composable
-private fun Count(count: Int, does: String, said: String, enabled: Boolean, act: () -> Unit, mark: @Composable () -> Unit) = Row(
+private fun Count(count: Int, does: String, said: String, enabled: Boolean, act: () -> Unit, mark: @Composable () -> Unit) = Mark(does, said, enabled, act, mark) {
+    AnimatedContent(count, label = "count", transitionSpec = {
+        val way = if (targetState > initialState) 1 else -1
+        (slideInVertically(Springs.slide) { it / 2 * way } + fadeIn(tween(160))) togetherWith (slideOutVertically(Springs.slide) { -it / 2 * way } + fadeOut(tween(120))) using SizeTransform(clip = false)
+    }) { Text(if (it > 0) said else does.takeIf { d -> d == tr("Comment") } ?: tr("Like"), style = Backlit.secondary.copy(fontFeatureSettings = "tnum"), maxLines = 1) }
+}
+
+/** One thing to do at the foot of a post. */
+@Composable
+private fun Mark(does: String, said: String, enabled: Boolean, act: () -> Unit, mark: @Composable () -> Unit, words: @Composable () -> Unit) = Row(
     Modifier.clip(RoundedCornerShape(24.dp)).clickable(enabled = enabled, onClickLabel = does, role = Role.Button, onClick = act).heightIn(min = 48.dp).widthIn(min = 56.dp).padding(horizontal = 12.dp).semantics(mergeDescendants = true) { contentDescription = does; stateDescription = said },
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     mark()
-    AnimatedContent(count, Modifier.clearAndSetSemantics {}, label = "count", transitionSpec = {
-        val way = if (targetState > initialState) 1 else -1
-        (slideInVertically(Springs.slide) { it / 2 * way } + fadeIn(tween(160))) togetherWith (slideOutVertically(Springs.slide) { -it / 2 * way } + fadeOut(tween(120))) using SizeTransform(clip = false)
-    }) { Text(if (it > 0) said else does.takeIf { d -> d == "Comment" } ?: "Like", style = Backlit.secondary.copy(fontFeatureSettings = "tnum"), maxLines = 1) }
+    Box(Modifier.clearAndSetSemantics {}) { words() }
 }
 
 /** How long a like is on the move, in milliseconds. */
@@ -306,13 +316,19 @@ private fun HeartMark(liked: Boolean, wide: androidx.compose.ui.unit.Dp = 22.dp)
 }
 
 @Composable
-private fun ListCard(model: BacklitViewModel, mine: OwnGames, post: Post, whole: Boolean) = Column(Modifier.fillMaxWidth()) {
+private fun ListCard(model: BacklitViewModel, mine: OwnGames, post: Post, whole: Boolean, open: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
     Text(post.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Muted(gameCount(post.size), Modifier.padding(top = 4.dp))
     val games = if (whole) post.games else post.games.take(SocialModel.COVERED)
     games.chunked(SocialModel.COVERED).forEach { row ->
         Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-            row.forEach { game -> Cover(artOf(model, mine, game.title, game.cover, post), game.title, 12.dp, Modifier.weight(1f).aspectRatio(2 / 3f).semantics { contentDescription = game.title }, titled = true, badge = game.tenths?.let(::score)) }
+            row.forEach { game ->
+                // Cards open the post. On its page each game opens its own.
+                val go = if (!whole) Modifier.semantics { contentDescription = game.title } else Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) {
+                    open(mine.find(game.title)?.let { "game/${it.game.id}?from=shelf" } ?: "look/${Uri.encode(game.title)}?year=${game.year ?: 0}")
+                }.semantics { contentDescription = game.title }
+                Box(Modifier.weight(1f).then(go)) { Cover(artOf(model, mine, game.title, game.cover, post), game.title, 12.dp, Modifier.fillMaxWidth().aspectRatio(2 / 3f), titled = true, badge = game.tenths?.let(::score)) }
+            }
             repeat(SocialModel.COVERED - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -334,7 +350,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     if (post == null) {
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Glow()
-            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().systemBarsPadding().padding(horizontal = 20.dp)) { PageHeader("", back); Muted("Getting the post", Modifier.padding(top = 16.dp), Backlit.body) }
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().systemBarsPadding().padding(horizontal = 20.dp)) { PageHeader("", back); Muted(tr("Getting the post"), Modifier.padding(top = 16.dp), Backlit.body) }
         }
         return
     }
@@ -376,7 +392,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                 val going = @Composable { l: Leaving ->
                     key(l) {
                         val there = remember { MutableTransitionState(false).apply { targetState = true } }
-                        AnimatedVisibility(there, enter = expandVertically(Springs.fold) + fadeIn(tween(220))) { Comment(people, people.known.me!!, l.words, "Sending", null) }
+                        AnimatedVisibility(there, enter = expandVertically(Springs.fold) + fadeIn(tween(220))) { Comment(people, people.known.me!!, l.words, tr("Sending"), null) }
                     }
                 }
                 val answer = { to: Reply -> toward = to.uri; field.requestFocus(); keyboard?.show(); Unit }
@@ -394,18 +410,18 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                 }
             }
             if (people.signedIn && answered != null) Row(Modifier.fillMaxWidth().padding(start = 72.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Muted("Replying to ${if (answered.by == people.known.me) "yourself" else people.person(answered.by).short}", Modifier.weight(1f), maxLines = 1)
-                IconAction(Icons.Close, "Comment on the post instead", { toward = "" })
+                Muted(tr("Replying to {1}", if (answered.by == people.known.me) tr("yourself") else people.person(answered.by).short), Modifier.weight(1f), maxLines = 1)
+                IconAction(Icons.Close, tr("Comment on the post instead"), { toward = "" })
             }
             if (people.signedIn) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 people.me?.let { Face(it, 40) }
                 OutlinedTextField(
-                    text, { text = it.take(MOST_REPLY) }, Modifier.weight(1f).focusRequester(field), placeholder = { Text(if (answered != null) "Add reply..." else "Add comment...") }, maxLines = 5, shape = RoundedCornerShape(28.dp), textStyle = Backlit.body,
+                    text, { text = it.take(MOST_REPLY) }, Modifier.weight(1f).focusRequester(field), placeholder = { Text(if (answered != null) tr("Add reply...") else tr("Add comment...")) }, maxLines = 5, shape = RoundedCornerShape(28.dp), textStyle = Backlit.body,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     trailingIcon = {
                         AnimatedVisibility(text.isNotBlank(), enter = scaleIn(Springs.settle, .6f) + fadeIn(tween(120)), exit = scaleOut(tween(120), .6f) + fadeOut(tween(120))) {
                             IconButton(::send, Modifier.padding(end = 4.dp).size(48.dp), leaving == null) {
-                                Box(Modifier.size(40.dp).clip(CircleShape).background(Backlit.colors.main), Alignment.Center) { Icon(Icons.Send, "Send comment", Modifier.size(20.dp), tint = Backlit.colors.onMain) }
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(Backlit.colors.main), Alignment.Center) { Icon(Icons.Send, tr("Send comment"), Modifier.size(20.dp), tint = Backlit.colors.onMain) }
                             }
                         }
                     },
@@ -419,9 +435,9 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
 private fun Comment(people: SocialState, who: String, words: String, time: String, meet: (() -> Unit)?, under: @Composable () -> Unit = {}, does: @Composable () -> Unit = {}) {
     val by = people.person(who)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).clip(CircleShape).then(if (meet == null) Modifier else Modifier.clickable(role = Role.Button, onClick = meet).semantics { contentDescription = "Open the page of ${by.short}" }), Alignment.Center) { Face(by, 40) }
+        Box(Modifier.size(48.dp).clip(CircleShape).then(if (meet == null) Modifier else Modifier.clickable(role = Role.Button, onClick = meet).semantics { contentDescription = tr("Open the page of {1}", by.short) }), Alignment.Center) { Face(by, 40) }
         Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = Backlit.nav.fontWeight)) { append(if (who == people.known.me) "You" else by.short) }; withStyle(SpanStyle(color = Backlit.colors.muted)) { append("  $time") } }, style = Backlit.secondary)
+            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = Backlit.nav.fontWeight)) { append(if (who == people.known.me) tr("You") else by.short) }; withStyle(SpanStyle(color = Backlit.colors.muted)) { append("  $time") } }, style = Backlit.secondary)
             Text(words, style = Backlit.body)
             under()
         }
@@ -434,18 +450,18 @@ private fun ReplyRow(model: BacklitViewModel, people: SocialState, reply: Reply,
     val liked = people.liked(reply.uri)
     val hearts = people.hearts(reply.uri)
     Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-        Count(hearts, if (liked) "Take back your like of this comment" else "Like this comment", if (hearts == 1) "1 like" else "$hearts likes", people.signedIn, { model.social.like(reply, !liked) }) { Box(Modifier.size(18.dp), Alignment.Center) { HeartMark(liked, 18.dp) } }
+        Count(hearts, if (liked) tr("Take back your like of this comment") else tr("Like this comment"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(reply, !liked) }) { Box(Modifier.size(18.dp), Alignment.Center) { HeartMark(liked, 18.dp) } }
         if (people.signedIn) Text(
-            "Reply", Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { answer(reply) }.heightIn(min = 48.dp).padding(horizontal = 12.dp).wrapContentHeight(), style = Backlit.secondary,
+            tr("Reply"), Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { answer(reply) }.heightIn(min = 48.dp).padding(horizontal = 12.dp).wrapContentHeight(), style = Backlit.secondary,
         )
     }
 }) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    if (reply.by == people.known.me) IconAction(Icons.Close, "Delete your comment", { asking = true }, enabled = people.signedIn)
+    if (reply.by == people.known.me) IconAction(Icons.Close, tr("Delete your comment"), { asking = true }, enabled = people.signedIn)
     else PersonMenu(model, people, people.person(reply.by), null) {}
     if (asking) {
         val under = people.under(reply).size
-        AskDelete("Delete your comment?", (if (under == 0) "" else if (under == 1) "The reply to it goes too. " else "$under replies to it go too. ") + "This cannot be undone.", { asking = false }) { model.social.remove(reply) }
+        AskDelete(tr("Delete your comment?"), (if (under == 0) "" else trn(under, "The reply to it goes too.", "{n} replies to it go too.") + " ") + tr("This cannot be undone."), { asking = false }) { model.social.remove(reply) }
     }
 }
 
@@ -453,13 +469,13 @@ private fun ReplyRow(model: BacklitViewModel, people: SocialState, reply: Reply,
 @Composable
 private fun AskDelete(title: String, text: String, leave: () -> Unit, delete: () -> Unit) = AlertDialog(
     leave, title = { Text(title) }, text = { Text(text) },
-    confirmButton = { TextButton({ leave(); delete() }) { Text("Delete", color = Backlit.colors.ink) } },
-    dismissButton = { TextButton(leave) { Text("Cancel", color = Backlit.colors.ink) } },
+    confirmButton = { TextButton({ leave(); delete() }) { Text(tr("Delete"), color = Backlit.colors.ink) } },
+    dismissButton = { TextButton(leave) { Text(tr("Cancel"), color = Backlit.colors.ink) } },
 )
 
 @Composable
 private fun DeletePost(model: BacklitViewModel, post: Post, leave: () -> Unit, gone: () -> Unit) =
-    AskDelete("Delete this post?", "Its likes and comments go too" + (if (post.bluesky != null) ", and so does the post on Bluesky" else "") + ". This cannot be undone.", leave) { model.social.remove(post, gone) }
+    AskDelete(tr("Delete this post?"), (if (post.bluesky != null) tr("Its likes and comments go too, and so does the post on Bluesky.") else tr("Its likes and comments go too.")) + " " + tr("This cannot be undone."), leave) { model.social.remove(post, gone) }
 
 /** What can be done about someone or their share: take it back when it is the user's own, or else report and block. */
 @Composable
@@ -470,18 +486,20 @@ internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Pe
     var editing by rememberSaveable { mutableStateOf(false) }
     val uris = androidx.compose.ui.platform.LocalUriHandler.current
     Box {
-        IconAction(Icons.More, "More options", { more = true })
+        IconAction(Icons.More, tr("More options"), { more = true })
         DropdownMenu(more, { more = false }) {
             val own = person.did == people.known.me
-            if (own && post != null && review != null) DropdownMenuItem({ Text("Edit your review") }, { more = false; review() })
-            else if (own && post != null && !post.rating && post.kind != Kind.GOAL) DropdownMenuItem({ Text("Edit post") }, { more = false; editing = true }, enabled = people.signedIn)
-            (if (post != null) model.social.linkTo(post) else model.social.linkTo(person))?.let { link -> DropdownMenuItem({ Text("Send a link") }, { more = false; model.social.send(link) }) }
-            if (own && post != null) DropdownMenuItem({ Text(if (post.bluesky != null) "Delete here and on Bluesky" else "Delete post") }, { more = false; asking = true }, enabled = people.signedIn)
-            if (person.handle.isNotEmpty() && post == null) DropdownMenuItem({ Text(if (own) "Edit name and picture on Bluesky" else "Open on Bluesky") }, { more = false; uris.openUri("https://bsky.app/profile/${person.handle}") })
+            if (own && post != null && review != null) DropdownMenuItem({ Text(tr("Edit your review")) }, { more = false; review() })
+            else if (own && post != null && !post.rating && post.kind != Kind.GOAL) DropdownMenuItem({ Text(tr("Edit post")) }, { more = false; editing = true }, enabled = people.signedIn)
+            (if (post != null) model.social.linkTo(post) else model.social.linkTo(person))?.let { link -> DropdownMenuItem({ Text(tr("Send a link")) }, { more = false; model.social.send(link) }) }
+            if (own && post != null) DropdownMenuItem({ Text(if (post.bluesky != null) tr("Delete here and on Bluesky") else tr("Delete post")) }, { more = false; asking = true }, enabled = people.signedIn)
+            if (person.handle.isNotEmpty() && post == null) DropdownMenuItem({ Text(if (own) tr("Edit name and picture on Bluesky") else tr("Open on Bluesky")) }, { more = false; uris.openUri("https://bsky.app/profile/${person.handle}") })
             if (!own) {
-                DropdownMenuItem({ Text("Report") }, { more = false; reporting = true }, enabled = people.signedIn)
-                if (person.did in people.known.blocked) DropdownMenuItem({ Text("Unblock ${person.short}") }, { more = false; model.social.unblock(person.did) })
-                else DropdownMenuItem({ Text("Block ${person.short}") }, { more = false; model.social.block(person); gone() })
+                if (people.joined && post?.ofGame == true) (post.about in people.known.mutedGames).let { muted -> DropdownMenuItem({ Text(if (muted) tr("Unmute {1}", post.title) else tr("Mute posts about {1}", post.title)) }, { more = false; if (muted) model.social.unmuteGame(post.title) else model.social.muteGame(post.title) }) }
+                if (people.joined) (person.did in people.known.muted).let { muted -> DropdownMenuItem({ Text(if (muted) tr("Unmute {1}", person.short) else tr("Mute {1}", person.short)) }, { more = false; if (muted) model.social.unmute(person.did) else model.social.mute(person) }) }
+                DropdownMenuItem({ Text(tr("Report")) }, { more = false; reporting = true }, enabled = people.signedIn)
+                if (person.did in people.known.blocked) DropdownMenuItem({ Text(tr("Unblock {1}", person.short)) }, { more = false; model.social.unblock(person.did) })
+                else DropdownMenuItem({ Text(tr("Block {1}", person.short)) }, { more = false; model.social.block(person); gone() })
             }
         }
     }
@@ -490,11 +508,11 @@ internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Pe
     if (reporting) SheetFrame({ reporting = false }) { leave ->
         var reason by rememberSaveable { mutableStateOf<Reason?>(null) }
         var words by rememberSaveable { mutableStateOf("") }
-        Text(if (post == null) "Report ${person.short}" else "Report this post", style = Backlit.currentTitle)
-        Muted("This goes to Bluesky\u2019s moderators with your handle. ${person.short} is not told.")
+        Text(if (post == null) tr("Report {1}", person.short) else tr("Report this post"), style = Backlit.currentTitle)
+        Muted(tr("This goes to Bluesky\u2019s moderators with your handle. {1} is not told.", person.short))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Reason.entries.forEach { Chip(reason == it, { reason = it }, it.label, role = Role.RadioButton) } }
-        OutlinedTextField(words, { words = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Details (optional)") }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, maxLines = 5)
-        MainButton("Send report", { reason?.let { model.social.report(person, it, words, post) }; leave() }, Modifier.fillMaxWidth(), reason != null)
+        OutlinedTextField(words, { words = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text(tr("Details (optional)")) }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, maxLines = 5)
+        MainButton(tr("Send report"), { reason?.let { model.social.report(person, it, words, post) }; leave() }, Modifier.fillMaxWidth(), reason != null)
     }
 }
 
@@ -504,13 +522,13 @@ private fun EditPost(model: BacklitViewModel, post: Post, leave: () -> Unit) {
     var words by rememberSaveable { mutableStateOf(post.words) }
     var spoilers by rememberSaveable { mutableStateOf(post.spoilers) }
     var busy by remember { mutableStateOf(false) }
-    Text("Edit post", style = Backlit.currentTitle)
-    Muted(post.title + if (post.bluesky != null) ". The copy on Bluesky stays as it was." else "")
+    Text(tr("Edit post"), style = Backlit.currentTitle)
+    Muted(if (post.bluesky != null) tr("{1}. The copy on Bluesky stays as it was.", post.title) else post.title)
     OutlinedTextField(
-        words, { words = it.take(MOST_WORDS) }, Modifier.fillMaxWidth(), label = { Text("Your words") }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, minLines = 3, maxLines = 10,
+        words, { words = it.take(MOST_WORDS) }, Modifier.fillMaxWidth(), label = { Text(tr("Your words")) }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, minLines = 3, maxLines = 10,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
-    if (words.isNotBlank()) SwitchRow("Has spoilers", spoilers, { spoilers = it }, under = "Hidden until someone taps it")
+    if (words.isNotBlank()) SwitchRow(tr("Has spoilers"), spoilers, { spoilers = it }, under = tr("Hidden until someone taps it"))
     val same = words.trim() == post.words && (spoilers == post.spoilers || words.isBlank())
-    MainButton(if (busy) "Saving" else "Save changes", { busy = true; model.social.edit(post, words, spoilers, leave).invokeOnCompletion { busy = false } }, Modifier.fillMaxWidth(), !same && !busy)
+    MainButton(if (busy) tr("Saving") else tr("Save changes"), { busy = true; model.social.edit(post, words, spoilers, leave).invokeOnCompletion { busy = false } }, Modifier.fillMaxWidth(), !same && !busy)
 }

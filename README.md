@@ -33,12 +33,17 @@ Sign in with Bluesky from the Profile tab to share games, reviews and lists, fol
 - **Friends only:** only people you follow who also follow you back.
 - **Backlit and Bluesky:** also makes a regular Bluesky post.
 
+You can save the lists other people share, and mute a person or a game to keep their posts off Home.
+
 A game's average shows once five people have rated it. Anyone can make several accounts, so take averages with a grain of salt.
 
 The [web app](https://back-lit.github.io/backlit/) has the feed, profiles and reviews. Your library stays in the Android app.
 
 ## Your data
 Your library is only on your phone, and Android's cloud backup is turned off for Backlit. Turn on the weekly backup in Settings if you want a copy somewhere else.
+
+## Translate it
+The app is in English so far, and anyone can add a language. It takes one text file and no coding: see [languages](languages/README.md).
 
 ## Build it yourself
 You need JDK 17 or newer and the Android SDK, with its path in `local.properties` as `sdk.dir=...`.
@@ -48,7 +53,7 @@ You need JDK 17 or newer and the Android SDK, with its path in `local.properties
 
 Without a signing key in `signing/`, the build uses a debug key.
 
-**Releases:** GitHub builds and publishes one when the version in `app/build.gradle.kts` changes on `main`. It needs the secret `SIGNING_KEY`, a base64 zip of `backlit.jks` and `keystore.properties`.
+**Releases:** GitHub builds and publishes one when the version in `app/build.gradle.kts` changes on `main`. What `CHANGELOG.md` says about that version goes on the release page and is shown once in the app after the update. It needs the secret `SIGNING_KEY`, a base64 zip of `backlit.jks` and `keystore.properties`.
 
 **Publishing your own version:** use your own signing key and put its fingerprint in `site/make.py`. Then run `python3 site/make.py https://yourname.github.io/backlit`, upload what it puts in `site/upload/` (hidden files too) to your GitHub Pages repository, and add the line it prints to `gradle.properties`. Set `backlit.releases` there to your own repository, or leave it empty to turn off updates. Bluesky sign-in and shared links depend on that page.
 

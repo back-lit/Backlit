@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,16 +61,16 @@ fun ShareListScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) 
                 Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 Arrangement.spacedBy(12.dp),
             ) {
-                PageHeader("Share list", back) { if (people.signedIn) Pill("Send as image", asImage) }
+                PageHeader(tr("Share list"), back) { if (people.signedIn) Pill(tr("Send as image"), asImage) }
                 Box(Modifier.clip(RoundedCornerShape(28.dp))) {
                     Covers(model, name, games, scores, Modifier.drawWithContent {
                         layer.record { glow(c); this@drawWithContent.drawContent() }
                         drawLayer(layer)
                     })
                 }
-                if (scored) SwitchRow("Show your scores", scores, { scores = it }, Modifier)
+                if (scored) SwitchRow(tr("Show your scores"), scores, { scores = it }, Modifier)
                 if (people.signedIn) ShareBar(model, people) { audience -> scope.launch { model.social.share(name, games, scores, audience, layer.toImageBitmap().asAndroidBitmap(), back) } }
-                else MainButton("Share image", asImage, Modifier.fillMaxWidth())
+                else MainButton(tr("Share image"), asImage, Modifier.fillMaxWidth())
             }
         }
     }
@@ -87,7 +88,7 @@ private fun Covers(model: BacklitViewModel, name: String, games: List<GameEntry>
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Muted(if (games.size > MOST) "The first $MOST of ${games.size} games" else gameCount(games.size), Modifier.weight(1f), Backlit.meta)
+        Muted(if (games.size > MOST) tr("The first {1} of {2} games", MOST, games.size) else gameCount(games.size), Modifier.weight(1f), Backlit.meta)
         Muted("Backlit", style = Backlit.meta)
     }
 }

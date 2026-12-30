@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -168,11 +170,11 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
         when (step) {
             1 -> Sources(model, state, owned.size, steam.busy, tour.rest, { tour = tour.copy(rest = it) }, open, choose, top, ::next)
             2 -> PickStep(
-                model, here, "Which have you finished", { if (it == 1) "game finished" else "games finished" }, tour.finished, candidates, art, top, "Next", ::next,
+                model, here, tr("Which have you finished"), { trn(it, "game finished", "games finished") }, tour.finished, candidates, art, top, tr("Next"), ::next,
             ) { tour = tour.copy(finished = tour.finished.toggled(it)) }
             3 -> PickStep(
-                model, here + tour.finished.map { plain(it.title) }, "What are you playing now", { if (it == 1) "game on the go" else "games on the go" }, tour.playing,
-                candidates.filter { c -> tour.finished.none { it.key == c.key } }, art, top, if (tour.finished.isEmpty()) "Done" else "Next", ::next,
+                model, here + tour.finished.map { plain(it.title) }, tr("What are you playing now"), { trn(it, "game on the go", "games on the go") }, tour.playing,
+                candidates.filter { c -> tour.finished.none { it.key == c.key } }, art, top, if (tour.finished.isEmpty()) tr("Done") else tr("Next"), ::next,
             ) { tour = tour.copy(playing = tour.playing.toggled(it)) }
             else -> ScoreStep(tour.finished, art, top, ::finish) { key, tenths -> tour = tour.copy(finished = tour.finished.map { if (it.key == key) it.copy(tenths = tenths) else it }) }
         }
@@ -186,11 +188,11 @@ private fun StoreGame.picked() = Picked(title, year, coverUrl)
 private fun TourTop(step: Int, back: (() -> Unit)?, skip: () -> Unit) {
     val c = Backlit.colors
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Box(Modifier.width(72.dp)) { if (back != null) RoundAction(Icons.Back, "Back", back) else Spacer(Modifier.size(48.dp)) }
-        Row(Modifier.width(136.dp).clearAndSetSemantics { contentDescription = "Step $step of $STEPS" }, Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.width(72.dp)) { if (back != null) RoundAction(Icons.Back, tr("Back"), back) else Spacer(Modifier.size(48.dp)) }
+        Row(Modifier.width(136.dp).clearAndSetSemantics { contentDescription = tr("Step {1} of {2}", step, STEPS) }, Arrangement.spacedBy(6.dp)) {
             repeat(STEPS) { Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(if (it < step) c.edge else c.quiet)) }
         }
-        TextButton(skip, Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp)) { Text("Skip", color = c.ink, style = Backlit.item) }
+        TextButton(skip, Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp)) { Text(tr("Skip"), color = c.ink, style = Backlit.item) }
     }
 }
 
@@ -229,35 +231,35 @@ private fun Sources(
                     LaunchedEffect(Unit) { light.animateTo(100f, tween(900, 200, EnterEasing)); lit = true }
                     ScoreBlocks(light.value.toInt(), Modifier.padding(top = 12.dp).clearAndSetSemantics {})
                     Text("Backlit", Modifier.padding(top = 24.dp).semantics { heading() }, style = Backlit.numeral(64))
-                    Muted("What you play, how long, and what you thought of it, kept on this phone", Modifier.padding(top = 12.dp), Backlit.body)
+                    Muted(tr("What you play, how long, and what you thought of it, kept on this phone"), Modifier.padding(top = 12.dp), Backlit.body)
                 } else {
                     val shown by animateIntAsState(found, tween(700, easing = EnterEasing), label = "found")
-                    Numeral("$shown", if (found == 1) "game found" else "games found", 88, Modifier.clearAndSetSemantics { contentDescription = "$found games found" })
+                    Numeral("$shown", trn(found, "game found", "games found"), 88, Modifier.clearAndSetSemantics { contentDescription = tr("{1} games found", found) })
                 }
-                Heading("Bring your games in", Modifier.padding(top = 28.dp))
-                Muted("Anything you link keeps itself up to date", Modifier.padding(top = 4.dp, bottom = 20.dp), Backlit.body)
+                Heading(tr("Bring your games in"), Modifier.padding(top = 28.dp))
+                Muted(tr("Anything you link keeps itself up to date"), Modifier.padding(top = 4.dp, bottom = 20.dp), Backlit.body)
                 Column(Modifier.fillMaxWidth().acrylic()) {
-                    SourceRow(Icons.Computer, "Steam", if (linked && reading) "Reading your games" else "Games and hours", if (linked) "Linked" else null, "Link", "Link Steam") { if (linked) choose("steam") else open(Connection.STEAM) }
-                    if (onSteam > 0) SwitchRow("Put the rest of them in your backlog", rest, setRest, Modifier.padding(start = 54.dp, end = 20.dp))
+                    SourceRow(Icons.Computer, "Steam", if (linked && reading) tr("Reading your games") else tr("Games and hours"), if (linked) tr("Linked") else null, tr("Link"), tr("Link Steam")) { if (linked) choose("steam") else open(Connection.STEAM) }
+                    if (onSteam > 0) SwitchRow(tr("Put the rest of them in your backlog"), rest, setRest, Modifier.padding(start = 54.dp, end = 20.dp))
                     Line()
                     SourceRow(
-                        Icons.Phone, "Games on this phone", if (counted > 0) (if (counted == 1) "1 game counted" else "$counted games counted") else "Counts how long each is open",
-                        if (phone.allowed) "Linked" else null, "Link", "Link games on this phone",
+                        Icons.Phone, tr("Games on this phone"), if (counted > 0) (trn(counted, "1 game counted", "{n} games counted")) else tr("Counts how long each is open"),
+                        if (phone.allowed) tr("Linked") else null, tr("Link"), tr("Link games on this phone"),
                     ) { if (phone.allowed) choose("phone") else open(Connection.PHONE) }
                     Line()
-                    SourceRow(Icons.File, "A Backlit backup", "The library from your last phone", null, null, "Open a backup") { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+                    SourceRow(Icons.File, tr("A Backlit backup"), tr("The library from your last phone"), null, null, tr("Open a backup")) { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).acrylic().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Icon(Icons.Pad, null, Modifier.size(24.dp), Backlit.colors.muted)
                     Column {
-                        Text("PlayStation, Xbox and Switch", style = Backlit.item)
-                        Muted("You pick these on the next page", Modifier.padding(top = 2.dp))
+                        Text(tr("PlayStation, Xbox and Switch"), style = Backlit.item)
+                        Muted(tr("You pick these on the next page"), Modifier.padding(top = 2.dp))
                     }
                 }
                 Spacer(Modifier.navigationBarsPadding().height(120.dp))
             }
         }
-        TourBottom(Modifier.align(Alignment.BottomCenter)) { MainButton("Next", next, Modifier.fillMaxWidth()) }
+        TourBottom(Modifier.align(Alignment.BottomCenter)) { MainButton(tr("Next"), next, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -323,7 +325,7 @@ private fun PickStep(
                     Column(Modifier.padding(horizontal = 4.dp)) {
                         Numeral("${picked.size}", unit(picked.size), 64, Modifier.padding(top = 4.dp))
                         Heading(title, Modifier.padding(top = 12.dp, bottom = 16.dp))
-                        SearchField(search, { search = it }, "Search", Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                        SearchField(search, { search = it }, tr("Search"), Modifier.fillMaxWidth().padding(bottom = 8.dp))
                     }
                 }
             }
@@ -333,15 +335,15 @@ private fun PickStep(
                     val answer = found?.takeIf { it.title == wanted }
                     Muted(
                         when {
-                            answer == null -> "Searching"
-                            answer.games == null -> "The Steam store could not be reached"
-                            shown.isEmpty() && plain(wanted) in taken -> "Already marked, or in your library"
-                            shown.isEmpty() -> "Nothing found under this title"
-                            else -> "Not here? Console games are often missing from this search"
+                            answer == null -> tr("Searching")
+                            answer.games == null -> tr("The Steam store could not be reached")
+                            shown.isEmpty() && plain(wanted) in taken -> tr("Already marked, or in your library")
+                            shown.isEmpty() -> tr("Nothing found under this title")
+                            else -> tr("Not here? Console games are often missing from this search")
                         }, style = Backlit.body,
                     )
                     val typed = Picked(wanted)
-                    if (answer != null && plain(wanted) !in taken && shown.none { plain(it.title) == plain(wanted) } && plain(wanted).isNotEmpty()) QuietButton("Add $wanted", { toggle(typed); search = ""; focus.clearFocus() })
+                    if (answer != null && plain(wanted) !in taken && shown.none { plain(it.title) == plain(wanted) } && plain(wanted).isNotEmpty()) QuietButton(tr("Add {1}", wanted), { toggle(typed); search = ""; focus.clearFocus() })
                 }
             }
         }
@@ -398,8 +400,8 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 top()
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp)) {
-                    Heading("How good was it")
-                    Muted("${pages.currentPage + 1} of ${games.size}", Modifier.padding(top = 4.dp), Backlit.body)
+                    Heading(tr("How good was it"))
+                    Muted(tr("{1} of {2}", pages.currentPage + 1, games.size), Modifier.padding(top = 4.dp), Backlit.body)
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     HorizontalPager(pages, contentPadding = PaddingValues(horizontal = ((maxWidth - 260.dp) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(260.dp), beyondViewportPageCount = 1, key = { games[it].key }) { page ->
@@ -415,7 +417,7 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
                     var dragged by remember(now.key) { mutableStateOf<Int?>(null) }
                     val shown = dragged ?: now.tenths
                     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), Arrangement.Center, Alignment.CenterVertically) {
-                        if (shown == null) Muted("Tap or drag to rate", style = Backlit.body)
+                        if (shown == null) Muted(tr("Tap or drag to rate"), style = Backlit.body)
                         else ScoreSteps(now.tenths ?: shown, { rate(now.key, it) }) {
                             Rolling(shown, Modifier.widthIn(min = 128.dp).clearAndSetSemantics {}, Backlit.numeral(64), TextAlign.Center)
                         }
@@ -426,7 +428,7 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
             }
             TourBottom(Modifier.align(Alignment.BottomCenter)) {
                 val last = pages.currentPage == games.lastIndex
-                MainButton(if (last) "Open your library" else "Next game", { if (last) done() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = Springs.scroll) } }, Modifier.fillMaxWidth())
+                MainButton(if (last) tr("Open your library") else tr("Next game"), { if (last) done() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = Springs.scroll) } }, Modifier.fillMaxWidth())
             }
         }
     }

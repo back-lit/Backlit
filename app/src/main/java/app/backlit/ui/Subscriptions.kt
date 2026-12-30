@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -50,37 +52,37 @@ internal fun Subscriptions(model: BacklitViewModel, state: AppState, year: Int, 
     val all = remember(state.subscriptions, state.entries, from, to) { state.subscriptions.mapNotNull { worthOf(it, state.entries, from, to) } }
     if (all.isEmpty() && year > 0) return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("Subscriptions", Modifier.padding(top = 16.dp))
+        SectionTitle(tr("Subscriptions"), Modifier.padding(top = 16.dp))
         all.forEach { worth ->
             val sub = worth.subscription
             Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (sub.service == Service.OTHER) "Another subscription" else sub.service.label, style = Backlit.section)
-                        Muted("${money(sub.price)} a ${if (sub.yearly) "year" else "month"} ${if (sub.until != null) "until ${fullDay(sub.until)}" else "since ${fullDay(sub.since)}"}", Modifier.padding(top = 2.dp), Backlit.meta)
+                        Text(if (sub.service == Service.OTHER) tr("Another subscription") else sub.service.label, style = Backlit.section)
+                        Muted((if (sub.yearly) tr("{1} a year", money(sub.price)) else tr("{1} a month", money(sub.price))) + " " + (if (sub.until != null) tr("until {1}", fullDay(sub.until)) else tr("since {1}", fullDay(sub.since))), Modifier.padding(top = 2.dp), Backlit.meta)
                     }
-                    Pill("Edit", { editing = sub.service.name }, does = "Edit ${sub.service.label}")
+                    Pill(tr("Edit"), { editing = sub.service.name }, does = tr("Edit {1}", sub.service.label))
                 }
                 Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(24.dp)) {
-                    Column(Modifier.weight(1f)) { Text(money(worth.paid), style = Backlit.numeral(36)); Muted("paid") }
-                    Column(Modifier.weight(1f)) { hoursAndUnit(worth.minutes).let { (value, unit) -> Numeral(value, unit, 36) }; Muted("played") }
+                    Column(Modifier.weight(1f)) { Text(money(worth.paid), style = Backlit.numeral(36)); Muted(tr("paid")) }
+                    Column(Modifier.weight(1f)) { hoursAndUnit(worth.minutes).let { (value, unit) -> Numeral(value, unit, 36) }; Muted(tr("played")) }
                 }
                 Text(
                     when {
-                        worth.minutes == 0 -> "Nothing played through it${if (year > 0) " in $year" else " yet"}"
-                        worth.anHour == null -> "Under an hour played through it"
-                        else -> "${money(worth.anHour)} for each hour"
+                        worth.minutes == 0 -> if (year > 0) tr("Nothing played through it in {1}", year) else tr("Nothing played through it yet")
+                        worth.anHour == null -> tr("Under an hour played through it")
+                        else -> tr("{1} for each hour", money(worth.anHour))
                     }, Modifier.padding(top = 12.dp), style = Backlit.body,
                 )
                 val idle = worth.lastPlayedOn?.let { today - it }
-                if (sub.until == null && to == today && idle != null && idle >= 30) Muted("Last played $idle days ago", Modifier.padding(top = 4.dp), Backlit.body)
-                if (worth.games.isNotEmpty()) Muted("${if (worth.games.size == 1) "1 game" else "${worth.games.size} games"} played${if (worth.finished > 0) ", ${worth.finished} finished" else ""}", Modifier.padding(top = 4.dp, bottom = 12.dp), Backlit.body)
+                if (sub.until == null && to == today && idle != null && idle >= 30) Muted(tr("Last played {1} days ago", idle), Modifier.padding(top = 4.dp), Backlit.body)
+                if (worth.games.isNotEmpty()) Muted(joinDetails(trn(worth.games.size, "1 game played", "{n} games played"), if (worth.finished > 0) trn(worth.finished, "1 finished", "{n} finished") else null), Modifier.padding(top = 4.dp, bottom = 12.dp), Backlit.body)
                 worth.games.take(3).forEach { entry -> GameRow(model, entry, null) { openGame(entry.game.id) } }
             }
         }
         if (year == 0 && state.subscriptions.size < Service.entries.size) Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { editing = "" }) {
-            Text(if (all.isEmpty()) "Is a subscription worth it?" else "Add another", style = Backlit.item)
-            if (all.isEmpty()) Muted("Compare what Game Pass or another one costs with the hours you play", Modifier.padding(top = 2.dp), Backlit.meta)
+            Text(if (all.isEmpty()) tr("Is a subscription worth it?") else tr("Add another"), style = Backlit.item)
+            if (all.isEmpty()) Muted(tr("Compare what Game Pass or another one costs with the hours you play"), Modifier.padding(top = 2.dp), Backlit.meta)
         }
     }
 }
@@ -98,23 +100,23 @@ private fun SubscriptionForm(at: Subscription?, free: List<Service>, entries: Li
     val cost = cents(price)
     val wrong = price.isNotBlank() && cost == null
     val backwards = until.let { it != null && it < since }
-    SheetTitle(if (at == null) "Add a subscription" else at.service.label)
+    SheetTitle(if (at == null) tr("Add a subscription") else at.service.label)
     if (at == null) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { free.forEach { s -> Chip(service == s, { service = s }, s.label, small = true, role = Role.RadioButton) } }
     OutlinedTextField(
-        price, { price = it.take(9) }, Modifier.fillMaxWidth(), label = { Text("Price") }, singleLine = true, isError = wrong,
-        supportingText = if (wrong) ({ Text("Enter an amount such as ${priceText(1199)}") }) else null,
+        price, { price = it.take(9) }, Modifier.fillMaxWidth(), label = { Text(tr("Price")) }, singleLine = true, isError = wrong,
+        supportingText = if (wrong) ({ Text(tr("Enter an amount such as {1}", priceText(1199))) }) else null,
         shape = RoundedCornerShape(16.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
     Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        Chip(!yearly, { yearly = false }, "A month", small = true, role = Role.RadioButton)
-        Chip(yearly, { yearly = true }, "A year", small = true, role = Role.RadioButton)
+        Chip(!yearly, { yearly = false }, tr("A month"), small = true, role = Role.RadioButton)
+        Chip(yearly, { yearly = true }, tr("A year"), small = true, role = Role.RadioButton)
     }
     Column {
-        DateField("Paid since", since, { since = it ?: today })
-        DateField("Ended", until, { until = it }, clearable = true)
-        if (backwards) Text("It cannot end before it began", Modifier.padding(top = 4.dp), Backlit.colors.ink, style = Backlit.meta)
+        DateField(tr("Paid since"), since, { since = it ?: today })
+        DateField(tr("Ended"), until, { until = it }, clearable = true)
+        if (backwards) Text(tr("It cannot end before it began"), Modifier.padding(top = 4.dp), Backlit.colors.ink, style = Backlit.meta)
     }
-    Muted("Only games marked as Subscription count. To mark one, tap its platform on the game's page.", style = Backlit.meta)
-    MainButton("Save", { save(Subscription(service, cost!!, yearly, since, until)) }, Modifier.fillMaxWidth(), cost != null && !backwards)
-    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remove subscription", color = Backlit.colors.ink) }
+    Muted(tr("Only games marked as Subscription count. To mark one, tap its platform on the game's page."), style = Backlit.meta)
+    MainButton(tr("Save"), { save(Subscription(service, cost!!, yearly, since, until)) }, Modifier.fillMaxWidth(), cost != null && !backwards)
+    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Remove subscription"), color = Backlit.colors.ink) }
 }

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,14 +49,14 @@ fun NoteSearchScreen(model: BacklitViewModel, state: AppState, openDay: (Long) -
     LaunchedEffect(Unit) { if (find.isEmpty()) focus.requestFocus() }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding().imePadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PageHeader("Your notes", back) }
-            item { SearchField(find, { find = it }, "A word you wrote", Modifier.fillMaxWidth().focusRequester(focus)) }
+            item { PageHeader(tr("Your notes"), back) }
+            item { SearchField(find, { find = it }, tr("A word you wrote"), Modifier.fillMaxWidth().focusRequester(focus)) }
             item {
                 Muted(when {
-                    find.trim().length < 2 -> "Searches your reviews, session notes and checklists"
-                    found.isEmpty() -> "Nothing you wrote has \"${find.trim()}\" in it"
-                    found.size == 1 -> "Found once"
-                    else -> "Found ${found.size} times"
+                    find.trim().length < 2 -> tr("Searches your reviews, session notes and checklists")
+                    found.isEmpty() -> tr("Nothing you wrote has \"{1}\" in it", find.trim())
+                    found.size == 1 -> tr("Found once")
+                    else -> tr("Found {1} times", found.size)
                 }, Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
             }
             items(found.take(200)) { hit ->

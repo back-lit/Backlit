@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.within
+import app.backlit.dates
+import app.backlit.tr
 import app.backlit.data.achievementsOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -89,8 +92,6 @@ import app.backlit.data.GameEntry
 import app.backlit.data.Live
 import app.backlit.data.Shelf
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -179,7 +180,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                         }
                         GameTab.LOG -> {
                             if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, openSheet, inner)
-                            else Muted(if (state.preferences.countedBy(shown) != null) "Nothing logged yet. Your play time is added on its own." else "Nothing logged yet", inner.padding(horizontal = 20.dp), Backlit.body)
+                            else Muted(if (state.preferences.countedBy(shown) != null) tr("Nothing logged yet. Your play time is added on its own.") else tr("Nothing logged yet"), inner.padding(horizontal = 20.dp), Backlit.body)
                         }
                         GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
                         GameTab.ACHIEVEMENTS -> Achievements(live, service ?: "Steam", { tries++ }, inner.padding(horizontal = 20.dp))
@@ -191,20 +192,20 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                 val start = rememberStartTimer(model)
                 if (visit != null) VisitActions(visit, inner)
                 else if (shown.current != null) Row(inner, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    if (timer == null && counted != null) MainButton("Add a note", { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
+                    if (timer == null && counted != null) MainButton(tr("Add a note"), { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
                     else if (timer == null) {
-                        MainButton("Log session", { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f), icon = Icons.Clock)
-                        RoundAction(Icons.Timer, "Start the timer", { start(game.id) }, Modifier.size(52.dp))
+                        MainButton(tr("Log session"), { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f), icon = Icons.Clock)
+                        RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, Modifier.size(52.dp))
                     } else {
-                        MainButton("Stop at ${clock(rememberMillis(timer))}", { model.pauseTimer(); openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
-                        RoundAction(if (timer.paused) Icons.Play else Icons.Pause, if (timer.paused) "Resume the timer" else "Pause the timer", { if (timer.paused) start(game.id) else model.pauseTimer() }, Modifier.size(52.dp))
+                        MainButton(tr("Stop at {1}", clock(rememberMillis(timer))), { model.pauseTimer(); openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
+                        RoundAction(if (timer.paused) Icons.Play else Icons.Pause, if (timer.paused) tr("Resume the timer") else tr("Pause the timer"), { if (timer.paused) start(game.id) else model.pauseTimer() }, Modifier.size(52.dp))
                     }
                 }
                 else if (game.shelf == Shelf.WISHLIST && (game.releasedOn == null || game.releasedOn <= java.time.LocalDate.now().toEpochDay())) Row(inner, Arrangement.spacedBy(8.dp)) {
-                    MainButton("I have it now", { model.moveTo(game.id, Shelf.BACKLOG) }, Modifier.weight(1f))
-                    QuietButton("Start playing", { openSheet(Sheet(Sheet.Kind.START, game.id)) })
+                    MainButton(tr("I have it now"), { model.moveTo(game.id, Shelf.BACKLOG) }, Modifier.weight(1f))
+                    QuietButton(tr("Start playing"), { openSheet(Sheet(Sheet.Kind.START, game.id)) })
                 }
-                else MainButton(if (shown.playthroughs.isEmpty()) "Start playing" else "Start a new playthrough", { openSheet(Sheet(Sheet.Kind.START, game.id)) }, inner, icon = Icons.Play)
+                else MainButton(if (shown.playthroughs.isEmpty()) tr("Start playing") else tr("Start a new playthrough"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, inner, icon = Icons.Play)
         }
         val facts = @Composable { sides: Dp ->
             if (visit != null) VisitNote(game, visit.loading, inner.padding(start = sides, end = sides, top = 16.dp))
@@ -223,8 +224,8 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
             if (made.isNotEmpty()) Muted(made, Modifier.padding(top = 4.dp), Backlit.body)
             // What it comes down to stands on the first screen, before anything that can be changed.
             if (visit == null && (game.tenths != null || shown.minutes > 0)) Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(24.dp)) {
-                game.tenths?.let { ScoreNumeral(it, "of 10", 32, Modifier.clearAndSetSemantics { contentDescription = "Your score, ${score(it)} out of 10" }) }
-                if (shown.minutes > 0) hoursAndUnit(shown.minutes).let { (value, unit) -> Numeral(value, "$unit played", 32) }
+                game.tenths?.let { ScoreNumeral(it, tr("of 10"), 32, Modifier.clearAndSetSemantics { contentDescription = tr("Your score, {1} out of 10", score(it)) }) }
+                if (shown.minutes > 0) hoursAndUnit(shown.minutes).let { (value, unit) -> Numeral(value, tr("{1} played", unit), 32) }
             }
         }
         if (twoPanes) Box(Modifier.fillMaxSize()) {
@@ -256,7 +257,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                 }
             }
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                RoundAction(Icons.Back, "Back", back, onArt = true)
+                RoundAction(Icons.Back, tr("Back"), back, onArt = true)
                 GameMenu(model, shown, openSheet, openShare, onArt = false, visit)
             }
         } else Box(Modifier.fillMaxSize()) {
@@ -307,7 +308,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
             } }
             Box(Modifier.fillMaxWidth().drawBehind { if (shade > 0f) drawRect(c.ground.copy(alpha = shade)) }) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    RoundAction(Icons.Back, "Back", back, onArt = !passed)
+                    RoundAction(Icons.Back, tr("Back"), back, onArt = !passed)
                     Box(Modifier.weight(1f), Alignment.Center) {
                         // Where this game is in the list it was opened from, which is what swiping follows.
                         if (place != null && !passed) OnArt {
@@ -339,7 +340,7 @@ private fun WhoSees(model: BacklitViewModel, entry: GameEntry) {
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
     Box {
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = people.signedIn, onClickLabel = "Change who sees it", role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(enabled = people.signedIn, onClickLabel = tr("Change who sees it"), role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Icon(seen.icon, null, Modifier.size(20.dp))
@@ -358,39 +359,39 @@ private fun YourRating(model: BacklitViewModel, entry: GameEntry, openReview: ()
     var scoring by rememberSaveable(game.id) { mutableStateOf(game.tenths == null) }
     Slab(modifier, padding = PaddingValues(top = if (scoring) 12.dp else 4.dp)) {
         if (!scoring) Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Change your score", role = Role.Button) { scoring = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change your score"), role = Role.Button) { scoring = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
-            Text("Your rating", Modifier.weight(1f), style = Backlit.section)
-            Muted("Change")
+            Text(tr("Your rating"), Modifier.weight(1f), style = Backlit.section)
+            Muted(tr("Change"))
             Icon(Icons.Down, null, Modifier.size(20.dp))
         } else Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             RatingField(game.tenths, { model.rate(game.id, it) }, game.id)
             // What it was before, once the user has changed their mind about it.
             val all = entry.opinions.sortedBy { it.id }
             val past = all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) }
-            if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { "${score(it.tenths)} until ${java.time.LocalDate.ofEpochDay(it.changedOn).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))}" }, Modifier.padding(top = 12.dp), Backlit.meta)
+            if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), java.time.LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
         }
         WhoSees(model, entry)
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Edit your review", role = Role.Button, onClick = openReview).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit your review"), role = Role.Button, onClick = openReview).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 16.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            if (game.review.isBlank()) Text("Write a review", Modifier.weight(1f), style = Backlit.item)
+            if (game.review.isBlank()) Text(tr("Write a review"), Modifier.weight(1f), style = Backlit.item)
             else Text(game.review, Modifier.weight(1f), style = Backlit.body, maxLines = 8, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Next, null, Modifier.size(20.dp))
         }
         if (openParts == null) return@Slab
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Edit parts and mood", role = Role.Button, onClick = openParts).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit parts and mood"), role = Role.Button, onClick = openParts).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 16.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             val parts = game.parts.mapNotNull { (name, tenths) -> tenths?.let { "$name\u00A0${score(it)}" } }.joinToString(", ")
-            val feel = (game.moodNames + listOfNotNull(game.pace?.let { "${it.label.lowercase()} pace" })).joinToString(", ")
+            val feel = (game.moodNames.map { tr(it) } + listOfNotNull(game.pace?.let { tr("{1} pace", it.label.within()) })).joinToString(", ")
             Column(Modifier.weight(1f)) {
-                if (parts.isEmpty() && feel.isEmpty()) Text("Score its parts and mood", style = Backlit.item)
+                if (parts.isEmpty() && feel.isEmpty()) Text(tr("Score its parts and mood"), style = Backlit.item)
                 if (parts.isNotEmpty()) Text(parts, style = Backlit.secondary)
                 if (feel.isNotEmpty()) Muted(feel.replaceFirstChar(Char::uppercase))
             }
@@ -409,23 +410,23 @@ private fun Countdown(model: BacklitViewModel, game: Game, change: () -> Unit, m
     val past = game.year?.takeIf { on == null && it < java.time.LocalDate.now().year }
     Slab(modifier.fillMaxWidth(), padding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (days != null && days > 0) 4.dp else 20.dp)) {
         when {
-            past != null -> Text("Out since $past", style = Backlit.currentTitle)
-            days == null -> Text("No release day yet", style = Backlit.currentTitle)
-            days > 1 -> Numeral("$days", "days to go", 88, Modifier.snug(88), Backlit.section)
-            else -> Text(if (days == 1L) "Tomorrow" else if (days == 0L) "Out today" else "Out now", style = Backlit.numeral(56))
+            past != null -> Text(tr("Out since {1}", past), style = Backlit.currentTitle)
+            days == null -> Text(tr("No release day yet"), style = Backlit.currentTitle)
+            days > 1 -> Numeral("$days", tr("days to go"), 88, Modifier.snug(88), Backlit.section)
+            else -> Text(if (days == 1L) tr("Tomorrow") else if (days == 0L) tr("Out today") else tr("Out now"), style = Backlit.numeral(56))
         }
         Row(Modifier.fillMaxWidth().padding(top = if (days == null) 0.dp else 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Muted(if (past != null) "The day is not known" else if (on == null) "Set one to count down to it" else (if (days!! < 0) "Since " else "") + longDay(on), Modifier.weight(1f), Backlit.body)
-            Pill(if (on == null) "Set a day" else "Change", change, does = "Change the release day")
+            Muted(if (past != null) tr("The day is not known") else if (on == null) tr("Set one to count down to it") else if (days!! < 0) tr("Since {1}", longDay(on)) else longDay(on), Modifier.weight(1f), Backlit.body)
+            Pill(if (on == null) tr("Set a day") else tr("Change"), change, does = tr("Change the release day"))
         }
         if (game.price != null) Text(
-            if (game.onSale) "${money(game.price, game.currency)} on ${game.shopName} now, usually ${money(game.fullPrice!!, game.currency)}" else "${money(game.price, game.currency)} on ${game.shopName}",
+            if (game.onSale) tr("{1} on {2} now, usually {3}", money(game.price, game.currency), game.shopName, money(game.fullPrice!!, game.currency)) else tr("{1} on {2}", money(game.price, game.currency), game.shopName),
             Modifier.padding(top = 8.dp), style = Backlit.body,
         )
-        game.shopLink?.let { TextLink("Open in ${game.shopName}", it) }
+        game.shopLink?.let { TextLink(tr("Open in {1}", game.shopName), it) }
         if (days != null && days > 0) {
             HorizontalDivider(Modifier.padding(top = 8.dp), color = Backlit.colors.line)
-            SwitchRow("Remind me that morning", game.remind, { wanted ->
+            SwitchRow(tr("Remind me that morning"), game.remind, { wanted ->
                 if (!wanted) model.setRelease(game.id, on, false)
                 else ask { allowed -> if (allowed) model.setRelease(game.id, on, true) else model.tellBlocked() }
             })
@@ -466,12 +467,12 @@ fun RatingField(tenths: Int?, onChange: (Int?) -> Unit, gameId: Long) {
         // As tall without a score as with one, so the blocks stay under the finger.
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Your rating", Modifier.clearAndSetSemantics {}, style = Backlit.section)
-                if (shown == null) Muted("Tap or drag to rate", Modifier.padding(top = 4.dp).clearAndSetSemantics {})
+                Text(tr("Your rating"), Modifier.clearAndSetSemantics {}, style = Backlit.section)
+                if (shown == null) Muted(tr("Tap or drag to rate"), Modifier.padding(top = 4.dp).clearAndSetSemantics {})
                 else Box(
-                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onChange(null) }.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = "Clear your rating" },
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onChange(null) }.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = tr("Clear your rating") },
                     Alignment.CenterStart,
-                ) { Muted("Clear", Modifier.clearAndSetSemantics {}) }
+                ) { Muted(tr("Clear"), Modifier.clearAndSetSemantics {}) }
             }
             if (shown != null) ScoreSteps(tenths ?: shown, onChange) {
                 Rolling(shown, Modifier.widthIn(min = 72.dp).clearAndSetSemantics {}, Backlit.numeral(44), TextAlign.Center)
@@ -485,25 +486,26 @@ fun RatingField(tenths: Int?, onChange: (Int?) -> Unit, gameId: Long) {
 /** A tenth down or up, on both sides of [score] or together after it. */
 @Composable
 fun ScoreSteps(tenths: Int, onChange: (Int?) -> Unit, score: @Composable () -> Unit = {}) {
-    val said = Modifier.semantics { stateDescription = "${score(tenths)} out of 10" }
-    IconAction(Icons.Minus, "A tenth lower", { onChange(tenths - 1) }, said, enabled = tenths > 1)
+    val said = Modifier.semantics { stateDescription = tr("{1} out of 10", score(tenths)) }
+    IconAction(Icons.Minus, tr("A tenth lower"), { onChange(tenths - 1) }, said, enabled = tenths > 1)
     score()
-    IconAction(Icons.Add, "A tenth higher", { onChange(tenths + 1) }, said, enabled = tenths < 100)
+    IconAction(Icons.Add, tr("A tenth higher"), { onChange(tenths + 1) }, said, enabled = tenths < 100)
 }
 
 @Composable
 private fun GameMenu(model: BacklitViewModel, entry: GameEntry, openSheet: (Sheet) -> Unit, openShare: () -> Unit, onArt: Boolean, visit: Visit?) {
     var open by remember { mutableStateOf(false) }
     Box {
-        RoundAction(Icons.More, "More options", { open = true }, onArt = onArt)
-        if (visit != null) DropdownMenu(open, { open = false }) { DropdownMenuItem({ Text("Not part of this series") }, { open = false; visit.leave() }) }
+        if (visit != null && visit.leave == null) return@Box
+        RoundAction(Icons.More, tr("More options"), { open = true }, onArt = onArt)
+        if (visit != null) DropdownMenu(open, { open = false }) { DropdownMenuItem({ Text(tr("Not part of this series")) }, { open = false; visit.leave?.invoke() }) }
         else DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Share") }, { open = false; openShare() })
-            DropdownMenuItem({ Text("Edit details") }, { open = false; openSheet(Sheet(Sheet.Kind.DETAILS, entry.game.id)) })
-            DropdownMenuItem({ Text(if (entry.game.aboutSource == null) "Find description" else "Update description") }, { open = false; model.refreshAbout(entry) })
-            if (entry.game.aboutSource != null) DropdownMenuItem({ Text("Remove description") }, { open = false; model.removeAbout(entry.game.id) })
-            if (entry.game.phonePackage != null) DropdownMenuItem({ Text("Stop counting phone play time") }, { open = false; model.stopPhone(entry.game.id) })
-            DropdownMenuItem({ Text("Delete game") }, { open = false; model.deleteGame(entry) })
+            DropdownMenuItem({ Text(tr("Share")) }, { open = false; openShare() })
+            DropdownMenuItem({ Text(tr("Edit details")) }, { open = false; openSheet(Sheet(Sheet.Kind.DETAILS, entry.game.id)) })
+            DropdownMenuItem({ Text(if (entry.game.aboutSource == null) tr("Find description") else tr("Update description")) }, { open = false; model.refreshAbout(entry) })
+            if (entry.game.aboutSource != null) DropdownMenuItem({ Text(tr("Remove description")) }, { open = false; model.removeAbout(entry.game.id) })
+            if (entry.game.phonePackage != null) DropdownMenuItem({ Text(tr("Stop counting phone play time")) }, { open = false; model.stopPhone(entry.game.id) })
+            DropdownMenuItem({ Text(tr("Delete game")) }, { open = false; model.deleteGame(entry) })
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -68,8 +69,8 @@ internal fun FavoriteRow(model: BacklitViewModel, games: List<GameEntry>, open: 
         val game = entry.game
         Cover(
             model.covers.art(game), game.title, 16.dp,
-            Modifier.weight(1f).travels("profile-${game.id}").aspectRatio(2 / 3f).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Open game", role = Role.Button) { open(game.id) }
-                .semantics { contentDescription = listOfNotNull(game.title, game.tenths?.let { "${score(it)} out of 10" }).joinToString(", ") },
+            Modifier.weight(1f).travels("profile-${game.id}").aspectRatio(2 / 3f).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) { open(game.id) }
+                .semantics { contentDescription = listOfNotNull(game.title, game.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ") },
             titled = true, badge = game.tenths?.let(::score),
         )
     }

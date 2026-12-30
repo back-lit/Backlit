@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,7 +50,7 @@ import app.backlit.social.What
 /** The bell at the top of the first screen. A dot says that there is something new behind it. */
 @Composable
 internal fun Bell(fresh: Int, open: () -> Unit) = Box {
-    RoundAction(Icons.Bell, if (fresh == 0) "Activity" else "Activity, $fresh new", open)
+    RoundAction(Icons.Bell, if (fresh == 0) tr("Activity") else tr("Activity, {1} new", fresh), open)
     if (fresh > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = 10.dp).size(12.dp).clip(CircleShape).background(Backlit.colors.ground).padding(2.dp).clip(CircleShape).background(Backlit.colors.rose))
 }
 
@@ -63,8 +65,8 @@ internal fun ActivityScreen(model: BacklitViewModel, open: (String) -> Unit, bac
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.padding(horizontal = 20.dp)) { PageHeader("Activity", back) }
-            if (all.isEmpty()) Box(Modifier.padding(horizontal = 20.dp)) { Empty("Nothing yet", "Likes, comments and new followers show up here.") }
+            Box(Modifier.padding(horizontal = 20.dp)) { PageHeader(tr("Activity"), back) }
+            if (all.isEmpty()) Box(Modifier.padding(horizontal = 20.dp)) { Empty(tr("Nothing yet"), tr("Likes, comments and new followers show up here.")) }
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp)) {
                 items(all, key = { it.key }) { one -> Line(people, one, one.found > before) { open(if (one.what == What.FOLLOWED) "person/${one.by.first()}" else "post/${Uri.encode(one.about)}") } }
                 item { Box(Modifier.navigationBarsPadding()) }
@@ -75,7 +77,7 @@ internal fun ActivityScreen(model: BacklitViewModel, open: (String) -> Unit, bac
 
 @Composable
 private fun Line(people: SocialState, one: Happening, fresh: Boolean, go: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = go).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 12.dp).semantics { if (fresh) stateDescription = "New" },
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = go).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 12.dp).semantics { if (fresh) stateDescription = tr("New") },
     Arrangement.spacedBy(12.dp),
 ) {
     Face(people.person(one.by.first()), 40)
@@ -88,14 +90,14 @@ private fun Line(people: SocialState, one: Happening, fresh: Boolean, go: () -> 
 }
 
 /** "Mira", "Mira and Jonas" or "Mira and 3 others". */
-internal fun namesOf(names: List<String>) = when (names.size) { 1 -> names[0]; 2 -> "${names[0]} and ${names[1]}"; else -> "${names[0]} and ${names.size - 1} others" }
+internal fun namesOf(names: List<String>) = when (names.size) { 1 -> names[0]; 2 -> tr("{1} and {2}", names[0], names[1]); else -> tr("{1} and {2} others", names[0], names.size - 1) }
 
 internal fun didWhat(one: Happening): String = when (one.what) {
-    What.LIKED_POST -> "liked ${thing(one.post!!)}"
-    What.LIKED_COMMENT -> "liked your comment"
-    What.COMMENTED -> "commented on ${thing(one.post!!)}"
-    What.ANSWERED -> "replied to your comment"
-    What.FOLLOWED -> if (one.by.size == 1) "follows you" else "follow you"
+    What.LIKED_POST -> tr("liked {1}", thing(one.post!!))
+    What.LIKED_COMMENT -> tr("liked your comment")
+    What.COMMENTED -> tr("commented on {1}", thing(one.post!!))
+    What.ANSWERED -> tr("replied to your comment")
+    What.FOLLOWED -> trn(one.by.size, "follows you", "follow you")
 }
 
-private fun thing(post: Post) = if (post.kind == Kind.GOAL) "your goal for ${post.year}" else if (post.kind == Kind.LIST) "your list ${post.title}" else if (post.rating) "your rating of ${post.title}" else "your post about ${post.title}"
+private fun thing(post: Post) = if (post.kind == Kind.GOAL) tr("your goal for {1}", post.year) else if (post.kind == Kind.LIST) tr("your list {1}", post.title) else if (post.rating) tr("your rating of {1}", post.title) else tr("your post about {1}", post.title)

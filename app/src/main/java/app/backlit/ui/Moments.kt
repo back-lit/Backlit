@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,20 +59,20 @@ fun Moments(model: BacklitViewModel, files: List<String>, height: Dp, modifier: 
             var ratio by rememberSaveable(url) { mutableFloatStateOf(16 / 9f) }
             Box(Modifier.height(height).aspectRatio(ratio, matchHeightConstraintsFirst = true)) {
                 AsyncImage(
-                    url, "Your picture ${i + 1} of ${urls.size}",
+                    url, tr("Your picture {1} of {2}", i + 1, urls.size),
                     Modifier.matchParentSize().clip(shape).background(Backlit.colors.sheet).border(1.dp, Backlit.colors.line, shape)
-                        .clickable(onClickLabel = "Enlarge", role = Role.Button) { open = i },
+                        .clickable(onClickLabel = tr("Enlarge"), role = Role.Button) { open = i },
                     contentScale = ContentScale.Crop,
                     // Never so narrow that the button to remove it does not fit.
                     onSuccess = { it.painter.intrinsicSize.let { size -> if (size.isSpecified && size.height > 0) ratio = (size.width / size.height).coerceIn(.5f, 2.4f) } },
                 )
-                if (remove != null) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(onClickLabel = "Remove", role = Role.Button) { remove(files[i]) }, Alignment.Center) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(Shade.copy(alpha = .74f)), Alignment.Center) { Icon(Icons.Close, "Remove picture ${i + 1}", Modifier.size(16.dp), OnShade) }
+                if (remove != null) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(onClickLabel = tr("Remove"), role = Role.Button) { remove(files[i]) }, Alignment.Center) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(Shade.copy(alpha = .74f)), Alignment.Center) { Icon(Icons.Close, tr("Remove picture {1}", i + 1), Modifier.size(16.dp), OnShade) }
                 }
             }
         }
     }
-    if (open in urls.indices) Screenshots(urls, open, "Your picture") { open = -1 }
+    if (open in urls.indices) Screenshots(urls, open, tr("Your picture")) { open = -1 }
 }
 
 /** The part of the session sheet that adds pictures. They are copied into the app, so the originals can go. */
@@ -90,7 +91,7 @@ fun MomentsField(model: BacklitViewModel, files: List<String>, change: (List<Str
     }
     if (files.isNotEmpty()) Moments(model, files, 120.dp) { gone -> change(files - gone) }
     // Small, so that saving stays the one large button.
-    if (files.size < MOST) Pill(if (busy) "Adding pictures" else if (files.isEmpty()) "Add pictures" else "Add more pictures", {
+    if (files.size < MOST) Pill(if (busy) tr("Adding pictures") else if (files.isEmpty()) tr("Add pictures") else tr("Add more pictures"), {
         if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }, icon = Icons.Add)
 }

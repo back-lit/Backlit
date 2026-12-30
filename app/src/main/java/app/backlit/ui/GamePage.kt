@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import app.backlit.dates
+import app.backlit.Language
+import app.backlit.mark
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -90,23 +95,21 @@ import app.backlit.data.under
 import coil3.compose.AsyncImage
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
-enum class GameTab(val label: String) { ABOUT("About"), LOG("Your log"), CHECKLIST("Checklist"), ACHIEVEMENTS("Achievements") }
+enum class GameTab(val english: String) { ABOUT(mark("About")), LOG(mark("Your log")), CHECKLIST(mark("Checklist")), ACHIEVEMENTS(mark("Achievements")); val label get() = tr(english) }
 
 /** Who made it and when it came out, or the year and genres while the studio is unknown. */
 internal fun madeBy(game: Game): String {
     // The wishlist counts down to the day further on.
     val out = game.releasedOn.takeIf { game.shelf != Shelf.WISHLIST }?.let { on ->
-        if (on > LocalDate.now().toEpochDay()) release(on) else LocalDate.ofEpochDay(on).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+        if (on > LocalDate.now().toEpochDay()) release(on) else LocalDate.ofEpochDay(on).format(dates("MMMM yyyy"))
     } ?: game.year?.toString()
-    return if (game.developer.isEmpty()) joinDetails(out, game.genres) else joinDetails(game.developer, out)
+    return if (game.developer.isEmpty()) joinDetails(out, kinds(game.genres)) else joinDetails(game.developer, out)
 }
 
 /** The shelves as four round buttons. Moving to some of them asks a word first. */
@@ -121,29 +124,29 @@ internal fun Shelves(model: BacklitViewModel, entry: GameEntry, openSheet: (Shee
         listOf(Shelf.PLAYING to Icons.Play, Shelf.FINISHED to Icons.Flag, Shelf.BACKLOG to Icons.Box).forEach { (to, icon) ->
             // A second tap on Playing says how it is played.
             val asks = to == Shelf.PLAYING && shelf == to
-            Round(if (asks && game.status == Mode.PAUSED) Icons.Pause else icon, if (asks) game.status?.label ?: to.label else if (to == Shelf.BACKLOG && shelf == to && game.queued != null) "Up next" else to.label, shelf == to, if (asks) "Tap to say how you play it" else null) {
+            Round(if (asks && game.status == Mode.PAUSED) Icons.Pause else icon, if (asks) game.status?.label ?: to.label else if (to == Shelf.BACKLOG && shelf == to && game.queued != null) tr("Up next") else to.label, shelf == to, if (asks) tr("Tap to say how you play it") else null) {
                 if (asks) how = true else moveTo(model, entry, to, openSheet)
             }
             if (asks) Box {
                 DropdownMenu(how, { how = false }) {
-                    (listOf<Mode?>(null) + Mode.entries).forEach { m -> DropdownMenuItem({ Text(m?.label ?: to.label) }, { how = false; model.setMode(game.id, m) }, trailingIcon = { if (game.status == m) Icon(Icons.Check, "Current") }) }
+                    (listOf<Mode?>(null) + Mode.entries).forEach { m -> DropdownMenuItem({ Text(m?.label ?: to.label) }, { how = false; model.setMode(game.id, m) }, trailingIcon = { if (game.status == m) Icon(Icons.Check, tr("Current")) }) }
                 }
             }
         }
-        Round(Icons.More, if (elsewhere) shelf.label else "Other", elsewhere, "Wishlist, dropped and lists") { more = true }
+        Round(Icons.More, if (elsewhere) shelf.label else tr("Other"), elsewhere, tr("Wishlist, dropped and lists")) { more = true }
         Box {
             DropdownMenu(more, { more = false }) {
                 listOf(Shelf.WISHLIST, Shelf.DROPPED).forEach { to ->
                     DropdownMenuItem(
                         { Text(to.label) }, { more = false; moveTo(model, entry, to, openSheet) },
-                        trailingIcon = { if (shelf == to) Icon(Icons.Check, "Current shelf") },
+                        trailingIcon = { if (shelf == to) Icon(Icons.Check, tr("Current shelf")) },
                     )
                 }
                 HorizontalDivider(color = Backlit.colors.line)
-                if (shelf == Shelf.DROPPED) DropdownMenuItem({ Text("Why you dropped it") }, { more = false; openSheet(Sheet(Sheet.Kind.DROP, game.id)) })
-                if (shelf == Shelf.BACKLOG || shelf == Shelf.WISHLIST) DropdownMenuItem({ Text(if (game.queued == null) "Add to Up next" else "Take out of Up next") }, { more = false; model.queue(game.id, game.queued == null) })
+                if (shelf == Shelf.DROPPED) DropdownMenuItem({ Text(tr("Why you dropped it")) }, { more = false; openSheet(Sheet(Sheet.Kind.DROP, game.id)) })
+                if (shelf == Shelf.BACKLOG || shelf == Shelf.WISHLIST) DropdownMenuItem({ Text(if (game.queued == null) tr("Add to Up next") else tr("Take out of Up next")) }, { more = false; model.queue(game.id, game.queued == null) })
                 val lists = entry.game.listNames
-                DropdownMenuItem({ Text(if (lists.isEmpty()) "Lists" else "Lists, ${lists.size}") }, { more = false; openSheet(Sheet(Sheet.Kind.LISTS, entry.game.id)) })
+                DropdownMenuItem({ Text(if (lists.isEmpty()) tr("Lists") else tr("Lists, {1}", lists.size)) }, { more = false; openSheet(Sheet(Sheet.Kind.LISTS, entry.game.id)) })
             }
         }
     }
@@ -184,9 +187,9 @@ internal fun Facts(entry: GameEntry, openSheet: (Sheet) -> Unit, modifier: Modif
     val copy = { openSheet(Sheet(Sheet.Kind.COPY, game.id)) }
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
         // Nobody is part way through a game that waits, and one that is finished has said so above.
-        if (game.shelf != Shelf.FINISHED && (game.progress != null || game.shelf != Shelf.BACKLOG)) Fact(game.progress?.let { "$it% through" } ?: "Set progress", { openSheet(Sheet(Sheet.Kind.PROGRESS, game.id)) }) { Ring((game.progress ?: 0) / 100f, 24.dp, 4.dp) }
-        Fact(entry.platform.ifBlank { "Set platform" }, copy) { Icon(iconOf(entry.platform), null, Modifier.size(24.dp)) }
-        Fact(if (game.ownership == Ownership.DISC) "Disc" else if (game.ownership == Ownership.SUBSCRIPTION && game.service != null && game.service != Service.OTHER) game.service.label else game.ownership?.label ?: "Set copy", copy) { Icon(iconOf(game.ownership), null, Modifier.size(24.dp)) }
+        if (game.shelf != Shelf.FINISHED && (game.progress != null || game.shelf != Shelf.BACKLOG)) Fact(game.progress?.let { tr("{1}% through", it) } ?: tr("Set progress"), { openSheet(Sheet(Sheet.Kind.PROGRESS, game.id)) }) { Ring((game.progress ?: 0) / 100f, 24.dp, 4.dp) }
+        Fact(entry.platform.ifBlank { tr("Set platform") }, copy) { Icon(iconOf(entry.platform), null, Modifier.size(24.dp)) }
+        Fact(if (game.ownership == Ownership.DISC) tr("Disc") else if (game.ownership == Ownership.SUBSCRIPTION && game.service != null && game.service != Service.OTHER) game.service.label else game.ownership?.label ?: tr("Set copy"), copy) { Icon(iconOf(game.ownership), null, Modifier.size(24.dp)) }
     }
 }
 
@@ -214,9 +217,9 @@ internal fun Part(title: String, modifier: Modifier = Modifier, content: @Compos
 internal data class Mark(val label: String, val minutes: Int)
 
 /** The lengths known for a game, shortest first. */
-internal fun marksOf(game: Game): List<Mark> = listOf("Story" to game.toStory, "With extras" to game.toExtras, "Everything" to game.toAll)
+internal fun marksOf(game: Game): List<Mark> = listOf(tr("Story") to game.toStory, tr("With extras") to game.toExtras, tr("Everything") to game.toAll)
     .mapNotNull { (label, minutes) -> minutes?.let { Mark(label, it) } }.sortedBy { it.minutes }
-    .ifEmpty { listOfNotNull(game.typicalHours?.let { Mark(if (game.lengthSet) "Your estimate" else "Usually", it * 60) }) }
+    .ifEmpty { listOfNotNull(game.typicalHours?.let { Mark(if (game.lengthSet) tr("Your estimate") else tr("Usually"), it * 60) }) }
 
 /** How long others took on one line, with the user's own hours running along it. */
 @Composable
@@ -225,7 +228,7 @@ internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier) {
     val marks = marksOf(game)
     if (marks.isEmpty()) return
     val fromIgdb = game.toStory != null || game.toExtras != null || game.toAll != null
-    Part("How long to beat", modifier) {
+    Part(tr("How long to beat"), modifier) {
         Slab(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), padding = PaddingValues(20.dp)) {
             val longest = marks.last().minutes
             val end = maxOf(longest, entry.minutes).toFloat()
@@ -248,12 +251,12 @@ internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier) {
                 val wide = 2.dp.toPx()
                 at.forEach { drawRect(c.ink, Offset((it * size.width - wide / 2).coerceIn(0f, size.width - wide), (-4).dp.toPx()), Size(wide, 20.dp.toPx())) }
             })
-            val mine = if (entry.minutes > 0) "You are at ${hours(entry.minutes)}" else null
+            val mine = if (entry.minutes > 0) tr("You are at {1}", hours(entry.minutes)) else null
             if (mine != null || fromIgdb) FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
                 if (mine != null) Text(mine, style = Backlit.meta.copy(fontWeight = Backlit.nav.fontWeight))
-                if (fromIgdb) Muted("Times from IGDB", style = Backlit.meta)
+                if (fromIgdb) Muted(tr("Times from IGDB"), style = Backlit.meta)
             }
-            if (fromIgdb && game.lengthSet && game.typicalHours != null) Muted("You set its usual length to ${game.typicalHours}\u00A0h", Modifier.padding(top = 4.dp), Backlit.meta)
+            if (fromIgdb && game.lengthSet && game.typicalHours != null) Muted(tr("You set its usual length to {1}\u00A0h", game.typicalHours), Modifier.padding(top = 4.dp), Backlit.meta)
         }
     }
 }
@@ -269,13 +272,13 @@ private fun Tick(mark: Mark, side: Alignment.Horizontal) = Column(Modifier.seman
 @Composable
 internal fun Others(game: Game, modifier: Modifier = Modifier) {
     val dials = listOfNotNull(
-        game.liked?.let { Dial("$it", it / 100f, "Steam", "% liked it", "$it percent of players on Steam liked it") },
-        game.metacritic?.let { Dial("$it", it / 100f, "Metacritic", "of 100", "Metacritic, $it of 100") },
-        game.igdbScore?.let { Dial("$it", it / 100f, "IGDB", "of 100", "IGDB, $it of 100") },
-        game.others?.let { String.format(Locale.getDefault(), "%.1f", it / 20f).let { of5 -> Dial(of5, it / 100f, "RAWG", "of 5", "RAWG, $of5 of 5") } },
+        game.liked?.let { Dial("$it", it / 100f, "Steam", tr("% liked it"), tr("{1} percent of players on Steam liked it", it)) },
+        game.metacritic?.let { Dial("$it", it / 100f, "Metacritic", tr("of 100"), tr("Metacritic, {1} of 100", it)) },
+        game.igdbScore?.let { Dial("$it", it / 100f, "IGDB", tr("of 100"), tr("IGDB, {1} of 100", it)) },
+        game.others?.let { String.format(Language.locale, "%.1f", it / 20f).let { of5 -> Dial(of5, it / 100f, "RAWG", tr("of 5"), tr("RAWG, {1} of 5", of5)) } },
     )
     if (dials.isEmpty()) return
-    Part("What others thought", modifier) {
+    Part(tr("What others thought"), modifier) {
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp), if (dials.size == 4) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp), Arrangement.spacedBy(16.dp),
         ) {
@@ -296,21 +299,21 @@ private class Dial(val value: String, val part: Float, val source: String, val s
 @Composable
 internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier) {
     val game = entry.game
-    Lines("Your copy", listOf(
-        "Edition" to game.edition, "Condition" to game.condition?.label.orEmpty(), "Lent to" to game.lentTo,
-        "Paid" to game.paid?.let { paid -> joinDetails(money(paid), perHour(paid, entry.minutes)?.let { "${money(it)} an hour" }) }.orEmpty(),
-        "Leaves" to game.leavesOn?.takeIf { game.ownership == Ownership.SUBSCRIPTION }?.let(::fullDay).orEmpty(),
-        "Barcode" to game.barcode,
+    Lines(tr("Your copy"), listOf(
+        tr("Edition") to game.edition, tr("Condition") to game.condition?.label.orEmpty(), tr("Lent to") to game.lentTo,
+        tr("Paid") to game.paid?.let { paid -> joinDetails(money(paid), perHour(paid, entry.minutes)?.let { tr("{1} an hour", money(it)) }) }.orEmpty(),
+        tr("Leaves") to game.leavesOn?.takeIf { game.ownership == Ownership.SUBSCRIPTION }?.let(::fullDay).orEmpty(),
+        tr("Barcode") to game.barcode,
     ), modifier)
-    Lines("Your verdict", listOf(
-        "Awards" to entry.awards.sortedWith(compareByDescending<Award> { it.year }.thenBy { it.kind }).joinToString(", ") { "${it.kind.label} ${it.year}" },
-        "Dropped for" to game.dropReason?.takeIf { game.shelf == Shelf.DROPPED }?.label.orEmpty(),
-        "Retro" to game.retroTotal?.takeIf { it > 0 }?.let { "${game.retroDone ?: 0} of $it achievements" }.orEmpty(),
+    Lines(tr("Your verdict"), listOf(
+        tr("Awards") to entry.awards.sortedWith(compareByDescending<Award> { it.year }.thenBy { it.kind }).joinToString(", ") { "${it.kind.label} ${it.year}" },
+        tr("Dropped for") to game.dropReason?.takeIf { game.shelf == Shelf.DROPPED }?.label.orEmpty(),
+        tr("Retro") to game.retroTotal?.takeIf { it > 0 }?.let { tr("{1} of {2} achievements", game.retroDone ?: 0, it) }.orEmpty(),
     ), modifier)
-    Lines("Details", listOf(
-        "Released" to (game.releasedOn?.let(::fullDay) ?: game.year?.toString().orEmpty()),
-        "Developer" to game.developer, "Publisher" to game.publisher, "Genres" to game.genres, "Players" to game.players,
-        "Platforms" to game.platforms.split("|").filter { it.isNotBlank() }.joinToString(", "),
+    Lines(tr("Details"), listOf(
+        tr("Released") to (game.releasedOn?.let(::fullDay) ?: game.year?.toString().orEmpty()),
+        tr("Developer") to game.developer, tr("Publisher") to game.publisher, tr("Genres") to kinds(game.genres), tr("Players") to kinds(game.players),
+        tr("Platforms") to game.platforms.split("|").filter { it.isNotBlank() }.joinToString(", "),
     ), modifier)
 }
 
@@ -336,7 +339,7 @@ internal fun PlayingNow(players: Int, modifier: Modifier = Modifier) {
         Icon(Icons.People, null, Modifier.size(24.dp))
         Column {
             Text(NumberFormat.getIntegerInstance().format(players), style = Backlit.numeral(28))
-            Muted(if (players == 1) "person playing on Steam right now" else "playing on Steam right now", Modifier.padding(top = 4.dp), Backlit.meta)
+            Muted(trn(players, "person playing on Steam right now", "playing on Steam right now"), Modifier.padding(top = 4.dp), Backlit.meta)
         }
     }
 }
@@ -349,24 +352,24 @@ internal fun Achievements(live: Live?, service: String, retry: () -> Unit, modif
     val all = live?.achievements
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         when {
-            live == null -> Muted("Asking $service", Modifier, Backlit.body)
-            live.closed && service == "Steam" -> Muted("Steam keeps your achievements private. In Steam, open Edit profile, then Privacy settings, and set Game details to Public.", Modifier, Backlit.body)
+            live == null -> Muted(tr("Asking {1}", service), Modifier, Backlit.body)
+            live.closed && service == "Steam" -> Muted(tr("Steam keeps your achievements private. In Steam, open Edit profile, then Privacy settings, and set Game details to Public."), Modifier, Backlit.body)
             all == null -> {
-                Muted("$service did not answer", Modifier, Backlit.body)
-                QuietButton("Try again", retry)
+                Muted(tr("{1} did not answer", service), Modifier, Backlit.body)
+                QuietButton(tr("Try again"), retry)
             }
-            all.isEmpty() -> Muted("This game has no achievements on $service", Modifier, Backlit.body)
+            all.isEmpty() -> Muted(tr("This game has no achievements on {1}", service), Modifier, Backlit.body)
             else -> {
                 var shown by rememberSaveable { mutableIntStateOf(SHOWN) }
                 val done = all.count { it.done }
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
-                    Numeral("$done", "of ${all.size}", 44)
+                    Numeral("$done", tr("of {1}", all.size), 44)
                     val c = Backlit.colors
                     Box(Modifier.padding(top = 12.dp, bottom = 12.dp).fillMaxWidth().height(12.dp).clip(RoundedCornerShape(4.dp)).background(c.quiet)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(done / all.size.toFloat()).background(c.edge))
                     }
                     all.take(shown).forEach { AchievementRow(it) }
-                    if (all.size > shown) androidx.compose.material3.TextButton({ shown += SHOWN * 2 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Show more", color = c.ink) }
+                    if (all.size > shown) androidx.compose.material3.TextButton({ shown += SHOWN * 2 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Show more"), color = c.ink) }
                 }
             }
         }
@@ -383,8 +386,8 @@ private fun AchievementRow(one: Achievement) {
             Text(one.name, style = Backlit.item)
             if (one.about.isNotBlank()) Muted(one.about, Modifier.padding(top = 2.dp), Backlit.meta)
             val more = joinDetails(
-                if (one.on != null) day(one.on) else if (one.done) "Unlocked" else "Not yet",
-                one.share?.let { "${if (it < 1) "under 1" else it.roundToInt()}% of players have it" },
+                if (one.on != null) day(one.on) else if (one.done) tr("Unlocked") else tr("Not yet"),
+                one.share?.let { if (it < 1) tr("under 1% of players have it") else tr("{1}% of players have it", it.roundToInt()) },
             )
             Muted(more, Modifier.padding(top = 2.dp), Backlit.meta)
         }
@@ -397,11 +400,11 @@ private fun AchievementRow(one: Achievement) {
 internal fun ColumnScope.ProgressForm(model: BacklitViewModel, game: Game, save: (Int) -> Unit) {
     var percent by rememberSaveable { mutableIntStateOf(game.progress ?: 0) }
     val haptics = LocalHapticFeedback.current
-    SheetTitle("How far in are you", game.title)
+    SheetTitle(tr("How far in are you"), game.title)
     Box(
         Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp).size(248.dp)
             .semantics {
-                contentDescription = "Progress"
+                contentDescription = tr("Progress")
                 stateDescription = "$percent%"
                 progressBarRangeInfo = ProgressBarRangeInfo(percent.toFloat(), 0f..100f, 19)
                 setProgress { to -> percent = to.roundToInt().coerceIn(0, 100); true }
@@ -438,7 +441,7 @@ internal fun ColumnScope.ProgressForm(model: BacklitViewModel, game: Game, save:
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         listOf(0, 25, 50, 75, 100).forEach { Chip(percent == it, { percent = it }, "$it%", small = true, role = Role.RadioButton) }
     }
-    MainButton("Save", { save(percent) }, Modifier.fillMaxWidth())
+    MainButton(tr("Save"), { save(percent) }, Modifier.fillMaxWidth())
 }
 
 private val FactsSaver = Saver<Game, String>({ Json.encodeToString(it) }, { Json.decodeFromString<Game>(it) })
@@ -449,8 +452,8 @@ internal fun CopyForm(entry: GameEntry, save: (String, Ownership?, Game) -> Unit
     var facts by rememberSaveable(stateSaver = FactsSaver) { mutableStateOf(entry.game) }
     var platform by rememberSaveable { mutableStateOf(entry.platform) }
     var ownership by rememberSaveable { mutableStateOf(entry.game.ownership) }
-    SheetTitle("Your copy", entry.game.title)
-    SectionTitle("Played on")
+    SheetTitle(tr("Your copy"), entry.game.title)
+    SectionTitle(tr("Played on"))
     // A system outside the six stands beside them under its own name.
     val odd = entry.platform.takeIf { it.isNotBlank() && Platform.of(it) == null }
     Options(Platform.entries.map { Triple(it.label, iconOf(it.usual), Platform.of(platform) == it) } + listOfNotNull(odd?.let { Triple(it, Icons.Pad, platform == it) })) { i ->
@@ -463,10 +466,10 @@ internal fun CopyForm(entry: GameEntry, save: (String, Ownership?, Game) -> Unit
             else -> to.nameFor(entry.game)
         }
     }
-    SectionTitle("Owned as", Modifier.padding(top = 8.dp))
+    SectionTitle(tr("Owned as"), Modifier.padding(top = 8.dp))
     Options(Ownership.entries.map { Triple(it.label, iconOf(it), ownership == it) }) { i -> ownership = Ownership.entries[i].takeIf { it != ownership } }
     CopyFacts(facts, ownership) { facts = it }
-    MainButton("Save", { save(platform, ownership, facts) }, Modifier.fillMaxWidth().padding(top = 8.dp))
+    MainButton(tr("Save"), { save(platform, ownership, facts) }, Modifier.fillMaxWidth().padding(top = 8.dp))
 }
 
 @Composable
@@ -500,7 +503,7 @@ internal fun Family(model: BacklitViewModel, entry: GameEntry, entries: List<Gam
     val main = entry.game.parentId?.let { id -> entries.find { it.game.id == id } }
     val more = entries.under(entry.game.id)
     if (main == null && more.isEmpty()) return
-    Part(if (main != null) "Belongs to" else "Goes with it", modifier) {
+    Part(if (main != null) tr("Belongs to") else tr("Goes with it"), modifier) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             (listOfNotNull(main) + more).forEach { one -> GameRow(model, one, joinDetails(one.game.shelf.label, one.minutes.takeIf { it > 0 }?.let(::hours)), end = { one.game.tenths?.let { Text(score(it), style = Backlit.numeral(20)) } }) { open(one.game.id) } }
         }

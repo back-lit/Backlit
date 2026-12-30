@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.within
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +41,7 @@ import app.backlit.data.Session
 fun LogPart(model: BacklitViewModel, entry: GameEntry, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(16.dp)) {
     val told = entry.playthroughs.any { p -> p.sessions.any { it.note.isNotBlank() || it.photoFiles.isNotEmpty() } }
     var story by rememberSaveable { mutableStateOf(false) }
-    if (told) Segments(listOf("Sessions", "Story"), if (story) 1 else 0, { story = it == 1 }, Modifier.padding(horizontal = 20.dp))
+    if (told) Segments(listOf(tr("Sessions"), tr("Story")), if (story) 1 else 0, { story = it == 1 }, Modifier.padding(horizontal = 20.dp))
     if (told && story) Story(model, entry, open) else PlayLog(entry, open, Modifier.padding(horizontal = 20.dp))
 }
 
@@ -54,8 +57,8 @@ private fun Story(model: BacklitViewModel, entry: GameEntry, open: (Sheet) -> Un
             said.forEach { s ->
                 // How far in it was says more than the date alone.
                 val before = item.playthrough.startingMinutes + item.sessions.filter { it.playedOn < s.playedOn || it.playedOn == s.playedOn && it.id <= s.id }.sumOf { it.minutes }
-                Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit session", role = Role.Button) { open(Sheet(Sheet.Kind.SESSION, s.id)) }, Arrangement.spacedBy(8.dp)) {
-                    Muted(joinDetails(span(s), before.takeIf { it > 0 }?.let { "${hours(it)} in" }, s.feel?.label?.lowercase()), Modifier.padding(horizontal = 20.dp), Backlit.meta)
+                Column(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit session"), role = Role.Button) { open(Sheet(Sheet.Kind.SESSION, s.id)) }, Arrangement.spacedBy(8.dp)) {
+                    Muted(joinDetails(span(s), before.takeIf { it > 0 }?.let { tr("{1} in", hours(it)) }, s.feel?.label?.within()), Modifier.padding(horizontal = 20.dp), Backlit.meta)
                     if (s.note.isNotBlank()) Text(s.note, Modifier.padding(horizontal = 20.dp), style = Backlit.body)
                     if (s.photoFiles.isNotEmpty()) Moments(model, s.photoFiles, 200.dp, edge = 20.dp)
                 }
@@ -85,24 +88,24 @@ private fun Feelings(sessions: List<Session>) {
 fun told(s: Session): String = listOfNotNull(s.feel?.label, s.note.ifBlank { null }).joinToString(": ")
 
 /** The day of an entry, or the days it can have been. */
-fun span(s: Session): String = if (s.since == null) day(s.playedOn) else "${day(s.since)} to ${day(s.playedOn).replaceFirstChar(Char::lowercase)}"
+fun span(s: Session): String = if (s.since == null) day(s.playedOn) else tr("{1} to {2}", day(s.since), day(s.playedOn).replaceFirstChar(Char::lowercase))
 
 /** All the time in one game: each playthrough, newest first, with the sessions that make it up. */
 @Composable
 private fun PlayLog(entry: GameEntry, open: (Sheet) -> Unit, modifier: Modifier = Modifier) = Slab(modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
-    if (entry.minutes > 0) hoursAndUnit(entry.minutes).let { (value, unit) -> Numeral(value, "$unit played", 44) }
-    else Muted("No time logged yet", style = Backlit.body)
+    if (entry.minutes > 0) hoursAndUnit(entry.minutes).let { (value, unit) -> Numeral(value, tr("{1} played", unit), 44) }
+    else Muted(tr("No time logged yet"), style = Backlit.body)
     val several = entry.playthroughs.size > 1
     entry.playthroughs.sortedByDescending { it.playthrough.id }.forEach { item ->
         val p = item.playthrough
         val edit = { open(Sheet(Sheet.Kind.PLAYTHROUGH, p.id)) }
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Edit playthrough", role = Role.Button, onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit playthrough"), role = Role.Button, onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (several) playthroughName(entry.ordinalOf(p.id)) else p.platform.ifBlank { "Playthrough" }, style = Backlit.section)
+                    Text(if (several) playthroughName(entry.ordinalOf(p.id)) else p.platform.ifBlank { tr("Playthrough") }, style = Backlit.section)
                     val details = joinDetails(p.platform.takeIf { several }, item.minutes.takeIf { several && it > 0 }?.let(::hours), status(p).replaceFirstChar(Char::lowercase)).replaceFirstChar(Char::uppercase)
                     if (details.isNotEmpty()) Muted(details, Modifier.padding(top = 2.dp), Backlit.meta)
                 }
@@ -113,10 +116,10 @@ private fun PlayLog(entry: GameEntry, open: (Sheet) -> Unit, modifier: Modifier 
             if (p.startingMinutes > 0) {
                 HorizontalDivider(color = Backlit.colors.line)
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Edit playthrough", role = Role.Button, onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit playthrough"), role = Role.Button, onClick = edit).heightIn(min = 48.dp).padding(vertical = 8.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
-                    Muted("Before logging", Modifier.weight(1f))
+                    Muted(tr("Before logging"), Modifier.weight(1f))
                     Text(exactly(p.startingMinutes), style = Backlit.secondary)
                 }
             }
@@ -129,12 +132,12 @@ fun Sessions(sessions: List<Session>, open: (Long) -> Unit) {
     sessions.sortedWith(compareByDescending<Session> { it.playedOn }.thenByDescending { it.id }).forEach { s ->
         HorizontalDivider(color = Backlit.colors.line)
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Edit session", role = Role.Button) { open(s.id) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Edit session"), role = Role.Button) { open(s.id) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(span(s), style = Backlit.secondary)
-                val more = joinDetails("Exact day unknown".takeIf { s.since != null }, told(s).ifBlank { s.source.takeIf { s.since == null } }, s.photoFiles.size.takeIf { it > 0 }?.let { if (it == 1) "1 picture" else "$it pictures" })
+                val more = joinDetails(tr("Exact day unknown").takeIf { s.since != null }, told(s).ifBlank { s.source.takeIf { s.since == null } }, s.photoFiles.size.takeIf { it > 0 }?.let { trn(it, "1 picture", "{n} pictures") })
                 if (more.isNotEmpty()) Muted(more, style = Backlit.meta, maxLines = 2)
             }
             if (s.minutes > 0) Text(exactly(s.minutes), style = Backlit.secondary)

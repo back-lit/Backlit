@@ -1,5 +1,7 @@
 package app.backlit.data
 
+import app.backlit.mark
+import app.backlit.tr
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -37,7 +39,7 @@ data class About(
     val isEmpty get() = text.isEmpty() && screenshots.isEmpty()
 }
 
-enum class Source(val label: String) { STEAM("Steam"), APPLE("the App Store"), RAWG("RAWG"), IGDB("IGDB") }
+enum class Source(val english: String) { STEAM("Steam"), APPLE(mark("the App Store")), RAWG("RAWG"), IGDB("IGDB"); val label get() = tr(english) }
 
 /** The service answered, but not with something usable. Being offline is a plain IOException. */
 open class LookupException(val refused: Boolean) : IOException(if (refused) "Key refused" else "No usable answer")
@@ -72,30 +74,30 @@ private fun String.shortened() = if (length <= LONGEST) this else take(LONGEST).
 
 /** The stores name the same genre differently, and a list per spelling helps nobody. */
 internal fun genre(name: String) = when (name.trim().lowercase()) {
-    "rpg", "role playing", "role-playing", "roleplaying", "role-playing games (rpg)" -> "RPG"
-    "massively multiplayer" -> "Online"
-    "platformer", "platform" -> "Platformer"
-    "sports", "sport" -> "Sports"
+    "rpg", "role playing", "role-playing", "roleplaying", "role-playing games (rpg)" -> mark("RPG")
+    "massively multiplayer" -> mark("Online")
+    "platformer", "platform" -> mark("Platformer")
+    "sports", "sport" -> mark("Sports")
     else -> name.trim()
 }
 
 /** Steam's features and RAWG's player tags, cut down to the few worth a list. Everything else is dropped. */
 object Traits {
     private val names = mapOf(
-        "Co-op" to setOf("co-op", "online co-op", "local co-op", "lan co-op", "shared/split screen co-op", "cooperative"),
-        "Multiplayer" to setOf("multi-player", "multiplayer", "pvp", "online pvp", "shared/split screen pvp", "mmo", "online multiplayer", "local multiplayer"),
-        "Split screen" to setOf("shared/split screen", "split screen", "shared/split screen co-op", "shared/split screen pvp"),
-        "VR" to setOf("vr only", "vr supported", "vr"),
-        "Cozy" to setOf("cozy", "relaxing", "wholesome", "cute"),
-        "Story rich" to setOf("story rich", "narrative", "visual novel"),
-        "Open world" to setOf("open world"),
-        "Roguelike" to setOf("roguelike", "rogue-like", "roguelite", "rogue-lite", "action roguelike"),
-        "Metroidvania" to setOf("metroidvania"),
-        "Soulslike" to setOf("souls-like", "soulslike"),
-        "Horror" to setOf("horror", "survival horror", "psychological horror"),
-        "Turn-based" to setOf("turn-based", "turn-based strategy", "turn-based combat", "turn-based tactics"),
-        "Difficult" to setOf("difficult"),
-        "Pixel art" to setOf("pixel graphics", "pixel art"),
+        mark("Co-op") to setOf("co-op", "online co-op", "local co-op", "lan co-op", "shared/split screen co-op", "cooperative"),
+        mark("Multiplayer") to setOf("multi-player", "multiplayer", "pvp", "online pvp", "shared/split screen pvp", "mmo", "online multiplayer", "local multiplayer"),
+        mark("Split screen") to setOf("shared/split screen", "split screen", "shared/split screen co-op", "shared/split screen pvp"),
+        mark("VR") to setOf("vr only", "vr supported", "vr"),
+        mark("Cozy") to setOf("cozy", "relaxing", "wholesome", "cute"),
+        mark("Story rich") to setOf("story rich", "narrative", "visual novel"),
+        mark("Open world") to setOf("open world"),
+        mark("Roguelike") to setOf("roguelike", "rogue-like", "roguelite", "rogue-lite", "action roguelike"),
+        mark("Metroidvania") to setOf("metroidvania"),
+        mark("Soulslike") to setOf("souls-like", "soulslike"),
+        mark("Horror") to setOf("horror", "survival horror", "psychological horror"),
+        mark("Turn-based") to setOf("turn-based", "turn-based strategy", "turn-based combat", "turn-based tactics"),
+        mark("Difficult") to setOf("difficult"),
+        mark("Pixel art") to setOf("pixel graphics", "pixel art"),
     )
 
     fun from(tags: List<String>): Set<String> {
@@ -108,9 +110,9 @@ object Traits {
 internal fun players(modes: List<String>): String {
     val given = modes.map { it.lowercase() }
     return listOfNotNull(
-        "Single player".takeIf { given.any { it.startsWith("single") } },
-        "Co-op".takeIf { given.any { "co-op" in it || "co-operative" in it } },
-        "Multiplayer".takeIf { given.any { it.startsWith("multi") || "pvp" in it || "mmo" in it || "battle royale" in it } },
+        mark("Single player").takeIf { given.any { it.startsWith("single") } },
+        mark("Co-op").takeIf { given.any { "co-op" in it || "co-operative" in it } },
+        mark("Multiplayer").takeIf { given.any { it.startsWith("multi") || "pvp" in it || "mmo" in it || "battle royale" in it } },
     ).joinToString(", ")
 }
 

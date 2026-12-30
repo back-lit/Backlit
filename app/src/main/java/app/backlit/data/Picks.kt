@@ -1,22 +1,28 @@
 package app.backlit.data
 
+import app.backlit.mark
+import app.backlit.tr
 import kotlin.random.Random
 
 /** How much time there is, by a game's usual length. */
-enum class Room(val label: String, val hours: IntRange?) {
-    ANY("Any length", null), SHORT("Under 10 hours", 0..9), MIDDLE("10 to 40 hours", 10..40), LONG("Over 40 hours", 41..Int.MAX_VALUE)
+enum class Room(val english: String, val hours: IntRange?) {
+    ANY(mark("Any length"), null), SHORT(mark("Under 10 hours"), 0..9), MIDDLE(mark("10 to 40 hours"), 10..40), LONG(mark("Over 40 hours"), 41..Int.MAX_VALUE);
+
+    val label get() = tr(english)
 }
 
 /** What the user feels like, by genres and kinds. */
-enum class Mood(val label: String, vararg val kinds: String) {
-    ANY("Anything"),
-    CALM("Something calm", "Cozy", "Puzzle", "Casual", "Simulation", "Card", "Family", "Board Games", "Educational"),
-    STORY("A story", "Story rich", "RPG", "Adventure"),
-    ACTION("Action", "Action", "Shooter", "Fighting", "Racing", "Arcade", "Sports"),
-    THINKING("Something to think about", "Strategy", "Puzzle", "Turn-based", "Card", "Board Games"),
-    HARD("A challenge", "Difficult", "Soulslike", "Roguelike", "Metroidvania", "Platformer"),
-    TOGETHER("Playing together", "Co-op", "Multiplayer", "Split screen", "Online"),
-    SCARY("A scare", "Horror");
+enum class Mood(val english: String, vararg val kinds: String) {
+    ANY(mark("Anything")),
+    CALM(mark("Something calm"), "Cozy", "Puzzle", "Casual", "Simulation", "Card", "Family", "Board Games", "Educational"),
+    STORY(mark("A story"), "Story rich", "RPG", "Adventure"),
+    ACTION(mark("Action"), "Action", "Shooter", "Fighting", "Racing", "Arcade", "Sports"),
+    THINKING(mark("Something to think about"), "Strategy", "Puzzle", "Turn-based", "Card", "Board Games"),
+    HARD(mark("A challenge"), "Difficult", "Soulslike", "Roguelike", "Metroidvania", "Platformer"),
+    TOGETHER(mark("Playing together"), "Co-op", "Multiplayer", "Split screen", "Online"),
+    SCARY(mark("A scare"), "Horror");
+
+    val label get() = tr(english)
 
     /** The user's own tags that say the same. */
     val moods: Set<String> get() = when (this) {

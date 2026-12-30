@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,30 +50,30 @@ internal fun WishForm(covers: Covers, shared: Shared, found: Found?, entries: Li
         Cover(covers.art(here?.game ?: game), here?.game?.title ?: title, 14.dp, Modifier.size(72.dp, 96.dp), small = true)
         Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
             SheetTitle(
-                here?.game?.title ?: title.ifBlank { if (found == null) "Shared game" else "Which game is it?" },
+                here?.game?.title ?: title.ifBlank { if (found == null) tr("Shared game") else tr("Which game is it?") },
                 when {
-                    here != null -> "Already in your library, under ${here.game.shelf.label}"
-                    found == null -> "Looking it up"
-                    unsure -> if (game.title.isBlank()) "The page did not say" else "No store confirmed this title, so check it"
-                    else -> joinDetails(game.releasedOn?.takeIf { it > LocalDate.now().toEpochDay() }?.let { release(it) } ?: game.year?.toString(), game.genres)
+                    here != null -> tr("Already in your library, under {1}", here.game.shelf.label)
+                    found == null -> tr("Looking it up")
+                    unsure -> if (game.title.isBlank()) tr("The page did not say") else tr("No store confirmed this title, so check it")
+                    else -> joinDetails(game.releasedOn?.takeIf { it > LocalDate.now().toEpochDay() }?.let { release(it) } ?: game.year?.toString(), kinds(game.genres))
                 },
             )
         }
     }
     if (here != null) {
-        MainButton("Open it", { open(here.game.id) }, Modifier.fillMaxWidth())
+        MainButton(tr("Open it"), { open(here.game.id) }, Modifier.fillMaxWidth())
         return
     }
     if (typing || unsure) OutlinedTextField(
-        title, { typed = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true, shape = RoundedCornerShape(20.dp),
+        title, { typed = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(tr("Title")) }, singleLine = true, shape = RoundedCornerShape(20.dp),
         textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words),
     )
     // Another title is another game, so nothing that was found about the first may come along.
     val kept = if (plain(title) == plain(game.title)) game.copy(title = title.trim()) else Game(title = title.trim(), platforms = game.platforms)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MainButton("Add to wishlist", { added = true; add(kept, Shelf.WISHLIST) }, Modifier.fillMaxWidth(), title.isNotBlank() && !added)
-        QuietButton("Add to backlog", { added = true; add(kept, Shelf.BACKLOG) }, Modifier.fillMaxWidth(), title.isNotBlank() && !added)
+        MainButton(tr("Add to wishlist"), { added = true; add(kept, Shelf.WISHLIST) }, Modifier.fillMaxWidth(), title.isNotBlank() && !added)
+        QuietButton(tr("Add to backlog"), { added = true; add(kept, Shelf.BACKLOG) }, Modifier.fillMaxWidth(), title.isNotBlank() && !added)
         val other = search?.let { { it(title.trim()) } } ?: { typing = true }.takeIf { !typing && !unsure }
-        if (other != null) TextButton(other, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (search != null) "Search for another game" else "Not this game", color = Backlit.colors.ink) }
+        if (other != null) TextButton(other, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (search != null) tr("Search for another game") else tr("Not this game"), color = Backlit.colors.ink) }
     }
 }

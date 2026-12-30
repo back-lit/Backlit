@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +31,7 @@ internal fun ShareBar(model: BacklitViewModel, people: SocialState, modifier: Mo
     var choosing by remember { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().control(28.dp).clickable(role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp).semantics(mergeDescendants = true) { stateDescription = "Who sees it" }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().control(28.dp).clickable(role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp).semantics(mergeDescendants = true) { stateDescription = tr("Who sees it") }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Icon(audience.icon, null); Text(audience.label, Modifier.weight(1f), style = Backlit.nav, maxLines = 2); Icon(Icons.Down, null)
             }
             DropdownMenu(choosing, { choosing = false }, Modifier.widthIn(min = 320.dp)) {
@@ -37,13 +39,13 @@ internal fun ShareBar(model: BacklitViewModel, people: SocialState, modifier: Mo
                     val works = one != Audience.FRIENDS || people.known.friendsWork == true
                     val friends = people.known.friends.size
                     DropdownMenuItem(
-                        { Column(Modifier.padding(vertical = 12.dp)) { Text(one.label, style = Backlit.item); Muted(if (one != Audience.FRIENDS) one.under else if (!works) "Your Bluesky server does not offer this yet" else "${one.under}, " + if (friends == 0) "nobody yet" else if (friends == 1) "1 person" else "$friends people") } },
-                        { choosing = false; model.social.setAudience(one) }, leadingIcon = { Icon(one.icon, null) }, trailingIcon = { if (one == audience) Icon(Icons.Check, "Chosen") }, enabled = works,
+                        { Column(Modifier.padding(vertical = 12.dp)) { Text(one.label, style = Backlit.item); Muted(if (one != Audience.FRIENDS) one.under else if (!works) tr("Your Bluesky server does not offer this yet") else one.under + ", " + if (friends == 0) tr("nobody yet") else trn(friends, "1 person", "{n} people")) } },
+                        { choosing = false; model.social.setAudience(one) }, leadingIcon = { Icon(one.icon, null) }, trailingIcon = { if (one == audience) Icon(Icons.Check, tr("Chosen")) }, enabled = works,
                     )
                 }
             }
         }
-        MainButton(if (sharing) "Sharing" else "Share", { share(audience) }, Modifier.heightIn(min = 56.dp), !sharing)
+        MainButton(if (sharing) tr("Sharing") else tr("Share"), { share(audience) }, Modifier.heightIn(min = 56.dp), !sharing)
     }
 }
 
@@ -64,9 +66,9 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize().systemBarsPadding()) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        RoundAction(Icons.Close, "Close", back)
-                        Text("Share", Modifier.weight(1f), style = Backlit.currentTitle)
-                        Pill("Send as image", { open("card/${game.id}") })
+                        RoundAction(Icons.Close, tr("Close"), back)
+                        Text(tr("Share"), Modifier.weight(1f), style = Backlit.currentTitle)
+                        Pill(tr("Send as image"), { open("card/${game.id}") })
                     }
                     if (people.known.audience == Audience.BLUESKY) BlueskyPost(people, SocialModel.wordsFor(draft), art, game.title)
                     else SceneCard(art.boxes, {}, height = 520.dp) {
@@ -75,13 +77,13 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
                             draft.tenths?.let { Text(score(it), style = Backlit.numeral(44)) }
                         }
                         Muted(joinDetails(draft.kind.alone, draft.platform, draft.minutes?.let(::hours)), Modifier.padding(top = 4.dp))
-                        if (draft.spoilers) Muted("Your review waits behind a tap", Modifier.padding(top = 12.dp), Backlit.body)
+                        if (draft.spoilers) Muted(tr("Your review waits behind a tap"), Modifier.padding(top = 12.dp), Backlit.body)
                         else if (draft.words.isNotEmpty()) Text(draft.words, Modifier.padding(top = 12.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (game.tenths != null) Chip(points, { points = !points }, "Score")
-                        if (entry.minutes > 0) Chip(time, { time = !time }, "Hours")
-                        if (game.review.isNotBlank()) Chip(spoilers, { spoilers = !spoilers }, "Hide spoilers")
+                        if (game.tenths != null) Chip(points, { points = !points }, tr("Score"))
+                        if (entry.minutes > 0) Chip(time, { time = !time }, tr("Hours"))
+                        if (game.review.isNotBlank()) Chip(spoilers, { spoilers = !spoilers }, tr("Hide spoilers"))
                     }
                 }
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) { if (people.signedIn) ShareBar(model, people) { model.social.share(entry, points, time, spoilers, it, back) } else Ended(model, people) }
@@ -94,7 +96,7 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
 @Composable
 private fun BlueskyPost(people: SocialState, words: String, art: GameArt, title: String) = Slab(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
     val me = people.me ?: return@Slab
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Face(me, 40); Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item, maxLines = 1); Muted(me.at, style = Backlit.meta, maxLines = 1) }; Muted("On Bluesky", style = Backlit.meta) }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Face(me, 40); Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item, maxLines = 1); Muted(me.at, style = Backlit.meta, maxLines = 1) }; Muted(tr("On Bluesky"), style = Backlit.meta) }
     Text(words, Modifier.padding(vertical = 12.dp), style = Backlit.body)
     Cover(art, title, 16.dp, Modifier.fillMaxWidth(.7f).aspectRatio(2 / 3f))
 }

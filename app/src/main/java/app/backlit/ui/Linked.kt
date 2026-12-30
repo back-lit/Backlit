@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.mark
+import app.backlit.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,13 +37,13 @@ import app.backlit.data.Link
 import app.backlit.data.addressOf
 import app.backlit.data.siteOf
 
-private val USUAL = listOf("Wiki", "Map", "Guide")
+private val USUAL = listOf(mark("Wiki"), mark("Map"), mark("Guide"))
 
 /** Opens a page outside the app. Says so when nothing can. */
 @Composable
 internal fun rememberOpenLink(model: BacklitViewModel): (Link) -> Unit {
     val uri = LocalUriHandler.current
-    return { link -> try { uri.openUri(link.url) } catch (e: IllegalArgumentException) { model.say("No app here can open this link") } }
+    return { link -> try { uri.openUri(link.url) } catch (e: IllegalArgumentException) { model.say(tr("No app here can open this link")) } }
 }
 
 /** The pages kept with a game, on the card of the one being played. */
@@ -50,7 +52,7 @@ internal fun LinkPills(model: BacklitViewModel, game: Game, modifier: Modifier =
     val links = game.linkList
     if (links.isEmpty()) return
     val open = rememberOpenLink(model)
-    FlowRow(modifier, Arrangement.spacedBy(8.dp)) { links.take(3).forEach { link -> Pill(link.name, { open(link) }, icon = Icons.Out, does = "Open in your browser") } }
+    FlowRow(modifier, Arrangement.spacedBy(8.dp)) { links.take(3).forEach { link -> Pill(link.name, { open(link) }, icon = Icons.Out, does = tr("Open in your browser")) } }
 }
 
 @Composable
@@ -58,11 +60,11 @@ internal fun LinksPart(model: BacklitViewModel, game: Game, edit: () -> Unit, mo
     val links = game.linkList
     if (links.isEmpty()) return
     val open = rememberOpenLink(model)
-    Part("Links", modifier) {
+    Part(tr("Links"), modifier) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().acrylic()) {
             links.forEach { link ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Open in your browser", role = Role.Button) { open(link) }.heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().clickable(onClickLabel = tr("Open in your browser"), role = Role.Button) { open(link) }.heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 8.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -73,7 +75,7 @@ internal fun LinksPart(model: BacklitViewModel, game: Game, edit: () -> Unit, mo
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
             }
-            OpenRow("Edit links", null, edit)
+            OpenRow(tr("Edit links"), null, edit)
         }
     }
 }
@@ -85,7 +87,7 @@ internal fun LinksForm(model: BacklitViewModel, game: Game, leave: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
     val url = addressOf(address)
-    SheetTitle("Links", game.title)
+    SheetTitle(tr("Links"), game.title)
     if (game.linkList.isNotEmpty()) Column {
         game.linkList.forEach { link ->
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -93,22 +95,22 @@ internal fun LinksForm(model: BacklitViewModel, game: Game, leave: () -> Unit) {
                     Text(link.name, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (siteOf(link.url) != link.name) Muted(siteOf(link.url), style = Backlit.meta, maxLines = 1)
                 }
-                IconAction(Icons.Close, "Remove ${link.name}", { model.removeLink(game, link) }, Modifier.offset(x = 12.dp))
+                IconAction(Icons.Close, tr("Remove {1}", link.name), { model.removeLink(game, link) }, Modifier.offset(x = 12.dp))
             }
         }
     }
     val wrong = tried && url == null
     OutlinedTextField(
-        address, { address = it.trim().take(2000) }, Modifier.fillMaxWidth(), label = { Text("Address") }, placeholder = { Text("eldenring.wiki.fextralife.com") }, singleLine = true, isError = wrong,
-        supportingText = if (wrong) ({ Text("Enter a web address") }) else null,
+        address, { address = it.trim().take(2000) }, Modifier.fillMaxWidth(), label = { Text(tr("Address")) }, placeholder = { Text("eldenring.wiki.fextralife.com") }, singleLine = true, isError = wrong,
+        supportingText = if (wrong) ({ Text(tr("Enter a web address")) }) else null,
         shape = RoundedCornerShape(16.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
     )
     OutlinedTextField(
-        name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text("Name (optional)") }, placeholder = { Text(url?.let(::siteOf).orEmpty()) }, singleLine = true,
+        name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(tr("Name (optional)")) }, placeholder = { Text(url?.let(::siteOf).orEmpty()) }, singleLine = true,
         shape = RoundedCornerShape(16.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { USUAL.forEach { Chip(name == it, { name = if (name == it) "" else it }, it, small = true) } }
-    MainButton("Add link", {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { USUAL.map { tr(it) }.forEach { Chip(name == it, { name = if (name == it) "" else it }, it, small = true) } }
+    MainButton(tr("Add link"), {
         tried = true
         if (url != null) { model.setLinks(game.id, game.linkList.filter { it.url != url } + Link(url, name.trim())); leave() }
     }, Modifier.fillMaxWidth(), address.isNotBlank())

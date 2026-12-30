@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,29 +61,29 @@ internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             Arrangement.spacedBy(12.dp),
         ) {
-            PageHeader("Statistics", back)
+            PageHeader(tr("Statistics"), back)
             parts()
             val again = @Composable { if (state.preferences.shows(Extra.SECOND)) SecondThoughts(model, state, Modifier.padding(top = 12.dp)) }
             if (average == null || taste.rated.size < 3) again()
-            if (average == null || taste.rated.size < 3) Empty("Not enough scores yet", "Rate at least three games first.") { MainButton("Back", back) }
+            if (average == null || taste.rated.size < 3) Empty(tr("Not enough scores yet"), tr("Rate at least three games first.")) { MainButton(tr("Back"), back) }
             else {
                 Column(Modifier.padding(top = 12.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
                     Text(score(average), Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
-                    Muted("average over ${taste.rated.size} rated games", Modifier.padding(top = 12.dp), Backlit.section)
+                    Muted(tr("average over {1} rated games", taste.rated.size), Modifier.padding(top = 12.dp), Backlit.section)
                 }
                 again()
                 if (taste.genres.size > 1) Genres(taste.genres.take(8), average)
                 Differences(model, taste, state.preferences.rawgKey.isNotEmpty() || state.preferences.igdbReady) { openGame(it, "taste") }
                 val turns = remember(state.entries) { state.entries.turns().take(3) }
                 if (turns.isNotEmpty() && state.preferences.shows(Extra.SECOND)) {
-                    SectionTitle("You changed your mind", Modifier.padding(top = 12.dp))
+                    SectionTitle(tr("You changed your mind"), Modifier.padding(top = 12.dp))
                     Column { turns.forEach { TurnRow(model, it, "taste") { openGame(it.entry.game.id, "taste") } } }
                 }
-                if (taste.lengths.size > 1) Groups("By length", taste.lengths)
-                if (taste.platforms.size > 1) Groups("By platform", taste.platforms.take(6))
-                if (taste.moods.size > 1) Groups("By mood", taste.moods.take(8))
-                if (taste.parts.size > 1) Groups("Parts of a game", taste.parts)
-                if (taste.reasons.isNotEmpty()) Bars("Why you drop games", taste.reasons.map { (reason, count) -> Triple(reason.label, games(count), count) })
+                if (taste.lengths.size > 1) Groups(tr("By length"), taste.lengths)
+                if (taste.platforms.size > 1) Groups(tr("By platform"), taste.platforms.take(6))
+                if (taste.moods.size > 1) Groups(tr("By mood"), taste.moods.take(8))
+                if (taste.parts.size > 1) Groups(tr("Parts of a game"), taste.parts)
+                if (taste.reasons.isNotEmpty()) Bars(tr("Why you drop games"), taste.reasons.map { (reason, count) -> Triple(reason.label, games(count), count) })
             }
         }
     } }
@@ -96,15 +98,15 @@ private fun Genres(genres: List<Taste.Group>, average: Int) {
     val high = (maxOf(average, genres.maxOf { it.average }) + 4).coerceAtMost(100)
     fun along(tenths: Int) = (tenths - low) / (high - low).toFloat()
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
-        SectionTitle("By genre")
-        Muted("The line is your average, ${score(average)}", Modifier.padding(top = 2.dp, bottom = 8.dp))
+        SectionTitle(tr("By genre"))
+        Muted(tr("The line is your average, {1}", score(average)), Modifier.padding(top = 2.dp, bottom = 8.dp))
         genres.forEachIndexed { i, group ->
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 52.dp).clearAndSetSemantics { contentDescription = "${group.name}, ${score(group.average)} over ${games(group.games)}" },
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 52.dp).clearAndSetSemantics { contentDescription = tr("{1}, {2} over {3}", tr(group.name), score(group.average), games(group.games)) },
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Column(Modifier.width(112.dp).padding(vertical = 6.dp)) {
-                    Text(group.name, style = Backlit.nav, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(tr(group.name), style = Backlit.nav, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Muted(games(group.games), style = Backlit.meta)
                 }
                 Canvas(Modifier.weight(1f).fillMaxHeight()) {
@@ -124,18 +126,18 @@ private fun Genres(genres: List<Taste.Group>, average: Int) {
 
 @Composable
 private fun Differences(model: BacklitViewModel, taste: Taste, hasKey: Boolean, open: (Long) -> Unit) {
-    SectionTitle("You and other players", Modifier.padding(top = 12.dp))
+    SectionTitle(tr("You and other players"), Modifier.padding(top = 12.dp))
     val lean = taste.lean
     if (lean == null) {
-        Muted(if (hasKey) "No comparison yet. Only games that at least $ENOUGH_VOTES players rated count" else "Add the free game search key in Settings to compare with other players", Modifier, Backlit.body)
+        Muted(if (hasKey) tr("No comparison yet. Only games that at least {1} players rated count", ENOUGH_VOTES) else tr("Add the free game search key in Settings to compare with other players"), Modifier, Backlit.body)
         return
     }
     Muted(
         when {
-            kotlin.math.abs(lean) < 3 -> "You score about the same as they do"
-            lean > 0 -> "You score ${score(lean)} higher than they do"
-            else -> "You score ${score(-lean)} lower than they do"
-        } + ", over ${games(taste.compared)}",
+            kotlin.math.abs(lean) < 3 -> tr("You score about the same as they do")
+            lean > 0 -> tr("You score {1} higher than they do", score(lean))
+            else -> tr("You score {1} lower than they do", score(-lean))
+        } + ", " + tr("over {1}", games(taste.compared)),
         Modifier, Backlit.body,
     )
     if (taste.differ.isEmpty()) return
@@ -143,22 +145,22 @@ private fun Differences(model: BacklitViewModel, taste: Taste, hasKey: Boolean, 
         taste.differ.forEachIndexed { i, (entry, crowd, by) ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
             Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Open game", role = Role.Button) { open(entry.game.id) }.padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().clickable(onClickLabel = tr("Open game"), role = Role.Button) { open(entry.game.id) }.padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Cover(model.covers.art(entry.game), entry.game.title, 12.dp, Modifier.travels("taste-${entry.game.id}").size(48.dp, 64.dp), small = true)
                 Column(Modifier.weight(1f)) {
                     Text(entry.game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Muted("You ${score(entry.game.tenths!!)}, ${crowd.from} ${score(crowd.tenths)}")
+                    Muted(tr("You {1}, {2} {3}", score(entry.game.tenths!!), crowd.from, score(crowd.tenths)))
                 }
-                Text(difference(by), Modifier.semantics { contentDescription = "${score(kotlin.math.abs(by))} ${if (by > 0) "higher" else "lower"}" }, style = Backlit.numeral(24))
+                Text(difference(by), Modifier.semantics { contentDescription = score(kotlin.math.abs(by)).let { if (by > 0) tr("{1} higher", it) else tr("{1} lower", it) } }, style = Backlit.numeral(24))
             }
         }
     }
     Muted(
         listOfNotNull(
-            "RAWG players choose one of four words, so its scores are rougher".takeIf { "RAWG" in taste.sources },
-            "Only games that at least $ENOUGH_VOTES players rated are compared",
+            tr("RAWG players choose one of four words, so its scores are rougher").takeIf { "RAWG" in taste.sources },
+            tr("Only games that at least {1} players rated are compared", ENOUGH_VOTES),
         ).joinToString(". "),
         Modifier, Backlit.meta,
     )
@@ -171,7 +173,7 @@ private fun Groups(title: String, groups: List<Taste.Group>) {
         groups.forEachIndexed { i, group ->
             if (i > 0) HorizontalDivider(Modifier, color = Backlit.colors.line)
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Text(group.name, Modifier.weight(1f), style = Backlit.body)
+                Text(tr(group.name), Modifier.weight(1f), style = Backlit.body)
                 Muted(games(group.games))
                 Text(score(group.average), Modifier.widthIn(min = 32.dp), style = Backlit.numeral(20), textAlign = TextAlign.End)
             }
@@ -179,4 +181,4 @@ private fun Groups(title: String, groups: List<Taste.Group>) {
     }
 }
 
-private fun games(count: Int) = if (count == 1) "1 game" else "$count games"
+private fun games(count: Int) = trn(count, "1 game", "{n} games")

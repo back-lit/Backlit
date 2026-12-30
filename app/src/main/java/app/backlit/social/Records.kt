@@ -1,5 +1,7 @@
 package app.backlit.social
 
+import app.backlit.mark
+import app.backlit.tr
 import java.text.BreakIterator
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -11,21 +13,30 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** What happened, in the words that follow a name. */
-enum class Kind(val id: String, val did: String, val alone: String) {
-    FINISHED("finished", "finished", "Finished"), STARTED("started", "is playing", "Playing"), DROPPED("dropped", "dropped", "Dropped"),
-    PLANNED("planned", "wants to play", "In the backlog"), WISHED("wished", "wants to get", "On the wishlist"), LIST("list", "made a list", "List"),
+enum class Kind(val id: String, val englishDid: String, val englishAlone: String) {
+    FINISHED("finished", mark("finished"), mark("Finished")), STARTED("started", mark("is playing"), mark("Playing")), DROPPED("dropped", mark("dropped"), mark("Dropped")),
+    PLANNED("planned", mark("wants to play"), mark("In the backlog")), WISHED("wished", mark("wants to get"), mark("On the wishlist")), LIST("list", mark("made a list"), mark("List")),
     /** As many games finished in a year as someone set out to. */
-    GOAL("goal", "reached a goal", "Goal")
+    GOAL("goal", mark("reached a goal"), mark("Goal"));
+
+    val did get() = tr(englishDid)
+    val alone get() = tr(englishAlone)
 }
 
 /** Who sees a score and the review with it. */
-enum class Seen(val label: String, val under: String) {
-    EVERYONE("Everyone", "Counts in the average"), FRIENDS("Friends only", "You follow each other"), PHONE("Just this phone", "Nobody else sees it")
+enum class Seen(val english: String, val englishUnder: String) {
+    EVERYONE(mark("Everyone"), mark("Counts in the average")), FRIENDS(mark("Friends only"), mark("You follow each other")), PHONE(mark("Just this phone"), mark("Nobody else sees it"));
+
+    val label get() = tr(english)
+    val under get() = tr(englishUnder)
 }
 
 /** Who gets to see a share. */
-enum class Audience(val label: String, val under: String) {
-    FRIENDS("Friends only", "You follow each other"), BACKLIT("Everyone on Backlit", "Stays off Bluesky, but not secret"), BLUESKY("Backlit and Bluesky", "Also a public post on your profile")
+enum class Audience(val english: String, val englishUnder: String) {
+    FRIENDS(mark("Friends only"), mark("You follow each other")), BACKLIT(mark("Everyone on Backlit"), mark("Stays off Bluesky, but not secret")), BLUESKY(mark("Backlit and Bluesky"), mark("Also a public post on your profile"));
+
+    val label get() = tr(english)
+    val under get() = tr(englishUnder)
 }
 
 /** A game in a shared list. [cover] is the name of a picture on the server of whoever shared it. */
@@ -53,15 +64,17 @@ data class Post(
     val key: String get() = uri.substringAfterLast('/')
     /** What happened, in the words that follow a name. The game stands below, so it is "it" here. */
     val did: String get() {
-        val rated = tenths?.let { "rated it ${app.backlit.ui.score(it)}" }
+        val rated = tenths?.let { tr("rated it {1}", app.backlit.ui.score(it)) }
         return when {
-            kind == Kind.GOAL -> "reached a goal for $year"
-            rating -> rated ?: "reviewed"
-            rated != null && kind != Kind.LIST -> "${kind.did} and $rated"
+            kind == Kind.GOAL -> tr("reached a goal for {1}", year)
+            rating -> rated ?: tr("reviewed")
+            rated != null && kind != Kind.LIST -> tr("{1} and {2}", kind.did, rated)
             else -> kind.did
         }
     }
     val about: String get() = app.backlit.data.core(title)
+    /** Whether it is about one game. */
+    val ofGame get() = kind != Kind.LIST && kind != Kind.GOAL
 }
 
 @Serializable data class Like(val uri: String, val by: String, val subject: String)
@@ -136,7 +149,7 @@ internal fun postOf(uri: String, cid: String, by: String, value: JsonObject, fri
     val games = listed(about, "games", MOST_LISTED)
     if (kind == Kind.GOAL) {
         val goal = goalOf(about)?.takeIf { it.done >= it.target } ?: return null
-        return Post(uri, cid, by, timeOf(value, now), kind, "${goal.done} of ${goal.target} games finished", goal.year, friends = friends, games = games.take(1), size = goal.target, done = goal.done)
+        return Post(uri, cid, by, timeOf(value, now), kind, tr("{1} of {2} games finished", goal.done, goal.target), goal.year, friends = friends, games = games.take(1), size = goal.target, done = goal.done)
     }
     val title = tidy(about.text(if (kind == Kind.LIST) "name" else "title"), 200).ifEmpty { return null }
     return Post(
@@ -152,7 +165,7 @@ private fun listed(from: JsonObject, name: String, most: Int) = from.all(name).t
 
 /** How many games someone wants to finish in a year. */
 @Serializable data class Goal(val year: Int, val target: Int, val done: Int)
-@Serializable data class ShelfPage(val id: String, val size: Int, val games: List<Listed>) { val label get() = NAMES[id] ?: id; companion object { val NAMES = linkedMapOf("playing" to "Playing", "want" to "Want to play", "finished" to "Finished") } }
+@Serializable data class ShelfPage(val id: String, val size: Int, val games: List<Listed>) { val label get() = NAMES[id]?.let { tr(it) } ?: id; companion object { val NAMES = linkedMapOf("playing" to mark("Playing"), "want" to mark("Want to play"), "finished" to mark("Finished")) } }
 
 /** What someone chose to show of their library on their page. */
 @Serializable data class PublicPage(val goal: Goal? = null, val shelves: List<ShelfPage> = emptyList(), val favorites: List<Listed> = emptyList()) {
@@ -204,7 +217,7 @@ fun playedNow(posts: List<Post>, now: Long): List<Pair<Post, Int>> = posts.filte
 
 /** Games that people the user follows scored 9 or higher, less those the user has. Each comes with who they are. */
 fun lovedBy(state: SocialState, has: (String) -> Boolean): List<Pair<Post, List<Post>>> = state.known.let { k -> k.follows.filter { !k.hidden(it) }.flatMap { k.posts[it].orEmpty() } }
-    .filter { it.kind != Kind.LIST && (it.tenths ?: 0) >= 90 }.sortedByDescending { it.at }.groupBy { it.about }.values.filter { !has(it.first().title) }
+    .filter { it.ofGame && (it.tenths ?: 0) >= 90 && !state.known.quiet(it) }.sortedByDescending { it.at }.groupBy { it.about }.values.filter { !has(it.first().title) }
     .map { all -> (all.find { it.cover != null } ?: all.first()) to all.distinctBy { it.by }.sortedByDescending { it.tenths } }
     .sortedWith(compareByDescending<Pair<Post, List<Post>>> { it.second.size }.thenByDescending { it.second.first().tenths }).take(4)
 

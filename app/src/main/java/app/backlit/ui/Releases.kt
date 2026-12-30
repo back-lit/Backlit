@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import app.backlit.dates
+import app.backlit.Language
+import app.backlit.tr
+import app.backlit.trn
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -30,9 +34,7 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.GameEntry
 import app.backlit.data.Releases
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** What is coming, month by month. */
 @Composable
@@ -43,33 +45,33 @@ fun ReleasesScreen(model: BacklitViewModel, state: AppState, openGame: (Long, St
     LightOf(next?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-            item { PageHeader("Release calendar", back) }
+            item { PageHeader(tr("Release calendar"), back) }
             if (next == null && seen.out.isEmpty() && seen.undated.isEmpty()) {
-                item { Empty("Nothing to wait for", "Games on your wishlist that are not out yet line up here.") { MainButton("Back", back) } }
+                item { Empty(tr("Nothing to wait for"), tr("Games on your wishlist that are not out yet line up here.")) { MainButton(tr("Back"), back) } }
                 return@LazyColumn
             }
             item {
                 Column(Modifier.padding(top = 24.dp, bottom = 12.dp).semantics(mergeDescendants = true) {}) {
-                    if (next == null) Text("No days set yet", style = Backlit.currentTitle)
+                    if (next == null) Text(tr("No days set yet"), style = Backlit.currentTitle)
                     else {
                         val days = (next.game.releasedOn!! - today).toInt()
-                        if (days > 1) Numeral("$days", "days", 88, Modifier.snug(88), Backlit.section) else Text(if (days == 1) "Tomorrow" else "Today", style = Backlit.numeral(56))
-                        Text("until ${next.game.title}".takeIf { days > 1 } ?: "${next.game.title} is out", Modifier.padding(top = 12.dp), Backlit.colors.muted, style = Backlit.section)
+                        if (days > 1) Numeral("$days", trn(days, "day", "days"), 88, Modifier.snug(88), Backlit.section) else Text(trn(days, "Tomorrow", "Today"), style = Backlit.numeral(56))
+                        Text(tr("until {1}", next.game.title).takeIf { days > 1 } ?: tr("{1} is out", next.game.title), Modifier.padding(top = 12.dp), Backlit.colors.muted, style = Backlit.section)
                     }
                 }
             }
             seen.months.forEach { (month, games) ->
-                item(key = month.toString()) { SectionTitle(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())).replaceFirstChar(Char::titlecase), Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+                item(key = month.toString()) { SectionTitle(month.format(dates("LLLL yyyy")).replaceFirstChar(Char::titlecase), Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 items(games, key = { it.game.id }) { entry -> ReleaseRow(model, entry, today, { openGame(entry.game.id, "releases") }) }
             }
             if (seen.out.isNotEmpty()) {
-                item { SectionTitle("Out now", Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+                item { SectionTitle(tr("Out now"), Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 items(seen.out, key = { it.game.id }) { entry -> ReleaseRow(model, entry, today, { openGame(entry.game.id, "releases") }) }
             }
             if (seen.undated.isNotEmpty()) {
-                item { SectionTitle("No day yet", Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+                item { SectionTitle(tr("No day yet"), Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 items(seen.undated, key = { it.game.id }) { entry ->
-                    GameRow(model, entry, entry.game.year?.let { "Expected in $it" } ?: "No year yet", from = "releases", end = { Pill("Set a day", { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) }, does = "Set the release day of ${entry.game.title}") }) { openGame(entry.game.id, "releases") }
+                    GameRow(model, entry, entry.game.year?.let { tr("Expected in {1}", it) } ?: tr("No year yet"), from = "releases", end = { Pill(tr("Set a day"), { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) }, does = tr("Set the release day of {1}", entry.game.title)) }) { openGame(entry.game.id, "releases") }
                 }
             }
         }
@@ -84,13 +86,13 @@ private fun ReleaseRow(model: BacklitViewModel, entry: GameEntry, today: Long, o
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(52.dp).semantics(mergeDescendants = true) {}) {
             Text("${on.dayOfMonth}", style = Backlit.numeral(28), maxLines = 1)
-            Muted(on.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = Backlit.meta, maxLines = 1)
+            Muted(on.dayOfWeek.getDisplayName(TextStyle.SHORT, Language.locale), style = Backlit.meta, maxLines = 1)
         }
         Box(Modifier.weight(1f)) {
             val days = game.releasedOn - today
-            GameRow(model, entry, if (days > 1) "In ${if (days < 60) "$days days" else "${(days + 15) / 30} months"}" else release(game.releasedOn), from = "releases", open = open)
+            GameRow(model, entry, if (days > 1) tr("In {1}", if (days < 60) tr("{1} days", days) else tr("{1} months", (days + 15) / 30)) else release(game.releasedOn), from = "releases", open = open)
         }
-        if (game.releasedOn >= today) IconAction(Icons.CalendarAdd, "Add ${game.title} to your calendar", { if (!addToCalendar(context, game.title, game.releasedOn)) model.say("No calendar app found on this phone") }, Modifier.offset(x = 12.dp))
+        if (game.releasedOn >= today) IconAction(Icons.CalendarAdd, tr("Add {1} to your calendar", game.title), { if (!addToCalendar(context, game.title, game.releasedOn)) model.say(tr("No calendar app found on this phone")) }, Modifier.offset(x = 12.dp))
     }
 }
 
@@ -98,7 +100,7 @@ private fun ReleaseRow(model: BacklitViewModel, entry: GameEntry, today: Long, o
 private fun addToCalendar(context: Context, title: String, on: Long): Boolean = try {
     // Whole days are counted from midnight in UTC, wherever the phone is.
     context.startActivity(
-        Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, "$title is out").putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+        Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, tr("{1} is out", title)).putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, on * 86_400_000L).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, (on + 1) * 86_400_000L),
     )
     true

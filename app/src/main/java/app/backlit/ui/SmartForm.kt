@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -41,37 +43,37 @@ internal fun SmartForm(start: SmartList, entries: List<GameEntry>, save: (SmartL
     var draft by rememberSaveable(stateSaver = DRAFT) { mutableStateOf(start) }
     var every by rememberSaveable { mutableStateOf(false) }
     fun flip(all: String, one: String) = all.split("|").filter { it.isNotBlank() }.let { if (one in it) it - one else it + one }.joinToString("|")
-    SheetTitle(if (start.id == 0L) "New smart list" else "Edit list", "Games join and leave it by themselves")
+    SheetTitle(if (start.id == 0L) tr("New smart list") else tr("Edit list"), tr("Games join and leave it by themselves"))
     val named = draft.rules.joinToString(", ").replaceFirstChar(Char::uppercase)
     OutlinedTextField(
-        draft.name, { draft = draft.copy(name = it.take(60)) }, Modifier.fillMaxWidth(), label = { Text("Name (optional)") }, placeholder = { Text(named, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
+        draft.name, { draft = draft.copy(name = it.take(60)) }, Modifier.fillMaxWidth(), label = { Text(tr("Name (optional)")) }, placeholder = { Text(named, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
         shape = RoundedCornerShape(16.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    SwitchRow("Not played yet", draft.unplayed, { draft = draft.copy(unplayed = it) })
-    Choices("On the shelf") { Shelf.entries.forEach { s -> Chip(s in draft.shelfList, { draft = draft.copy(shelves = flip(draft.shelves, s.name)) }, s.label, small = true) } }
+    SwitchRow(tr("Not played yet"), draft.unplayed, { draft = draft.copy(unplayed = it) })
+    Choices(tr("On the shelf")) { Shelf.entries.forEach { s -> Chip(s in draft.shelfList, { draft = draft.copy(shelves = flip(draft.shelves, s.name)) }, s.label, small = true) } }
     val systems = remember(entries) { Platform.entries.filter { p -> entries.any { p in it.systems() } } }
-    if (systems.isNotEmpty()) Choices("Playable on") { (systems + draft.platformList).distinct().forEach { p -> Chip(p in draft.platformList, { draft = draft.copy(platforms = flip(draft.platforms, p.name)) }, p.label, small = true) } }
-    Choices("Usual length") {
-        AT_MOST.forEach { h -> Chip(draft.longest == h, { draft = draft.copy(longest = if (draft.longest == h) null else h, shortest = null) }, "Up to $h h", small = true) }
-        Chip(draft.shortest == 40, { draft = draft.copy(shortest = if (draft.shortest == 40) null else 40, longest = null) }, "40 h or more", small = true)
+    if (systems.isNotEmpty()) Choices(tr("Playable on")) { (systems + draft.platformList).distinct().forEach { p -> Chip(p in draft.platformList, { draft = draft.copy(platforms = flip(draft.platforms, p.name)) }, p.label, small = true) } }
+    Choices(tr("Usual length")) {
+        AT_MOST.forEach { h -> Chip(draft.longest == h, { draft = draft.copy(longest = if (draft.longest == h) null else h, shortest = null) }, tr("Up to {1} h", h), small = true) }
+        Chip(draft.shortest == 40, { draft = draft.copy(shortest = if (draft.shortest == 40) null else 40, longest = null) }, tr("40 h or more"), small = true)
     }
-    Choices("Your score") { AT_LEAST.forEach { t -> Chip(draft.lowest == t, { draft = draft.copy(lowest = if (draft.lowest == t) null else t) }, "${t / 10} or more", small = true) } }
+    Choices(tr("Your score")) { AT_LEAST.forEach { t -> Chip(draft.lowest == t, { draft = draft.copy(lowest = if (draft.lowest == t) null else t) }, tr("{1} or more", t / 10), small = true) } }
     val tags = remember(entries, start) {
         val counted = entries.flatMap { (it.game.genreNames + it.game.traitNames + it.game.moodNames).distinct() }.groupingBy { it }.eachCount()
         (start.tagList + counted.toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).map { it.first }).distinct()
     }
-    if (tags.isNotEmpty()) Choices("Genre, kind and mood") {
-        tags.filterIndexed { i, tag -> every || i < 10 || tag in draft.tagList }.forEach { tag -> Chip(tag in draft.tagList, { draft = draft.copy(tags = flip(draft.tags, tag)) }, tag, small = true) }
-        if (!every && tags.size > 10) Pill("${tags.size - 10} more", { every = true }, icon = Icons.Down)
+    if (tags.isNotEmpty()) Choices(tr("Genre, kind and mood")) {
+        tags.filterIndexed { i, tag -> every || i < 10 || tag in draft.tagList }.forEach { tag -> Chip(tag in draft.tagList, { draft = draft.copy(tags = flip(draft.tags, tag)) }, tr(tag), small = true) }
+        if (!every && tags.size > 10) Pill(tr("{1} more", tags.size - 10), { every = true }, icon = Icons.Down)
     }
     val services = remember(entries) { entries.mapNotNull { it.game.service }.distinct().sorted() }
-    if (services.isNotEmpty() || draft.service != null) Choices("Played through") {
+    if (services.isNotEmpty() || draft.service != null) Choices(tr("Played through")) {
         (services + listOfNotNull(draft.service)).distinct().forEach { s -> Chip(draft.service == s, { draft = draft.copy(service = if (draft.service == s) null else s) }, s.label, small = true) }
     }
     val count = if (draft.isEmpty) 0 else entries.count(draft::has)
-    Muted(if (draft.isEmpty) "Choose at least one rule" else if (count == 1) "1 game now" else "$count games now", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
-    MainButton("Save list", { save(draft.copy(name = draft.name.trim().ifEmpty { named.take(60) })) }, Modifier.fillMaxWidth(), !draft.isEmpty)
-    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete list", color = Backlit.colors.ink) }
+    Muted(if (draft.isEmpty) tr("Choose at least one rule") else trn(count, "1 game now", "{n} games now"), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
+    MainButton(tr("Save list"), { save(draft.copy(name = draft.name.trim().ifEmpty { named.take(60) })) }, Modifier.fillMaxWidth(), !draft.isEmpty)
+    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete list"), color = Backlit.colors.ink) }
 }
 
 private val DRAFT = Saver<SmartList, String>({ Json.encodeToString(SmartList.serializer(), it) }, { Json.decodeFromString(SmartList.serializer(), it) })

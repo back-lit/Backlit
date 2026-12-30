@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.material3.Icon
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -62,25 +63,25 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
         }
         items(if (title in whole) all else all.take(FEW), key = key) { Box(Modifier.animateItem(tween(180), Springs.slide, tween(120))) { row(it) } }
         if (all.size > FEW && title !in whole) item(key = "$title more") {
-            TextButton({ whole = ArrayList(whole + title) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Show all ${all.size}", color = Backlit.colors.ink) }
+            TextButton({ whole = ArrayList(whole + title) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Show all {1}", all.size), color = Backlit.colors.ink) }
         }
     }
 
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { PageHeader("Tidy up", back) }
-            if (left.count == 0) item { Empty("Nothing to tidy up", "") { MainButton("Back", back) } }
+            item { PageHeader(tr("Tidy up"), back) }
+            if (left.count == 0) item { Empty(tr("Nothing to tidy up"), "") { MainButton(tr("Back"), back) } }
             if (left.twice > 0) item(key = "twice") {
-                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow("Games here twice", "${left.twice}", { open("twins") }) }
+                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow(tr("Games here twice"), "${left.twice}", { open("twins") }) }
             }
-            part("Unknown days", "These could be from any of the days shown", left.unsure, { "s${it.second.id}" }) { (entry, session) ->
+            part(tr("Unknown days"), tr("These could be from any of the days shown"), left.unsure, { "s${it.second.id}" }) { (entry, session) ->
                 Unsure(model, entry, session) { openSheet(Sheet(Sheet.Kind.SESSION, session.id)) }
             }
-            part("No finish date", "They count for no year until they have one", left.endless, { "p${it.second.playthrough.id}" }) { (entry, play) -> Endless(model, entry, play) { openSheet(Sheet(Sheet.Kind.PLAYTHROUGH, play.playthrough.id)) } }
-            part("No platform", "", left.placeless, { "c${it.game.id}" }, end = { if (left.placeless.size > 1) Pill("Set for all", { several = true }) }) {
+            part(tr("No finish date"), tr("They count for no year until they have one"), left.endless, { "p${it.second.playthrough.id}" }) { (entry, play) -> Endless(model, entry, play) { openSheet(Sheet(Sheet.Kind.PLAYTHROUGH, play.playthrough.id)) } }
+            part(tr("No platform"), "", left.placeless, { "c${it.game.id}" }, end = { if (left.placeless.size > 1) Pill(tr("Set for all"), { several = true }) }) {
                 GameRow(model, it, it.game.shelf.label, end = { Icon(Icons.Next, null, Modifier.size(20.dp)) }) { openSheet(Sheet(Sheet.Kind.COPY, it.game.id)) }
             }
-            part("No cover", if (state.preferences.gridKey.isEmpty()) "Connect box art in Settings to have more found" else "", left.coverless, { "v${it.game.id}" }) {
+            part(tr("No cover"), if (state.preferences.gridKey.isEmpty()) tr("Connect box art in Settings to have more found") else "", left.coverless, { "v${it.game.id}" }) {
                 GameRow(model, it, it.game.year?.toString(), end = { Icon(Icons.Next, null, Modifier.size(20.dp)) }) { openSheet(Sheet(Sheet.Kind.COVER, it.game.id)) }
             }
         }
@@ -100,8 +101,8 @@ private fun Unsure(model: BacklitViewModel, entry: GameEntry, session: Session, 
         GameRow(model, entry, joinDetails(exactly(session.minutes), session.source.replaceFirstChar(Char::lowercase))) { edit() }
     }
     FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
-        (from..session.playedOn).toList().takeLast(7).forEach { d -> Pill(day(d), { model.settle(entry.game.id, session, d) }, does = "Put ${entry.game.title} on ${longDay(d)}") }
-        if (session.playedOn - from >= 7) Pill("Another day", edit)
+        (from..session.playedOn).toList().takeLast(7).forEach { d -> Pill(day(d), { model.settle(entry.game.id, session, d) }, does = tr("Put {1} on {2}", entry.game.title, longDay(d))) }
+        if (session.playedOn - from >= 7) Pill(tr("Another day"), edit)
     }
 }
 
@@ -111,8 +112,8 @@ private fun Endless(model: BacklitViewModel, entry: GameEntry, play: Playthrough
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { GameRow(model, entry, joinDetails(play.playthrough.state.label, play.playthrough.platform), open = edit) }
         // The day it was last played is most often the day it ended.
-        if (last != null) Pill(day(last), { model.update(play.playthrough.copy(endedOn = last)) }, does = "Set ${entry.game.title} to its last session, ${longDay(last)}")
-        else Pill("Set a day", edit, does = "Set the day for ${entry.game.title}")
+        if (last != null) Pill(day(last), { model.update(play.playthrough.copy(endedOn = last)) }, does = tr("Set {1} to its last session, {2}", entry.game.title, longDay(last)))
+        else Pill(tr("Set a day"), edit, does = tr("Set the day for {1}", entry.game.title))
     }
 }
 

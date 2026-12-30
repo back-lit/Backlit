@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,18 +63,18 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
             Arrangement.spacedBy(12.dp),
         ) {
-            PageHeader("Pick for me", back)
-            if (backlog.isEmpty()) Empty("Your backlog is empty", "Add a few games and Backlit can choose between them.") { MainButton("Back", back) }
+            PageHeader(tr("Pick for me"), back)
+            if (backlog.isEmpty()) Empty(tr("Your backlog is empty"), tr("Add a few games and Backlit can choose between them.")) { MainButton(tr("Back"), back) }
             else {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Only what the backlog can answer.
                     Strip(8.dp) { items(Room.entries.filter { r -> r == Room.ANY || r == room || backlog.any { it.game.lengthHours != null && it.game.lengthHours in r.hours!! } }) { r -> Chip(room == r, { room = r; at = 0 }, r.label, small = true) } }
                     Strip(8.dp) { items(Mood.entries.filter { m -> m == Mood.ANY || m == mood || backlog.any { e -> (e.game.genreNames + e.game.traitNames).any { it in m.kinds } || e.game.moodNames.any { it in m.moods } } }) { m -> Chip(mood == m, { mood = m; at = 0 }, m.label, small = true) } }
                     val paces = Pace.entries.filter { p -> backlog.any { it.game.pace == p } }
-                    if (paces.isNotEmpty()) Strip(8.dp) { items(paces) { p -> Chip(pace == p, { pace = if (pace == p) null else p; at = 0 }, "${p.label} pace", small = true) } }
+                    if (paces.isNotEmpty()) Strip(8.dp) { items(paces) { p -> Chip(pace == p, { pace = if (pace == p) null else p; at = 0 }, tr("{1} pace", p.label), small = true) } }
                 }
-                if (pick == null) Empty("Nothing fits", "") {
-                    MainButton("Show any game", { room = Room.ANY; mood = Mood.ANY; pace = null; at = 0 })
+                if (pick == null) Empty(tr("Nothing fits"), "") {
+                    MainButton(tr("Show any game"), { room = Room.ANY; mood = Mood.ANY; pace = null; at = 0 })
                 } else AnimatedContent(
                     pick, contentKey = { it.entry.game.id }, label = "pick",
                     transitionSpec = {
@@ -83,18 +85,18 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
                     val game = entry.game
                     SceneCard(model.covers.art(game).scenes, { openGame(game.id, "pick") }, height = 520.dp) {
                         GameTitle(game.title, listOf(36, 28, 24), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 4, isHeading = false)
-                        val facts = joinDetails(game.genres, game.lengthHours?.let { "about $it\u00A0h" }).replaceFirstChar(Char::uppercase)
+                        val facts = joinDetails(kinds(game.genres), game.lengthHours?.let { tr("about {1}\u00A0h", it) }).replaceFirstChar(Char::uppercase)
                         if (facts.isNotEmpty()) Text(facts, Modifier.padding(top = 4.dp), style = Backlit.body)
-                        if (liked != null) Muted("You rate ${liked.name} ${score(liked.average)} on average")
+                        if (liked != null) Muted(tr("You rate {1} {2} on average", tr(liked.name), score(liked.average)))
                         Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                            MainButton("Play this", { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
-                            if (picks.size > 1) QuietButton("Another", { at = (at + 1) % picks.size })
+                            MainButton(tr("Play this"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
+                            if (picks.size > 1) QuietButton(tr("Another"), { at = (at + 1) % picks.size })
                         }
                     }
                 }
-                if (pick != null) Muted(if (picks.size == 1) "The only game that fits" else "${at % picks.size + 1} of ${picks.size} that fit", Modifier, Backlit.meta)
+                if (pick != null) Muted(trn(picks.size, "The only game that fits", "{1} of {n} that fit", at % picks.size + 1), Modifier, Backlit.meta)
                 val unknown = if (room == Room.ANY) 0 else backlog.count { it.game.lengthHours == null }
-                if (unknown > 0) Muted(if (unknown == 1) "1 more has no known length" else "$unknown more have no known length", Modifier, Backlit.meta)
+                if (unknown > 0) Muted(trn(unknown, "1 more has no known length", "{n} more have no known length"), Modifier, Backlit.meta)
             }
         }
     } }

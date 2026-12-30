@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import app.backlit.Language
+import app.backlit.mark
+import app.backlit.tr
+import app.backlit.trn
 import app.backlit.data.Extra
 import app.backlit.data.secondThoughts
 import java.time.LocalDate
@@ -57,7 +61,7 @@ import kotlin.math.max
 import kotlinx.coroutines.flow.map
 
 /** The parts of the statistics. Each comes once it has something to say. */
-internal enum class StatPart(val label: String) { YEAR("Year"), HABITS("Habits"), TASTE("Taste"), RANKING("Ranking") }
+internal enum class StatPart(val english: String) { YEAR(mark("Year")), HABITS(mark("Habits")), TASTE(mark("Taste")), RANKING(mark("Ranking")); val label get() = tr(english) }
 
 internal fun partsOf(state: AppState): List<StatPart> {
     val scored = state.entries.count { it.game.tenths != null } >= 3
@@ -93,23 +97,23 @@ private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long,
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             Arrangement.spacedBy(12.dp),
         ) {
-            PageHeader("Statistics", back)
+            PageHeader(tr("Statistics"), back)
             parts()
-            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty("Nothing to count yet", "Log a few sessions first.") { MainButton("Back", back) }
+            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty(tr("Nothing to count yet"), tr("Log a few sessions first.")) { MainButton(tr("Back"), back) }
             else {
                 if (years.size > 1) Strip(8.dp) {
-                    item { Chip(year == 0, { year = 0 }, "All time", small = true) }
+                    item { Chip(year == 0, { year = 0 }, tr("All time"), small = true) }
                     items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) }
                 }
-                if (seen.minutes == 0) Muted(if (year > 0) "Nothing logged in $year" else "No sessions logged yet", Modifier.padding(4.dp), Backlit.body)
+                if (seen.minutes == 0) Muted(if (year > 0) tr("Nothing logged in {1}", year) else tr("No sessions logged yet"), Modifier.padding(4.dp), Backlit.body)
                 else {
                     Weekdays(seen)
                     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                        seen.average?.let { hoursAndUnit(it).let { (value, unit) -> Stat(value, unit, "a session on average", Modifier.weight(1f)) } }
-                        seen.longest?.let { (entry, s) -> hoursAndUnit(s.minutes).let { (value, unit) -> Stat(value, unit, "longest session, ${entry.game.title}", Modifier.weight(1f)) { openGame(entry.game.id, "stats") } } }
+                        seen.average?.let { hoursAndUnit(it).let { (value, unit) -> Stat(value, unit, tr("a session on average"), Modifier.weight(1f)) } }
+                        seen.longest?.let { (entry, s) -> hoursAndUnit(s.minutes).let { (value, unit) -> Stat(value, unit, tr("longest session, {1}", entry.game.title), Modifier.weight(1f)) { openGame(entry.game.id, "stats") } } }
                     }
                 }
-                if (seen.platforms.isNotEmpty()) Bars("By platform", seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
+                if (seen.platforms.isNotEmpty()) Bars(tr("By platform"), seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
                 if (year == 0 && seen.years.size > 1) Years(seen.years) { year = it }
                 Subscriptions(model, state, year) { openGame(it, "stats") }
                 if (year == 0 && seen.paid.isNotEmpty()) Money(model, seen) { openGame(it, "stats") }
@@ -128,24 +132,24 @@ private fun Weekdays(seen: Statistics) {
     val busiest = seen.busiest ?: return
     val narrow = LocalDensity.current.fontScale > 1.15f
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp)) {
-        Text("${busiest.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar(Char::titlecase)} is your day", Modifier.semantics { heading() }, style = Backlit.currentTitle)
-        Muted("${seen.weekdays[busiest.ordinal] * 100 / seen.minutes}% of the ${hours(seen.minutes)} you logged", Modifier.padding(top = 4.dp, bottom = 20.dp), Backlit.body)
+        Text(tr("{1} is your day", busiest.getDisplayName(TextStyle.FULL_STANDALONE, Language.locale).replaceFirstChar(Char::titlecase)), Modifier.semantics { heading() }, style = Backlit.currentTitle)
+        Muted(tr("{1}% of the {2} you logged", seen.weekdays[busiest.ordinal] * 100 / seen.minutes, hours(seen.minutes)), Modifier.padding(top = 4.dp, bottom = 20.dp), Backlit.body)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             order.forEach { day ->
                 val minutes = seen.weekdays[day.ordinal]
                 Column(
-                    Modifier.weight(1f).clearAndSetSemantics { contentDescription = "${day.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())}, ${if (minutes == 0) "nothing" else hours(minutes)}" },
+                    Modifier.weight(1f).clearAndSetSemantics { contentDescription = "${day.getDisplayName(TextStyle.FULL_STANDALONE, Language.locale)}, ${if (minutes == 0) tr("nothing") else hours(minutes)}" },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.height(144.dp), Alignment.BottomCenter) {
                         Box(Modifier.fillMaxWidth().fillMaxHeight((minutes / most.toFloat()).coerceAtLeast(.02f)).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (day == busiest) c.edge else c.muted.copy(alpha = .4f)))
                     }
                     Text(if (minutes == 0) "0" else "${(minutes + 30) / 60}", Modifier.padding(top = 8.dp), style = Backlit.nav, maxLines = 1)
-                    Muted(day.getDisplayName(if (narrow) TextStyle.NARROW_STANDALONE else TextStyle.SHORT_STANDALONE, Locale.getDefault()), style = Backlit.meta, maxLines = 1)
+                    Muted(day.getDisplayName(if (narrow) TextStyle.NARROW_STANDALONE else TextStyle.SHORT_STANDALONE, Language.locale), style = Backlit.meta, maxLines = 1)
                 }
             }
         }
-        Muted("Hours", Modifier.padding(top = 8.dp), Backlit.meta)
+        Muted(tr("Hours"), Modifier.padding(top = 8.dp), Backlit.meta)
     }
 }
 
@@ -177,17 +181,17 @@ internal fun Bars(title: String, lines: List<Triple<String, String, Int>>) = Col
 /** Year against year. */
 @Composable
 private fun Years(years: List<Statistics.Line>, open: (Int) -> Unit) = Column {
-    SectionTitle("Year against year", Modifier.padding(top = 16.dp, bottom = 4.dp))
+    SectionTitle(tr("Year against year"), Modifier.padding(top = 16.dp, bottom = 4.dp))
     years.forEachIndexed { i, line ->
         if (i > 0) HorizontalDivider(Modifier, color = Backlit.colors.line)
         val before = years.getOrNull(i + 1)?.takeIf { it.name.toInt() == line.name.toInt() - 1 }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Show ${line.name}", role = Role.Button) { open(line.name.toInt()) }.heightIn(min = 60.dp).padding(vertical = 8.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Show {1}", line.name), role = Role.Button) { open(line.name.toInt()) }.heightIn(min = 60.dp).padding(vertical = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Text(line.name, Modifier.width(56.dp), style = Backlit.item)
             Column(Modifier.weight(1f)) {
-                Text(if (line.games == 1) "1 game finished" else "${line.games} games finished", style = Backlit.secondary)
+                Text(trn(line.games, "1 game finished", "{n} games finished"), style = Backlit.secondary)
                 if (before != null && before.minutes > 0) Muted(against(line.minutes, before.minutes, before.name), style = Backlit.meta)
             }
             Text(hours(line.minutes), style = Backlit.numeral(20))
@@ -195,22 +199,23 @@ private fun Years(years: List<Statistics.Line>, open: (Int) -> Unit) = Column {
     }
 }
 
-/** "12 h more than in 2025". */
-internal fun against(now: Int, before: Int, name: String): String {
+/** "12 h more than in 2025". Without a [name] it is against the month before. */
+internal fun against(now: Int, before: Int, name: String?): String {
     val by = now - before
-    return if (kotlin.math.abs(by) < 30) "about the same as in $name" else "${hours(kotlin.math.abs(by))} ${if (by > 0) "more" else "less"} than in $name"
+    if (name == null) return if (kotlin.math.abs(by) < 30) tr("about the same as the month before") else if (by > 0) tr("{1} more than the month before", hours(by)) else tr("{1} less than the month before", hours(-by))
+    return if (kotlin.math.abs(by) < 30) tr("about the same as in {1}", name) else if (by > 0) tr("{1} more than in {2}", hours(by), name) else tr("{1} less than in {2}", hours(-by), name)
 }
 
 /** What games cost against the time they gave. Only games with a price typed in. */
 @Composable
 private fun Money(model: BacklitViewModel, seen: Statistics, open: (Long) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    SectionTitle("What it cost", Modifier.padding(top = 16.dp))
+    SectionTitle(tr("What it cost"), Modifier.padding(top = 16.dp))
     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-        Stat(money(seen.spent), "", if (seen.paid.size == 1) "paid for 1 game" else "paid for ${seen.paid.size} games", Modifier.weight(1f))
-        seen.perHour?.let { Stat(money(it), "", "for each hour played", Modifier.weight(1f)) }
+        Stat(money(seen.spent), "", trn(seen.paid.size, "paid for 1 game", "paid for {n} games"), Modifier.weight(1f))
+        seen.perHour?.let { Stat(money(it), "", tr("for each hour played"), Modifier.weight(1f)) }
     }
     if (seen.value.size > 1) Column(Modifier) {
-        Muted("Best value first", Modifier.padding(bottom = 4.dp))
-        seen.value.take(6).forEach { (entry, each) -> GameRow(model, entry, "${money(entry.game.paid!!)} for ${hours(entry.minutes)}", end = { Text("${money(each)}/h", style = Backlit.numeral(20)) }) { open(entry.game.id) } }
+        Muted(tr("Best value first"), Modifier.padding(bottom = 4.dp))
+        seen.value.take(6).forEach { (entry, each) -> GameRow(model, entry, tr("{1} for {2}", money(entry.game.paid!!), hours(entry.minutes)), end = { Text("${money(each)}/h", style = Backlit.numeral(20)) }) { open(entry.game.id) } }
     }
 }

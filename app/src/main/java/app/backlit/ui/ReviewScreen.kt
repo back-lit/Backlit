@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -112,33 +113,33 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                 ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
                     GameTitle(game.title, listOf(44, 36, 30, 26))
-                    val facts = joinDetails(entry.minutes.takeIf { it > 0 }?.let { "${hours(it)} played" }, entry.lastPlayedOn?.let(::day)?.let { "last played ${if (it == "Today" || it == "Yesterday") it.lowercase() else it}" })
+                    val facts = joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, entry.lastPlayedOn?.let(::day)?.let { tr("last played {1}", it.replaceFirstChar(Char::lowercase)) })
                     if (facts.isNotEmpty()) Muted(facts, Modifier.padding(top = 8.dp))
                     var dragged by remember { mutableStateOf<Int?>(null) }
                     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         val given = dragged ?: game.tenths
                         Box(Modifier.weight(1f).clearAndSetSemantics {}) {
-                            if (given != null) ScoreNumeral(given, "out of 10", 64, unitStyle = Backlit.section) else Muted("Tap or drag to rate", style = Backlit.body)
+                            if (given != null) ScoreNumeral(given, tr("out of 10"), 64, unitStyle = Backlit.section) else Muted(tr("Tap or drag to rate"), style = Backlit.body)
                         }
                         if (given != null) ScoreSteps(game.tenths ?: given, { model.rate(game.id, it) })
                     }
                     RatingBlocks(game.tenths, { model.rate(game.id, it) }, onDrag = { dragged = it })
                     Nearby(game.id, dragged ?: game.tenths, Modifier.padding(top = 12.dp))
                     BasicTextField(
-                        text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 160.dp).semantics { contentDescription = "Review" },
+                        text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 160.dp).semantics { contentDescription = tr("Review") },
                         textStyle = Backlit.writing.copy(color = c.ink), cursorBrush = SolidColor(c.edge),
                         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                         decorationBox = { field ->
                             Box {
-                                if (text.isEmpty()) Muted("What stayed with you?", style = Backlit.writing)
+                                if (text.isEmpty()) Muted(tr("What stayed with you?"), style = Backlit.writing)
                                 field()
                             }
                         },
                     )
                     if (joined) {
                         FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                            Chip(spoilers, { spoilers = !spoilers }, "Spoilers", small = true)
-                            if (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done) Chip(done, { done = !done }, "Finished", small = true)
+                            Chip(spoilers, { spoilers = !spoilers }, tr("Spoilers"), small = true)
+                            if (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done) Chip(done, { done = !done }, tr("Finished"), small = true)
                         }
                     }
                 }
@@ -148,7 +149,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                             Box(Modifier.weight(1f)) {
                                 Row(
                                     Modifier.fillMaxWidth().control(28.dp).clickable(role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                                        .semantics(mergeDescendants = true) { stateDescription = "Who sees it" },
+                                        .semantics(mergeDescendants = true) { stateDescription = tr("Who sees it") },
                                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                                 ) {
                                     Icon(seen.icon, null, Modifier.size(20.dp))
@@ -157,15 +158,15 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                                 }
                                 SeenMenu(people, choosing, { choosing = false }) { picked = it }
                             }
-                            MainButton("Save", { finish(save = true) })
+                            MainButton(tr("Save"), { finish(save = true) })
                         }
                         // Said until the choice was made once.
-                        if (people.known.rates == null) Muted("You can also keep it to friends or this phone.", Modifier.padding(top = 8.dp, start = 8.dp), Backlit.meta)
+                        if (people.known.rates == null) Muted(tr("You can also keep it to friends or this phone."), Modifier.padding(top = 8.dp, start = 8.dp), Backlit.meta)
                 }
                 }
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    RoundAction(Icons.Back, "Back", leave, onArt = true)
-                    if (!joined) OnPane { MainButton("Done", leave, Modifier.shadow(8.dp, RoundedCornerShape(26.dp))) }
+                    RoundAction(Icons.Back, tr("Back"), leave, onArt = true)
+                    if (!joined) OnPane { MainButton(tr("Done"), leave, Modifier.shadow(8.dp, RoundedCornerShape(26.dp))) }
                 }
             }
         }

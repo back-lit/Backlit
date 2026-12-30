@@ -79,7 +79,7 @@ object Evening {
             if (id in growing || entry != null && playing != null && entry.game.steamAppId == playing) return@filter false
             // An old evening, or one that has its note already, is nothing to ask about.
             if (session != null && saved.askAfter && session.minutes >= WORTH_ASKING && session.playedOn >= today - 1 && session.since == null && session.bare && Reminder.allowed(app))
-                manager(app).apply { createNotificationChannel(NotificationChannel(CHANNEL, "After you play", NotificationManager.IMPORTANCE_DEFAULT)) }.notify(TAG, id.toInt(), question(app, entry, session))
+                manager(app).apply { createNotificationChannel(NotificationChannel(CHANNEL, tr("After you play"), NotificationManager.IMPORTANCE_DEFAULT)) }.notify(TAG, id.toInt(), question(app, entry, session))
             true
         }
         app.settings.asked(over)
@@ -95,12 +95,12 @@ object Evening {
         val open = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val answer = PendingIntent.getBroadcast(context, 0, Intent(context, EveningReply::class.java).setData(here).putExtra(SESSION, session.id), PendingIntent.FLAG_UPDATE_CURRENT or open)
         val page = Intent(context, MainActivity::class.java).setData(here).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.LOG, entry.game.id)
-        val words = RemoteInput.Builder(WORDS).setLabel("Where you left off").setChoices(Feel.entries.map { it.label }.toTypedArray()).build()
-        val on = when (session.source) { FROM_STEAM -> " on Steam"; FROM_XBOX -> " on Xbox"; else -> "" }
+        val words = RemoteInput.Builder(WORDS).setLabel(tr("Where you left off")).setChoices(Feel.entries.map { it.label }.toTypedArray()).build()
+        val on = when (session.source) { FROM_STEAM -> tr("{1} on Steam", exactly(session.minutes)); FROM_XBOX -> tr("{1} on Xbox", exactly(session.minutes)); else -> exactly(session.minutes) }
         return Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(entry.game.title)
-            .setContentText("${exactly(session.minutes)}$on. How was it?").setAutoCancel(true).setOnlyAlertOnce(true)
+            .setContentText(tr("{1}. How was it?", on)).setAutoCancel(true).setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(context, 0, page, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_note), "Write a note", answer).addRemoteInput(words).setAllowGeneratedReplies(false).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_note), tr("Write a note"), answer).addRemoteInput(words).setAllowGeneratedReplies(false).build())
             .build()
     }
 
@@ -108,10 +108,10 @@ object Evening {
     suspend fun answer(app: BacklitApp, session: Long, words: String) {
         val feel = Feel.entries.find { it.label.equals(words.trim(), ignoreCase = true) }
         val entry = app.library.all().holding(session)
-        if (entry != null && words.isNotBlank()) app.library.history.doing(entry.game.title, entry.game.id, say = { "Note added" }) { app.library.answer(session, if (feel == null) words else "", feel) }
+        if (entry != null && words.isNotBlank()) app.library.history.doing(entry.game.title, entry.game.id, say = { tr("Note added") }) { app.library.answer(session, if (feel == null) words else "", feel) }
         // Android waits for the notification to change before it takes the text field away.
         manager(app).notify(TAG, session.toInt(), Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(entry?.game?.title ?: "Backlit")
-            .setContentText(if (entry != null) "Saved in your log" else "This entry is no longer in your log").setAutoCancel(true).setTimeoutAfter(5_000).build())
+            .setContentText(if (entry != null) tr("Saved in your log") else tr("This entry is no longer in your log")).setAutoCancel(true).setTimeoutAfter(5_000).build())
     }
 }
 

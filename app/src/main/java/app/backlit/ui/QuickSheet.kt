@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
@@ -52,7 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Modifier.opens(touch: MutableInteractionSource, hold: (() -> Unit)?, chosen: Boolean? = null, open: () -> Unit) =
     if (chosen != null) toggleable(chosen, touch, ripple(), role = Role.Checkbox) { open() }
-    else combinedClickable(touch, ripple(), onClickLabel = "Open", role = Role.Button, onLongClickLabel = hold?.let { "Log, rate or move" }, onLongClick = hold, onClick = open)
+    else combinedClickable(touch, ripple(), onClickLabel = tr("Open"), role = Role.Button, onLongClickLabel = hold?.let { tr("Log, rate or move") }, onLongClick = hold, onClick = open)
 
 /** Log, rate and move a game without leaving the list it is in. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,32 +63,32 @@ internal fun ColumnScope.QuickForm(model: BacklitViewModel, entry: GameEntry, co
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Cover(model.covers.art(game), game.title, 14.dp, Modifier.size(60.dp, 80.dp), small = true)
         Column(Modifier.weight(1f)) {
-            SheetTitle(game.title, joinDetails(game.releasedOn?.takeIf { game.shelf == Shelf.WISHLIST }?.let { release(it) }, entry.minutes.takeIf { it > 0 }?.let { "${hours(it)} played" }))
+            SheetTitle(game.title, joinDetails(game.releasedOn?.takeIf { game.shelf == Shelf.WISHLIST }?.let { release(it) }, entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }))
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (entry.current != null) {
-            MainButton(if (counted) "Add a note" else "Log session", { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
-            QuietButton("Finish", { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
-        } else MainButton(if (entry.playthroughs.isEmpty()) "Start playing" else "Start a new playthrough", { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
+            MainButton(if (counted) tr("Add a note") else tr("Log session"), { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, Modifier.weight(1f))
+            QuietButton(tr("Finish"), { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
+        } else MainButton(if (entry.playthroughs.isEmpty()) tr("Start playing") else tr("Start a new playthrough"), { openSheet(Sheet(Sheet.Kind.START, game.id)) }, Modifier.weight(1f))
     }
     if (game.shelf != Shelf.WISHLIST || game.tenths != null) RatingField(game.tenths, { model.rate(game.id, it) }, game.id)
     Column {
-        SectionTitle("Shelf", Modifier.padding(top = 8.dp))
+        SectionTitle(tr("Shelf"), Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Shelf.entries.forEach { shelf -> Chip(shelf == game.shelf, { moveTo(model, entry, shelf, openSheet) }, shelf.label, small = true) }
         }
     }
     when (game.shelf) {
         Shelf.PLAYING -> Column {
-            SectionTitle("How you play it", Modifier.padding(top = 8.dp))
+            SectionTitle(tr("How you play it"), Modifier.padding(top = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Mode.entries.forEach { m -> Chip(game.status == m, { model.setMode(game.id, m.takeIf { it != game.status }) }, m.label, small = true) } }
         }
-        Shelf.BACKLOG, Shelf.WISHLIST -> SwitchRow("Up next", game.queued != null, { model.queue(game.id, it) })
-        Shelf.DROPPED -> OpenRow("Why you dropped it", game.dropReason?.label ?: "Not said", { openSheet(Sheet(Sheet.Kind.DROP, game.id)) }, Modifier.acrylic())
+        Shelf.BACKLOG, Shelf.WISHLIST -> SwitchRow(tr("Up next"), game.queued != null, { model.queue(game.id, it) })
+        Shelf.DROPPED -> OpenRow(tr("Why you dropped it"), game.dropReason?.label ?: tr("Not said"), { openSheet(Sheet(Sheet.Kind.DROP, game.id)) }, Modifier.acrylic())
         Shelf.FINISHED -> Unit
     }
-    if (select != null) TextButton(select, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Select several games", color = Backlit.colors.ink) }
+    if (select != null) TextButton(select, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Select several games"), color = Backlit.colors.ink) }
 }
 
 /** Some shelves need a word first: where it is played, or how it ended. */
@@ -118,14 +119,14 @@ internal fun Pushed(model: BacklitViewModel, entry: GameEntry, on: Boolean, open
     val density = LocalDensity.current
     val (reach, enough) = with(density) { REACH.toPx() to ENOUGH.toPx() }
     val (first, forward) = when {
-        entry.current != null -> "Log" to { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }
-        game.shelf == Shelf.WISHLIST -> "I have it" to { model.moveTo(game.id, Shelf.BACKLOG) }
-        else -> "Play" to { openSheet(Sheet(Sheet.Kind.START, game.id)) }
+        entry.current != null -> tr("Log") to { openSheet(Sheet(Sheet.Kind.LOG, game.id)) }
+        game.shelf == Shelf.WISHLIST -> tr("I have it") to { model.moveTo(game.id, Shelf.BACKLOG) }
+        else -> tr("Play") to { openSheet(Sheet(Sheet.Kind.START, game.id)) }
     }
     val second = { openSheet(Sheet(Sheet.Kind.HELD, game.id)) }
     if (!on) { content(); return }
     Box(
-        Modifier.fillMaxWidth().semantics { customActions = listOf(CustomAccessibilityAction(first) { forward(); true }, CustomAccessibilityAction("Move") { second(); true }) }
+        Modifier.fillMaxWidth().semantics { customActions = listOf(CustomAccessibilityAction(first) { forward(); true }, CustomAccessibilityAction(tr("Move")) { second(); true }) }
             .draggable(
                 rememberDraggableState { by ->
                     val was = at.value
@@ -141,7 +142,7 @@ internal fun Pushed(model: BacklitViewModel, entry: GameEntry, on: Boolean, open
             ),
     ) {
         if (at.value != 0f) Text(
-            if (at.value > 0) first else "Move",
+            if (at.value > 0) first else tr("Move"),
             Modifier.align(if (at.value > 0) Alignment.CenterStart else Alignment.CenterEnd).width(REACH).padding(horizontal = 12.dp).clearAndSetSemantics {}.graphicsLayer { alpha = (abs(at.value) / enough).coerceAtMost(1f) },
             if (abs(at.value) >= enough) Backlit.colors.ink else Backlit.colors.muted, style = Backlit.nav, textAlign = TextAlign.Center,
         )

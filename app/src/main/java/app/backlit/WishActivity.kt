@@ -65,7 +65,7 @@ class WishActivity : ComponentActivity() {
                             model.covers, model.shared, found, entries,
                             add = { game, shelf ->
                                 model.add(game, shelf) {
-                                    Toast.makeText(this@WishActivity, if (shelf == Shelf.WISHLIST) "${game.title} is on your wishlist" else "${game.title} is in your backlog", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this@WishActivity, if (shelf == Shelf.WISHLIST) tr("{1} is on your wishlist", game.title) else tr("{1} is in your backlog", game.title), Toast.LENGTH_SHORT).show()
                                     leave()
                                 }
                             },

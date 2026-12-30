@@ -10,15 +10,15 @@ import kotlin.math.roundToInt
 /** A library as a spreadsheet: one game on each row. It goes in and out of any spreadsheet app, and reads what other trackers export. */
 object Csv {
     private val columns: List<Pair<String, (GameEntry) -> Any?>> = listOf(
-        "Title" to { it.game.title }, "Shelf" to { it.game.shelf.label }, "Status" to { it.game.status?.label },
+        "Title" to { it.game.title }, "Shelf" to { it.game.shelf.english }, "Status" to { it.game.status?.english },
         "Score" to { it.game.tenths?.let(::tenth) }, "Hours" to { it.minutes.takeIf { m -> m > 0 }?.let { m -> tenth((m / 6.0).roundToInt()) } },
-        "Platform" to { it.platform }, "Copy" to { it.game.ownership?.label }, "Started" to { e -> e.playthroughs.mapNotNull { it.playthrough.startedOn }.minOrNull()?.let(LocalDate::ofEpochDay) },
+        "Platform" to { it.platform }, "Copy" to { it.game.ownership?.english }, "Started" to { e -> e.playthroughs.mapNotNull { it.playthrough.startedOn }.minOrNull()?.let(LocalDate::ofEpochDay) },
         "Finished" to { e -> e.playthroughs.filter { it.playthrough.state != PlayState.IN_PROGRESS }.mapNotNull { it.playthrough.endedOn }.maxOrNull()?.let(LocalDate::ofEpochDay) },
         "Playthroughs" to { it.playthroughs.size.takeIf { n -> n > 0 } }, "Progress" to { it.game.progress }, "Year" to { it.game.year }, "Genres" to { it.game.genres }, "Lists" to { it.game.listNames.joinToString(", ") },
         "Story" to { it.game.storyTenths?.let(::tenth) }, "Gameplay" to { it.game.playTenths?.let(::tenth) }, "Art" to { it.game.artTenths?.let(::tenth) }, "Sound" to { it.game.soundTenths?.let(::tenth) },
-        "Moods" to { it.game.moodNames.joinToString(", ") }, "Pace" to { it.game.pace?.label }, "Paid" to { it.game.paid?.let { p -> "%d.%02d".format(Locale.ROOT, p / 100, p % 100) } },
-        "Edition" to { it.game.edition }, "Condition" to { it.game.condition?.label }, "Lent to" to { it.game.lentTo }, "Barcode" to { it.game.barcode },
-        "Dropped because" to { it.game.dropReason?.label }, "Review" to { it.game.review },
+        "Moods" to { it.game.moodNames.joinToString(", ") }, "Pace" to { it.game.pace?.english }, "Paid" to { it.game.paid?.let { p -> "%d.%02d".format(Locale.ROOT, p / 100, p % 100) } },
+        "Edition" to { it.game.edition }, "Condition" to { it.game.condition?.english }, "Lent to" to { it.game.lentTo }, "Barcode" to { it.game.barcode },
+        "Dropped because" to { it.game.dropReason?.english }, "Review" to { it.game.review },
     )
 
     private fun tenth(tenths: Int) = "${tenths / 10}.${tenths % 10}"
@@ -102,11 +102,11 @@ object Csv {
                     title = row.of("title"), shelf = shelf, year = Regex("(19|20)\\d{2}").find(row.of("year"))?.value?.toInt(), genres = words("genres").joinToString(", "),
                     tenths = number(row.of("score"))?.takeIf { it > 0 }?.let { (it * scale).roundToInt().coerceIn(1, 100) }, review = row.of("review"),
                     lists = words("lists").distinctBy { it.lowercase() }.sortedBy { it.lowercase() }.joinToString("|"), ownedOn = words("platform").firstOrNull().orEmpty(),
-                    ownership = labelled<Ownership>(row.of("copy")) { it.label }, mode = labelled<Mode>(row.of("mode")) { it.label }.takeIf { shelf == Shelf.PLAYING },
+                    ownership = labelled<Ownership>(row.of("copy")) { it.english }, mode = labelled<Mode>(row.of("mode")) { it.english }.takeIf { shelf == Shelf.PLAYING },
                     paid = number(row.of("paid"))?.let { (it * 100).roundToInt() }, storyTenths = part("story"), playTenths = part("gameplay"), artTenths = part("art"), soundTenths = part("sound"),
-                    moods = MOODS.filter { m -> words("moods").any { it.equals(m, ignoreCase = true) } }.joinToString("|"), pace = labelled<Pace>(row.of("pace")) { it.label },
-                    progress = number(row.of("progress"))?.roundToInt()?.coerceIn(0, 100) ?: if (shelf == Shelf.FINISHED) 100 else null, edition = row.of("edition"), condition = labelled<Condition>(row.of("condition")) { it.label },
-                    lentTo = row.of("lent"), barcode = row.of("barcode"), dropReason = labelled<DropReason>(row.of("reason")) { it.label },
+                    moods = MOODS.filter { m -> words("moods").any { it.equals(m, ignoreCase = true) } }.joinToString("|"), pace = labelled<Pace>(row.of("pace")) { it.english },
+                    progress = number(row.of("progress"))?.roundToInt()?.coerceIn(0, 100) ?: if (shelf == Shelf.FINISHED) 100 else null, edition = row.of("edition"), condition = labelled<Condition>(row.of("condition")) { it.english },
+                    lentTo = row.of("lent"), barcode = row.of("barcode"), dropReason = labelled<DropReason>(row.of("reason")) { it.english },
                 ),
                 minutes = hours, startedOn = date(row.of("started"), dayFirst), endedOn = ended,
             )

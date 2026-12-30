@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import app.backlit.social.bundled
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,7 +47,7 @@ fun HomeScreen(
     val crash by model.crash.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
     val waits = update.ready?.takeIf { model.updateNeedsTap(state.preferences) }?.let { Notice.NewVersion(it, update.failed) }
-    val notice = noticeFor(state.preferences, state.entries.size, crash != null, waits = waits)
+    val notice = noticeFor(state.preferences, state.entries.size, crash != null, waits = waits, newer = model.updated)
     // One question at a time.
     val asked = if (notice == null && state.preferences.shows(Extra.QUIET)) state.seen.quiet(today).firstOrNull { it.entry.game.id != state.preferences.timer?.gameId } else null
     val memories = remember(state.entries, state.preferences.hidden, today) { if (state.preferences.shows(Extra.MEMORIES)) state.entries.memories(LocalDate.ofEpochDay(today)) else emptyList() }
@@ -55,7 +56,7 @@ fun HomeScreen(
     if (people.joined) LaunchedEffect(Unit) { model.social.refresh() }
     val fits = Modifier.widthIn(max = 600.dp)
 
-    val gear = @Composable { RoundAction(Icons.Settings, "Settings", openSettings) }
+    val gear = @Composable { RoundAction(Icons.Settings, tr("Settings"), openSettings) }
     // What starts the page for someone who has not joined shares its line with the button.
     val first = if (memories.isNotEmpty()) "memories" else if (wishes.isNotEmpty()) "wishes" else if (backlog > 0) "ahead" else null
     fun endOf(part: String): (@Composable () -> Unit)? = gear.takeIf { !people.joined && notice == null && asked == null && first == part }
@@ -71,10 +72,10 @@ fun HomeScreen(
         if (people.joined) return
         if (wishes.isNotEmpty()) item(key = "wishes") { Wishes(model, wishes, today, { openGame(it, "home") }, fits.padding(top = if (first == "wishes") 0.dp else 8.dp).then(entrance(play, 120)), endOf("wishes")) }
         if (backlog > 0) item(key = "ahead") { NextUp(model, state, { openGame(it, "home") }, open, fits.padding(top = if (first == "ahead") 0.dp else 8.dp).then(entrance(play, 120)), endOf("ahead")) }
-        if (state.entries.isEmpty()) item(key = "none") { Empty("Your shelves are empty", "", fits.then(entrance(play, 60))) { MainButton("Add a game", openAdd) } }
+        if (state.entries.isEmpty()) item(key = "none") { Empty(tr("Your shelves are empty"), "", fits.then(entrance(play, 60))) { MainButton(tr("Add a game"), openAdd) } }
         // Someone with nothing to wait for and nothing to look back on yet.
         else if (backlog == 0 && wishes.isEmpty() && memories.isEmpty() && notice == null && asked == null) item(key = "none") {
-            Empty("Nothing new today", "Wishlist sales, what to play next and memories show up here.", fits.then(entrance(play, 60))) { MainButton("Open the Library", openLibrary) }
+            Empty(tr("Nothing new today"), tr("Wishlist sales, what to play next and memories show up here."), fits.then(entrance(play, 60))) { MainButton(tr("Open the Library"), openLibrary) }
         }
     }
     val wait = rememberWait()
@@ -82,18 +83,18 @@ fun HomeScreen(
         if (!people.joined) return
         val feed = people.feed
         if (!people.signedIn) item(key = "ended") { Box(fits) { Ended(model, people) } }
-        else if (people.trouble == Trouble.OFFLINE && !people.busy) item(key = "trouble") { Muted("Some posts may be missing. Pull down to try again.", fits) }
+        else if (people.trouble == Trouble.OFFLINE && !people.busy) item(key = "trouble") { Muted(tr("Some posts may be missing. Pull down to try again."), fits) }
         if (feed.isEmpty()) item(key = "empty") {
-            if (people.busy) Waiting("Looking for what is new", wait, fits.fillMaxWidth().padding(top = 8.dp)) { FaintPosts() }
-            else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty("Nothing shared yet", "To share a game, open its menu.", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
-            else Empty("Nobody to follow yet", "", fits) { MainButton("Find people", { open("people") }, Modifier.fillMaxWidth()) }
+            if (people.busy) Waiting(tr("Looking for what is new"), wait, fits.fillMaxWidth().padding(top = 8.dp)) { FaintPosts() }
+            else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty(tr("Nothing shared yet"), tr("To share a game, open its menu."), fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
+            else Empty(tr("Nobody to follow yet"), "", fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
         }
         items(bundled(feed), { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else PostCard(model, people, mine, some.first, open) } }
         if (people.known.everyone && people.known.next != null && feed.isNotEmpty()) item(key = "more") {
             // Reaching the end asks for the next page, and so does its arrival when all of it is hidden.
             LaunchedEffect(people.known.next) { model.social.more() }
             Box(fits.fillMaxWidth().heightIn(min = 48.dp), Alignment.Center) {
-                if (people.stuck && !people.further) Pill("Older posts did not load. Try again", { model.social.more() }) else Waiting("Loading older posts", wait, Modifier.fillMaxWidth()) { FaintPosts(1) }
+                if (people.stuck && !people.further) Pill(tr("Older posts did not load. Try again"), { model.social.more() }) else Waiting(tr("Loading older posts"), wait, Modifier.fillMaxWidth()) { FaintPosts(1) }
             }
         }
     }
@@ -108,11 +109,11 @@ fun HomeScreen(
 @Composable
 private fun FeedLine(people: SocialState, setEveryone: (Boolean) -> Unit, open: (String) -> Unit, openSettings: () -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val beside = maxWidth >= 336.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val choice = @Composable { m: Modifier -> Segments(listOf("Everyone", "Following"), if (people.known.everyone) 0 else 1, { setEveryone(it == 0) }, m, tight = beside) }
+    val choice = @Composable { m: Modifier -> Segments(listOf(tr("Everyone"), tr("Following")), if (people.known.everyone) 0 else 1, { setEveryone(it == 0) }, m, tight = beside) }
     val actions = @Composable {
         Bell(people.fresh) { open("activity") }
-        RoundAction(Icons.PersonAdd, "Find people", { open("people") })
-        RoundAction(Icons.Settings, "Settings", openSettings)
+        RoundAction(Icons.PersonAdd, tr("Find people"), { open("people") })
+        RoundAction(Icons.Settings, tr("Settings"), openSettings)
     }
     if (beside) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { choice(Modifier.weight(1f)); actions() }
     else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TopLine(null) { actions() }; choice(Modifier) }
@@ -126,9 +127,9 @@ internal suspend fun LazyListState.toTop() { if (firstVisibleItemIndex > 6) scro
 private fun NextUp(model: BacklitViewModel, state: AppState, openGame: (Long) -> Unit, open: (String) -> Unit, modifier: Modifier, end: (@Composable () -> Unit)?) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     val queue = remember(state.entries) { state.entries.upNext() }
     val backlog = remember(state.entries) { state.entries.filter { it.game.shelf == Shelf.BACKLOG }.sortedByDescending { it.game.id } }
-    TopLine(if (queue.isEmpty()) "From your backlog" else "Up next") {
+    TopLine(if (queue.isEmpty()) tr("From your backlog") else tr("Up next")) {
         val pick = queue.isEmpty() && backlog.size > 1
-        TextButton({ open(if (pick) "pick" else "queue") }, Modifier.offset(x = if (end == null) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(if (pick) "Pick for me" else if (queue.isEmpty()) "Line up" else "Change", color = Backlit.colors.ink, style = Backlit.nav) }
+        TextButton({ open(if (pick) "pick" else "queue") }, Modifier.offset(x = if (end == null) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(if (pick) tr("Pick for me") else if (queue.isEmpty()) tr("Line up") else tr("Change"), color = Backlit.colors.ink, style = Backlit.nav) }
         end?.invoke()
     }
     Strip(12.dp) {
@@ -146,7 +147,7 @@ internal fun List<GameEntry>.wishesNow(today: Long): List<GameEntry> = filter { 
 
 @Composable
 private fun Wishes(model: BacklitViewModel, wishes: List<GameEntry>, today: Long, open: (Long) -> Unit, modifier: Modifier, end: (@Composable () -> Unit)?) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-    if (end == null) SectionTitle("From your wishlist") else TopLine("From your wishlist") { end() }
+    if (end == null) SectionTitle(tr("From your wishlist")) else TopLine(tr("From your wishlist")) { end() }
     Column(Modifier.fillMaxWidth().acrylic()) {
         wishes.forEachIndexed { i, entry ->
             val game = entry.game
@@ -155,7 +156,7 @@ private fun Wishes(model: BacklitViewModel, wishes: List<GameEntry>, today: Long
                 Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
                 Column(Modifier.weight(1f)) {
                     Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Muted(if (game.onSale) "${money(game.price!!, game.currency)}, was ${money(game.fullPrice!!, game.currency)}" + if (game.shop.isEmpty()) "" else " on ${game.shop}" else release(game.releasedOn!!, LocalDate.ofEpochDay(today)), Modifier.padding(top = 2.dp))
+                    Muted(if (game.onSale) tr("{1}, was {2}", money(game.price!!, game.currency), money(game.fullPrice!!, game.currency)) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop) else release(game.releasedOn!!, LocalDate.ofEpochDay(today)), Modifier.padding(top = 2.dp))
                 }
             }
         }

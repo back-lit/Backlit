@@ -23,10 +23,10 @@ object Shortcuts {
     }
 
     fun make(context: Context, playing: List<GameEntry>, covers: List<Bitmap?>, counted: Set<Long> = emptySet()): List<ShortcutInfo> = buildList {
-        playing.firstOrNull { it.game.id !in counted }?.let { add(shortcut(context, "time", "Time ${it.game.title}", MainActivity.TIME, it.game.id, Icon.createWithResource(context, R.drawable.shortcut_timer), 0)) }
+        playing.firstOrNull { it.game.id !in counted }?.let { add(shortcut(context, "time", tr("Time {1}", it.game.title), MainActivity.TIME, it.game.id, Icon.createWithResource(context, R.drawable.shortcut_timer), 0)) }
         playing.take(3).forEachIndexed { i, entry ->
             val icon = covers.getOrNull(i)?.let(Icon::createWithBitmap) ?: Icon.createWithResource(context, R.mipmap.ic_launcher)
-            add(shortcut(context, "log-$i", (if (entry.game.id in counted) "Note on " else "Log ") + entry.game.title, MainActivity.LOG, entry.game.id, icon, i + 1))
+            add(shortcut(context, "log-$i", if (entry.game.id in counted) tr("Note on {1}", entry.game.title) else tr("Log {1}", entry.game.title), MainActivity.LOG, entry.game.id, icon, i + 1))
         }
     }
 

@@ -62,7 +62,7 @@ object PlayTimer {
     private suspend fun log(app: BacklitApp, timer: Running, note: String) {
         val minutes = timer.minutes()
         val title = app.library.entry(timer.gameId)?.game?.title ?: return
-        if (minutes > 0) app.library.history.doing(title, timer.gameId, say = { "Session logged, ${exactly(minutes)}" }) { app.library.logSession(timer.gameId, day(timer), minutes, note) }
+        if (minutes > 0) app.library.history.doing(title, timer.gameId, say = { tr("Session logged, {1}", exactly(minutes)) }) { app.library.logSession(timer.gameId, day(timer), minutes, note) }
     }
 
     /** A night's play belongs to the day it began. */
@@ -87,15 +87,15 @@ object PlayTimer {
     fun notification(context: Context, entry: GameEntry, timer: Running): Notification {
         channel(context)
         val left = entry.timeLeft?.let { it - timer.minutes() }?.takeIf { it > 0 }
-        val text = listOfNotNull(if (timer.paused) "Paused at ${exactly(timer.minutes())}" else null, left?.let { "About ${hours(it)} left to finish" }).joinToString(", ")
+        val text = listOfNotNull(if (timer.paused) tr("Paused at {1}", exactly(timer.minutes())) else null, left?.let { tr("About {1} left to finish", hours(it)) }).joinToString(", ")
         fun action(icon: Int, label: String, does: String) = Notification.Action.Builder(Icon.createWithResource(context, icon), label, does(context, does)).build()
         return Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_timer).setContentTitle(entry.game.title)
-            .setContentText(text.ifEmpty { "Playing now" })
+            .setContentText(text.ifEmpty { tr("Playing now") })
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STOPWATCH).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(!timer.paused).setUsesChronometer(!timer.paused).setWhen(System.currentTimeMillis() - timer.millis())
             .setContentIntent(Reminder.opens(context, entry.game.id))
-            .addAction(action(R.drawable.ic_stop, "Stop and log", TimerReceiver.STOP))
-            .addAction(if (timer.paused) action(R.drawable.ic_play, "Resume", TimerReceiver.START) else action(R.drawable.ic_pause, "Pause", TimerReceiver.PAUSE))
+            .addAction(action(R.drawable.ic_stop, tr("Stop and log"), TimerReceiver.STOP))
+            .addAction(if (timer.paused) action(R.drawable.ic_play, tr("Resume"), TimerReceiver.START) else action(R.drawable.ic_pause, tr("Pause"), TimerReceiver.PAUSE))
             .build()
     }
 
@@ -103,7 +103,7 @@ object PlayTimer {
     fun told(context: Context, entry: GameEntry, minutes: Int) {
         if (!Reminder.allowed(context)) return
         channel(context)
-        val text = if (minutes == 0) "Under a minute, so nothing was logged" else "${exactly(minutes)} logged. Tap to add a note"
+        val text = if (minutes == 0) tr("Under a minute, so nothing was logged") else tr("{1} logged. Tap to add a note", exactly(minutes))
         context.getSystemService(NotificationManager::class.java).notify(TAG, 2, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(entry.game.title).setContentText(text).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).setTimeoutAfter(10 * 60_000L)
             .setContentIntent(Reminder.opens(context, entry.game.id)).build())
@@ -111,7 +111,7 @@ object PlayTimer {
 
     private fun channel(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannel(
         // Silent, yet important enough for the lock screen.
-        NotificationChannel(CHANNEL, "Session timer", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC },
+        NotificationChannel(CHANNEL, tr("Session timer"), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC },
     )
 
     /** With [gameId], a start is for that game and no other. */

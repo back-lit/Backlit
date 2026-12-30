@@ -1,5 +1,6 @@
 package app.backlit.data
 
+import app.backlit.tr
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -410,21 +411,21 @@ class Lookups(
         val key = settings.values.first().gridKey
         var problem: String? = null
         val choices = buildList {
-            if (game.coverFile != null) add(CoverChoice("Saved", file = game.coverFile))
-            if (game.coverUrl != null) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if ("rawg.io" in game.coverUrl) "Game search" else "Steam", game.coverUrl))
+            if (game.coverFile != null) add(CoverChoice(tr("Saved"), file = game.coverFile))
+            if (game.coverUrl != null) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if ("rawg.io" in game.coverUrl) tr("Game search") else "Steam", game.coverUrl))
             val told = (game.storeId ?: game.priceId)?.let { id -> try { steamWeb.art(listOf(id))[id]?.box } catch (e: IOException) { null } }
             (told ?: game.steamAppId?.takeIf { !isSteamBox(game.coverUrl) }?.let { SteamGame(it).coverUrl })?.let { add(CoverChoice("Steam", it)) }
-            if (game.iconFile != null) add(CoverChoice("App icon", icon = game.iconFile))
+            if (game.iconFile != null) add(CoverChoice(tr("App icon"), icon = game.iconFile))
             else if (isMobile(entry)) try {
-                apps.find(game.title)?.icon?.let { saveIcon(it) }?.let { add(CoverChoice("App icon", icon = it)) }
+                apps.find(game.title)?.icon?.let { saveIcon(it) }?.let { add(CoverChoice(tr("App icon"), icon = it)) }
             } catch (e: IOException) {
                 // The other sources still have something to offer.
             }
             if (key.isNotBlank()) try {
                 grids.covers(game, key).take(24).forEach { add(CoverChoice(GRID, it.url, preview = it.thumb)) }
             } catch (e: IOException) {
-                problem = if ((e as? LookupException)?.refused == true) "SteamGridDB refused your key. Check it in Settings"
-                else "SteamGridDB could not be reached. Try again later"
+                problem = if ((e as? LookupException)?.refused == true) tr("SteamGridDB refused your key. Check it in Settings")
+                else tr("SteamGridDB could not be reached. Try again later")
             }
         }
         return CoverChoices(choices.distinctBy { it.url ?: it.file ?: it.icon }, problem)

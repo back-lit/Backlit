@@ -33,8 +33,8 @@ class TimerTile : TileService() {
         val game = (timer?.let { app.library.entry(it.gameId) } ?: PlayTimer.lead(app))?.game
         tile.state = if (timer != null && !timer.paused) Tile.STATE_ACTIVE else if (game == null) Tile.STATE_UNAVAILABLE else Tile.STATE_INACTIVE
         tile.icon = Icon.createWithResource(this, R.drawable.ic_timer)
-        tile.label = if (timer == null) "Play timer" else if (timer.paused) "Timer paused" else "Timer running"
-        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = game?.title ?: "Nothing to time"
+        tile.label = if (timer == null) tr("Play timer") else if (timer.paused) tr("Timer paused") else tr("Timer running")
+        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = game?.title ?: tr("Nothing to time")
         tile.updateTile()
     }
 

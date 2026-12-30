@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,10 +54,10 @@ fun SortScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp),
             Arrangement.spacedBy(12.dp),
         ) {
-            PageHeader(if (entry == null) "Sort games" else "${queue.size} to sort", back) {
-                if (done.isNotEmpty()) TextButton(model::undoSort, Modifier.heightIn(min = 48.dp)) { Text("Undo last", color = Backlit.colors.ink) }
+            PageHeader(if (entry == null) tr("Sort games") else tr("{1} to sort", queue.size), back) {
+                if (done.isNotEmpty()) TextButton(model::undoSort, Modifier.heightIn(min = 48.dp)) { Text(tr("Undo last"), color = Backlit.colors.ink) }
             }
-            if (entry == null) Empty("All sorted", "") { MainButton("Done", back) }
+            if (entry == null) Empty(tr("All sorted"), "") { MainButton(tr("Done"), back) }
             else key(entry.game.id) { SortCard(model, entry) }
             Box(Modifier.size(24.dp))
         }
@@ -83,21 +84,21 @@ private fun SortCard(model: BacklitViewModel, entry: GameEntry) {
         Cover(model.covers.art(game), game.title, 18.dp, Modifier.size(120.dp, 180.dp))
         Column(Modifier.weight(1f)) {
             GameTitle(game.title, listOf(36, 28, 24), maxLines = 4)
-            Muted("${hours(entry.minutes)} played", Modifier.padding(top = 4.dp))
+            Muted(tr("{1} played", hours(entry.minutes)), Modifier.padding(top = 4.dp))
         }
     }
     Slab(Modifier.fillMaxWidth()) {
         RatingField(score, { score = it }, entry.game.id)
     }
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-        DateField("Finished or stopped", on, { on = it }, clearable = true)
+        DateField(tr("Finished or stopped"), on, { on = it }, clearable = true)
     }
     Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
-        MainButton("Finished", { file(Shelf.FINISHED) }, Modifier.weight(1f))
-        QuietButton("Dropped", { file(Shelf.DROPPED) }, Modifier.weight(1f))
+        MainButton(tr("Finished"), { file(Shelf.FINISHED) }, Modifier.weight(1f))
+        QuietButton(tr("Dropped"), { file(Shelf.DROPPED) }, Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuietButton("Playing", { file(Shelf.PLAYING) }, Modifier.weight(1f))
-        QuietButton("Backlog", { file(Shelf.BACKLOG) }, Modifier.weight(1f))
+        QuietButton(tr("Playing"), { file(Shelf.PLAYING) }, Modifier.weight(1f))
+        QuietButton(tr("Backlog"), { file(Shelf.BACKLOG) }, Modifier.weight(1f))
     }
 }

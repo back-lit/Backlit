@@ -1,5 +1,7 @@
 package app.backlit.data
 
+import app.backlit.mark
+import app.backlit.tr
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -10,12 +12,16 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import kotlinx.serialization.Serializable
 
-enum class Shelf(val label: String) {
-    PLAYING("Playing"), FINISHED("Finished"), BACKLOG("Backlog"), WISHLIST("Wishlist"), DROPPED("Dropped")
+enum class Shelf(val english: String) {
+    PLAYING(mark("Playing")), FINISHED(mark("Finished")), BACKLOG(mark("Backlog")), WISHLIST(mark("Wishlist")), DROPPED(mark("Dropped"));
+
+    val label get() = tr(english)
 }
 
-enum class PlayState(val label: String) {
-    IN_PROGRESS("In progress"), FINISHED("Finished"), DROPPED("Dropped")
+enum class PlayState(val english: String) {
+    IN_PROGRESS(mark("In progress")), FINISHED(mark("Finished")), DROPPED(mark("Dropped"));
+
+    val label get() = tr(english)
 }
 
 @Serializable
@@ -178,7 +184,7 @@ data class Game(
     val status: Mode? get() = mode.takeIf { shelf == Shelf.PLAYING }
     val queued: Int? get() = upNext.takeIf { shelf == Shelf.BACKLOG || shelf == Shelf.WISHLIST }
     val moodNames: List<String> get() = moods.split("|").filter { it.isNotBlank() }
-    val parts: List<Pair<String, Int?>> get() = listOf("Story" to storyTenths, "Gameplay" to playTenths, "Art" to artTenths, "Sound" to soundTenths)
+    val parts: List<Pair<String, Int?>> get() = listOf(tr("Story") to storyTenths, tr("Gameplay") to playTenths, tr("Art") to artTenths, tr("Sound") to soundTenths)
     /** Who made it, or who brought it out while that is unknown. */
     val studio: String get() = developer.ifEmpty { publisher }
     val onSale: Boolean get() = price != null && fullPrice != null && price < fullPrice
@@ -193,9 +199,9 @@ data class Game(
     val storeId: Long? get() = if (matched) priceId else steamAppId ?: aboutLink?.takeIf { aboutSource == Source.STEAM }?.substringAfterLast("/")?.toLongOrNull()
     val lengthName: String? get() = when (lengthHours) {
         null -> null
-        in 0..9 -> "Under 10 hours"
+        in 0..9 -> mark("Under 10 hours")
         in 10..40 -> "10 to 40 hours"
-        else -> "Over 40 hours"
+        else -> mark("Over 40 hours")
     }
     /** A new score puts the game among others, so its old place means nothing there. */
     fun scored(to: Int?) = if (to == tenths) this else copy(tenths = to, place = null)
@@ -228,31 +234,35 @@ const val ENOUGH_VOTES = 20
 /** Other players' average in tenths, and how many of them [from] asked. */
 data class Crowd(val tenths: Int, val votes: Int, val from: String)
 
-enum class Ownership(val label: String) { DIGITAL("Digital"), DISC("Disc or cartridge"), SUBSCRIPTION("Subscription"), BORROWED("Borrowed") }
+enum class Ownership(val english: String) { DIGITAL(mark("Digital")), DISC(mark("Disc or cartridge")), SUBSCRIPTION(mark("Subscription")), BORROWED(mark("Borrowed")); val label get() = tr(english) }
 
-enum class Mode(val label: String) { REPLAYING("Replaying"), ENDLESS("Endless"), PAUSED("Paused") }
+enum class Mode(val english: String) { REPLAYING(mark("Replaying")), ENDLESS(mark("Endless")), PAUSED(mark("Paused")); val label get() = tr(english) }
 
 /** Why a game was put down for good. One tap each. */
-enum class DropReason(val label: String) {
-    BORING("Got boring"), HARD("Too hard"), LONG("Too long"), STORY("The story"), CONTROLS("The controls"), BUGS("Bugs"), SPENDING("Pushes spending"), TIME("No time for it"),
+enum class DropReason(val english: String) {
+    BORING(mark("Got boring")), HARD(mark("Too hard")), LONG(mark("Too long")), STORY(mark("The story")), CONTROLS(mark("The controls")), BUGS(mark("Bugs")), SPENDING(mark("Pushes spending")), TIME(mark("No time for it")),;
+
+    val label get() = tr(english)
 }
 
-enum class Service(val label: String) { GAME_PASS("Game Pass"), PS_PLUS("PS Plus"), SWITCH_ONLINE("Switch Online"), EA_PLAY("EA Play"), UBISOFT("Ubisoft+"), OTHER("Another") }
+enum class Service(val english: String) { GAME_PASS("Game Pass"), PS_PLUS("PS Plus"), SWITCH_ONLINE("Switch Online"), EA_PLAY("EA Play"), UBISOFT("Ubisoft+"), OTHER(mark("Another")); val label get() = tr(english) }
 
-enum class Condition(val label: String) { SEALED("Sealed"), LIKE_NEW("Like new"), GOOD("Good"), WORN("Worn"), LOOSE("No case") }
+enum class Condition(val english: String) { SEALED(mark("Sealed")), LIKE_NEW(mark("Like new")), GOOD(mark("Good")), WORN(mark("Worn")), LOOSE(mark("No case")); val label get() = tr(english) }
 
-enum class Pace(val label: String) { SLOW("Slow"), STEADY("Steady"), FAST("Fast") }
+enum class Pace(val english: String) { SLOW(mark("Slow")), STEADY(mark("Steady")), FAST(mark("Fast")); val label get() = tr(english) }
 
-val MOODS = listOf("Calm", "Cozy", "Funny", "Hopeful", "Sad", "Dark", "Tense", "Scary", "Epic", "Thoughtful", "Challenging", "Social")
+val MOODS = listOf(mark("Calm"), mark("Cozy"), mark("Funny"), mark("Hopeful"), mark("Sad"), mark("Dark"), mark("Tense"), mark("Scary"), mark("Epic"), mark("Thoughtful"), mark("Challenging"), mark("Social"))
 
 /** The systems a copy can be on. A more exact name the user typed, such as PlayStation 5, belongs to one of them. */
-enum class Platform(val label: String, private val names: Regex, val usual: String) {
+enum class Platform(val english: String, private val names: Regex, val usual: String) {
     PC("PC", Regex("^(pc|steam|windows|mac.*|linux)$", RegexOption.IGNORE_CASE), "PC"),
     DECK("Steam Deck", Regex("steam deck", RegexOption.IGNORE_CASE), "Steam Deck"),
     PLAYSTATION("PlayStation", Regex("playstation|^ps ?[1-5]$|ps vita", RegexOption.IGNORE_CASE), "PlayStation"),
     XBOX("Xbox", Regex("xbox", RegexOption.IGNORE_CASE), "Xbox"),
-    SWITCH("Switch", Regex("switch", RegexOption.IGNORE_CASE), "Nintendo Switch"),
-    PHONE("Phone", Regex("\\b(android|ios|iphone|ipad|mobile|phone|tablet)\\b", RegexOption.IGNORE_CASE), "Android");
+    SWITCH(mark("Switch"), Regex("switch", RegexOption.IGNORE_CASE), "Nintendo Switch"),
+    PHONE(mark("Phone"), Regex("\\b(android|ios|iphone|ipad|mobile|phone|tablet)\\b", RegexOption.IGNORE_CASE), "Android");
+
+    val label get() = tr(english)
 
     /** The newest of the game's own platforms of this kind, or the plain name. */
     fun nameFor(game: Game): String = game.platforms.split("|").filter { of(it) == this }.maxOrNull() ?: usual
@@ -269,8 +279,10 @@ val AUTOMATIC = setOf(FROM_STEAM, FROM_PHONE, FROM_XBOX)
 const val NEVER_AGAIN = Long.MAX_VALUE
 
 /** The broad kind of device, worked out from a platform name typed or picked by the user. */
-enum class Device(val label: String) {
-    PC("PC"), CONSOLE("Console"), MOBILE("Mobile");
+enum class Device(val english: String) {
+    PC("PC"), CONSOLE(mark("Console")), MOBILE(mark("Mobile"));
+
+    val label get() = tr(english)
 
     companion object {
         private val mobile = Regex("\\b(ios|iphone|ipad|android|mobile|phone|tablet)\\b", RegexOption.IGNORE_CASE)
@@ -332,7 +344,7 @@ data class Session(
 fun noted(day: List<Session>, source: String): Session? = day.filter { it.source == source }.maxByOrNull { it.id } ?: day.maxByOrNull { it.id }
 
 /** How an evening was. */
-enum class Feel(val label: String, /** As in "3 great". */ val word: String) { GREAT("Great", "great"), FINE("Fine", "fine"), SLOG("A slog", "a slog") }
+enum class Feel(val english: String, val englishWord: String) { GREAT(mark("Great"), mark("great")), FINE(mark("Fine"), mark("fine")), SLOG(mark("A slog"), mark("a slog")); val label get() = tr(english); /** As in "3 great". */ val word get() = tr(englishWord) }
 
 /** Something that was done to the library, by the user or by a sync, and can be taken back. */
 @Entity(tableName = "changes")
@@ -371,7 +383,7 @@ data class Opinion(
     val changedOn: Long,
 )
 
-enum class StepKind(val label: String, val many: String) { QUEST("Quest", "Quests"), BOSS("Boss", "Bosses"), COLLECTIBLE("Collectible", "Collectibles") }
+enum class StepKind(val english: String, val englishMany: String) { QUEST(mark("Quest"), mark("Quests")), BOSS(mark("Boss"), mark("Bosses")), COLLECTIBLE(mark("Collectible"), mark("Collectibles")); val label get() = tr(english); val many get() = tr(englishMany) }
 
 /** One line of a game's checklist. A boss also keeps its tries, and a collectible can be counted. */
 @Serializable
@@ -395,7 +407,7 @@ data class Step(
     val note: String = "",
 )
 
-enum class AwardKind(val label: String) { GAME("Game of the year"), STORY("Best story"), ART("Best art"), SOUNDTRACK("Best soundtrack") }
+enum class AwardKind(val english: String) { GAME(mark("Game of the year")), STORY(mark("Best story")), ART(mark("Best art")), SOUNDTRACK(mark("Best soundtrack")); val label get() = tr(english) }
 
 /** The user's own award. Each kind goes to one game a year. */
 @Serializable
@@ -407,9 +419,12 @@ enum class AwardKind(val label: String) { GAME("Game of the year"), STORY("Best 
 data class Award(val year: Int, val kind: AwardKind, val gameId: Long)
 
 /** What a challenge counts. [ask] is the question for its second number, when it has one. */
-enum class ChallengeKind(val label: String, val ask: String? = null) {
-    SHORT("Finish short games", "Hours at most"), LONG("Finish long games", "Hours at least"), OLD("Finish older games", "Released before"),
-    GENRES("Finish different genres"), PLATFORMS("Finish on different platforms"), HOURS("Play for hours"), DAYS("Play on days"),
+enum class ChallengeKind(val english: String, val englishAsk: String? = null) {
+    SHORT(mark("Finish short games"), mark("Hours at most")), LONG(mark("Finish long games"), mark("Hours at least")), OLD(mark("Finish older games"), mark("Released before")),
+    GENRES(mark("Finish different genres")), PLATFORMS(mark("Finish on different platforms")), HOURS(mark("Play for hours")), DAYS(mark("Play on days")),;
+
+    val label get() = tr(english)
+    val ask get() = englishAsk?.let { tr(it) }
 }
 
 /** A goal the user sets for one year. */

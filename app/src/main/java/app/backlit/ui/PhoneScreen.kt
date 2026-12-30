@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -41,28 +42,28 @@ fun PhoneSettings(model: BacklitViewModel, state: AppState, openPhone: () -> Uni
         if (phone.allowed) {
             Muted(
                 when (counted) {
-                    0 -> "Pick the games to count."
-                    1 -> "1 game counted"
-                    else -> "$counted games counted"
+                    0 -> tr("Pick the games to count.")
+                    1 -> tr("1 game counted")
+                    else -> tr("{1} games counted", counted)
                 },
                 Modifier.padding(bottom = 16.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuietButton("Add games", openPhone, Modifier.weight(1f))
-                QuietButton("Usage access", { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.weight(1f))
+                QuietButton(tr("Add games"), openPhone, Modifier.weight(1f))
+                QuietButton(tr("Usage access"), { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.weight(1f))
             }
         } else {
             Muted(
-                (if (counted > 0) "Play time is not being counted. " else "") +
-                    "Turn on usage access, then pick your games. Only their play time is kept, and it never leaves the phone.",
+                (if (counted > 0) tr("Play time is not being counted.") + " " else "") +
+                    tr("Turn on usage access, then pick your games. Only their play time is kept, and it never leaves the phone."),
                 Modifier.padding(bottom = 16.dp),
             )
-            QuietButton("Turn on usage access", { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.fillMaxWidth())
+            QuietButton(tr("Turn on usage access"), { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }, Modifier.fillMaxWidth())
             Muted(
-                "If Android calls it a restricted setting, open App info, tap the menu at the top right and choose Allow restricted settings.",
+                tr("If Android calls it a restricted setting, open App info, tap the menu at the top right and choose Allow restricted settings."),
                 Modifier.padding(top = 12.dp, bottom = 12.dp), Backlit.meta,
             )
-            QuietButton("App info", { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")) }, Modifier.fillMaxWidth())
+            QuietButton(tr("App info"), { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")) }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -76,11 +77,11 @@ fun PhoneScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
         val here = state.entries.mapNotNull { it.game.phonePackage }.toSet()
         phone.apps?.filter { it.packageName !in here && (everything || it.isGame) }?.map {
             val on = it.lastPlayed.takeIf { at -> at > 0 }?.let { at -> Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
-            PickItem(it.packageName, it.title, if (it.minutes == 0) "No play time on record" else lastPlayed(it.minutes, on), it.icon, it.minutes > 0)
+            PickItem(it.packageName, it.title, if (it.minutes == 0) tr("No play time on record") else lastPlayed(it.minutes, on), it.icon, it.minutes > 0)
         }
     }
     PickScreen(
-        "Add from this phone", items, "No more games found. Try showing all apps.", back, add = model::addFromPhone,
-        chips = { Chip(everything, { everything = !everything }, "Show all apps") },
+        tr("Add from this phone"), items, tr("No more games found. Try showing all apps."), back, add = model::addFromPhone,
+        chips = { Chip(everything, { everything = !everything }, tr("Show all apps")) },
     )
 }

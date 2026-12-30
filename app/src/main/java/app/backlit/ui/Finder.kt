@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.mark
+import app.backlit.tr
+import app.backlit.trn
 import app.backlit.data.Untidy
 import app.backlit.data.rankOrder
 import java.time.LocalDate
@@ -59,8 +62,10 @@ import app.backlit.data.Service
 import app.backlit.data.Shelf
 import app.backlit.data.SmartList
 
-internal enum class Order(val label: String) {
-    PLAYED("Last played"), RATING("Rating"), TITLE("Title"), HOURS("Hours played"), LENGTH("Shortest first"), RELEASE("Release date"), ADDED("Date added");
+internal enum class Order(val english: String) {
+    PLAYED(mark("Last played")), RATING(mark("Rating")), TITLE(mark("Title")), HOURS(mark("Hours played")), LENGTH(mark("Shortest first")), RELEASE(mark("Release date")), ADDED(mark("Date added"));
+
+    val label get() = tr(english)
 
     /** What a game lacks puts it last. */
     fun sort(): Comparator<GameEntry> = when (this) {
@@ -143,7 +148,7 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
         val stop = { finder.finding = false; finder.find = "" }
         BackHandler(onBack = stop)
         LaunchedEffect(Unit) { if (finder.find.isEmpty()) focus.requestFocus() }
-        SearchField(finder.find, { finder.find = it }, "Title", Modifier.weight(1f).focusRequester(focus), stop)
+        SearchField(finder.find, { finder.find = it }, tr("Title"), Modifier.weight(1f).focusRequester(focus), stop)
         return@Row
     }
     val here = remember(state.seen, finder.shelf, finder.device) { finder.here(state) }
@@ -152,9 +157,9 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
     val row = rememberLazyListState()
     val peek = with(LocalDensity.current) { 56.dp.roundToPx() }
     LaunchedEffect(finder.shelf) { row.animateScrollToItem(finder.shelf?.let { it.ordinal + 1 } ?: 0, if (finder.shelf == null) 0 else -peek) }
-    IconAction(Icons.Search, "Find in your library", { finder.finding = true })
+    IconAction(Icons.Search, tr("Find in your library"), { finder.finding = true })
     LazyRow(Modifier.weight(1f).keepsSwipe().softEdges { row.canScrollBackward to row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        item { Chip(finder.shelf == null && finder.smart == null, { finder.shelf = null; finder.smart = null }, "All", count = state.seen.size, small = true) }
+        item { Chip(finder.shelf == null && finder.smart == null, { finder.shelf = null; finder.smart = null }, tr("All"), count = state.seen.size, small = true) }
         items(Shelf.entries) { s ->
             Chip(finder.shelf == s, { finder.shelf = if (finder.shelf == s) null else s; finder.smart = null }, s.label, count = state.seen.count { it.game.shelf == s }, small = true)
         }
@@ -166,7 +171,7 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
     }
     val narrowed = finder.automatic != null || finder.device != null
     Box {
-        IconAction(Icons.Sort, "Sort and filter", { finder.open = true }, Modifier.semantics { if (narrowed) stateDescription = "Filter on" })
+        IconAction(Icons.Sort, tr("Sort and filter"), { finder.open = true }, Modifier.semantics { if (narrowed) stateDescription = tr("Filter on") })
         if (narrowed) Box(Modifier.align(Alignment.TopEnd).offset((-10).dp, 10.dp).size(8.dp).clip(CircleShape).background(Backlit.colors.edge))
     }
 }
@@ -189,35 +194,35 @@ internal fun FinderSheets(model: BacklitViewModel, state: AppState, finder: Find
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, finder: Finder, here: List<GameEntry>, go: (String) -> Unit, leave: () -> Unit) {
-    SheetTitle("Sort and filter")
+    SheetTitle(tr("Sort and filter"))
     @Composable fun Part(title: String, chips: @Composable () -> Unit) = Column {
         SectionTitle(title, Modifier.padding(bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
     }
     if (finder.shelf != Shelf.WISHLIST) {
-        Part("Sort by") { Order.entries.forEach { Chip(finder.order == it, { finder.order = it; leave() }, it.label, small = true, role = Role.RadioButton) } }
-        Part("Show as") { LibraryView.entries.forEach { Chip(state.preferences.view == it, { model.setView(it); leave() }, it.label, small = true, role = Role.RadioButton) } }
+        Part(tr("Sort by")) { Order.entries.forEach { Chip(finder.order == it, { finder.order = it; leave() }, it.label, small = true, role = Role.RadioButton) } }
+        Part(tr("Show as")) { LibraryView.entries.forEach { Chip(state.preferences.view == it, { model.setView(it); leave() }, it.label, small = true, role = Role.RadioButton) } }
     }
     val own = remember(here) { allLists(here) }
-    if (own.isNotEmpty() || state.smartLists.isNotEmpty()) Part("Your lists") {
+    if (own.isNotEmpty() || state.smartLists.isNotEmpty()) Part(tr("Your lists")) {
         state.smartLists.forEach { l -> Chip(finder.smart == l.id, { finder.pick(l); leave() }, l.name, count = state.seen.count(l::has), small = true) }
         own.forEach { l -> Chip(finder.list == l, { finder.choose(list = l.takeIf { finder.list != it }); leave() }, l, count = here.count { l in it.game.listNames }, small = true) }
     }
     // Only worth the room once there is something to tell apart.
     val devices = Device.entries.filter { d -> state.seen.any { d in it.devices } }
-    if (devices.size > 1 || finder.device != null) Part("Played on") { devices.forEach { d -> Chip(finder.device == d, { finder.device = d.takeIf { finder.device != it }; leave() }, d.label, small = true) } }
+    if (devices.size > 1 || finder.device != null) Part(tr("Played on")) { devices.forEach { d -> Chip(finder.device == d, { finder.device = d.takeIf { finder.device != it }; leave() }, d.label, small = true) } }
     automaticCounts(here).forEach { (title, names) ->
-        Part(title) { names.forEach { (name, games) -> Chip(finder.automatic == name, { finder.choose(automatic = name.takeIf { finder.automatic != it }); leave() }, name, count = games, small = true) } }
+        Part(title) { names.forEach { (name, games) -> Chip(finder.automatic == name, { finder.choose(automatic = name.takeIf { finder.automatic != it }); leave() }, tr(name), count = games, small = true) } }
     }
     val series = rememberSeries(state).size
     val untidy = remember(state.entries) { Untidy(state.entries).count }
     Column(Modifier.fillMaxWidth().acrylic()) {
-        if (series > 0) { OpenRow("Series", if (series == 1) "1 series" else "$series series", { go("series") }); Line() }
-        OpenRow("New smart list", null, { finder.open = false; finder.shaping = 0 }, under = "Such as not played, under 10 hours, on Switch")
+        if (series > 0) { OpenRow(tr("Series"), trn(series, "1 series", "{n} series"), { go("series") }); Line() }
+        OpenRow(tr("New smart list"), null, { finder.open = false; finder.shaping = 0 }, under = tr("Such as not played, under 10 hours, on Switch"))
         Line()
-        OpenRow("Select several games", null, { leave(); model.choose(emptySet()) })
-        if (untidy > 0) { Line(); OpenRow("Tidy up", "$untidy", { go("tidy") }, under = "Missing covers, platforms and dates") }
-        if (finder.shelf == Shelf.BACKLOG && here.isNotEmpty()) { Line(); OpenRow("Remove all backlog games", null, { leave(); model.emptyBacklog() }) }
+        OpenRow(tr("Select several games"), null, { leave(); model.choose(emptySet()) })
+        if (untidy > 0) { Line(); OpenRow(tr("Tidy up"), "$untidy", { go("tidy") }, under = tr("Missing covers, platforms and dates")) }
+        if (finder.shelf == Shelf.BACKLOG && here.isNotEmpty()) { Line(); OpenRow(tr("Remove all backlog games"), null, { leave(); model.emptyBacklog() }) }
     }
 }
 

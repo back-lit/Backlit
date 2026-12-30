@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.Language
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +57,6 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.Recap
 import java.time.Month
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -82,17 +84,17 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Glow()
             Column(Modifier.widthIn(max = 520.dp).fillMaxSize().systemBarsPadding()) {
-                PageHeader("Recap", back, Modifier.padding(horizontal = 20.dp)) {
-                    if (cards.isNotEmpty()) RoundAction(Icons.Share, "Share this card", {
+                PageHeader(tr("Recap"), back, Modifier.padding(horizontal = 20.dp)) {
+                    if (cards.isNotEmpty()) RoundAction(Icons.Share, tr("Share this card"), {
                         val card = cards[pages.currentPage.coerceAtMost(cards.lastIndex)]
                         scope.launch { model.share(layers[card.ordinal].toImageBitmap().asAndroidBitmap(), "recap-$year-$month-${card.name.lowercase()}") }
                     })
                 }
                 Box(Modifier.padding(horizontal = 20.dp)) { Strip(8.dp) {
-                    item { Chip(month == 0, { month = 0 }, "All of $year", small = true) }
+                    item { Chip(month == 0, { month = 0 }, tr("All of {1}", year), small = true) }
                     items(months) { m -> Chip(month == m, { month = m }, monthName(m), small = true) }
                 } }
-                if (cards.isEmpty()) Empty("Nothing in $name", "", Modifier.padding(16.dp))
+                if (cards.isEmpty()) Empty(tr("Nothing in {1}", name), "", Modifier.padding(16.dp))
                 else {
                     HorizontalPager(pages, Modifier.weight(1f).padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, key = { cards[it] }) { at ->
                         val card = cards[at]
@@ -104,7 +106,7 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
                         }
                     }
                     // The app's own blocks say how far along it is.
-                    Row(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp).width((cards.size * 32).dp).clearAndSetSemantics { contentDescription = "Card ${pages.currentPage + 1} of ${cards.size}" }, Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp).width((cards.size * 32).dp).clearAndSetSemantics { contentDescription = tr("Card {1} of {2}", pages.currentPage + 1, cards.size) }, Arrangement.spacedBy(6.dp)) {
                         repeat(cards.size) { Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(3.dp)).background(if (it <= pages.currentPage) c.edge else c.quiet)) }
                     }
                 }
@@ -113,7 +115,7 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
     }
 }
 
-internal fun monthName(month: Int): String = Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar(Char::titlecase)
+internal fun monthName(month: Int): String = Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, Language.locale).replaceFirstChar(Char::titlecase)
 
 /** One fact, over the picture of the game it is about. */
 @Composable
@@ -143,20 +145,19 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 Page.HOURS -> {
                     val (value, unit) = hoursAndUnit(recap.minutes / 60 * 60 + if (recap.minutes < 60) recap.minutes else 0)
                     Text(value, Modifier.snug(104), style = Backlit.numeral(104), maxLines = 1)
-                    Text("${if (unit == "h") if (value == "1") "hour" else "hours" else "minutes"} played in $name", Modifier.padding(top = 16.dp), style = Backlit.section)
-                    val last = if (recap.month == null) "${recap.year - 1}" else "the month before"
-                    if (recap.minutesBefore > 0) Muted(against(recap.minutes, recap.minutesBefore, last).replace("in the", "the").replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp), Backlit.body)
-                    Muted(joinDetails(if (recap.daysPlayed == 1) "On 1 day" else "On ${recap.daysPlayed} days", recap.genre?.let { "most of it ${it.first}" }), Modifier.padding(top = 4.dp), Backlit.body)
+                    Text(if (unit == "h") if (value == "1") tr("hour played in {1}", name) else tr("hours played in {1}", name) else tr("minutes played in {1}", name), Modifier.padding(top = 16.dp), style = Backlit.section)
+                                        if (recap.minutesBefore > 0) Muted(against(recap.minutes, recap.minutesBefore, if (recap.month == null) "${recap.year - 1}" else null).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp), Backlit.body)
+                    Muted(joinDetails(trn(recap.daysPlayed, "On 1 day", "On {n} days"), recap.genre?.let { tr("most of it {1}", tr(it.first)) }), Modifier.padding(top = 4.dp), Backlit.body)
                 }
                 Page.MOST -> {
                     val (entry, minutes) = recap.most.first()
-                    Muted("Most played", style = Backlit.section)
+                    Muted(tr("Most played"), style = Backlit.section)
                     GameTitle(entry.game.title, listOf(52, 44, 36, 28), Modifier.padding(top = 4.dp), isHeading = false)
                     hoursAndUnit(minutes).let { (value, unit) -> Numeral(value, unit, 52, Modifier.padding(top = 8.dp)) }
                     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.most.drop(1).take(4).forEach { (e, m) -> Fact(e.game.title, hours(m)) } }
                 }
                 Page.FINISHED -> {
-                    Numeral("${recap.finishes}", if (recap.finishes == 1) "game finished" else "games finished", 88, unitStyle = Backlit.section)
+                    Numeral("${recap.finishes}", trn(recap.finishes, "game finished", "games finished"), 88, unitStyle = Backlit.section)
                     Spacer(Modifier.height(16.dp))
                     recap.finished.takeLast(6).reversed().chunked(3).forEach { row ->
                         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -167,20 +168,20 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 }
                 Page.BEST -> {
                     val best = recap.best.first()
-                    Muted("Best of $name", style = Backlit.section)
+                    Muted(tr("Best of {1}", name), style = Backlit.section)
                     GameTitle(best.game.title, listOf(52, 44, 36, 28), Modifier.padding(top = 4.dp), isHeading = false)
-                    Numeral(score(best.game.tenths!!), "out of 10", 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
+                    Numeral(score(best.game.tenths!!), tr("out of 10"), 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
                     ScoreBlocks(best.game.tenths, Modifier.clearAndSetSemantics {})
                     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.best.drop(1).take(3).forEach { Fact(it.game.title, score(it.game.tenths!!)) } }
                 }
                 Page.LONGEST -> recap.longest?.let { (on, minutes) ->
-                    Muted("Longest day", style = Backlit.section)
+                    Muted(tr("Longest day"), style = Backlit.section)
                     hoursAndUnit(minutes).let { (value, unit) -> Numeral(value, unit, 104) }
                     Text(longDay(on), Modifier.padding(top = 4.dp), style = Backlit.section)
-                    if (about != null) Muted("Mostly ${about.game.title}", Modifier.padding(top = 4.dp), Backlit.body)
+                    if (about != null) Muted(tr("Mostly {1}", about.game.title), Modifier.padding(top = 4.dp), Backlit.body)
                 }
                 Page.AWARDS -> {
-                    Muted("Your awards", style = Backlit.section)
+                    Muted(tr("Your awards"), style = Backlit.section)
                     recap.awards.forEachIndexed { i, (kind, entry) ->
                         Muted(kind.label, Modifier.padding(top = if (i == 0) 12.dp else 16.dp), Backlit.meta)
                         if (i == 0) GameTitle(entry.game.title, listOf(44, 36, 28), isHeading = false) else Text(entry.game.title, style = Backlit.currentTitle)
@@ -188,7 +189,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 }
                 Page.ALL -> {
                     Text(name, style = Backlit.numeral(if (recap.month == null) 88 else 44))
-                    Muted(joinDetails(recap.minutes.takeIf { it > 0 }?.let { "${hours(it)} played" }, if (recap.finishes == 1) "1 game finished" else "${recap.finishes} games finished").replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
+                    Muted(joinDetails(recap.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, trn(recap.finishes, "1 game finished", "{n} games finished")).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
                     val shown = (recap.best + recap.most.map { it.first }).distinctBy { it.game.id }.take(6)
                     shown.chunked(3).forEach { row ->
                         Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -197,13 +198,13 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                         }
                     }
                     Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-                        recap.most.firstOrNull()?.let { Fact("Most played", it.first.game.title) }
-                        recap.longest?.let { Fact("Longest day", hours(it.second)) }
-                        recap.genre?.let { Fact("Genre", it.first) }
+                        recap.most.firstOrNull()?.let { Fact(tr("Most played"), it.first.game.title) }
+                        recap.longest?.let { Fact(tr("Longest day"), hours(it.second)) }
+                        recap.genre?.let { Fact(tr("Genre"), tr(it.first)) }
                     }
                 }
             }
-            Muted(if (card == Page.ALL) "Backlit" else "Backlit, $name", Modifier.padding(top = 20.dp), Backlit.meta)
+            Muted(if (card == Page.ALL) "Backlit" else tr("Backlit, {1}", name), Modifier.padding(top = 20.dp), Backlit.meta)
         }
     }
 }

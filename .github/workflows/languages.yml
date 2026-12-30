@@ -1,0 +1,16 @@
+name: Languages
+
+# Says on a pull request whether a translation has a mistake, such as a missing {1}. It changes nothing.
+on:
+  pull_request:
+    paths: ["languages/**", "app/src/main/java/**", "CHANGELOG.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 languages/collect.py --check

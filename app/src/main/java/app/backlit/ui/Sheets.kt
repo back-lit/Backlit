@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.mark
+import app.backlit.tr
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -142,7 +144,7 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Shee
                 Sheet.Kind.COPY -> CopyForm(entry) { platform, ownership, facts -> model.setCopy(entry.game.id, platform, ownership, facts); leave() }
                 Sheet.Kind.LISTS -> ListsForm(entry.without(state.preferences.hidden), state) { model.setLists(entry.game.id, it); leave() }
                 Sheet.Kind.DETAILS -> {
-                    DetailsForm(model, entry.game, "Edit details", "Save") { model.update(it); leave() }
+                    DetailsForm(model, entry.game, tr("Edit details"), tr("Save")) { model.update(it); leave() }
                     MoreDetails(entry.game) { change(Sheet(it, entry.game.id)) }
                 }
                 Sheet.Kind.COVER -> CoverForm(model, entry, state.preferences.gridKey.isNotEmpty(), leave)
@@ -193,64 +195,64 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     var otherMinutes by rememberSaveable { mutableIntStateOf(0) }
     val away = otherDay?.takeIf { it != on && otherMinutes in 1 until minutes }?.let { it to otherMinutes }
 
-    SheetTitle(if (session == null) "Log session" else "Edit session", joinDetails(entry.game.title, session?.source?.replaceFirstChar(Char::lowercase)))
-    MinutesField(minutes, "", LONGEST_SESSION.coerceAtLeast(session?.minutes ?: 0)) { minutes = it }
+    SheetTitle(if (session == null) tr("Log session") else tr("Edit session"), joinDetails(entry.game.title, session?.source?.replaceFirstChar(Char::lowercase)))
+    MinutesField(minutes, false, LONGEST_SESSION.coerceAtLeast(session?.minutes ?: 0)) { minutes = it }
     // Steam, Xbox and the phone have said how long it was.
     if (session == null || session.source.isEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
         listOf(30, 60, 90, 120, 180).forEach { Chip(minutes == it, { minutes = it }, exactly(it)) }
     }
     if (session?.since != null) Column {
-        SectionTitle("Which day was it?")
-        Muted("It could be any of these days. Tap the right one, or leave it open.", Modifier.padding(top = 2.dp, bottom = 4.dp))
+        SectionTitle(tr("Which day was it?"))
+        Muted(tr("It could be any of these days. Tap the right one, or leave it open."), Modifier.padding(top = 2.dp, bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (session.since..session.playedOn).toList().takeLast(7).forEach { d -> Chip(certain && on == d, { on = d; certain = true }, day(d), small = true, role = Role.RadioButton) }
         }
     }
-    DateField("Played", on, { on = it ?: today(); certain = true })
+    DateField(tr("Played"), on, { on = it ?: today(); certain = true })
     if (session != null && session.minutes > 1) {
         val other = otherDay
-        if (other == null) Pill("Some of it was on another day", { otherDay = (session.since ?: (on - 1)).takeIf { it != on } ?: (on - 1); otherMinutes = (minutes / 2).coerceAtLeast(1); certain = true })
+        if (other == null) Pill(tr("Some of it was on another day"), { otherDay = (session.since ?: (on - 1)).takeIf { it != on } ?: (on - 1); otherMinutes = (minutes / 2).coerceAtLeast(1); certain = true })
         else Slab(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("On the other day", Modifier.weight(1f))
-                IconAction(Icons.Close, "Keep it on one day", { otherDay = null })
+                SectionTitle(tr("On the other day"), Modifier.weight(1f))
+                IconAction(Icons.Close, tr("Keep it on one day"), { otherDay = null })
             }
-            MinutesField(otherMinutes, " on the other day", minutes - 1) { otherMinutes = it }
-            DateField("Other day", other, { otherDay = it ?: (on - 1) })
-            Muted(if (other == on) "Choose a day that is not the same as the one above" else if (away != null) "${exactly(minutes - otherMinutes)} stay on ${day(on).replaceFirstChar(Char::lowercase)}" else "Nothing would be left on the first day", Modifier.padding(top = 8.dp))
+            MinutesField(otherMinutes, true, minutes - 1) { otherMinutes = it }
+            DateField(tr("Other day"), other, { otherDay = it ?: (on - 1) })
+            Muted(if (other == on) tr("Choose a day that is not the same as the one above") else if (away != null) tr("{1} stay on {2}", exactly(minutes - otherMinutes), day(on).replaceFirstChar(Char::lowercase)) else tr("Nothing would be left on the first day"), Modifier.padding(top = 8.dp))
         }
     }
     FeelField(feel) { feel = it }
     OutlinedTextField(
-        note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Where you left off (optional)") }, shape = RoundedCornerShape(14.dp),
+        note, { note = it }, Modifier.fillMaxWidth(), label = { Text(tr("Where you left off (optional)")) }, shape = RoundedCornerShape(14.dp),
         textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), maxLines = 4,
     )
     MomentsField(model, photos) { photos = ArrayList(it) }
-    MainButton(if (session == null) "Save session" else "Save changes", {
+    MainButton(if (session == null) tr("Save session") else tr("Save changes"), {
         val made = (session ?: Session(playthroughId = 0, playedOn = on, minutes = minutes))
             .copy(playedOn = on, minutes = minutes, note = note, photos = photos.joinToString("\n"), feel = feel, since = session?.since.takeIf { !certain })
         save(made, away)
     }, Modifier.fillMaxWidth(), enabled = otherDay == null || away != null)
-    if (timer != null) TextButton(forget, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Throw this time away", color = Backlit.colors.ink) }
-    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete session", color = Backlit.colors.ink) }
+    if (timer != null) TextButton(forget, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Throw this time away"), color = Backlit.colors.ink) }
+    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete session"), color = Backlit.colors.ink) }
 }
 
 /** A length of time with a step down and a step up. [of] tells two of them apart for a screen reader. */
 @Composable
-private fun MinutesField(minutes: Int, of: String, most: Int, change: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    IconAction(Icons.Minus, "15 minutes less$of", { change((minutes - 15).coerceAtLeast(minOf(5, minutes))) })
+private fun MinutesField(minutes: Int, other: Boolean, most: Int, change: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    IconAction(Icons.Minus, if (other) tr("15 minutes less on the other day") else tr("15 minutes less"), { change((minutes - 15).coerceAtLeast(minOf(5, minutes))) })
     Text(
         exactly(minutes), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-        style = Backlit.numeral(if (of.isEmpty()) 44 else 28), textAlign = TextAlign.Center,
+        style = Backlit.numeral(if (other) 28 else 44), textAlign = TextAlign.Center,
     )
-    IconAction(Icons.Add, "15 minutes more$of", { change((if (minutes < 15) 15 else minutes + 15).coerceAtMost(most.coerceAtLeast(1))) })
+    IconAction(Icons.Add, if (other) tr("15 minutes more on the other day") else tr("15 minutes more"), { change((if (minutes < 15) 15 else minutes + 15).coerceAtMost(most.coerceAtLeast(1))) })
 }
 
 /** One tap, and the same tap again takes it back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeelField(feel: Feel?, change: (Feel?) -> Unit) = Column {
-    SectionTitle("How was it?", Modifier.padding(bottom = 4.dp))
+    SectionTitle(tr("How was it?"), Modifier.padding(bottom = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Feel.entries.forEach { Chip(feel == it, { change(it.takeIf { feel != it }) }, it.label) } }
 }
 
@@ -272,23 +274,23 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
     fun photosOf(day: Long): List<String> = photos[day] ?: played[day]?.photoFiles.orEmpty()
     fun feelOf(day: Long) = if (day in feels) feels[day] else played[day]?.feel
 
-    SheetTitle("Add a note", entry.game.title)
+    SheetTitle(tr("Add a note"), entry.game.title)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         days.forEach { Chip(on == it, { on = it }, joinDetails(day(it), played[it]?.minutes?.takeIf { m -> m > 0 }?.let(::exactly))) }
     }
-    if ((played[on]?.minutes ?: 0) == 0) Muted("Your time is added here once ${if (source == FROM_PHONE) "this phone" else who} has counted it")
+    if ((played[on]?.minutes ?: 0) == 0) Muted(tr("Your time is added here once {1} has counted it", if (source == FROM_PHONE) tr("this phone") else who))
     FeelField(feelOf(on)) { feels = HashMap(feels).apply { put(on, it) } }
     OutlinedTextField(
-        noteOf(on), { notes = HashMap(notes).apply { put(on, it) } }, Modifier.fillMaxWidth(), label = { Text("Where you left off") }, shape = RoundedCornerShape(14.dp),
+        noteOf(on), { notes = HashMap(notes).apply { put(on, it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Where you left off")) }, shape = RoundedCornerShape(14.dp),
         textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), maxLines = 4,
     )
     MomentsField(model, photosOf(on)) { photos = HashMap(photos).apply { put(on, ArrayList(it)) } }
-    MainButton("Save note", { save((notes.keys + photos.keys + feels.keys).associateWith { Said(noteOf(it), photosOf(it), feelOf(it)) }) }, Modifier.fillMaxWidth(), enabled = notes.isNotEmpty() || photos.isNotEmpty() || feels.isNotEmpty())
+    MainButton(tr("Save note"), { save((notes.keys + photos.keys + feels.keys).associateWith { Said(noteOf(it), photosOf(it), feelOf(it)) }) }, Modifier.fillMaxWidth(), enabled = notes.isNotEmpty() || photos.isNotEmpty() || feels.isNotEmpty())
     // Offered here once, where it is of use. Settings has it from then on.
     var offered by remember { mutableStateOf(asks && source != FROM_PHONE && !Reminder.allowed(context)) }
     if (offered) {
         val ask = rememberAskToNotify()
-        SwitchRow("Ask me after I play", false, { ask { allowed -> offered = false; model.setAskAfter(allowed); if (!allowed) model.tellBlocked() } }, under = "A notification you can answer without opening Backlit")
+        SwitchRow(tr("Ask me after I play"), false, { ask { allowed -> offered = false; model.setAskAfter(allowed); if (!allowed) model.tellBlocked() } }, under = tr("A notification you can answer without opening Backlit"))
     }
 }
 
@@ -297,14 +299,14 @@ private fun FinishForm(entry: GameEntry, save: (Long, Int?, String) -> Unit) {
     var on by rememberSaveable { mutableLongStateOf(today()) }
     var score by rememberSaveable { mutableStateOf(entry.game.tenths) }
     var review by rememberSaveable { mutableStateOf(entry.game.review) }
-    SheetTitle("Finish ${entry.game.title}", entry.current?.minutes?.takeIf { it > 0 }?.let { "${hours(it)} played" })
-    DateField("Finished", on, { on = it ?: today() })
+    SheetTitle(tr("Finish {1}", entry.game.title), entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) })
+    DateField(tr("Finished"), on, { on = it ?: today() })
     RatingField(score, { score = it }, entry.game.id)
     OutlinedTextField(
-        review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text("Review (optional)") },
+        review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    MainButton("Move to Finished", { save(on, score, review) }, Modifier.fillMaxWidth())
+    MainButton(tr("Move to Finished"), { save(on, score, review) }, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -313,7 +315,7 @@ private fun StartForm(entry: GameEntry, state: AppState, save: (String) -> Unit)
     var platform by rememberSaveable { mutableStateOf(used?.ifBlank { null } ?: entry.game.ownedOn.ifBlank { null } ?: suggestedPlatform(entry.game, state)) }
     SheetTitle(playthroughName(entry.playthroughs.size + 1), entry.game.title)
     PlatformField(platform, { platform = it }, entry.game)
-    MainButton("Start playing", { save(platform) }, Modifier.fillMaxWidth())
+    MainButton(tr("Start playing"), { save(platform) }, Modifier.fillMaxWidth())
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -330,7 +332,7 @@ private fun PlaythroughForm(
     var before by rememberSaveable { mutableIntStateOf(p.startingMinutes) }
     val backwards = started?.let { s -> ended?.let { stage != PlayState.IN_PROGRESS && it < s } } ?: false
 
-    SheetTitle(if (entry.playthroughs.size > 1) playthroughName(entry.ordinalOf(id)) else "Playthrough", entry.game.title)
+    SheetTitle(if (entry.playthroughs.size > 1) playthroughName(entry.ordinalOf(id)) else tr("Playthrough"), entry.game.title)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PlayState.entries.forEach {
             Chip(stage == it, {
@@ -340,15 +342,15 @@ private fun PlaythroughForm(
         }
     }
     PlatformField(platform, { platform = it }, entry.game)
-    DateField("Started", started, { started = it }, clearable = true)
+    DateField(tr("Started"), started, { started = it }, clearable = true)
     if (stage != PlayState.IN_PROGRESS) DateField(stage.label, ended, { ended = it }, clearable = true)
-    if (backwards) Text("The end date is before the start date", style = Backlit.secondary)
-    TimeField("Time played before logging", before, { before = it })
+    if (backwards) Text(tr("The end date is before the start date"), style = Backlit.secondary)
+    TimeField(tr("Time played before logging"), before, { before = it })
     if (item.sessions.isNotEmpty()) Column {
-        SectionTitle("Sessions", Modifier.padding(bottom = 8.dp))
+        SectionTitle(tr("Sessions"), Modifier.padding(bottom = 8.dp))
         Sessions(item.sessions, openSession)
     }
-    MainButton("Save changes", {
+    MainButton(tr("Save changes"), {
         save(
             p.copy(
                 platform = platform.trim(), state = stage, startedOn = started,
@@ -356,7 +358,7 @@ private fun PlaythroughForm(
             ),
         )
     }, Modifier.fillMaxWidth(), enabled = !backwards)
-    TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete playthrough", color = Backlit.colors.ink) }
+    TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete playthrough"), color = Backlit.colors.ink) }
 }
 
 /** Every list in use, in alphabetical order. A list exists for as long as a game is on it. */
@@ -368,17 +370,17 @@ private fun ListsForm(entry: GameEntry, state: AppState, save: (List<String>) ->
     var on by rememberSaveable { mutableStateOf(ArrayList(entry.game.listNames)) }
     var fresh by rememberSaveable { mutableStateOf("") }
     val names = (allLists(state.entries) + on).distinctBy { it.lowercase() }
-    SheetTitle("Lists", entry.game.title)
+    SheetTitle(tr("Lists"), entry.game.title)
     if (names.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name -> Chip(name in on, { on = ArrayList(if (name in on) on - name else on + name) }, name) }
     }
     val automatic = automaticLists(entry.game)
-    if (automatic.isNotEmpty()) Muted("Automatic: ${automatic.joinToString(", ")}")
+    if (automatic.isNotEmpty()) Muted(tr("Automatic: {1}", automatic.joinToString(", ") { tr(it) }))
     OutlinedTextField(
-        fresh, { fresh = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("New list") }, singleLine = true,
+        fresh, { fresh = it.take(30) }, Modifier.fillMaxWidth(), label = { Text(tr("New list")) }, singleLine = true,
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    MainButton("Save lists", {
+    MainButton(tr("Save lists"), {
         // Typing the name of a list that exists, in any case, joins that one.
         val name = fresh.trim().let { typed -> names.find { it.equals(typed, ignoreCase = true) } ?: typed }
         save(on + name)
@@ -408,38 +410,38 @@ fun DetailsForm(model: BacklitViewModel, game: Game, title: String, action: Stri
     if (game.id == 0L) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(model.covers.art(game.copy(title = name, coverFile = cover)), name, 18.dp, Modifier.size(88.dp, 132.dp))
         Column {
-            QuietButton(if (cover == null && game.coverUrl == null) "Choose a cover" else "Change cover", {
+            QuietButton(if (cover == null && game.coverUrl == null) tr("Choose a cover") else tr("Change cover"), {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             })
-            if (cover != null) TextButton({ cover = null }, Modifier.heightIn(min = 48.dp)) { Text("Remove", color = Backlit.colors.ink) }
+            if (cover != null) TextButton({ cover = null }, Modifier.heightIn(min = 48.dp)) { Text(tr("Remove"), color = Backlit.colors.ink) }
         }
     }
     OutlinedTextField(
-        name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+        name, { name = it }, Modifier.fillMaxWidth(), label = { Text(tr("Title")) }, singleLine = true, shape = RoundedCornerShape(14.dp),
         textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words),
     )
     OutlinedTextField(
-        year, { year = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = { Text("Release year (optional)") },
+        year, { year = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = { Text(tr("Release year (optional)")) },
         singleLine = true, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, isError = yearWrong,
-        supportingText = if (yearWrong) ({ Text("Enter a year such as 2018") }) else null,
+        supportingText = if (yearWrong) ({ Text(tr("Enter a year such as 2018")) }) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
     Column {
         OutlinedTextField(
-            length, { length = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = { Text("Usual length in hours (optional)") },
+            length, { length = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = { Text(tr("Usual length in hours (optional)")) },
             singleLine = true, shape = RoundedCornerShape(14.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         // The site offers apps no way in, so the user looks and types the hours over.
-        if (name.isNotBlank()) TextLink("Look it up on HowLongToBeat", "https://howlongtobeat.com/?q=${Uri.encode(name.trim())}")
+        if (name.isNotBlank()) TextLink(tr("Look it up on HowLongToBeat"), "https://howlongtobeat.com/?q=${Uri.encode(name.trim())}")
     }
     OutlinedTextField(
-        genres, { genres = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Genres (optional)") }, singleLine = true, shape = RoundedCornerShape(14.dp),
-        textStyle = Backlit.body, supportingText = { Text("Separate them with commas. Left empty, they are looked up") },
+        genres, { genres = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(tr("Genres (optional)")) }, singleLine = true, shape = RoundedCornerShape(14.dp),
+        textStyle = Backlit.body, supportingText = { Text(tr("Separate them with commas. Left empty, they are looked up")) },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
     if (game.id != 0L) OutlinedTextField(
-        series, { series = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("Series (optional)") }, singleLine = true, shape = RoundedCornerShape(16.dp),
-        textStyle = Backlit.body, supportingText = { Text("Games with the same name here belong together") }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words),
+        series, { series = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(tr("Series (optional)")) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+        textStyle = Backlit.body, supportingText = { Text(tr("Games with the same name here belong together")) }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words),
     )
     // Only a length that was changed here counts as the user's own.
     val hours = length.toIntOrNull()?.takeIf { it > 0 }.let { if (it == game.lengthHours) game.typicalHours else it }
@@ -449,15 +451,15 @@ fun DetailsForm(model: BacklitViewModel, game: Game, title: String, action: Stri
 /** What else can be set about a game. Each has a sheet of its own, which takes the place of this one. */
 @Composable
 private fun MoreDetails(game: Game, open: (Sheet.Kind) -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 8.dp).acrylic()) {
-    OpenRow("Change cover", null, { open(Sheet.Kind.COVER) })
+    OpenRow(tr("Change cover"), null, { open(Sheet.Kind.COVER) })
     Line()
-    OpenRow(if (game.links.isEmpty()) "Add a link" else "Edit links", game.linkList.size.takeIf { it > 0 }?.toString(), { open(Sheet.Kind.LINKS) })
+    OpenRow(if (game.links.isEmpty()) tr("Add a link") else tr("Edit links"), game.linkList.size.takeIf { it > 0 }?.toString(), { open(Sheet.Kind.LINKS) })
     Line()
-    OpenRow("Wrong game? Match it", null, { open(Sheet.Kind.MATCH) })
+    OpenRow(tr("Wrong game? Match it"), null, { open(Sheet.Kind.MATCH) })
     Line()
-    OpenRow("Combine with another game", null, { open(Sheet.Kind.MERGE) })
+    OpenRow(tr("Combine with another game"), null, { open(Sheet.Kind.MERGE) })
     Line()
-    OpenRow("Belongs to another game", null, { open(Sheet.Kind.PARENT) }, under = "For an expansion or add-on")
+    OpenRow(tr("Belongs to another game"), null, { open(Sheet.Kind.PARENT) }, under = tr("For an expansion or add-on"))
 }
 
 /** Where a new game goes, and what is already known about playing it. */
@@ -470,16 +472,16 @@ fun PlaceForm(model: BacklitViewModel, game: Game, state: AppState, save: (Game,
     val ask = rememberAskToNotify()
     var platform by rememberSaveable { mutableStateOf(suggestedPlatform(game, state)) }
     var before by rememberSaveable { mutableIntStateOf(0) }
-    SheetTitle(game.title, joinDetails(game.year?.toString(), game.genres))
+    SheetTitle(game.title, joinDetails(game.year?.toString(), kinds(game.genres)))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Shelf.entries.forEach { Chip(shelf == it, { shelf = it }, it.label) }
     }
     PlatformField(platform, { platform = it }, game)
     if (shelf == Shelf.WISHLIST) ReleaseFields(out, { out = it }, remind, { remind = it })
     else if (shelf != Shelf.BACKLOG) {
-        TimeField(if (shelf == Shelf.PLAYING) "Time played so far (optional)" else "Time played (optional)", before, { before = it })
+        TimeField(if (shelf == Shelf.PLAYING) tr("Time played so far (optional)") else tr("Time played (optional)"), before, { before = it })
     }
-    MainButton("Add to ${shelf.label}", {
+    MainButton(tr("Add to {1}", shelf.label), {
         // A backlog game has no playthrough to hold the platform, so the game remembers it.
         val wish = game.copy(shelf = shelf, platforms = platform.trim().ifEmpty { game.platforms }, releasedOn = out, releaseSet = out != game.releasedOn, year = out?.let { LocalDate.ofEpochDay(it).year } ?: game.year)
         if (shelf == Shelf.WISHLIST) {
@@ -492,7 +494,7 @@ fun PlaceForm(model: BacklitViewModel, game: Game, state: AppState, save: (Game,
     }, Modifier.fillMaxWidth())
 }
 
-private val commonPlatforms = listOf("PC", "Steam Deck", "PlayStation 5", "PlayStation 4", "Xbox Series X", "Nintendo Switch 2", "Nintendo Switch", "Android", "iPhone")
+private val commonPlatforms = listOf("PC", "Steam Deck", mark("PlayStation 5"), mark("PlayStation 4"), mark("Xbox Series X"), mark("Nintendo Switch 2"), "Nintendo Switch", "Android", "iPhone")
 
 /** The platform used last, when this game exists on it. Otherwise the only one it exists on, or nothing. */
 private fun suggestedPlatform(game: Game, state: AppState): String {
@@ -513,7 +515,7 @@ private fun PlatformField(value: String, onChange: (String) -> Unit, game: Game)
     }
     Column {
         OutlinedTextField(
-            value, onChange, Modifier.fillMaxWidth(), label = { Text("Platform") }, singleLine = true,
+            value, onChange, Modifier.fillMaxWidth(), label = { Text(tr("Platform")) }, singleLine = true,
             shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words),
         )
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -529,8 +531,8 @@ private fun TimeField(label: String, minutes: Int, onChange: (Int) -> Unit) {
     Column {
         Text(label, Modifier.padding(bottom = 8.dp), style = Backlit.secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumberField("Hours", h, 4, Modifier.weight(1f)) { onChange(it * 60 + m) }
-            NumberField("Minutes", m, 2, Modifier.weight(1f)) { onChange(h * 60 + it.coerceAtMost(59)) }
+            NumberField(tr("Hours"), h, 4, Modifier.weight(1f)) { onChange(it * 60 + m) }
+            NumberField(tr("Minutes"), m, 2, Modifier.weight(1f)) { onChange(h * 60 + it.coerceAtMost(59)) }
         }
     }
 }
@@ -549,11 +551,11 @@ private fun NumberField(label: String, value: Int, digits: Int, modifier: Modifi
 internal fun DateField(label: String, value: Long?, onChange: (Long?) -> Unit, clearable: Boolean = false, future: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Change date") { open = true }.heightIn(min = 48.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change date")) { open = true }.heightIn(min = 48.dp),
         Arrangement.SpaceBetween, Alignment.CenterVertically,
     ) {
         Text(label, style = Backlit.secondary)
-        Text(value?.let { day(it) } ?: "Not set", style = Backlit.item)
+        Text(value?.let { day(it) } ?: tr("Not set"), style = Backlit.item)
     }
     if (open) {
         val picker = rememberDatePickerState(
@@ -565,10 +567,10 @@ internal fun DateField(label: String, value: Long?, onChange: (Long?) -> Unit, c
         )
         DatePickerDialog(
             { open = false },
-            confirmButton = { TextButton({ onChange(picker.selectedDateMillis?.div(DAY) ?: value); open = false }) { Text("Set date", color = Backlit.colors.ink) } },
+            confirmButton = { TextButton({ onChange(picker.selectedDateMillis?.div(DAY) ?: value); open = false }) { Text(tr("Set date"), color = Backlit.colors.ink) } },
             dismissButton = {
-                if (clearable && value != null) TextButton({ onChange(null); open = false }) { Text("Clear", color = Backlit.colors.ink) }
-                TextButton({ open = false }) { Text("Cancel", color = Backlit.colors.ink) }
+                if (clearable && value != null) TextButton({ onChange(null); open = false }) { Text(tr("Clear"), color = Backlit.colors.ink) }
+                TextButton({ open = false }) { Text(tr("Cancel"), color = Backlit.colors.ink) }
             },
             colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet),
         ) { DatePicker(picker, colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet)) }
@@ -579,8 +581,8 @@ private fun isAhead(on: Long?) = on != null && on > today()
 
 @Composable
 private fun ReleaseFields(on: Long?, change: (Long?) -> Unit, remind: Boolean, setRemind: (Boolean) -> Unit) {
-    DateField("Release day", on, change, clearable = true, future = true)
-    if (isAhead(on)) SwitchRow("Remind me that morning", remind, setRemind)
+    DateField(tr("Release day"), on, change, clearable = true, future = true)
+    if (isAhead(on)) SwitchRow(tr("Remind me that morning"), remind, setRemind)
 }
 
 /** When a wished-for game comes out, and whether to say so. */
@@ -589,10 +591,10 @@ private fun ReleaseForm(model: BacklitViewModel, game: Game, leave: () -> Unit) 
     var on by rememberSaveable { mutableStateOf(game.releasedOn) }
     var remind by rememberSaveable { mutableStateOf(game.remind || !game.releaseSet) }
     val ask = rememberAskToNotify()
-    SheetTitle("Release day", game.title)
+    SheetTitle(tr("Release day"), game.title)
     ReleaseFields(on, { on = it }, remind, { remind = it })
-    if (!isAhead(on)) Muted("A reminder needs a day that is still to come", style = Backlit.body)
-    MainButton("Save", {
+    if (!isAhead(on)) Muted(tr("A reminder needs a day that is still to come"), style = Backlit.body)
+    MainButton(tr("Save"), {
         if (remind && isAhead(on)) ask { allowed ->
             model.setRelease(game.id, on, allowed)
             if (!allowed) model.tellBlocked()

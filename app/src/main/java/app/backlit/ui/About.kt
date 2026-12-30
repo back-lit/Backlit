@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,7 +85,7 @@ fun About(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
     Column(modifier.animateContentSize(Springs.fold)) {
         val wait = rememberWait()
         if (game.about.isNotEmpty() || !loading) Box(Modifier.after(wait)) { Description(game) }
-        else Waiting("Looking for a description", wait, Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { FaintLines(1f, .94f, .98f, .56f) }
+        else Waiting(tr("Looking for a description"), wait, Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { FaintLines(1f, .94f, .98f, .56f) }
     }
 }
 
@@ -92,12 +93,12 @@ fun About(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
 @Composable
 fun Trouble(why: Why, again: () -> Unit, match: () -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
     Muted(when (why) {
-        Why.OFFLINE -> "The game stores could not be reached. Check your connection"
-        Why.SILENT -> "The game stores are not answering"
-        Why.REFUSED -> "Your game search key was refused. Change it in Settings"
-        Why.UNKNOWN -> "No store knows a game with this title"
+        Why.OFFLINE -> tr("The game stores could not be reached. Check your connection")
+        Why.SILENT -> tr("The game stores are not answering")
+        Why.REFUSED -> tr("Your game search key was refused. Change it in Settings")
+        Why.UNKNOWN -> tr("No store knows a game with this title")
     }, style = Backlit.body)
-    if (why == Why.UNKNOWN) Pill("Find the right game", match, Modifier.padding(top = 4.dp)) else Pill("Try again", again, Modifier.padding(top = 4.dp))
+    if (why == Why.UNKNOWN) Pill(tr("Find the right game"), match, Modifier.padding(top = 4.dp)) else Pill(tr("Try again"), again, Modifier.padding(top = 4.dp))
 }
 
 /** The pictures run out to both edges. [loading] holds their place, so the page does not jump when they arrive. */
@@ -108,7 +109,7 @@ fun ScreenshotRow(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableIntStateOf(-1) }
     val c = Backlit.colors
     val shape = RoundedCornerShape(12.dp)
-    Part("Screenshots", modifier) {
+    Part(tr("Screenshots"), modifier) {
         if (shots.isNotEmpty()) LazyRow(
             Modifier.fillMaxWidth().keepsSwipe().height(SHOT_HEIGHT),
             contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -117,9 +118,9 @@ fun ScreenshotRow(game: Game, loading: Boolean, modifier: Modifier = Modifier) {
                 // Phone screenshots are tall and most others wide. The picture itself settles it.
                 var ratio by rememberSaveable(url) { mutableFloatStateOf(if (game.aboutSource == Source.APPLE) 9 / 16f else 16 / 9f) }
                 AsyncImage(
-                    thumbnail(url), "Screenshot ${i + 1} of ${shots.size}",
+                    thumbnail(url), tr("Screenshot {1} of {2}", i + 1, shots.size),
                     Modifier.height(SHOT_HEIGHT).aspectRatio(ratio, matchHeightConstraintsFirst = true).clip(shape).background(c.sheet)
-                        .border(1.dp, c.line, shape).clickable(onClickLabel = "Enlarge", role = Role.Button) { open = i },
+                        .border(1.dp, c.line, shape).clickable(onClickLabel = tr("Enlarge"), role = Role.Button) { open = i },
                     contentScale = ContentScale.Crop,
                     onSuccess = { it.painter.intrinsicSize.let { size -> if (size.isSpecified && size.height > 0) ratio = (size.width / size.height).coerceIn(.4f, 2.4f) } },
                 )
@@ -139,13 +140,13 @@ private fun Description(game: Game) {
     )
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.SpaceBetween) {
         if (cut) TextButton({ whole = !whole }, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
-            Text(if (whole) "Show less" else "Read more", color = Backlit.colors.ink, style = Backlit.item)
+            Text(if (whole) tr("Show less") else tr("Read more"), color = Backlit.colors.ink, style = Backlit.item)
         }
         // RAWG is credited in Settings.
         val store = when (game.aboutSource) {
-            Source.STEAM -> "View on Steam"
-            Source.APPLE -> "View on the App Store"
-            Source.IGDB -> "View on IGDB"
+            Source.STEAM -> tr("View on Steam")
+            Source.APPLE -> tr("View on the App Store")
+            Source.IGDB -> tr("View on IGDB")
             else -> null
         }
         if (store != null && game.aboutLink != null) TextLink(store, game.aboutLink)
@@ -154,20 +155,20 @@ private fun Description(game: Game) {
 
 /** Full screen, one picture at a time. Pinch or double tap to look closer. */
 @Composable
-internal fun Screenshots(urls: List<String>, first: Int, noun: String = "Screenshot", close: () -> Unit) {
+internal fun Screenshots(urls: List<String>, first: Int, noun: String = tr("Screenshot"), close: () -> Unit) {
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val pages = rememberPagerState(first) { urls.size }
         var zoomed by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().background(Backlit.colors.ground)) {
             HorizontalPager(pages, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->
-                Zoomable(fullSize(urls[page]), "$noun ${page + 1} of ${urls.size}", page == pages.currentPage) { zoomed = it }
+                Zoomable(fullSize(urls[page]), tr("{1} {2} of {3}", noun, page + 1, urls.size), page == pages.currentPage) { zoomed = it }
             }
             Row(Modifier.fillMaxWidth().systemBarsPadding().padding(4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                RoundAction(Icons.Close, "Close", close, onArt = true)
+                RoundAction(Icons.Close, tr("Close"), close, onArt = true)
                 Box(
                     Modifier.padding(end = 12.dp).clip(RoundedCornerShape(14.dp)).background(Backlit.colors.sheet).padding(horizontal = 12.dp, vertical = 4.dp)
                         .clearAndSetSemantics {},
-                ) { Text("${pages.currentPage + 1} of ${urls.size}", style = Backlit.secondary, color = Backlit.colors.ink) }
+                ) { Text(tr("{1} of {2}", pages.currentPage + 1, urls.size), style = Backlit.secondary, color = Backlit.colors.ink) }
             }
         }
     }
@@ -196,7 +197,7 @@ private fun Zoomable(url: String, label: String, current: Boolean, onZoom: (Bool
                 .graphicsLayer { scaleX = scale; scaleY = scale; translationX = shift.x; translationY = shift.y },
             contentScale = ContentScale.Fit, onError = { failed = true },
         )
-        if (failed) Muted("This picture could not be loaded", style = Backlit.body)
+        if (failed) Muted(tr("This picture could not be loaded"), style = Backlit.body)
     }
 }
 
@@ -208,27 +209,27 @@ fun CoverForm(model: BacklitViewModel, entry: GameEntry, hasKey: Boolean, leave:
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { model.setCover(game, uri); leave() }
     }
-    SheetTitle("Change cover", game.title)
+    SheetTitle(tr("Change cover"), game.title)
     val choices = found?.choices
     val wait = rememberWait()
-    if (choices == null) Waiting("Looking for covers", wait, Modifier.fillMaxWidth()) { FaintCovers() }
+    if (choices == null) Waiting(tr("Looking for covers"), wait, Modifier.fillMaxWidth()) { FaintCovers() }
     else Column(Modifier.after(wait), Arrangement.spacedBy(16.dp)) {
         val (community, own) = choices.partition { it.from == GRID }
         CoverChoiceGrid(model, game, own, choices, leave)
         if (community.isNotEmpty()) {
-            if (own.isNotEmpty()) SectionTitle("From SteamGridDB")
+            if (own.isNotEmpty()) SectionTitle(tr("From SteamGridDB"))
             CoverChoiceGrid(model, game, community, choices, leave)
         }
         val note = found?.problem ?: when {
-            !hasKey -> "Add a SteamGridDB key in Settings for more covers."
-            choices.isEmpty() -> "No covers found under this title. Check its spelling, or use a photo."
+            !hasKey -> tr("Add a SteamGridDB key in Settings for more covers.")
+            choices.isEmpty() -> tr("No covers found under this title. Check its spelling, or use a photo.")
             else -> null
         }
         if (note != null) Muted(note, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
     }
-    QuietButton("Use a photo", { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth())
+    QuietButton(tr("Use a photo"), { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth())
     if (game.coverFile != null || game.coverUrl != null) TextButton({ model.setCover(game.id, null, null); leave() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text("Remove cover", color = Backlit.colors.ink)
+        Text(tr("Remove cover"), color = Backlit.colors.ink)
     }
 }
 
@@ -245,12 +246,12 @@ private fun CoverChoiceGrid(model: BacklitViewModel, game: Game, some: List<Cove
                         choice.file != null -> model.covers.art(game.copy(coverFile = choice.file))
                         else -> artOf(game.title, choice.preview)
                     }
-                    val caption = if (using) "In use" else choice.from.takeIf { it != GRID }
+                    val caption = if (using) tr("In use") else choice.from.takeIf { it != GRID }
                     Column(
-                        Modifier.weight(1f).clickable(onClickLabel = "Use this cover", role = Role.Button) {
+                        Modifier.weight(1f).clickable(onClickLabel = tr("Use this cover"), role = Role.Button) {
                             if (!using) model.setCover(game.id, if (choice.icon != null) null else choice.url ?: game.coverUrl, choice.file, choice.icon)
                             leave()
-                        }.semantics(mergeDescendants = true) { contentDescription = "Cover ${all.indexOf(choice) + 1} of ${all.size}, from ${choice.from}" },
+                        }.semantics(mergeDescendants = true) { contentDescription = tr("Cover {1} of {2}, from {3}", all.indexOf(choice) + 1, all.size, choice.from) },
                     ) {
                         Cover(
                             shown, game.title, 18.dp,

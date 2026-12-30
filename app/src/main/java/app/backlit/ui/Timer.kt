@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,25 +52,25 @@ internal fun PlayActions(model: BacklitViewModel, entry: GameEntry, timer: Runni
         val left = entry.timeLeft?.minus(timer.minutes())?.takeIf { it > 0 }
         Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
             Text(clock(rememberMillis(timer)), Modifier.alignByBaseline(), if (timer.paused) Backlit.colors.muted else Backlit.colors.ink, style = Backlit.numeral(52), maxLines = 1)
-            Muted(if (timer.paused) "paused" else if (left != null) "about ${hours(left)} left to finish" else "this session", Modifier.weight(1f).alignByBaseline())
+            Muted(if (timer.paused) tr("paused") else if (left != null) tr("about {1} left to finish", hours(left)) else tr("this session"), Modifier.weight(1f).alignByBaseline())
         }
-        val stop: @Composable (Modifier) -> Unit = { MainButton("Stop and log", { model.pauseTimer(); log() }, it) }
-        val hold: @Composable (Modifier) -> Unit = { if (timer.paused) QuietButton("Resume", { start(game.id) }, it) else QuietButton("Pause", model::pauseTimer, it) }
+        val stop: @Composable (Modifier) -> Unit = { MainButton(tr("Stop and log"), { model.pauseTimer(); log() }, it) }
+        val hold: @Composable (Modifier) -> Unit = { if (timer.paused) QuietButton(tr("Resume"), { start(game.id) }, it) else QuietButton(tr("Pause"), model::pauseTimer, it) }
         if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { stop(Modifier.fillMaxWidth()); hold(Modifier.fillMaxWidth()) }
         else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { stop(Modifier.weight(1f)); hold(Modifier) }
     } else if (counted) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        MainButton("Add a note", log, Modifier.weight(1f))
-        QuietButton("Finish", { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
+        MainButton(tr("Add a note"), log, Modifier.weight(1f))
+        QuietButton(tr("Finish"), { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
     } else if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MainButton("Log session", log, Modifier.fillMaxWidth())
+        MainButton(tr("Log session"), log, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("Start timer", { start(game.id) }, Modifier.weight(1f))
-            QuietButton("Finish", { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
+            QuietButton(tr("Start timer"), { start(game.id) }, Modifier.weight(1f))
+            QuietButton(tr("Finish"), { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
         }
     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        MainButton("Log session", log, Modifier.weight(1f))
-        RoundAction(Icons.Timer, "Start the timer", { start(game.id) }, Modifier.size(52.dp))
-        QuietButton("Finish", { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
+        MainButton(tr("Log session"), log, Modifier.weight(1f))
+        RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, Modifier.size(52.dp))
+        QuietButton(tr("Finish"), { openSheet(Sheet(Sheet.Kind.FINISH, game.id)) })
     }
 }
 
@@ -80,8 +81,8 @@ internal fun LeftOff(entry: GameEntry, modifier: Modifier = Modifier) {
     val next = entry.steps.sortedBy { it.id }.firstOrNull { !it.done && it.kind != StepKind.COLLECTIBLE }?.text
     if (note == null && next == null) return
     Column(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
-        if (note != null) Line("Left off", note, 2)
-        if (next != null) Line("Next", next, 1)
+        if (note != null) Line(tr("Left off"), note, 2)
+        if (next != null) Line(tr("Next"), next, 1)
     }
 }
 

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import app.backlit.data.having
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,7 +64,7 @@ private val GameSaver = Saver<Game?, String>(
 )
 
 @Composable
-fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit, openSteam: () -> Unit, openWishes: () -> Unit, openPhone: () -> Unit, openXbox: () -> Unit, openRetro: () -> Unit, openGame: (Long) -> Unit, back: () -> Unit) {
+fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit, openSteam: () -> Unit, openWishes: () -> Unit, openPhone: () -> Unit, openXbox: () -> Unit, openRetro: () -> Unit, openGame: (Long) -> Unit, open: (String) -> Unit, back: () -> Unit) {
     val query by model.query.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
@@ -82,11 +83,11 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp)) {
-            PageHeader("Add a game", back) {
-                RoundAction(Icons.Barcode, "Scan a barcode", { scanning = true })
-                Import(listOf("From Steam" to openSteam, "Steam wishlist" to openWishes, "From Xbox" to openXbox, "From RetroAchievements" to openRetro, "From this phone" to openPhone, "From a spreadsheet" to { table.launch(TABLES) }))
+            PageHeader(tr("Add a game"), back) {
+                RoundAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true })
+                Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From RetroAchievements") to openRetro, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
             }
-            SearchField(query, { model.query.value = it }, "Search by title", Modifier.fillMaxWidth().focusRequester(focus))
+            SearchField(query, { model.query.value = it }, tr("Search by title"), Modifier.fillMaxWidth().focusRequester(focus))
         }
         LazyColumn(
             Modifier.widthIn(max = 600.dp).weight(1f).fillMaxWidth(),
@@ -95,13 +96,13 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
         ) {
             when (val s = search) {
                 SearchState.Idle -> item {
-                    if (ideas.empty) Muted("Type at least two letters to search", style = Backlit.body)
-                    else DiscoverParts(model, state, people, ideas) { post -> val had = state.entries.having(gameOf(post))?.game?.id; if (had != null) openGame(had) else placing = boxed(gameOf(post)) }
+                    if (ideas.empty) Muted(tr("Type at least two letters to search"), style = Backlit.body)
+                    else DiscoverParts(model, state, people, ideas, open) { post -> val had = state.entries.having(gameOf(post))?.game?.id; if (had != null) openGame(had) else placing = boxed(gameOf(post)) }
                 }
                 SearchState.Loading -> item {
-                    Waiting("Searching", wait, Modifier.fillMaxWidth()) { FaintGames() }
+                    Waiting(tr("Searching"), wait, Modifier.fillMaxWidth()) { FaintGames() }
                 }
-                is SearchState.Nothing -> item { Notice("No games found", if (s.hits.onlyStores) "Only Steam and the App Store were searched. Check the spelling." else "Check the spelling.") }
+                is SearchState.Nothing -> item { Notice(tr("No games found"), if (s.hits.onlyStores) tr("Only Steam and the App Store were searched. Check the spelling.") else tr("Check the spelling.")) }
                 is SearchState.Results -> items(s.hits.all, key = { it.key }) { found ->
                     val game = found.game
                     val existing = remember(state.entries, found) { state.entries.having(game)?.game?.id }
@@ -115,13 +116,13 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                                 Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Muted(joinDetails(game.releasedOn?.takeIf { it > java.time.LocalDate.now().toEpochDay() }?.let { release(it) } ?: game.year?.toString(), found.detail), Modifier.padding(top = 2.dp), Backlit.meta, 1)
                             }
-                            if (existing != null) Muted("In library", style = Backlit.meta)
+                            if (existing != null) Muted(tr("In library"), style = Backlit.meta)
                         }
                     }
                 }
                 is SearchState.Problem -> item {
-                    if (s.problem == RawgProblem.OFFLINE) Notice("No connection", "Check your internet connection.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
-                    else Notice("Search is not responding", "Try again in a few minutes.") { MainButton("Try again", model::retrySearch, Modifier.fillMaxWidth()) }
+                    if (s.problem == RawgProblem.OFFLINE) Notice(tr("No connection"), tr("Check your internet connection.")) { MainButton(tr("Try again"), model::retrySearch, Modifier.fillMaxWidth()) }
+                    else Notice(tr("Search is not responding"), tr("Try again in a few minutes.")) { MainButton(tr("Try again"), model::retrySearch, Modifier.fillMaxWidth()) }
                 }
             }
             val hits = when (val s = search) { is SearchState.Results -> s.hits; is SearchState.Nothing -> s.hits; else -> null }
@@ -129,13 +130,13 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             if (hits != null && (hits.refused != null || hits.onlyStores)) item {
                 OpenRow(
                     when (hits.refused) {
-                        RawgProblem.KEY_REFUSED -> "RAWG refused your key"
-                        RawgProblem.LIMIT -> "Your RAWG key is used up for now"
-                        null -> "Looking for a console game?"
-                        else -> "RAWG is not responding"
+                        RawgProblem.KEY_REFUSED -> tr("RAWG refused your key")
+                        RawgProblem.LIMIT -> tr("Your RAWG key is used up for now")
+                        null -> tr("Looking for a console game?")
+                        else -> tr("RAWG is not responding")
                     },
                     null, openSettings, Modifier.acrylic(),
-                    under = if (hits.refused == null) "A free key adds them to the search" else "Results from ${if (hits.onlyStores) "Steam and the App Store" else "IGDB and the stores"}",
+                    under = if (hits.refused == null) tr("A free key adds them to the search") else tr("Results from {1}", if (hits.onlyStores) tr("Steam and the App Store") else tr("IGDB and the stores")),
                 )
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }
@@ -159,7 +160,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             if (platform != null) model.scanned(platform)
         }
     } else if (byHand) SheetFrame({ byHand = false }) {
-        DetailsForm(model, boxed(Game(title = query.trim())), "Enter a game", "Next") { placing = it; byHand = false }
+        DetailsForm(model, boxed(Game(title = query.trim())), tr("Enter a game"), tr("Next")) { placing = it; byHand = false }
     }
 }
 
@@ -177,8 +178,8 @@ private fun AddManually(asks: Boolean, open: () -> Unit) {
     TextButton(open, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(
             buildAnnotatedString {
-                if (asks) withStyle(SpanStyle(Backlit.colors.muted, fontWeight = FontWeight(400))) { append("Don't see it? ") }
-                append("Add manually")
+                if (asks) withStyle(SpanStyle(Backlit.colors.muted, fontWeight = FontWeight(400))) { append(tr("Don't see it?") + " ") }
+                append(tr("Add manually"))
             },
             color = Backlit.colors.ink, style = Backlit.item,
         )
@@ -190,7 +191,7 @@ private fun AddManually(asks: Boolean, open: () -> Unit) {
 private fun Import(ways: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Pill("Import", { open = true }, icon = Icons.Down, does = "Choose where from", role = Role.DropdownList)
+        Pill(tr("Import"), { open = true }, icon = Icons.Down, does = tr("Choose where from"), role = Role.DropdownList)
         DropdownMenu(open, { open = false }) {
             ways.forEach { (name, go) -> DropdownMenuItem({ Text(name) }, { open = false; go() }) }
         }

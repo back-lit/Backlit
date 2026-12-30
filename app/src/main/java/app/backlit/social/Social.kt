@@ -1,5 +1,7 @@
 package app.backlit.social
 
+import app.backlit.mark
+import app.backlit.tr
 import app.backlit.data.core
 import android.content.Context
 import app.backlit.data.lenient
@@ -44,6 +46,11 @@ data class Known(
     val blocked: Set<String> = emptySet(),
     /** Blocked on Bluesky itself. Read, never changed. */
     val barred: Set<String> = emptySet(),
+    /** Whose posts stay off Home, and the games nobody else's post there may be about, by what they are called in short. Only this phone knows. */
+    val muted: Set<String> = emptySet(),
+    val mutedGames: Map<String, String> = emptyMap(),
+    /** Lists of others the user wants to find again, the last one first. */
+    val saved: List<Post> = emptyList(),
     val people: Map<String, Person> = emptyMap(),
     val posts: Map<String, List<Post>> = emptyMap(),
     val likes: List<Like> = emptyList(),
@@ -86,6 +93,8 @@ data class Known(
     /** People who follow each other. */
     val friends: Set<String> get() = follows.filter { it in followers && !hidden(it) }.toSet()
     fun hidden(did: String) = did in blocked || did in barred
+    /** Whether a post is about something or from someone the user has heard enough of. */
+    fun quiet(post: Post) = post.by != me && (post.by in muted || post.ofGame && post.about in mutedGames)
     /** What people said, less whatever answers a comment that is gone. */
     fun standing(): List<Reply> = standing(replies, gone)
 }
@@ -116,14 +125,21 @@ data class SocialState(
     val following: List<Post> by lazy { from(known.follows + listOfNotNull(known.me)) }
     /** The same, and what others on Backlit shared with everyone. Someone Bluesky took down or flagged is left out. */
     val everyone: List<Post> by lazy {
-        from(known.follows + listOfNotNull(known.me) + known.others.filter { did -> known.people[did]?.let { it.handle.isNotEmpty() && !it.flagged } == true })
+        from(known.follows + listOfNotNull(known.me) + known.others.filter(::proper))
             // What is older than the last page waits for the next one, or that would slip in above what was just read.
             .let { all -> if (known.next == null) all else all.filter { it.at >= known.depth } }
     }
     val feed get() = if (known.everyone) everyone else following
-    private fun from(who: Set<String>) = who.filter { !known.hidden(it) }.flatMap { known.posts[it].orEmpty() }.sortedByDescending { it.at }
+    private fun from(who: Set<String>) = who.filter { !known.hidden(it) }.flatMap { known.posts[it].orEmpty() }.filter { !known.quiet(it) }.sortedByDescending { it.at }
+    /** Lists other people shared, the best liked first. */
+    val lists: List<Post> by lazy { from(known.follows + known.others.filter(::proper)).filter { it.kind == Kind.LIST }.sortedByDescending { hearts(it.uri) } }
+    /** The saved ones as they are now, or as they were when they were saved. */
+    val saved: List<Post> by lazy { known.saved.filter { !known.hidden(it.by) }.map { here(it.uri) ?: it } }
+    fun saved(uri: String) = known.saved.any { it.uri == uri }
+    private fun proper(did: String) = known.people[did]?.let { it.handle.isNotEmpty() && !it.flagged } == true
     fun postsBy(did: String) = known.posts[did].orEmpty()
-    fun post(uri: String) = known.posts.values.firstNotNullOfOrNull { all -> all.find { it.uri == uri } }
+    fun post(uri: String) = here(uri) ?: known.saved.find { it.uri == uri }
+    private fun here(uri: String) = known.posts.values.firstNotNullOfOrNull { all -> all.find { it.uri == uri } }
     fun likes(uri: String) = known.likes.filter { it.subject == uri && !known.hidden(it.by) }.distinctBy { it.by }
     fun hearts(uri: String) = maxOf(likes(uri).size, known.hearts[uri] ?: 0)
     fun liked(uri: String) = known.likes.any { it.subject == uri && it.by == known.me }
@@ -133,7 +149,7 @@ data class SocialState(
     fun tally(title: String): Tally? = known.tallies[markOf(title)]
     /** What the people followed shared last about a game, highest score first. A rating wins over anything else of theirs. */
     fun friendsOn(title: String): List<Post> = core(title).let { about ->
-        known.follows.filter { !known.hidden(it) }.mapNotNull { did -> known.posts[did].orEmpty().filter { it.kind != Kind.LIST && it.kind != Kind.GOAL && it.about == about }.let { all -> all.find { it.rating } ?: all.firstOrNull() } }.sortedWith(compareByDescending<Post> { it.tenths ?: -1 }.thenByDescending { it.at })
+        known.follows.filter { !known.hidden(it) }.mapNotNull { did -> known.posts[did].orEmpty().filter { it.ofGame && it.about == about }.let { all -> all.find { it.rating } ?: all.firstOrNull() } }.sortedWith(compareByDescending<Post> { it.tenths ?: -1 }.thenByDescending { it.at })
     }
     fun reviews(title: String): List<Post> = known.let { k -> talks[markOf(title)]?.uris.orEmpty().filter { !k.hidden(it.removePrefix("at://").substringBefore("/")) }.mapNotNull(::post).filter { it.words.isNotEmpty() } }
     val activity: List<Happening> by lazy { happenings(known) }
@@ -854,6 +870,11 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     suspend fun unblock(did: String) { change { it.copy(blocked = it.blocked - did) }; store() }
 
+    /** Nobody but this phone learns of these three. */
+    suspend fun mute(did: String, on: Boolean) { change { it.copy(muted = if (on) it.muted + did else it.muted - did) }; store() }
+    suspend fun muteGame(title: String, on: Boolean) { change { it.copy(mutedGames = if (on) it.mutedGames + (core(title) to title) else it.mutedGames - core(title)) }; store() }
+    suspend fun save(list: Post, on: Boolean) { change { it.copy(saved = listOfNotNull(list.takeIf { on }) + it.saved.filter { l -> l.uri != list.uri }) }; store() }
+
     fun setAudience(audience: Audience) = change { it.copy(audience = audience) }
 
     /**
@@ -1096,7 +1117,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 }
 
-enum class Reason(val id: String, val label: String) { SPAM("reasonSpam", "Spam"), RUDE("reasonRude", "Rude or harassing"), SEXUAL("reasonSexual", "Sexual content"), ILLEGAL("reasonViolation", "Against the law"), OTHER("reasonOther", "Something else") }
+enum class Reason(val id: String, val english: String) { SPAM("reasonSpam", mark("Spam")), RUDE("reasonRude", mark("Rude or harassing")), SEXUAL("reasonSexual", mark("Sexual content")), ILLEGAL("reasonViolation", mark("Against the law")), OTHER("reasonOther", mark("Something else")); val label get() = tr(english) }
 
 /** Compares what someone shared with the user's own scores, on this phone. [mine] is the core of a title to its game and score. */
 fun common(posts: List<Post>, mine: Map<String, Pair<Long, Int>>): Common = Common(

@@ -1,5 +1,7 @@
 package app.backlit.data
 
+import app.backlit.tr
+import app.backlit.trn
 import java.time.LocalDate
 
 /** One finish: a game, the playthrough that ended and the day it did. */
@@ -15,15 +17,15 @@ fun yearDays(year: Int): LongRange = LocalDate.of(year, 1, 1).toEpochDay()..Loca
 
 /** What it asks for, in one line: "Finish 5 games under 10 hours". */
 val Challenge.title: String get() {
-    val games = if (target == 1) "1 game" else "$target games"
+    val games = trn(target, "1 game", "{n} games")
     return when (kind) {
-        ChallengeKind.SHORT -> "Finish $games under $bound hours"
-        ChallengeKind.LONG -> "Finish $games over $bound hours"
-        ChallengeKind.OLD -> "Finish $games from before $bound"
-        ChallengeKind.GENRES -> "Finish games in $target genres"
-        ChallengeKind.PLATFORMS -> "Finish games on $target platforms"
-        ChallengeKind.HOURS -> "Play for $target hours"
-        ChallengeKind.DAYS -> "Play on $target days"
+        ChallengeKind.SHORT -> tr("Finish {1} under {2} hours", games, bound)
+        ChallengeKind.LONG -> tr("Finish {1} over {2} hours", games, bound)
+        ChallengeKind.OLD -> tr("Finish {1} from before {2}", games, bound)
+        ChallengeKind.GENRES -> tr("Finish games in {1} genres", target)
+        ChallengeKind.PLATFORMS -> tr("Finish games on {1} platforms", target)
+        ChallengeKind.HOURS -> tr("Play for {1} hours", target)
+        ChallengeKind.DAYS -> tr("Play on {1} days", target)
     }
 }
 

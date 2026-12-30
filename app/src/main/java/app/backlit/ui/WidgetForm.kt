@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,10 +41,10 @@ internal fun WidgetForm(covers: Covers, entries: List<GameEntry>, chosen: Long?,
         entries.filter { it.game.title.contains(find.trim(), ignoreCase = true) }
             .sortedWith(compareBy<GameEntry> { it.game.id != chosen }.thenBy { it.game.shelf != Shelf.PLAYING }.thenByDescending { it.game.touchedAt })
     }
-    SheetTitle("Which game?", "For this widget only")
-    if (entries.size > MOST) SearchField(find, { find = it }, "Find in ${entries.size} games", Modifier.fillMaxWidth())
+    SheetTitle(tr("Which game?"), tr("For this widget only"))
+    if (entries.size > MOST) SearchField(find, { find = it }, tr("Find in {1} games", entries.size), Modifier.fillMaxWidth())
     Column(Modifier.selectableGroup()) {
-        if (find.isBlank()) Choice(chosen == null, { choose(null) }, "The game you are playing", "Changes when you play something else") {
+        if (find.isBlank()) Choice(chosen == null, { choose(null) }, tr("The game you are playing"), tr("Changes when you play something else")) {
             Box(Modifier.size(48.dp, 64.dp).control(12.dp), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(20.dp)) }
         }
         shown.take(MOST).forEach { entry ->
@@ -52,8 +53,8 @@ internal fun WidgetForm(covers: Covers, entries: List<GameEntry>, chosen: Long?,
             }
         }
     }
-    if (shown.isEmpty()) Muted("No games match \"${find.trim()}\"", style = Backlit.body)
-    else if (shown.size > MOST) Muted("${shown.size - MOST} more. Type a title to find one", style = Backlit.meta)
+    if (shown.isEmpty()) Muted(tr("No games match \"{1}\"", find.trim()), style = Backlit.body)
+    else if (shown.size > MOST) Muted(tr("{1} more. Type a title to find one", shown.size - MOST), style = Backlit.meta)
 }
 
 @Composable

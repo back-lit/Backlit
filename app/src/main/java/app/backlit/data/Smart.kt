@@ -1,5 +1,8 @@
 package app.backlit.data
 
+import app.backlit.mark
+import app.backlit.anyOf
+import app.backlit.tr
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
@@ -34,13 +37,13 @@ data class SmartList(
 
     /** What a game must be to be on it, in words. */
     val rules: List<String> get() = buildList {
-        if (unplayed) add("Not played")
-        shelfList.takeIf { it.isNotEmpty() }?.let { add(it.joinToString(" or ") { shelf -> shelf.label }) }
-        platformList.takeIf { it.isNotEmpty() }?.let { add("On " + it.joinToString(" or ") { platform -> platform.label }) }
-        addAll(tagList)
-        if (shortest != null && longest != null) add("$shortest to $longest hours") else if (longest != null) add("Up to $longest hours") else if (shortest != null) add("$shortest hours or more")
-        lowest?.let { add("Scored ${it / 10}.${it % 10} or more") }
-        service?.let { add(if (it == Service.OTHER) "Another subscription" else it.label) }
+        if (unplayed) add(tr("Not played"))
+        shelfList.takeIf { it.isNotEmpty() }?.let { add(anyOf(it.map { shelf -> shelf.label })) }
+        platformList.takeIf { it.isNotEmpty() }?.let { add(tr("On {1}", anyOf(it.map { platform -> platform.label }))) }
+        addAll(tagList.map { tr(it) })
+        if (shortest != null && longest != null) add(tr("{1} to {2} hours", shortest, longest)) else if (longest != null) add(tr("Up to {1} hours", longest)) else if (shortest != null) add(tr("{1} hours or more", shortest))
+        lowest?.let { add(tr("Scored {1} or more", "${it / 10}.${it % 10}")) }
+        service?.let { add(if (it == Service.OTHER) tr("Another subscription") else it.label) }
     }
 
     fun has(entry: GameEntry): Boolean {
@@ -117,7 +120,7 @@ fun neighboursOf(entries: List<GameEntry>, gameId: Long, tenths: Int): Neighbour
 
 /** Something the user wrote, with where the words they looked for stand in it. */
 class Written(val entry: GameEntry, val kind: Kind, val text: String, val day: Long?, val at: IntRange) {
-    enum class Kind(val label: String) { REVIEW("Review"), NOTE("Note"), STEP("Checklist") }
+    enum class Kind(val english: String) { REVIEW(mark("Review")), NOTE(mark("Note")), STEP(mark("Checklist")); val label get() = tr(english) }
 
     /** The part around the words, short enough to read in a list, and where they stand in it. */
     fun excerpt(): Pair<String, IntRange> {

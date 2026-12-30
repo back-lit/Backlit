@@ -4,7 +4,6 @@ import app.backlit.data.Recap
 import app.backlit.ui.hours
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -59,7 +58,7 @@ class Reminder : BroadcastReceiver() {
                 // Old news helps nobody, and a blocked reminder waits in case it is allowed soon.
                 if (now - morning(game.releasedOn!!) > WEEK) app.library.reminded(game.id)
                 else if (allowed(app)) {
-                    show(app, "release", "releases", "Release days", game.id, "${game.title} is out", "It is on your wishlist")
+                    show(app, "release", "releases", tr("Release days"), game.id, tr("{1} is out", game.title), tr("It is on your wishlist"))
                     app.library.reminded(game.id)
                 }
             }
@@ -74,13 +73,13 @@ class Reminder : BroadcastReceiver() {
             if (!allowed(app)) return@withLock
             if (app.settings.values.first().sales) app.library.newSales().forEach { game ->
                 val off = 100 - (game.price!! * 100.0 / game.fullPrice!!).roundToInt()
-                show(app, "sale", "sales", "Sales", game.id, "${game.title} is $off% off", "${money(game.price, game.currency)} on ${game.shop.ifEmpty { "Steam" }}, from ${money(game.fullPrice, game.currency)}")
+                show(app, "sale", "sales", tr("Sales"), game.id, tr("{1} is {2}% off", game.title, off), tr("{1} on {2}, from {3}", money(game.price, game.currency), game.shop.ifEmpty { "Steam" }, money(game.fullPrice, game.currency)))
                 app.library.toldPrice(game.id)
             }
             app.library.leaving().forEach { game ->
                 val days = game.leavesOn!! - LocalDate.now().toEpochDay()
-                val service = game.service?.takeIf { it != Service.OTHER }?.label ?: "your subscription"
-                show(app, "leaving", "leaving", "Leaving a subscription", game.id, "${game.title} leaves $service ${when (days) { 0L -> "today"; 1L -> "tomorrow"; else -> "in $days days" }}", game.lengthHours?.let { "It usually takes $it hours" } ?: "It is not finished yet")
+                val service = game.service?.takeIf { it != Service.OTHER }?.label ?: tr("your subscription")
+                show(app, "leaving", "leaving", tr("Leaving a subscription"), game.id, when (days) { 0L -> tr("{1} leaves {2} today", game.title, service); 1L -> tr("{1} leaves {2} tomorrow", game.title, service); else -> trn(days, "{1} leaves {2} in 1 day", "{1} leaves {2} in {n} days", game.title, service) }, game.lengthHours?.let { trn(it, "It usually takes 1 hour", "It usually takes {n} hours") } ?: tr("It is not finished yet"))
                 app.library.toldLeaving(game.id)
             }
         }
@@ -96,8 +95,8 @@ class Reminder : BroadcastReceiver() {
             val games = recap.most.size
             val open = Intent(app, MainActivity::class.java).setAction("$last").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.RECAP, "$last")
             show(
-                app, "month", "months", "Your month", 0, "Your ${last.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())} in games",
-                recap.most.first().first.game.title.let { most -> if (games == 1) "${hours(recap.minutes)} in $most" else "${hours(recap.minutes)} in $games games, most of it in $most" },
+                app, "month", "months", tr("Your month"), 0, tr("Your {1} in games", last.month.getDisplayName(TextStyle.FULL_STANDALONE, Language.locale)),
+                recap.most.first().first.game.title.let { most -> trn(games, "{1} in {2}", "{1} in {n} games, most of it in {2}", hours(recap.minutes), most) },
                 PendingIntent.getActivity(app, 4, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
             )
         }

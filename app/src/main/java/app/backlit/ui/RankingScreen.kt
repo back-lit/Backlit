@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +46,12 @@ internal fun RankingPart(model: BacklitViewModel, state: AppState, openGame: (Lo
         LazyColumn(
             Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
         ) {
-            item { PageHeader("Statistics", back); Box(Modifier.padding(bottom = 12.dp)) { parts() } }
+            item { PageHeader(tr("Statistics"), back); Box(Modifier.padding(bottom = 12.dp)) { parts() } }
             itemsIndexed(order, key = { _, e -> e.game.id }) { i, entry ->
                 val game = entry.game
                 Row(
                     Modifier.animateItem(tween(180), Springs.slide, tween(120)).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .clickable(onClickLabel = "Open game", role = Role.Button) { openGame(game.id, "ranking") }.padding(vertical = 6.dp).padding(end = 8.dp),
+                        .clickable(onClickLabel = tr("Open game"), role = Role.Button) { openGame(game.id, "ranking") }.padding(vertical = 6.dp).padding(end = 8.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
                     // The first three are set larger. After that it is a list.
@@ -62,10 +63,10 @@ internal fun RankingPart(model: BacklitViewModel, state: AppState, openGame: (Lo
                     }
                     Column(Modifier.weight(1f)) {
                         Text(game.title, style = if (top) Backlit.section else Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        val about = joinDetails(game.year?.toString(), game.genreNames.firstOrNull())
+                        val about = joinDetails(game.year?.toString(), game.genreNames.firstOrNull()?.let { tr(it) })
                         if (about.isNotEmpty()) Muted(about, style = Backlit.meta, maxLines = 1)
                     }
-                    Text(score(game.tenths!!), Modifier.semantics { contentDescription = "${score(game.tenths)} out of 10" }, style = Backlit.numeral(24))
+                    Text(score(game.tenths!!), Modifier.semantics { contentDescription = tr("{1} out of 10", score(game.tenths)) }, style = Backlit.numeral(24))
                 }
             }
         }

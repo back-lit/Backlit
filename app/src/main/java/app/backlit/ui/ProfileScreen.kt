@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import app.backlit.within
+import app.backlit.dates
+import app.backlit.Language
+import app.backlit.tr
 import app.backlit.social.Post
 import java.time.Instant
 import java.time.ZoneId
@@ -86,7 +90,6 @@ import app.backlit.data.YearReview
 import app.backlit.data.parse
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -126,9 +129,9 @@ private fun diary(entries: List<GameEntry>, shared: List<Post>): Map<Long, Diary
 }
 
 private fun monthOf(day: Long): YearMonth = YearMonth.from(LocalDate.ofEpochDay(day))
-private val monthName get() = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
-private val dayName get() = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
-private val dayOnly get() = DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
+private val monthName get() = dates("LLLL yyyy")
+private val dayName get() = dates("EEEE d MMMM")
+private val dayOnly get() = dates("d MMMM")
 
 /** The diary as one long list, newest first: a month, its days, and what was played on them. */
 private sealed interface DiaryItem {
@@ -198,19 +201,20 @@ fun ProfileScreen(
             val scores = remember(state.entries) { state.entries.mapNotNull { it.game.tenths } }
             Figures(
                 listOf(
-                    "${state.entries.count { it.game.shelf == Shelf.FINISHED }}" to "finished", hoursAndUnit(state.entries.sumOf { it.minutes }).let { (value, unit) -> value to if (unit == "h") "hours played" else "minutes played" },
-                    (if (scores.isEmpty()) null else score(scores.average().roundToInt())) to "average score",
+                    "${state.entries.count { it.game.shelf == Shelf.FINISHED }}" to tr("finished"), hoursAndUnit(state.entries.sumOf { it.minutes }).let { (value, unit) -> value to if (unit == "h") tr("hours played") else tr("minutes played") },
+                    (if (scores.isEmpty()) null else score(scores.average().roundToInt())) to tr("average score"),
                 ),
                 Modifier.padding(20.dp),
             )
             Line()
-            OpenRow("Statistics", "${hours(inYear)} in $year", { open("stats") }, under = partsOf(state).joinToString(", ") { it.label }.takeIf { partsOf(state).size > 1 }.orEmpty())
-            if (unsure > 0) { Line(); OpenRow("Settle unknown days", "$unsure", { open("tidy") }) }
+            OpenRow(tr("Statistics"), tr("{1} in {2}", hours(inYear), year), { open("stats") }, under = partsOf(state).joinToString(", ") { it.label }.takeIf { partsOf(state).size > 1 }.orEmpty())
+            if (people.saved.isNotEmpty()) { Line(); OpenRow(tr("Saved lists"), "${people.saved.size}", { open("lists") }) }
+            if (unsure > 0) { Line(); OpenRow(tr("Settle unknown days"), "$unsure", { open("tidy") }) }
         }
     }
     val monthButton = @Composable { modifier: Modifier, total: Boolean ->
         Row(
-            modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Choose a day", role = Role.Button) { choosing = true }.heightIn(min = 48.dp),
+            modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = tr("Choose a day"), role = Role.Button) { choosing = true }.heightIn(min = 48.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
             Text(nameOf(month), Modifier.semantics { heading() }, style = Backlit.currentTitle)
@@ -244,8 +248,8 @@ fun ProfileScreen(
             Crossfade(inDiary, Modifier.weight(1f), tween(160, easing = EnterEasing), "title") { deep ->
                 if (deep) monthButton(Modifier, false) else if (bare) WhoAmI(model, people, state.preferences.face, open) else Spacer(Modifier.height(48.dp))
             }
-            if (days.isNotEmpty()) RoundAction(Icons.Search, "Search your notes", { open("notes") }, onArt = onArt)
-            RoundAction(Icons.Settings, "Settings", openSettings, onArt = onArt)
+            if (days.isNotEmpty()) RoundAction(Icons.Search, tr("Search your notes"), { open("notes") }, onArt = onArt)
+            RoundAction(Icons.Settings, tr("Settings"), openSettings, onArt = onArt)
         }
     }
     val rows = @Composable { modifier: Modifier, padding: PaddingValues ->
@@ -255,7 +259,7 @@ fun ProfileScreen(
                 part("who") { face() }
                 if (state.entries.isNotEmpty()) part("numbers", if (people.joined) 12.dp else 4.dp) { numbers() }
             }
-            if (days.isEmpty()) part("none", 12.dp) { Empty("No entries yet", if (people.joined) "Sessions, finished games and posts show up here." else "Sessions and finished games show up here.") }
+            if (days.isEmpty()) part("none", 12.dp) { Empty(tr("No entries yet"), if (people.joined) tr("Sessions, finished games and posts show up here.") else tr("Sessions and finished games show up here.")) }
             else {
                 if (!wide) {
                     part("month", 12.dp) { monthButton(Modifier.fillMaxWidth(), true) }
@@ -325,8 +329,8 @@ private fun Calendar(model: BacklitViewModel, days: Map<Long, DiaryDay>, now: Ye
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(nameOf(shown), Modifier.weight(1f).padding(start = 6.dp))
-        IconAction(Icons.Previous, "Previous month", { month = shown.minusMonths(1).toString() }, enabled = shown > monthOf(days.keys.min()))
-        IconAction(Icons.Next, "Next month", { month = shown.plusMonths(1).toString() }, enabled = shown < monthOf(maxOf(today, days.keys.max())))
+        IconAction(Icons.Previous, tr("Previous month"), { month = shown.minusMonths(1).toString() }, enabled = shown > monthOf(days.keys.min()))
+        IconAction(Icons.Next, tr("Next month"), { month = shown.plusMonths(1).toString() }, enabled = shown < monthOf(maxOf(today, days.keys.max())))
     }
     AnimatedContent(
         shown, label = "month",
@@ -346,7 +350,7 @@ private fun Month(model: BacklitViewModel, month: YearMonth, days: Map<Long, Dia
     val before = Math.floorMod(first.dayOfWeek.value - starts.value, 7)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics {}) {
-            repeat(7) { Muted(starts.plus(it.toLong()).getDisplayName(TextStyle.SHORT_STANDALONE, Locale.getDefault()), Modifier.weight(1f), Backlit.meta.copy(textAlign = TextAlign.Center), 1) }
+            repeat(7) { Muted(starts.plus(it.toLong()).getDisplayName(TextStyle.SHORT_STANDALONE, Language.locale), Modifier.weight(1f), Backlit.meta.copy(textAlign = TextAlign.Center), 1) }
         }
         (0 until before + month.lengthOfMonth()).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -377,11 +381,11 @@ private fun shadeOf(minutes: Int, past: Boolean, c: Smoke): Color = when {
 /** What the month came to, and how to read its light. */
 @Composable
 private fun MonthNote(minutes: Int) = FlowRow(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 12.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(4.dp)) {
-    Muted(if (minutes == 0) "No time logged" else "${hours(minutes)} logged", style = Backlit.meta)
+    Muted(if (minutes == 0) tr("No time logged") else tr("{1} logged", hours(minutes)), style = Backlit.meta)
     Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Muted("Under 1\u00A0h", Modifier.padding(end = 4.dp), Backlit.meta)
+        Muted(tr("Under 1\u00A0h"), Modifier.padding(end = 4.dp), Backlit.meta)
         steps.forEach { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(Backlit.colors.edge.copy(alpha = it.second))) }
-        Muted("4\u00A0h or more", Modifier.padding(start = 4.dp), Backlit.meta)
+        Muted(tr("4\u00A0h or more"), Modifier.padding(start = 4.dp), Backlit.meta)
     }
 }
 
@@ -395,7 +399,7 @@ private fun Day(model: BacklitViewModel, number: Int, date: Long, here: DiaryDay
     }
     val said = joinDetails(
         LocalDate.ofEpochDay(date).format(dayOnly), here.lines.map { it.entry.game.title }.distinct().joinToString(", "),
-        "shared ${here.shares.map { it.title }.distinct().joinToString(", ")}".takeIf { here.shares.isNotEmpty() }, here.minutes.takeIf { it > 0 }?.let(::hours), if (here.finished) "finished a game" else null,
+        tr("shared {1}", here.shares.map { it.title }.distinct().joinToString(", ")).takeIf { here.shares.isNotEmpty() }, here.minutes.takeIf { it > 0 }?.let(::hours), if (here.finished) tr("finished a game") else null,
     )
     Box(
         room.then(if (selected) Modifier.border(2.dp, c.main, RoundedCornerShape(12.dp)) else Modifier)
@@ -425,21 +429,21 @@ private fun DiaryRow(model: BacklitViewModel, line: DiaryLine, openGame: (Long, 
     val photos = (line as? DiaryLine.Played)?.session?.photoFiles.orEmpty()
     Column(Modifier.fillMaxWidth().acrylic()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = if (line is DiaryLine.Played) "Edit session" else "Open game", onClick = open)
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (line is DiaryLine.Played) tr("Edit session") else tr("Open game"), onClick = open)
                 .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(56.dp, 84.dp), small = true)
             Column(Modifier.weight(1f)) {
-                Text(named("You", when (line) {
-                    is DiaryLine.Played -> if (line.session.minutes > 0) "played for ${hours(line.session.minutes)}" else "played"
-                    is DiaryLine.Ended -> if (line.state == PlayState.FINISHED) "finished" + game.tenths?.let { ", ${score(it)}" }.orEmpty() else line.state.label.lowercase()
+                Text(named(tr("You"), when (line) {
+                    is DiaryLine.Played -> if (line.session.minutes > 0) tr("played for {1}", hours(line.session.minutes)) else tr("played")
+                    is DiaryLine.Ended -> if (line.state == PlayState.FINISHED) joinDetails(tr("finished"), game.tenths?.let(::score)) else line.state.label.within()
                 }), style = Backlit.secondary)
                 Text(game.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 By(game.studio)
                 val about = when (line) {
                     is DiaryLine.Ended -> if (line.entry.playthroughs.size > 1) playthroughName(line.entry.ordinalOf(line.id)) else line.entry.playthroughs.find { it.playthrough.id == line.id }?.playthrough?.platform.orEmpty()
-                    is DiaryLine.Played -> joinDetails("Exact day unknown".takeIf { line.session.since != null }, told(line.session)).ifBlank { line.session.source }.ifBlank { line.entry.playthroughs.find { it.playthrough.id == line.session.playthroughId }?.playthrough?.platform.orEmpty() }
+                    is DiaryLine.Played -> joinDetails(tr("Exact day unknown").takeIf { line.session.since != null }, told(line.session)).ifBlank { line.session.source }.ifBlank { line.entry.playthroughs.find { it.playthrough.id == line.session.playthroughId }?.playthrough?.platform.orEmpty() }
                 }
                 if (about.isNotBlank()) Muted(about, Modifier.padding(top = 4.dp), maxLines = 2)
             }

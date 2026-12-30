@@ -1,5 +1,7 @@
 package app.backlit.social
 
+import app.backlit.trn
+import app.backlit.tr
 import app.backlit.data.core
 import app.backlit.data.favored
 import app.backlit.data.rankOrder
@@ -57,7 +59,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun join(handle: String?) = scope.launch {
         val page = social.join(handle) ?: return@launch
         val visit = Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { graph.startActivity(visit) } catch (e: android.content.ActivityNotFoundException) { say(Message("There is no browser on this phone")) }
+        try { graph.startActivity(visit) } catch (e: android.content.ActivityNotFoundException) { say(Message(tr("There is no browser on this phone"))) }
     }
 
     fun arrive(answer: Uri) { answer.encodedQuery?.let { query -> scope.launch { social.arrive(query, graph.settings.values.first().face) } } }
@@ -65,7 +67,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun setFace(name: String) = doing { if (state.value.joined) social.setIcon(name); graph.settings.setFace(name) }
     fun setEveryone(on: Boolean) = scope.launch { social.setEveryone(on) }
     fun forgetProblem() = social.forgetProblem()
-    fun leave(erase: Boolean, then: () -> Unit) = doing { social.leave(erase); then(); say(Message(if (erase) "Everything you shared in Backlit is deleted" else "Signed out of Bluesky")) }
+    fun leave(erase: Boolean, then: () -> Unit) = doing { social.leave(erase); then(); say(Message(if (erase) tr("Everything you shared in Backlit is deleted") else tr("Signed out of Bluesky"))) }
 
     // Reading
 
@@ -91,30 +93,35 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
     private fun changing(did: String, block: suspend () -> Unit) = doing { changingNow.value += did; try { block() } finally { changingNow.value -= did } }
     fun follow(person: Person) = changing(person.did) { social.follow(person) }
-    fun unfollow(person: Person) = changing(person.did) { social.unfollow(person.did); say(Message("You no longer follow ${person.short}") { social.follow(person) }) }
-    fun block(person: Person) = doing { social.block(person.did); say(Message("${person.short} is blocked") { social.unblock(person.did) }) }
+    fun unfollow(person: Person) = changing(person.did) { social.unfollow(person.did); say(Message(tr("You no longer follow {1}", person.short)) { social.follow(person) }) }
+    fun block(person: Person) = doing { social.block(person.did); say(Message(tr("{1} is blocked", person.short)) { social.unblock(person.did) }) }
     fun unblock(did: String) = doing { social.unblock(did) }
-    fun report(person: Person, reason: Reason, words: String, post: Post?) = doing { social.report(person.did, reason, words, post); say(Message("Sent to Bluesky\u2019s moderators")) }
+    fun mute(person: Person) = doing { social.mute(person.did, true); say(Message(tr("{1}\u2019s posts stay off Home", person.short)) { social.mute(person.did, false) }) }
+    fun unmute(did: String) = doing { social.mute(did, false) }
+    fun muteGame(title: String) = doing { social.muteGame(title, true); say(Message(tr("Posts about {1} stay off Home", title)) { social.muteGame(title, false) }) }
+    fun unmuteGame(title: String) = doing { social.muteGame(title, false) }
+    fun save(list: Post, on: Boolean) = doing { social.save(list, on) }
+    fun report(person: Person, reason: Reason, words: String, post: Post?) = doing { social.report(person.did, reason, words, post); say(Message(tr("Sent to Bluesky\u2019s moderators"))) }
     fun like(post: Post, on: Boolean) = doing { social.like(post, on) }
     fun like(reply: Reply, on: Boolean) = doing { social.like(reply, on) }
     fun reply(post: Post, text: String, to: Reply?, then: () -> Unit) = doing { social.reply(post, text, to); then() }
-    fun edit(post: Post, words: String, spoilers: Boolean, then: () -> Unit) = doing { social.edit(post, words, spoilers); then(); say(Message("Post changed")) }
+    fun edit(post: Post, words: String, spoilers: Boolean, then: () -> Unit) = doing { social.edit(post, words, spoilers); then(); say(Message(tr("Post changed"))) }
     fun looked() = scope.launch { social.looked() }
 
     /** Fetches a share that is not on this phone. False when there is none, which the user has been told by then. */
-    suspend fun find(uri: String): Boolean = try { (social.find(uri) != null).also { if (!it) say(Message("This post is not there any more")) } } catch (e: SocialException) { say(Message(wordsFor(e.trouble))); false }
+    suspend fun find(uri: String): Boolean = try { (social.find(uri) != null).also { if (!it) say(Message(tr("This post is not there any more"))) } } catch (e: SocialException) { say(Message(wordsFor(e.trouble))); false }
 
     fun linkTo(post: Post) = Way.to(home, post)
     fun linkTo(person: Person) = Way.to(home, person.did)
     fun wayOf(query: String?) = Way.read(query, social.client.share)
     fun send(link: String) = graph.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     fun remove(reply: Reply) = doing { social.remove(reply) }
-    fun remove(post: Post, then: () -> Unit = {}) = doing { social.remove(post); then(); say(Message(if (post.bluesky != null) "Deleted here and on Bluesky" else "Post deleted")) }
+    fun remove(post: Post, then: () -> Unit = {}) = doing { social.remove(post); then(); say(Message(if (post.bluesky != null) tr("Deleted here and on Bluesky") else tr("Post deleted"))) }
     fun setAudience(audience: Audience) = social.setAudience(audience)
 
     fun invite() {
         val me = state.value.me ?: return
-        send("I share the games I play on Backlit. Follow me there as ${me.at.ifEmpty { me.short }}." + linkTo(me)?.let { " $it" }.orEmpty())
+        send(tr("I share the games I play on Backlit. Follow me there as {1}.", me.at.ifEmpty { me.short }) + linkTo(me)?.let { " $it" }.orEmpty())
     }
 
     // Ratings
@@ -159,7 +166,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             val entry = graph.library.entry(id)
             val now = entry?.let { state.value.rated(it.game.title) }
             val to = if (now != null) state.value.seen(entry.game.title) else state.value.known.rates.takeIf { first }
-            if (entry != null && to != null && to != Seen.PHONE) try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message("Bluesky did not accept your rating of ${entry.game.title}")) else return@withLock }
+            if (entry != null && to != null && to != Seen.PHONE) try { bring(entry, to, now?.spoilers ?: false) } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
             social.paid(id)
         }
         social.keepOwed()
@@ -243,7 +250,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
                 // To everyone, a score is a rating. There is one of them for each game, so this takes the place of an earlier one.
                 val draft = draftOf(entry, showScore, showHours, spoilers, jpeg(art, 480, 720, 82), rating = audience != Audience.FRIENDS && showScore && entry.game.tenths != null)
                 val words = wordsFor(draft)
-                social.share(draft, audience, words, if (audience == Audience.BLUESKY) jpeg(art, 1000, 1500, 86, 950_000) else null, 2 to 3, "Cover of ${entry.game.title}")
+                social.share(draft, audience, words, if (audience == Audience.BLUESKY) jpeg(art, 1000, 1500, 86, 950_000) else null, 2 to 3, tr("Cover of {1}", entry.game.title))
                 then()
                 say(Message(sharedWith(audience)))
             } finally { sharingNow.value = false }
@@ -258,14 +265,14 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             try {
                 val listed = games.take(MOST).mapIndexed { i, e -> Listed(e.game.title, e.game.year, e.game.tenths.takeIf { scores }) to if (i < COVERED) jpeg(graph.covers.art(e.game), 240, 360, 80) else null }
                 val picture = image?.takeIf { audience == Audience.BLUESKY }?.let { shrunk(it, 950_000) }
-                social.share(Draft(Kind.LIST, name, games = listed, size = games.size), audience, "$name, ${games.size} games", picture, (image?.width ?: 1) to (image?.height ?: 1), "Covers of " + games.take(8).joinToString(", ") { it.game.title })
+                social.share(Draft(Kind.LIST, name, games = listed, size = games.size), audience, trn(games.size, "{1}, 1 game", "{1}, {n} games", name), picture, (image?.width ?: 1) to (image?.height ?: 1), tr("Covers of {1}", games.take(8).joinToString(", ") { it.game.title }))
                 then()
                 say(Message(sharedWith(audience)))
             } finally { sharingNow.value = false }
         }
     }
 
-    private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> "Shared with your friends"; Audience.BACKLIT -> "Shared on Backlit"; Audience.BLUESKY -> "Shared on Backlit and Bluesky" }
+    private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> tr("Shared with your friends"); Audience.BACKLIT -> tr("Shared on Backlit"); Audience.BLUESKY -> tr("Shared on Backlit and Bluesky") }
 
     /** The best cover there is, cut to this size. */
     private suspend fun jpeg(art: GameArt, wide: Int, high: Int, quality: Int, most: Int = 400_000): ByteArray? {
@@ -299,10 +306,10 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         const val COVERED = 4
 
         fun wordsFor(trouble: Trouble) = when (trouble) {
-            Trouble.OFFLINE -> "Bluesky did not answer. Try again in a moment"
-            Trouble.ENDED -> "Your Bluesky sign-in has ended. Sign in again on your profile"
-            Trouble.REFUSED -> "Bluesky did not accept this"
-            Trouble.BUSY -> "That was a lot at once for Bluesky. Try again in an hour"
+            Trouble.OFFLINE -> tr("Bluesky did not answer. Try again in a moment")
+            Trouble.ENDED -> tr("Your Bluesky sign-in has ended. Sign in again on your profile")
+            Trouble.REFUSED -> tr("Bluesky did not accept this")
+            Trouble.BUSY -> tr("That was a lot at once for Bluesky. Try again in an hour")
         }
 
         private fun kindOf(shelf: Shelf) = when (shelf) { Shelf.PLAYING -> Kind.STARTED; Shelf.FINISHED -> Kind.FINISHED; Shelf.BACKLOG -> Kind.PLANNED; Shelf.WISHLIST -> Kind.WISHED; Shelf.DROPPED -> Kind.DROPPED }
@@ -330,11 +337,11 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
         /** The text of a post on Bluesky, where nobody can fold spoilers away, so they stay out. */
         fun wordsFor(draft: Draft): String {
-            val lead = when (draft.kind) { Kind.STARTED -> "Playing"; Kind.FINISHED -> "Finished"; Kind.DROPPED -> "Dropped"; Kind.PLANNED -> "Next up:"; Kind.WISHED -> "On my wishlist:"; Kind.LIST, Kind.GOAL -> "" }
-            val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " on $it" }.orEmpty()
-            val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", ${hours(it)} so far" else if (draft.kind == Kind.FINISHED) " in ${hours(it)}" else " after ${hours(it)}" }.orEmpty()
-            val points = draft.tenths?.let { ", ${score(it)} out of 10" }.orEmpty()
-            val said = if (draft.spoilers) "Spoilers in my review, so it stays in Backlit." else draft.words
+            val lead = when (draft.kind) { Kind.STARTED -> tr("Playing"); Kind.FINISHED -> tr("Finished"); Kind.DROPPED -> tr("Dropped"); Kind.PLANNED -> tr("Next up:"); Kind.WISHED -> tr("On my wishlist:"); Kind.LIST, Kind.GOAL -> "" }
+            val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " " + tr("on {1}", it) }.orEmpty()
+            val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", " + tr("{1} so far", hours(it)) else " " + if (draft.kind == Kind.FINISHED) tr("in {1}", hours(it)) else tr("after {1}", hours(it)) }.orEmpty()
+            val points = draft.tenths?.let { ", " + tr("{1} out of 10", score(it)) }.orEmpty()
+            val said = if (draft.spoilers) tr("Spoilers in my review, so it stays in Backlit.") else draft.words
             return fitting(listOf("$lead ${draft.title}$on$time$points.", said).filter { it.isNotBlank() }.joinToString(" ").trim())
         }
 

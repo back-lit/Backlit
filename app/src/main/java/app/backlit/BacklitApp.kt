@@ -12,6 +12,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import android.content.Context
+import android.content.res.Configuration
 import androidx.room.Room
 import app.backlit.data.AppStore
 import app.backlit.data.AutoBackup
@@ -73,6 +74,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         Crash.watch(this)
+        Language.choose(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { if (shown++ == 0) UpdateJob.back(this@BacklitApp) }
             override fun onActivityStopped(activity: Activity) { if (--shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
@@ -84,12 +86,19 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
+    override fun onConfigurationChanged(now: Configuration) {
+        super.onConfigurationChanged(now)
+        Language.choose(this, now.locales)
+    }
+
     /** How many pages of the app are on the screen. */
     @Volatile var shown = 0
         private set
 
     /** Held by whatever writes in the background, so that no update closes the app in the middle of it. */
     val quiet = Mutex()
+    /** Android remembers when an app first came and when it last changed. */
+    open val updated get() = packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime < it.lastUpdateTime }
     open val updater by lazy { Updater(this) }
 
     /** One change to the timer at a time, whether from the app, the lock screen or a widget. */

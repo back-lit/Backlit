@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,16 +40,16 @@ internal fun Nearby(gameId: Long, tenths: Int?, modifier: Modifier = Modifier) {
         // One line in every case, so nothing below it moves while the finger does.
         Muted(
             when {
-                same.size == 1 -> "Level with ${same[0].game.title}"
-                same.size > 1 -> "Level with ${same[0].game.title} and ${same.size - 1} more"
-                near.above == null -> "Above everything you have rated"
-                near.below == null -> "Below everything you have rated"
-                else -> "Between these two"
+                same.size == 1 -> tr("Level with {1}", same[0].game.title)
+                same.size > 1 -> tr("Level with {1} and {2} more", same[0].game.title, same.size - 1)
+                near.above == null -> tr("Above everything you have rated")
+                near.below == null -> tr("Below everything you have rated")
+                else -> tr("Between these two")
             }, style = Backlit.meta, maxLines = 1,
         )
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-            Neighbour(scores.covers, near.below, "Just below", Modifier.weight(1f))
-            Neighbour(scores.covers, near.above, "Just above", Modifier.weight(1f))
+            Neighbour(scores.covers, near.below, tr("Just below"), Modifier.weight(1f))
+            Neighbour(scores.covers, near.above, tr("Just above"), Modifier.weight(1f))
         }
     }
 }

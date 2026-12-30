@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ fun ShareScreen(model: BacklitViewModel, entry: GameEntry?, back: () -> Unit) {
                 Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 Arrangement.spacedBy(12.dp),
             ) {
-                PageHeader("Share card", back)
+                PageHeader(tr("Share card"), back)
                 // The card is clipped only on screen, so the image that is sent has square corners.
                 Box(Modifier.clip(RoundedCornerShape(28.dp))) {
                     Card(model, entry, words, Modifier.drawWithContent {
@@ -70,8 +71,8 @@ fun ShareScreen(model: BacklitViewModel, entry: GameEntry?, back: () -> Unit) {
                         drawContent()
                     })
                 }
-                if (game.review.isNotBlank()) SwitchRow("Include the review", words, { words = it }, Modifier)
-                MainButton("Share image", { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "game-${game.id}") } }, Modifier.fillMaxWidth())
+                if (game.review.isNotBlank()) SwitchRow(tr("Include the review"), words, { words = it }, Modifier)
+                MainButton(tr("Share image"), { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "game-${game.id}") } }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -93,13 +94,13 @@ private fun Card(model: BacklitViewModel, entry: GameEntry, words: Boolean, modi
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 160.dp, bottom = 20.dp)) {
             GameTitle(game.title, listOf(52, 44, 36, 28), isHeading = false)
             if (game.tenths != null) {
-                Numeral(score(game.tenths), "out of 10", 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
+                Numeral(score(game.tenths), tr("out of 10"), 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
                 ScoreBlocks(game.tenths, Modifier.clearAndSetSemantics {})
             }
             if (words) Text(game.review, Modifier.padding(top = 16.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
             val finished = entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.FINISHED }.mapNotNull { it.endedOn }.maxOrNull()
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-                Muted(joinDetails(entry.minutes.takeIf { it > 0 }?.let { "${hours(it)} played" }, finished?.let { "finished ${fullDay(it)}" }).replaceFirstChar(Char::uppercase), Modifier.weight(1f), Backlit.meta)
+                Muted(joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, finished?.let { tr("finished {1}", fullDay(it)) }).replaceFirstChar(Char::uppercase), Modifier.weight(1f), Backlit.meta)
                 Muted("Backlit", style = Backlit.meta)
             }
         }

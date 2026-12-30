@@ -1,5 +1,7 @@
 package app.backlit.data
 
+import app.backlit.mark
+import app.backlit.tr
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -12,22 +14,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-enum class ThemeChoice(val label: String) { DARK("Dark"), LIGHT("Light"), PHONE("Follow phone") }
+enum class ThemeChoice(val english: String) { DARK(mark("Dark")), LIGHT(mark("Light")), PHONE(mark("Follow phone")); val label get() = tr(english) }
 
 /** What lights the room behind the glass: each game's own colours, or one pair for the whole app. */
-enum class LightChoice(val label: String, val hues: Hues?) {
-    GAME("Each game", null),
-    TEAL("Teal", Hues.House),
-    VIOLET("Violet", Hues(0xFF5B3FA8.toInt(), 0xFF1F4E8C.toInt(), 0xFFC4A2FF.toInt())),
-    EMBER("Ember", Hues(0xFFA8401F.toInt(), 0xFF5A1F3A.toInt(), 0xFFFF9A5C.toInt())),
-    FOREST("Forest", Hues(0xFF2F6B45.toInt(), 0xFF5C6320.toInt(), 0xFF9ED38A.toInt())),
-    ROSE("Rose", Hues(0xFF9C2F5E.toInt(), 0xFF43307A.toInt(), 0xFFFF9DBB.toInt())),
-    GRAPHITE("Graphite", Hues.Plain),
-    SLATE("Slate", Hues.Slate),
+enum class LightChoice(val english: String, val hues: Hues?) {
+    GAME(mark("Each game"), null),
+    TEAL(mark("Teal"), Hues.House),
+    VIOLET(mark("Violet"), Hues(0xFF5B3FA8.toInt(), 0xFF1F4E8C.toInt(), 0xFFC4A2FF.toInt())),
+    EMBER(mark("Ember"), Hues(0xFFA8401F.toInt(), 0xFF5A1F3A.toInt(), 0xFFFF9A5C.toInt())),
+    FOREST(mark("Forest"), Hues(0xFF2F6B45.toInt(), 0xFF5C6320.toInt(), 0xFF9ED38A.toInt())),
+    ROSE(mark("Rose"), Hues(0xFF9C2F5E.toInt(), 0xFF43307A.toInt(), 0xFFFF9DBB.toInt())),
+    GRAPHITE(mark("Graphite"), Hues.Plain),
+    SLATE(mark("Slate"), Hues.Slate),;
+
+    val label get() = tr(english)
 }
 
 /** What the light in the room is made of. */
-enum class RoomChoice(val label: String) { AURORA("Aurora"), LAMPS("Two lights"), LAVA("Lava lamp"), DUST("Dust") }
+enum class RoomChoice(val english: String) { AURORA(mark("Aurora")), LAMPS(mark("Two lights")), LAVA(mark("Lava lamp")), DUST(mark("Dust")); val label get() = tr(english) }
 
 /** Time being kept on a game. [at] is when it last started, or 0 while it is paused, and [spent] what came before that. Both in milliseconds. */
 data class Running(val gameId: Long, val at: Long, val spent: Long) {
@@ -38,20 +42,23 @@ data class Running(val gameId: Long, val at: Long, val spent: Long) {
 }
 
 /** What can be left out by someone who does not use it. Hiding one deletes nothing. */
-enum class Extra(val label: String, val about: String) {
-    CHECKLIST("Checklists", "Quests, bosses and collectibles for a game"),
-    PARTS("Parts and mood", "Story, gameplay, art, sound and mood"),
-    CHALLENGES("Challenges", "Goals of your own for the year"),
-    AWARDS("Awards", "Your games of the year"),
-    SERIES("Series", "Which games belong together, and what is missing"),
-    QUIET("Quiet games", "Asks about a game you have not played for a month"),
-    MEMORIES("On this day", "What you played around this day in other years"),
-    SECOND("Second thoughts", "Old scores to look at again"),
-    NEARBY("Nearby scores", "Your games just above and below a score you give"),
+enum class Extra(val english: String, val englishAbout: String) {
+    CHECKLIST(mark("Checklists"), mark("Quests, bosses and collectibles for a game")),
+    PARTS(mark("Parts and mood"), mark("Story, gameplay, art, sound and mood")),
+    CHALLENGES(mark("Challenges"), mark("Goals of your own for the year")),
+    AWARDS(mark("Awards"), mark("Your games of the year")),
+    SERIES(mark("Series"), mark("Which games belong together, and what is missing")),
+    QUIET(mark("Quiet games"), mark("Asks about a game you have not played for a month")),
+    MEMORIES(mark("On this day"), mark("What you played around this day in other years")),
+    SECOND(mark("Second thoughts"), mark("Old scores to look at again")),
+    NEARBY(mark("Nearby scores"), mark("Your games just above and below a score you give")),;
+
+    val label get() = tr(english)
+    val about get() = tr(englishAbout)
 }
 
 /** How the library shows its games. */
-enum class LibraryView(val label: String) { LARGE("Large covers"), SMALL("Small covers"), LIST("List") }
+enum class LibraryView(val english: String) { LARGE(mark("Large covers")), SMALL(mark("Small covers")), LIST(mark("List")); val label get() = tr(english) }
 
 data class Preferences(
     val rawgKey: String = "",
@@ -128,6 +135,8 @@ data class Preferences(
     val updateAsks: String = "",
     /** A version the user does not want to hear about on Home. */
     val updateLater: String = "",
+    /** The version whose news the user has read. */
+    val newsSeen: String = "",
 ) {
     /** The services that will not add time again until the user does something, or that have been silent for days. */
     fun stopped(now: Long = System.currentTimeMillis()): List<Stopped> = listOfNotNull(
@@ -221,6 +230,7 @@ class Settings(private val context: Context) {
     private val updateCheckedAt = longPreferencesKey("update_checked_at")
     private val updateAsks = stringPreferencesKey("update_asks")
     private val updateLater = stringPreferencesKey("update_later")
+    private val newsSeen = stringPreferencesKey("news_seen")
 
     val values: Flow<Preferences> = context.store.data.map { p ->
         Preferences(
@@ -274,6 +284,7 @@ class Settings(private val context: Context) {
             updateCheckedAt = p[updateCheckedAt] ?: 0,
             updateAsks = p[updateAsks].orEmpty(),
             updateLater = p[updateLater].orEmpty(),
+            newsSeen = p[newsSeen].orEmpty(),
         )
     }
 
@@ -432,6 +443,7 @@ class Settings(private val context: Context) {
     suspend fun setUpdates(value: Boolean) { context.store.edit { it[updates] = value } }
     suspend fun setUpdateCheckedAt(value: Long) { context.store.edit { it[updateCheckedAt] = value } }
     suspend fun setUpdateAsks(version: String) = set(updateAsks, version)
+    suspend fun setNewsSeen(version: String) = set(newsSeen, version)
     suspend fun setUpdateLater(version: String) = set(updateLater, version)
 
     /** Null lets the widget follow the current game again. */

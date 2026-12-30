@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import app.backlit.data.title
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
@@ -62,15 +63,15 @@ internal fun ChallengesPart(model: BacklitViewModel, state: AppState, year: Int)
     val here = state.challenges.filter { it.year == year }.sortedBy { it.id }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            SectionTitle("Challenges", Modifier.weight(1f))
-            if (here.isNotEmpty() && year >= now) IconAction(Icons.Add, "New challenge", { editing = 0 })
+            SectionTitle(tr("Challenges"), Modifier.weight(1f))
+            if (here.isNotEmpty() && year >= now) IconAction(Icons.Add, tr("New challenge"), { editing = 0 })
         }
         here.forEach { one -> ChallengeCard(one, one.progress(state.entries)) { editing = one.id } }
         if (here.isEmpty()) {
-            if (year < now) Muted("None in $year", style = Backlit.body)
+            if (year < now) Muted(tr("None in {1}", year), style = Backlit.body)
             else Slab(Modifier.fillMaxWidth(), onClick = { editing = 0 }) {
-                Text("New challenge", style = Backlit.item)
-                Muted("Such as five games under 10 hours, or something from before 2000", Modifier.padding(top = 4.dp))
+                Text(tr("New challenge"), style = Backlit.item)
+                Muted(tr("Such as five games under 10 hours, or something from before 2000"), Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -86,13 +87,13 @@ private fun ChallengeCard(one: Challenge, done: Int, edit: () -> Unit) = Slab(Mo
     val c = Backlit.colors
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(one.title, Modifier.weight(1f), style = Backlit.section)
-        if (done >= one.target) Icon(Icons.Check, "Done", Modifier.size(24.dp))
+        if (done >= one.target) Icon(Icons.Check, tr("Done"), Modifier.size(24.dp))
     }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(c.quiet)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((done / one.target.toFloat()).coerceIn(0f, 1f)).background(c.edge))
         }
-        Text("$done of ${one.target}", style = Backlit.nav)
+        Text(tr("{1} of {2}", done, one.target), style = Backlit.nav)
     }
 }
 
@@ -109,15 +110,15 @@ private fun ChallengeForm(one: Challenge, save: (Challenge) -> Unit, delete: (()
         target = when (to) { ChallengeKind.HOURS -> 200; ChallengeKind.DAYS -> 100; else -> 5 }
         bound = when (to) { ChallengeKind.SHORT -> 10; ChallengeKind.LONG -> 40; ChallengeKind.OLD -> 2010; else -> 0 }
     }
-    SheetTitle(if (one.id == 0L) "New challenge" else "Edit challenge", one.copy(kind = kind, target = target.coerceAtLeast(1), bound = bound).title)
+    SheetTitle(if (one.id == 0L) tr("New challenge") else tr("Edit challenge"), one.copy(kind = kind, target = target.coerceAtLeast(1), bound = bound).title)
     FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { ChallengeKind.entries.forEach { Chip(kind == it, { if (kind != it) pick(it) }, it.label, small = true, role = Role.RadioButton) } }
     Column {
-        Count(when (kind) { ChallengeKind.GENRES -> "Genres"; ChallengeKind.PLATFORMS -> "Platforms"; ChallengeKind.HOURS -> "Hours"; ChallengeKind.DAYS -> "Days"; else -> "Games" }, target, if (kind == ChallengeKind.DAYS) 366 else 9999) { target = it }
+        Count(when (kind) { ChallengeKind.GENRES -> tr("Genres"); ChallengeKind.PLATFORMS -> tr("Platforms"); ChallengeKind.HOURS -> tr("Hours"); ChallengeKind.DAYS -> tr("Days"); else -> tr("Games") }, target, if (kind == ChallengeKind.DAYS) 366 else 9999) { target = it }
         kind.ask?.let { ask -> Count(ask, bound) { bound = it } }
     }
     if (one.year <= now) Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { listOf(now, now + 1).plus(one.year).distinct().sorted().forEach { y -> Chip(year == y, { year = y }, "$y", small = true, role = Role.RadioButton) } }
-    MainButton("Save challenge", { save(one.copy(kind = kind, target = target, bound = if (kind.ask == null) 0 else bound, year = year)) }, Modifier.fillMaxWidth(), target > 0 && (kind.ask == null || bound > 0))
-    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remove challenge", color = Backlit.colors.ink) }
+    MainButton(tr("Save challenge"), { save(one.copy(kind = kind, target = target, bound = if (kind.ask == null) 0 else bound, year = year)) }, Modifier.fillMaxWidth(), target > 0 && (kind.ask == null || bound > 0))
+    if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Remove challenge"), color = Backlit.colors.ink) }
 }
 
 /** The user's own awards, year by year. */
@@ -133,8 +134,8 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             Arrangement.spacedBy(12.dp),
         ) {
-            PageHeader("Your awards", back)
-            if (years.isEmpty()) Empty("No games to choose from yet", "Play something first, then name your game of the year.") { MainButton("Back", back) }
+            PageHeader(tr("Your awards"), back)
+            if (years.isEmpty()) Empty(tr("No games to choose from yet"), tr("Play something first, then name your game of the year.")) { MainButton(tr("Back"), back) }
             else {
                 if (years.size > 1) Strip(8.dp) { items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) } }
                 // The main award is shown as large as it is. The others are lines under it.
@@ -142,11 +143,11 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
                 if (best != null) SceneCard(model.covers.art(best.game).scenes, { openGame(best.game.id, "awards") }, height = 400.dp) {
                     Muted("${AwardKind.GAME.label} $year")
                     GameTitle(best.game.title, listOf(36, 28, 24), Modifier.padding(top = 4.dp), isHeading = false)
-                    QuietButton("Change", { choosing = AwardKind.GAME }, Modifier.padding(top = 16.dp))
+                    QuietButton(tr("Change"), { choosing = AwardKind.GAME }, Modifier.padding(top = 16.dp))
                 } else Slab(Modifier.fillMaxWidth(), padding = PaddingValues(24.dp)) {
                     Text("${AwardKind.GAME.label} $year", style = Backlit.currentTitle)
                     Spacer(Modifier.height(16.dp))
-                    MainButton("Choose the game", { choosing = AwardKind.GAME })
+                    MainButton(tr("Choose the game"), { choosing = AwardKind.GAME })
                 }
                 Column(Modifier.padding(top = 4.dp)) {
                     AwardKind.entries.drop(1).forEach { kind ->
@@ -157,7 +158,7 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
                             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(48.dp, 64.dp).control(12.dp), Alignment.Center) { Icon(Icons.Add, null, Modifier.size(20.dp), Backlit.colors.muted) }
-                            Column(Modifier.weight(1f)) { Text(kind.label, style = Backlit.item); Muted("Not given yet", Modifier.padding(top = 2.dp), Backlit.meta) }
+                            Column(Modifier.weight(1f)) { Text(kind.label, style = Backlit.item); Muted(tr("Not given yet"), Modifier.padding(top = 2.dp), Backlit.meta) }
                             Icon(Icons.Next, null, Modifier.size(20.dp))
                         }
                     }
@@ -169,15 +170,15 @@ fun AwardsScreen(model: BacklitViewModel, state: AppState, from: Int, openGame: 
     if (kind != null) SheetFrame({ choosing = null }) { leave ->
         val won = winner(kind)
         val review = remember(state.entries, year) { YearReview(state.entries, year) }
-        SheetTitle(kind.label, "Games you played in $year")
+        SheetTitle(kind.label, tr("Games you played in {1}", year))
         val part = when (kind) { AwardKind.GAME -> null; AwardKind.STORY -> 0; AwardKind.ART -> 2; AwardKind.SOUNDTRACK -> 3 }
         fun points(e: GameEntry) = part?.let { e.game.parts[it].second } ?: e.game.tenths
         Column {
             review.played.sortedWith(compareByDescending<GameEntry> { points(it) ?: 0 }.thenBy { it.game.title }).forEach { entry ->
                 GameRow(model, entry, null, entry == won, end = { points(entry)?.let { Text(score(it), style = Backlit.numeral(20)) } }) { model.award(year, kind, entry.game.id); leave() }
             }
-            if (review.played.isEmpty()) Muted("Nothing logged or finished in $year", style = Backlit.body)
+            if (review.played.isEmpty()) Muted(tr("Nothing logged or finished in {1}", year), style = Backlit.body)
         }
-        if (won != null) QuietButton("Take the award back", { model.award(year, kind, null); leave() }, Modifier.fillMaxWidth())
+        if (won != null) QuietButton(tr("Take the award back"), { model.award(year, kind, null); leave() }, Modifier.fillMaxWidth())
     }
 }

@@ -82,4 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.version.outputs.name }}
-        run: gh release create "v$NAME" "Backlit-$NAME.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Backlit $NAME" --notes-file .github/release-notes.md
+        run: |
+          # What changed, in the words the app shows after the update, then how to install it.
+          { awk -v part="## $NAME" '/^## /{on = $0 == part; next} on' CHANGELOG.md; echo; cat .github/release-notes.md; } | sed '/./,$!d' > notes.md
+          gh release create "v$NAME" "Backlit-$NAME.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Backlit $NAME" --notes-file notes.md

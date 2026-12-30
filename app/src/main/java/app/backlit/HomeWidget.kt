@@ -91,9 +91,9 @@ open class HomeWidget : AppWidgetProvider() {
         }
 
         fun views(context: Context, lead: GameEntry?, cover: Bitmap?, counted: Boolean = false) = RemoteViews(context.packageName, R.layout.widget).apply {
-            setTextViewText(R.id.title, lead?.game?.title ?: "Nothing on the go")
-            setTextViewText(R.id.detail, if (lead == null) "Pick a game to play" else soFar(lead))
-            setTextViewText(R.id.action, if (lead == null) "Open Backlit" else if (counted) "Add a note" else "Log session")
+            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing on the go"))
+            setTextViewText(R.id.detail, if (lead == null) tr("Pick a game to play") else soFar(lead))
+            setTextViewText(R.id.action, if (lead == null) tr("Open Backlit") else if (counted) tr("Add a note") else tr("Log session"))
             if (cover != null) setImageViewBitmap(R.id.cover, rounded(cover, 300, 400, 48f))
             setViewVisibility(R.id.cover, if (cover == null) View.GONE else View.VISIBLE)
             setOnClickPendingIntent(R.id.widget, open(context, 0, null))
@@ -102,8 +102,8 @@ open class HomeWidget : AppWidgetProvider() {
 
         /** Two by two: the cover with its title, and a tap logs. */
         fun small(context: Context, lead: GameEntry?, cover: Bitmap?, counted: Boolean = false) = RemoteViews(context.packageName, R.layout.widget_cover).apply {
-            setTextViewText(R.id.title, lead?.game?.title ?: "Nothing on the go")
-            setTextViewText(R.id.detail, if (lead == null) "Open Backlit" else if (counted) "Tap to add a note" else "Tap to log")
+            setTextViewText(R.id.title, lead?.game?.title ?: tr("Nothing on the go"))
+            setTextViewText(R.id.detail, if (lead == null) tr("Open Backlit") else if (counted) tr("Tap to add a note") else tr("Tap to log"))
             if (cover != null) setImageViewBitmap(R.id.cover, rounded(cover, 400, 400, 60f))
             setViewVisibility(R.id.cover, if (cover == null) View.GONE else View.VISIBLE)
             setOnClickPendingIntent(R.id.widget, open(context, 1, lead?.game?.id))
@@ -111,31 +111,31 @@ open class HomeWidget : AppWidgetProvider() {
 
         /** One row: start and stop the timer without opening the app. */
         fun row(context: Context, entry: GameEntry?, timer: Running?, counted: Boolean = false, /** Whether it stays with this game. */ chosen: Boolean = false) = RemoteViews(context.packageName, R.layout.widget_timer).apply {
-            setTextViewText(R.id.title, entry?.game?.title ?: "Nothing on the go")
+            setTextViewText(R.id.title, entry?.game?.title ?: tr("Nothing on the go"))
             val counting = timer != null && !timer.paused
             setViewVisibility(R.id.clock, if (counting) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.detail, if (counting) View.GONE else View.VISIBLE)
             if (counting) setChronometer(R.id.clock, SystemClock.elapsedRealtime() - timer.millis(), null, true) else setChronometer(R.id.clock, 0, null, false)
-            setTextViewText(R.id.detail, if (entry == null) "Pick a game to play" else if (timer != null) "Paused at ${exactly(timer.minutes())}" else soFar(entry))
-            setTextViewText(R.id.action, if (entry == null) "Open" else if (counting) "Stop" else if (timer != null) "Resume" else if (counted) "Note" else "Start")
+            setTextViewText(R.id.detail, if (entry == null) tr("Pick a game to play") else if (timer != null) tr("Paused at {1}", exactly(timer.minutes())) else soFar(entry))
+            setTextViewText(R.id.action, if (entry == null) tr("Open") else if (counting) tr("Stop") else if (timer != null) tr("Resume") else if (counted) tr("Note") else tr("Start"))
             setOnClickPendingIntent(R.id.widget, open(context, 0, null))
             setOnClickPendingIntent(R.id.action, if (entry == null) open(context, 0, null) else if (counted) open(context, 1, entry.game.id) else if (counting) PlayTimer.does(context, TimerReceiver.STOP) else PlayTimer.does(context, TimerReceiver.START, entry.game.id.takeIf { chosen }))
         }
 
         /** The first game to come out, with the days until then. */
         fun release(context: Context, next: GameEntry?, cover: Bitmap?, today: LocalDate) = line(
-            context, "Next release", next, cover, "Nothing to wait for", next?.game?.releasedOn?.let { app.backlit.ui.release(it, today) } ?: "Add a game with a release day", 2,
+            context, tr("Next release"), next, cover, tr("Nothing to wait for"), next?.game?.releasedOn?.let { app.backlit.ui.release(it, today) } ?: tr("Add a game with a release day"), 2,
         ).apply {
             val days = next?.game?.releasedOn?.let { it - today.toEpochDay() }
             setTextViewText(R.id.count, if (days != null && days > 0) "$days" else "")
-            setTextViewText(R.id.unit, if (days == 1L) "day" else "days")
+            setTextViewText(R.id.unit, trn(days ?: 0, "day", "days"))
             (if (days != null && days > 0) View.VISIBLE else View.GONE).let { setViewVisibility(R.id.count, it); setViewVisibility(R.id.unit, it) }
         }
 
         /** The first game in the queue. */
         fun upNext(context: Context, next: GameEntry?, cover: Bitmap?) = line(
-            context, "Up next", next, cover, "Nothing lined up",
-            if (next == null) "Queue a game from your backlog" else next.game.lengthHours?.let { "Usually $it\u00A0h" } ?: next.platform.ifBlank { next.game.shelf.label }, 3,
+            context, tr("Up next"), next, cover, tr("Nothing lined up"),
+            if (next == null) tr("Queue a game from your backlog") else next.game.lengthHours?.let { tr("Usually {1}\u00A0h", it) } ?: next.platform.ifBlank { next.game.shelf.label }, 3,
         ).apply { setViewVisibility(R.id.count, View.GONE); setViewVisibility(R.id.unit, View.GONE) }
 
         private fun line(context: Context, label: String, entry: GameEntry?, cover: Bitmap?, none: String, detail: String, code: Int) = RemoteViews(context.packageName, R.layout.widget_line).apply {
@@ -150,13 +150,13 @@ open class HomeWidget : AppWidgetProvider() {
         /** How many games were finished this year, against the number the user set. */
         fun goal(context: Context, finished: Int, goal: Int, year: Int) = RemoteViews(context.packageName, R.layout.widget_goal).apply {
             setTextViewText(R.id.count, "$finished")
-            setTextViewText(R.id.unit, if (goal > 0) "of $goal finished" else "finished in $year")
+            setTextViewText(R.id.unit, if (goal > 0) tr("of {1} finished", goal) else tr("finished in {1}", year))
             setProgressBar(R.id.bar, goal.coerceAtLeast(1), finished.coerceAtMost(goal), false)
             setViewVisibility(R.id.bar, if (goal > 0) View.VISIBLE else View.GONE)
             setOnClickPendingIntent(R.id.widget, open(context, 0, null))
         }
 
-        private fun soFar(entry: GameEntry) = entry.current?.minutes?.takeIf { it > 0 }?.let { "${hours(it)} so far" } ?: "Just started"
+        private fun soFar(entry: GameEntry) = entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} so far", hours(it)) } ?: tr("Just started")
 
         private fun open(context: Context, code: Int, id: Long?, what: String = MainActivity.LOG): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

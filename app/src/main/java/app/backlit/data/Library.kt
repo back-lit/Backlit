@@ -1,5 +1,6 @@
 package app.backlit.data
 
+import app.backlit.tr
 import androidx.datastore.preferences.core.edit
 import androidx.room.withTransaction
 import app.backlit.ui.exactly
@@ -274,7 +275,7 @@ class Library(
 
     /** Writes a read down among the changes. All that one service adds to a game in a day is one change. */
     private suspend fun told(game: Game, source: String, name: String, parts: List<PlayPart>, block: suspend () -> Unit) {
-        history.doing(game.title, game.id, "$source ${parts.last().day}", 86_400_000L, say = { "$name added ${exactly(it)}" }, block = block)
+        history.doing(game.title, game.id, "$source ${parts.last().day}", 86_400_000L, say = { tr("{1} added {2}", name, exactly(it)) }, block = block)
     }
 
     // Phone

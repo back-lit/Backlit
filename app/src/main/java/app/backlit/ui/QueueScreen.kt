@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.dates
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.tween
@@ -51,12 +54,10 @@ import app.backlit.data.Forecast
 import app.backlit.data.Shelf
 import app.backlit.data.upNext
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.flow.map
 
 private val ROW = 88.dp
-private val whenDone get() = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+private val whenDone get() = dates("MMMM yyyy")
 
 /** What comes after the games on the go, in the user's own order, and how long all of it will take. */
 @Composable
@@ -82,12 +83,12 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
     LightOf(order.firstOrNull()?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-            item { PageHeader("Up next", back) }
+            item { PageHeader(tr("Up next"), back) }
             if (seen.games > 0) item { Outlook(seen) }
             if (order.isEmpty()) item {
-                if (rest.isEmpty()) Empty("Your backlog is empty", "Add games to it, then put them in order here.") { MainButton("Back", back) }
-                else Muted("Add games from your backlog below, then drag them into order.", Modifier.padding(bottom = 8.dp), Backlit.body)
-            } else item { SectionTitle("Your order", Modifier.padding(top = 8.dp, bottom = 4.dp)) }
+                if (rest.isEmpty()) Empty(tr("Your backlog is empty"), tr("Add games to it, then put them in order here.")) { MainButton(tr("Back"), back) }
+                else Muted(tr("Add games from your backlog below, then drag them into order."), Modifier.padding(bottom = 8.dp), Backlit.body)
+            } else item { SectionTitle(tr("Your order"), Modifier.padding(top = 8.dp, bottom = 4.dp)) }
             itemsIndexed(order, key = { _, e -> e.game.id }) { i, entry ->
                 val id = entry.game.id
                 val held = dragged == id
@@ -98,17 +99,17 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
                         .then(if (held) Modifier.clip(RoundedCornerShape(20.dp)).background(Backlit.colors.sheet) else Modifier)
                         .semantics {
                             customActions = listOfNotNull(
-                                if (i > 0) CustomAccessibilityAction("Move up") { move(id, -1).also { save() } } else null,
-                                if (i < order.lastIndex) CustomAccessibilityAction("Move down") { move(id, 1).also { save() } } else null,
+                                if (i > 0) CustomAccessibilityAction(tr("Move up")) { move(id, -1).also { save() } } else null,
+                                if (i < order.lastIndex) CustomAccessibilityAction(tr("Move down")) { move(id, 1).also { save() } } else null,
                             )
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${i + 1}", Modifier.width(36.dp), Backlit.colors.muted, style = Backlit.numeral(20), textAlign = TextAlign.Center)
                     Box(Modifier.weight(1f)) {
-                        GameRow(model, entry, joinDetails(ahead?.minutes?.let(::hours) ?: "length unknown", ahead?.doneOn?.let { "done in ${LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))}" }).replaceFirstChar(Char::uppercase)) { openGame(id, "queue") }
+                        GameRow(model, entry, joinDetails(ahead?.minutes?.let(::hours) ?: tr("length unknown"), ahead?.doneOn?.let { tr("done in {1}", LocalDate.ofEpochDay(it).format(dates("MMM yyyy"))) }).replaceFirstChar(Char::uppercase)) { openGame(id, "queue") }
                     }
-                    IconAction(Icons.Close, "Take ${entry.game.title} out", { model.queue(id, false) }, Modifier.offset(x = 12.dp))
+                    IconAction(Icons.Close, tr("Take {1} out", entry.game.title), { model.queue(id, false) }, Modifier.offset(x = 12.dp))
                     Box(
                         Modifier.offset(x = 12.dp).size(48.dp).clearAndSetSemantics {}.pointerInput(id) {
                             detectVerticalDragGestures(
@@ -127,9 +128,9 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
                 }
             }
             if (rest.isNotEmpty()) {
-                item { SectionTitle("In your backlog", Modifier.padding(top = 24.dp, bottom = 4.dp)) }
+                item { SectionTitle(tr("In your backlog"), Modifier.padding(top = 24.dp, bottom = 4.dp)) }
                 items(rest, key = { "rest-${it.game.id}" }) { entry ->
-                    GameRow(model, entry, joinDetails(entry.game.lengthHours?.let { "about $it\u00A0h" }, entry.game.genreNames.firstOrNull()).replaceFirstChar(Char::uppercase), end = { IconAction(Icons.Add, "Add ${entry.game.title} to Up next", { model.queue(entry.game.id, true) }, Modifier.offset(x = 12.dp)) }) { openGame(entry.game.id, "queue") }
+                    GameRow(model, entry, joinDetails(entry.game.lengthHours?.let { tr("about {1}\u00A0h", it) }, entry.game.genreNames.firstOrNull()?.let { tr(it) }).replaceFirstChar(Char::uppercase), end = { IconAction(Icons.Add, tr("Add {1} to Up next", entry.game.title), { model.queue(entry.game.id, true) }, Modifier.offset(x = 12.dp)) }) { openGame(entry.game.id, "queue") }
                 }
             }
         }
@@ -140,22 +141,22 @@ fun QueueScreen(model: BacklitViewModel, state: AppState, openGame: (Long, Strin
 @Composable
 private fun Outlook(seen: Forecast) = Column(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
     if (seen.guess == null) {
-        Numeral("${seen.games}", if (seen.games == 1) "game to go" else "games to go", 64)
-        Muted("Their lengths are not known yet. You can type one in under Edit details.", Modifier.padding(top = 8.dp), Backlit.body)
+        Numeral("${seen.games}", trn(seen.games, "game to go", "games to go"), 64)
+        Muted(tr("Their lengths are not known yet. You can type one in under Edit details."), Modifier.padding(top = 8.dp), Backlit.body)
         return@Column
     }
-    Numeral("${(seen.minutes + 30) / 60}", "hours to go", 64)
+    Numeral("${(seen.minutes + 30) / 60}", tr("hours to go"), 64)
     Text(
         when {
-            seen.perWeek <= 0 -> "Log a few sessions to see when you would be done"
-            seen.doneOn == null -> "At ${hours(seen.perWeek)} a week, longer than a lifetime"
-            else -> "At ${hours(seen.perWeek)} a week, done around ${LocalDate.ofEpochDay(seen.doneOn).format(whenDone)}"
+            seen.perWeek <= 0 -> tr("Log a few sessions to see when you would be done")
+            seen.doneOn == null -> tr("At {1} a week, longer than a lifetime", hours(seen.perWeek))
+            else -> tr("At {1} a week, done around {2}", hours(seen.perWeek), LocalDate.ofEpochDay(seen.doneOn).format(whenDone))
         },
         Modifier.padding(top = 8.dp), style = Backlit.body,
     )
     Muted(
-        "${if (seen.games == 1) "1 game" else "${seen.games} games"} in Backlog and Playing" +
-            if (seen.unknown > 0) ". ${if (seen.unknown == 1) "1 has" else "${seen.unknown} have"} no known length and ${if (seen.unknown == 1) "counts" else "count"} as ${hours(seen.guess)}" else "",
+        trn(seen.games, "1 game in Backlog and Playing", "{n} games in Backlog and Playing") +
+            if (seen.unknown > 0) ". " + trn(seen.unknown, "1 has no known length and counts as {1}", "{n} have no known length and count as {1}", hours(seen.guess)) else "",
         Modifier.padding(top = 4.dp), Backlit.meta,
     )
 }

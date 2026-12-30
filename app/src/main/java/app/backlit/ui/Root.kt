@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.mark
+import app.backlit.tr
 import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -91,6 +93,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.backlit.data.Volume
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.data.RoomChoice
@@ -117,10 +120,12 @@ data class Sheet(val kind: Kind, val id: Long) {
     }
 }
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Home), LIBRARY("Library", Icons.Library),
+enum class Tab(val english: String, val icon: ImageVector) {
+    HOME(mark("Home"), Icons.Home), LIBRARY(mark("Library"), Icons.Library),
     /** The diary and the statistics, for everyone, and with them what the user shared or the way to sign in. */
-    PROFILE("Profile", Icons.Person),
+    PROFILE(mark("Profile"), Icons.Person),;
+
+    val label get() = tr(english)
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -259,7 +264,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                             HorizontalPager(pages, Modifier.fillMaxSize(), key = { ids[it] }) { page ->
                                 val shown = ids[page]
                                 GameScreen(
-                                    model, state, state.entry(shown), openGame, from, if (ids.size > 1) "${page + 1} of ${ids.size}" else null,
+                                    model, state, state.entry(shown), openGame, from, if (ids.size > 1) tr("{1} of {2}", page + 1, ids.size) else null,
                                     openReview = { open("review/$shown") }, open = open, openShare = { open("share/$shown") }, openSeries = { open("series/${Uri.encode(it)}") }, openSheet = { sheet = it },
                                     // From a pick or the ranking, the way back leads there.
                                     back = { if (from in setOf("pick", "ranking", "taste", "year", "queue", "stats", "awards", "series", "volume", "releases", "tidy", "notes", "shelf")) back() else nav.popBackStack("home", false) },
@@ -280,6 +285,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                             openRetro = { if (state.preferences.retroConnected) open("retro") else connect(Connection.RETRO) },
                             openPhone = { if (model.phone.value.allowed) open("phone") else connect(Connection.PHONE) },
                             openGame = { id -> nav.navigate("game/$id?from=add") { popUpTo("home") } },
+                            open = open,
                             back = back,
                         )
                     }
@@ -299,6 +305,7 @@ fun Root(model: BacklitViewModel, state: AppState) {
                     composable("people") { FindPeopleScreen(model, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
                     composable("person/{did}/{what}") { stack -> PersonShares(model, stack.arguments?.getString("did").orEmpty(), stack.arguments?.getString("what").orEmpty(), open, back) }
+                    composable("lists") { ListsScreen(model, open, back) }
                     composable("reviews/{title}") { stack -> ReviewsScreen(model, stack.arguments?.getString("title").orEmpty(), open, back) }
                     composable("post/{uri}?write={write}", listOf(navArgument("write") { defaultValue = "false" })) { stack -> PostScreen(model, state, stack.arguments?.getString("uri").orEmpty(), stack.arguments?.getString("write") == "true", open, back) }
                     composable("pick") { PickForMeScreen(model, state, openGame, openSheet = { sheet = it }, back = back) }
@@ -311,6 +318,13 @@ fun Root(model: BacklitViewModel, state: AppState) {
                             model, state, state.volumes.find { it.title == title && !it.left && it.series.equals(series, ignoreCase = true) },
                             // The page of the game itself takes the place of this one.
                             added = { nav.navigate("game/$it?from=volume") { popUpTo("volume/{series}/{title}") { inclusive = true }; launchSingleTop = true } },
+                            openSeries = { back() }, open = open, back = back,
+                        )
+                    }
+                    composable("look/{title}?year={year}", listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 })) { stack ->
+                        val asked = remember(stack) { Volume("", stack.arguments?.getString("title").orEmpty(), year = stack.arguments?.getInt("year")?.takeIf { it > 0 }) }
+                        VolumeScreen(
+                            model, state, asked, added = { nav.navigate("game/$it?from=volume") { popUpTo("look/{title}?year={year}") { inclusive = true }; launchSingleTop = true } },
                             openSeries = { back() }, open = open, back = back,
                         )
                     }
@@ -466,7 +480,7 @@ internal fun OnAgain(tab: Tab, toTop: suspend () -> Unit) {
 @Composable
 private fun AddButton(behind: Behind, page: HazeState, add: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
-    Liquid(behind, page, 30.dp, Modifier.pressScale(touch).size(60.dp).clip(CircleShape).clickable(touch, ripple(), role = Role.Button, onClick = add), Alignment.Center) { Icon(Icons.Add, "Add a game", Modifier.size(24.dp), Backlit.colors.ink) }
+    Liquid(behind, page, 30.dp, Modifier.pressScale(touch).size(60.dp).clip(CircleShape).clickable(touch, ripple(), role = Role.Button, onClick = add), Alignment.Center) { Icon(Icons.Add, tr("Add a game"), Modifier.size(24.dp), Backlit.colors.ink) }
 }
 
 /** Bars and cameras at the sides, for a phone lying down. */

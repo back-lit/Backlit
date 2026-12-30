@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.within
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
+import app.backlit.BuildConfig
 import app.backlit.data.GameEntry
 import app.backlit.data.LibraryView
 import app.backlit.data.MadeArt
@@ -132,8 +136,8 @@ internal fun Lead(model: BacklitViewModel, state: AppState, entry: GameEntry, he
             if (current != null && current.minutes > 0) hoursAndUnit(current.minutes).let { (value, unit) -> Numeral(value, unit, 36) }
         }
         Text(
-            if (current == null || current.minutes == 0) joinDetails(current?.playthrough?.platform, game.status?.label?.lowercase(), game.progress?.let { "$it% through" }, "no time logged yet").replaceFirstChar(Char::uppercase)
-            else joinDetails(current.playthrough.platform, counted?.let { "time ${it.replaceFirstChar(Char::lowercase)}" }, game.status?.label?.lowercase(), game.progress?.let { "$it% through" }, entry.timeLeft?.let { "about ${hours(it / 60 * 60 + if (it < 60) it else 0)} left" }, playthroughName(entry.ordinalOf(current.playthrough.id)).lowercaseUnless(current.playthrough.platform).takeIf { entry.playthroughs.size > 1 }),
+            if (current == null || current.minutes == 0) joinDetails(current?.playthrough?.platform, game.status?.label?.within(), game.progress?.let { tr("{1}% through", it) }, tr("no time logged yet")).replaceFirstChar(Char::uppercase)
+            else joinDetails(current.playthrough.platform, counted?.let { tr("time {1}", it.replaceFirstChar(Char::lowercase)) }, game.status?.label?.within(), game.progress?.let { tr("{1}% through", it) }, entry.timeLeft?.let { tr("about {1} left", hours(it / 60 * 60 + if (it < 60) it else 0)) }, playthroughName(entry.ordinalOf(current.playthrough.id)).lowercaseUnless(current.playthrough.platform).takeIf { entry.playthroughs.size > 1 }),
             Modifier.padding(top = 4.dp), Backlit.colors.muted, style = Backlit.secondary,
         )
         // While the timer runs, the time is what matters.
@@ -141,7 +145,7 @@ internal fun Lead(model: BacklitViewModel, state: AppState, entry: GameEntry, he
         LinkPills(model, game, Modifier.padding(top = 8.dp))
         // One tap is enough for a day like any other. Everything else has the button under it.
         if (state.preferences.timer?.gameId != game.id && current != null && counted == null) FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-            entry.quickMinutes().forEach { m -> Pill("+${exactly(m)}", { model.logNow(entry, m) }, does = "Log ${exactly(m)} for today") }
+            entry.quickMinutes().forEach { m -> Pill("+${exactly(m)}", { model.logNow(entry, m) }, does = tr("Log {1} for today", exactly(m))) }
         }
         Spacer(Modifier.height(12.dp))
         PlayActions(model, entry, state.preferences.timer, counted != null, openSheet)
@@ -150,20 +154,21 @@ internal fun Lead(model: BacklitViewModel, state: AppState, entry: GameEntry, he
 
 @Composable
 internal fun NoticeOf(model: BacklitViewModel, notice: Notice, open: (String) -> Unit, modifier: Modifier) = when (notice) {
-    Notice.Crashed -> NoticeCard("Backlit closed by itself", "A report helps to fix it. Your games, notes and keys are not in it.", modifier) {
-        Pill("Send the report", model::sendCrash)
-        Pill("No thanks", model::dropCrash, does = "Delete the report")
+    Notice.Crashed -> NoticeCard(tr("Backlit closed by itself"), tr("A report helps to fix it. Your games, notes and keys are not in it."), modifier) {
+        Pill(tr("Send the report"), model::sendCrash)
+        Pill(tr("No thanks"), model::dropCrash, does = tr("Delete the report"))
     }
-    is Notice.Silent -> NoticeCard("${notice.what.service} stopped syncing", reasonFor(notice.what), modifier) {
-        Pill("Fix it", { open("connect/" + when (notice.what.service) { "Steam" -> Connection.STEAM; "Xbox" -> Connection.XBOX; else -> Connection.RETRO }.name) }, does = "Open the ${notice.what.service} settings")
+    is Notice.Silent -> NoticeCard(tr("{1} stopped syncing", notice.what.service), reasonFor(notice.what), modifier) {
+        Pill(tr("Fix it"), { open("connect/" + when (notice.what.service) { "Steam" -> Connection.STEAM; "Xbox" -> Connection.XBOX; else -> Connection.RETRO }.name) }, does = tr("Open the {1} settings", notice.what.service))
     }
-    is Notice.NewVersion -> NoticeCard("Backlit ${notice.version} is ready", if (notice.failed) FAILED else "Backlit closes for a moment to install it.", modifier) {
-        Pill("Install", model::installUpdate, does = "Install Backlit ${notice.version}")
-        Pill("Not now", { model.updateLater(notice.version) })
+    is Notice.NewVersion -> NoticeCard(tr("Backlit {1} is ready", notice.version), if (notice.failed) tr(FAILED) else tr("Backlit closes for a moment to install it."), modifier) {
+        Pill(tr("Install"), model::installUpdate, does = tr("Install Backlit {1}", notice.version))
+        Pill(tr("Not now"), { model.updateLater(notice.version) })
     }
-    is Notice.NoBackup -> NoticeCard("${notice.games} games and no backup", "Save a copy every week, to Google Drive or a folder.", modifier) {
-        Pill("Set up a backup", { model.backupAsked(); open("backup") })
-        Pill("Not now", model::backupAsked)
+    Notice.News -> NoticeCard(tr("New in Backlit {1}", BuildConfig.VERSION_NAME), BuildConfig.NEWS.split("\n").map { tr(it) }, modifier) { Pill(tr("OK"), model::newsSeen, does = tr("Close the news")) }
+    is Notice.NoBackup -> NoticeCard(tr("{1} games and no backup", notice.games), tr("Save a copy every week, to Google Drive or a folder."), modifier) {
+        Pill(tr("Set up a backup"), { model.backupAsked(); open("backup") })
+        Pill(tr("Not now"), model::backupAsked)
     }
 }
 
@@ -194,10 +199,10 @@ internal fun SceneCard(scenes: List<Any>, onClick: () -> Unit, modifier: Modifie
 @Composable
 internal fun Ahead(state: AppState, open: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth().acrylic()) {
     val queue = state.entries.upNext()
-    OpenRow("Up next", if (queue.isEmpty()) "Nothing lined up" else null, { open("queue") }, under = queue.take(3).joinToString(", ") { it.game.title })
+    OpenRow(tr("Up next"), if (queue.isEmpty()) tr("Nothing lined up") else null, { open("queue") }, under = queue.take(3).joinToString(", ") { it.game.title })
     if (state.entries.count { it.game.shelf == Shelf.BACKLOG } > 1) {
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
-        OpenRow("Pick for me", null, { open("pick") }, under = "From your backlog, by time and mood")
+        OpenRow(tr("Pick for me"), null, { open("pick") }, under = tr("From your backlog, by time and mood"))
     }
 }
 
@@ -216,14 +221,14 @@ private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?,
         Cover(model.covers.art(game), game.title, 12.dp, Modifier.travels("library-${game.id}").size(60.dp, 80.dp).marked(chosen, 12.dp, small = true), small = true)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Muted(game.releasedOn?.let { release(it) } ?: "No release day yet", Modifier.padding(top = 2.dp))
-            if (game.price != null) Text(if (game.onSale) "${money(game.price, game.currency)}, was ${money(game.fullPrice!!, game.currency)}" + if (game.shop.isEmpty()) "" else " on ${game.shop}" else money(game.price, game.currency) + if (game.shop.isEmpty()) "" else " on ${game.shop}", Modifier.padding(top = 2.dp), style = if (game.onSale) Backlit.nav else Backlit.secondary)
+            Muted(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), Modifier.padding(top = 2.dp))
+            if (game.price != null) Text(if (game.onSale) tr("{1}, was {2}", money(game.price, game.currency), money(game.fullPrice!!, game.currency)) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop) else money(game.price, game.currency) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop), Modifier.padding(top = 2.dp), style = if (game.onSale) Backlit.nav else Backlit.secondary)
         }
         // Large text needs the room for the title, and the day is under it already.
-        if (days != null && days > 1 && LocalDensity.current.fontScale < 1.2f) Numeral("$days", "days", 24)
+        if (days != null && days > 1 && LocalDensity.current.fontScale < 1.2f) Numeral("$days", trn(days, "day", "days"), 24)
         // Lit while a reminder is set. The label says the same. A game that is out needs none.
         if (chosen == null && days != null && days > 0) IconButton(change, Modifier.size(48.dp)) {
-            Icon(Icons.Bell, if (game.remind) "Reminder set, change it" else "Set a reminder", tint = if (game.remind) Backlit.colors.edge else Backlit.colors.muted)
+            Icon(Icons.Bell, if (game.remind) tr("Reminder set, change it") else tr("Set a reminder"), tint = if (game.remind) Backlit.colors.edge else Backlit.colors.muted)
         }
     }
 }
@@ -244,7 +249,7 @@ internal fun AlsoPlaying(model: BacklitViewModel, entry: GameEntry, openGame: (L
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.15f to Color.Transparent, .5f to Shade.copy(alpha = .62f), 1f to Shade.copy(alpha = .88f))))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)) {
             GameTitle(game.title, listOf(20, 17), maxLines = 2, color = OnShade, isHeading = false)
-            Text(joinDetails(entry.current?.minutes?.takeIf { it > 0 }?.let(::hours) ?: "Just started", game.status?.label?.lowercase()), color = Color(0xFFE9E4E1), style = Backlit.meta, maxLines = 1)
+            Text(joinDetails(entry.current?.minutes?.takeIf { it > 0 }?.let(::hours) ?: tr("Just started"), game.status?.label?.within()), color = Color(0xFFE9E4E1), style = Backlit.meta, maxLines = 1)
         }
     }
 }
@@ -288,7 +293,7 @@ internal fun LibraryScreen(
     val pairs = remember(state.entries) { twins(state.entries).size }
     val behind = remember(state.seen) { state.seen.mapNotNull { it.game.parentId }.groupingBy { it }.eachCount() }
 
-    val filter = smartList?.name ?: joinDetails(finder.device?.label, list ?: automatic).ifEmpty { null }
+    val filter = smartList?.name ?: joinDetails(finder.device?.label, list ?: automatic?.let { tr(it) }).ifEmpty { null }
     // What is being played has a page of its own. Looking for something or choosing games brings back the shelf.
     val playing = if (shelf == Shelf.PLAYING && filter == null && find.isBlank() && !selecting) state.playing.filter { entry -> shown.any { it.game.id == entry.game.id } } else emptyList()
     // What was typed or chosen starts at its first game.
@@ -305,10 +310,10 @@ internal fun LibraryScreen(
         GridCells.Adaptive((if (view == LibraryView.LARGE) 152.dp else 96.dp) + if (railed) 24.dp else 0.dp), Modifier.fillMaxSize().nestedScroll(finder.makesWay), grid, contentPadding = tabPadding(selecting = selecting, bar = state.seen.isNotEmpty()),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val gear = @Composable { RoundAction(Icons.Settings, "Settings", openSettings) }
+        val gear = @Composable { RoundAction(Icons.Settings, tr("Settings"), openSettings) }
         if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { TopLine(null) { gear() } }
         if (state.seen.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Empty("Your shelves are empty", "") { MainButton("Add a game", openAdd) }
+            Empty(tr("Your shelves are empty"), "") { MainButton(tr("Add a game"), openAdd) }
         } else {
             val now = shelf == null && filter == null && find.isBlank() && !selecting && state.playing.isNotEmpty()
             if (now) item(key = "now", span = { GridItemSpan(maxLineSpan) }) {
@@ -317,16 +322,16 @@ internal fun LibraryScreen(
             // The line that names what is listed. It stands at the top of the page when nothing else does.
             val line: LazyGridScope.() -> Unit = {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    TopLine(filter ?: if (playing.isNotEmpty()) "Playing now" else if (shelf == Shelf.WISHLIST) "Release day" else order.label) {
+                    TopLine(filter ?: if (playing.isNotEmpty()) tr("Playing now") else if (shelf == Shelf.WISHLIST) tr("Release day") else order.label) {
                         if (selecting) {
                             val ids = shown.map { it.game.id }
                             val all = ids.isNotEmpty() && chosen.orEmpty().containsAll(ids)
-                            TextButton({ model.choose(if (all) chosen.orEmpty() - ids.toSet() else chosen.orEmpty() + ids) }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp), shown.isNotEmpty()) { Text(if (all) "Select none" else "Select all", color = Backlit.colors.ink, style = Backlit.nav) }
+                            TextButton({ model.choose(if (all) chosen.orEmpty() - ids.toSet() else chosen.orEmpty() + ids) }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp), shown.isNotEmpty()) { Text(if (all) tr("Select none") else tr("Select all"), color = Backlit.colors.ink, style = Backlit.nav) }
                         }
-                        else (filter ?: shelf?.label)?.takeIf { shown.isNotEmpty() }?.let { name -> IconAction(Icons.Share, "Share this list", { model.sharing = name to shown.map { it.game.id }; open("sharelist") }) }
+                        else (filter ?: shelf?.label)?.takeIf { shown.isNotEmpty() }?.let { name -> IconAction(Icons.Share, tr("Share this list"), { model.sharing = name to shown.map { it.game.id }; open("sharelist") }) }
                         if (selecting) Unit
-                        else if (smartList != null) TextButton({ finder.shaping = smartList.id }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text("Edit list", color = Backlit.colors.ink, style = Backlit.nav) }
-                        else if (filter != null) TextButton({ finder.all() }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text("Show every game", color = Backlit.colors.ink, style = Backlit.nav) }
+                        else if (smartList != null) TextButton({ finder.shaping = smartList.id }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Edit list"), color = Backlit.colors.ink, style = Backlit.nav) }
+                        else if (filter != null) TextButton({ finder.all() }, Modifier.offset(x = if (now) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Show every game"), color = Backlit.colors.ink, style = Backlit.nav) }
                         if (!now) gear()
                     }
                 }
@@ -335,13 +340,13 @@ internal fun LibraryScreen(
             val toSort = toSort(state.seen).size
             if (toSort > 0 && (shelf == null || shelf == Shelf.BACKLOG)) item(span = { GridItemSpan(maxLineSpan) }) {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("sort") }) {
-                    Text(if (toSort == 1) "1 played game to sort" else "$toSort played games to sort", style = Backlit.item)
-                    Muted("Mark them finished or dropped, and rate them", Modifier.padding(top = 2.dp), Backlit.meta)
+                    Text(trn(toSort, "1 played game to sort", "{n} played games to sort"), style = Backlit.item)
+                    Muted(tr("Mark them finished or dropped, and rate them"), Modifier.padding(top = 2.dp), Backlit.meta)
                 }
             }
             if (pairs > 0 && shelf == null && filter == null) item(span = { GridItemSpan(maxLineSpan) }) {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("twins") }) {
-                    Text(if (pairs == 1) "1 game may be here twice" else "$pairs games may be here twice", style = Backlit.item)
+                    Text(trn(pairs, "1 game may be here twice", "{n} games may be here twice"), style = Backlit.item)
                 }
             }
             if (shelf == Shelf.BACKLOG && state.seen.any { it.game.shelf == Shelf.BACKLOG }) item(span = { GridItemSpan(maxLineSpan) }) { Ahead(state, open) }
@@ -349,10 +354,10 @@ internal fun LibraryScreen(
             if (now) line()
             if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 Muted(when {
-                    find.isNotBlank() -> "No games match \"${find.trim()}\""
-                    filter != null -> "No games match these filters"
-                    shelf == Shelf.WISHLIST -> "Nothing on your wishlist yet"
-                    else -> "Nothing in ${shelf?.label} yet"
+                    find.isNotBlank() -> tr("No games match \"{1}\"", find.trim())
+                    filter != null -> tr("No games match these filters")
+                    shelf == Shelf.WISHLIST -> tr("Nothing on your wishlist yet")
+                    else -> tr("Nothing in {1} yet", shelf?.label)
                 }, Modifier.padding(vertical = 12.dp), Backlit.body)
             }
         }
@@ -372,7 +377,7 @@ internal fun LibraryScreen(
             if (view == LibraryView.LIST) Box(settles) { push(entry) { LibraryRow(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), Modifier, { hold(entry.game.id) }) { openHere(entry.game.id) } }() }
             else LibraryTile(model, entry, behind[entry.game.id] ?: 0, shelf, chosen?.contains(entry.game.id), settles, { hold(entry.game.id) }) { openHere(entry.game.id) }
         }
-        if (shown.isNotEmpty() && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(if (view == LibraryView.LIST || shelf == Shelf.WISHLIST) "Swipe right to ${if (shelf == Shelf.WISHLIST) "say you have it" else "play or log"}, left to move" else "Hold a game to log, rate or move it", Modifier.padding(top = 8.dp), Backlit.meta) }
+        if (shown.isNotEmpty() && !selecting && playing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Muted(if (view == LibraryView.LIST || shelf == Shelf.WISHLIST) if (shelf == Shelf.WISHLIST) tr("Swipe right to say you have it, left to move") else tr("Swipe right to play or log, left to move") else tr("Hold a game to log, rate or move it"), Modifier.padding(top = 8.dp), Backlit.meta) }
     }
 }
 
@@ -381,8 +386,8 @@ internal fun LibraryScreen(
 private fun PlayingStrip(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, openSheet: (Sheet) -> Unit, end: @Composable () -> Unit, all: () -> Unit) {
     val playing = state.playing
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        TopLine("Playing now") {
-            TextButton(all, Modifier.heightIn(min = 48.dp)) { Text(if (playing.size == 1) "Details" else "All ${playing.size}", color = Backlit.colors.ink, style = Backlit.nav) }
+        TopLine(tr("Playing now")) {
+            TextButton(all, Modifier.heightIn(min = 48.dp)) { Text(trn(playing.size, "Details", "All {n}"), color = Backlit.colors.ink, style = Backlit.nav) }
             end()
         }
         val open = { id: Long -> model.around = playing.map { it.game.id }; openGame(id, "playing") }
@@ -413,18 +418,18 @@ private fun NowCard(model: BacklitViewModel, state: AppState, entry: GameEntry, 
                 GameTitle(game.title, listOf(26, 22, 19), maxLines = 3, color = OnShade, isHeading = false)
                 val minutes = entry.current?.minutes ?: 0
                 Text(
-                    if (timer != null) (if (timer.paused) "Paused at " else "") + clock(rememberMillis(timer))
-                    else joinDetails(if (minutes > 0) hours(minutes) else "Just started", game.status?.label?.lowercase(), entry.timeLeft?.let { "about ${hours(it / 60 * 60 + if (it < 60) it else 0)} left" }),
+                    if (timer != null) clock(rememberMillis(timer)).let { if (timer.paused) tr("Paused at {1}", it) else it }
+                    else joinDetails(if (minutes > 0) hours(minutes) else tr("Just started"), game.status?.label?.within(), entry.timeLeft?.let { tr("about {1} left", hours(it / 60 * 60 + if (it < 60) it else 0)) }),
                     Modifier.padding(top = 2.dp), Color(0xFFE9E4E1), style = if (timer != null) Backlit.item else Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 entry.lastNote?.note?.let { Text(it, Modifier.padding(top = 2.dp), OnShade, style = Backlit.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (timer != null) {
-                if (timer.paused) RoundAction(Icons.Play, "Resume", { start(game.id) }, onArt = true) else RoundAction(Icons.Pause, "Pause", model::pauseTimer, onArt = true)
-                RoundAction(Icons.Check, "Stop and log", { model.pauseTimer(); log() }, onArt = true)
+                if (timer.paused) RoundAction(Icons.Play, tr("Resume"), { start(game.id) }, onArt = true) else RoundAction(Icons.Pause, tr("Pause"), model::pauseTimer, onArt = true)
+                RoundAction(Icons.Check, tr("Stop and log"), { model.pauseTimer(); log() }, onArt = true)
             } else {
-                if (!counted) RoundAction(Icons.Timer, "Start the timer", { start(game.id) }, onArt = true)
-                RoundAction(Icons.Add, if (counted) "Add a note" else "Log session", log, onArt = true)
+                if (!counted) RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, onArt = true)
+                RoundAction(Icons.Add, if (counted) tr("Add a note") else tr("Log session"), log, onArt = true)
             }
         }
     }
@@ -434,7 +439,7 @@ private fun NowCard(model: BacklitViewModel, state: AppState, entry: GameEntry, 
 @Composable
 private fun PlayingPart(model: BacklitViewModel, state: AppState, playing: List<GameEntry>, openGame: (Long) -> Unit, hold: (Long) -> Unit, openSheet: (Sheet) -> Unit, open: (String) -> Unit) {
     val others = @Composable {
-        if (playing.size > 1) SectionTitle("Also playing", Modifier.padding(top = if (twoPanes) 0.dp else 8.dp))
+        if (playing.size > 1) SectionTitle(tr("Also playing"), Modifier.padding(top = if (twoPanes) 0.dp else 8.dp))
         playing.drop(1).chunked(2).forEach { row -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { row.forEach { entry -> AlsoPlaying(model, entry, { id, _ -> openGame(id) }, { hold(entry.game.id) }, Modifier.weight(1f)) } } }
         if (state.entries.any { it.game.shelf == Shelf.BACKLOG }) Ahead(state, open, Modifier.padding(top = 8.dp))
     }
@@ -452,7 +457,7 @@ private fun PlayingPart(model: BacklitViewModel, state: AppState, playing: List<
 @Composable
 private fun Awaited(model: BacklitViewModel, state: AppState, open: (String) -> Unit) = Column(Modifier.fillMaxWidth().acrylic()) {
     val seen = remember(state.seen) { Releases(state.seen, LocalDate.now().toEpochDay()) }
-    OpenRow("Release calendar", if (seen.dated == 0) null else if (seen.dated == 1) "1 day set" else "${seen.dated} days set", { open("releases") })
+    OpenRow(tr("Release calendar"), if (seen.dated == 0) null else trn(seen.dated, "1 day set", "{n} days set"), { open("releases") })
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
     SalesRow(model, state, Modifier.padding(horizontal = 20.dp))
 }
@@ -461,7 +466,7 @@ private fun Awaited(model: BacklitViewModel, state: AppState, open: (String) -> 
 @Composable
 internal fun SalesRow(model: BacklitViewModel, state: AppState, modifier: Modifier = Modifier) {
     val ask = rememberAskToNotify()
-    SwitchRow("Tell me about sales", state.preferences.sales, { on -> if (!on) model.setSales(false) else ask { allowed -> if (allowed) model.setSales(true) else model.tellBlocked() } }, modifier, under = if (state.preferences.dealKey.isEmpty()) "On Steam" else "On Steam and other PC stores")
+    SwitchRow(tr("Tell me about sales"), state.preferences.sales, { on -> if (!on) model.setSales(false) else ask { allowed -> if (allowed) model.setSales(true) else model.tellBlocked() } }, modifier, under = if (state.preferences.dealKey.isEmpty()) tr("On Steam") else tr("On Steam and other PC stores"))
 }
 
 /** A row that scrolls out to both edges of the screen, past the page's own margin. */
@@ -487,7 +492,7 @@ private fun LibraryTile(model: BacklitViewModel, entry: GameEntry, behind: Int, 
             .marked(chosen, 18.dp).opens(touch, hold, chosen, onClick)
             .semantics {
                 text = AnnotatedString(game.title)
-                stateDescription = (if (chosen == null) "" else if (chosen) "Selected, " else "Not selected, ") + (game.tenths?.let { "${game.shelf.label}, rated ${score(it)} out of 10" } ?: game.shelf.label)
+                stateDescription = (if (chosen == null) "" else (if (chosen) tr("Selected") else tr("Not selected")) + ", ") + (game.tenths?.let { tr("{1}, rated {2} out of 10", game.shelf.label, score(it)) } ?: game.shelf.label)
             },
         titled = true, badge = listOfNotNull(game.tenths?.let(::score) ?: game.shelf.label.takeIf { game.shelf != filter }, "+$behind".takeIf { behind > 0 }).joinToString("  ").ifEmpty { null },
     )
@@ -505,10 +510,10 @@ private fun LibraryRow(model: BacklitViewModel, entry: GameEntry, behind: Int, f
         Cover(model.covers.art(game), game.title, 12.dp, Modifier.travels("library-${game.id}").size(48.dp, 64.dp).marked(chosen, 12.dp, small = true), small = true)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val about = joinDetails(game.shelf.label.takeIf { game.shelf != filter }, game.status?.label?.lowercase(), entry.minutes.takeIf { it > 0 }?.let(::hours), if (behind == 0) null else "$behind more with it").replaceFirstChar(Char::uppercase)
+            val about = joinDetails(game.shelf.label.takeIf { game.shelf != filter }, game.status?.label?.within(), entry.minutes.takeIf { it > 0 }?.let(::hours), if (behind == 0) null else tr("{1} more with it", behind)).replaceFirstChar(Char::uppercase)
             if (about.isNotEmpty()) Muted(about, Modifier.padding(top = 2.dp), Backlit.meta, 1)
         }
-        game.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = "Rated ${score(it)} out of 10" }, style = Backlit.numeral(24)) }
+        game.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("Rated {1} out of 10", score(it)) }, style = Backlit.numeral(24)) }
     }
 }
 
@@ -519,7 +524,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
         value, onChange, modifier,
         placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Search, null) },
-        trailingIcon = if (close != null) ({ IconAction(Icons.Close, "Close search", close) }) else if (value.isEmpty()) null else ({ IconAction(Icons.Close, "Clear", { onChange("") }) }),
+        trailingIcon = if (close != null) ({ IconAction(Icons.Close, tr("Close search"), close) }) else if (value.isEmpty()) null else ({ IconAction(Icons.Close, tr("Clear"), { onChange("") }) }),
         singleLine = true, shape = RoundedCornerShape(24.dp), textStyle = Backlit.body,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),

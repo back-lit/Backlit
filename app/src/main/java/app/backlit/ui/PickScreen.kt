@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,7 @@ import kotlinx.coroutines.flow.map
 data class PickItem(val key: String, val title: String, val detail: String, val cover: Any?, val played: Boolean)
 
 fun lastPlayed(minutes: Int, on: Long?) =
-    if (minutes == 0) "Never played" else joinDetails(hours(minutes), on?.let { "last played ${day(it).replaceFirstChar(Char::lowercase)}" })
+    if (minutes == 0) tr("Never played") else joinDetails(hours(minutes), on?.let { tr("last played {1}", day(it).replaceFirstChar(Char::lowercase)) })
 
 /** Pick which games to bring in from somewhere else. [items] is null while they load. */
 @Composable
@@ -52,7 +54,7 @@ fun PickScreen(
     add: (Set<String>) -> Unit,
     problem: (@Composable ColumnScope.() -> Unit)? = null,
     chips: @Composable () -> Unit = {},
-    note: String = "Games from the last two weeks go to Playing, the rest to Backlog.",
+    note: String = tr("Games from the last two weeks go to Playing, the rest to Backlog."),
 ) {
     var find by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
@@ -64,16 +66,16 @@ fun PickScreen(
         Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp)) {
             PageHeader(title, back)
             if (items != null) {
-                if (items.isNotEmpty()) SearchField(find, { find = it }, if (items.size == 1) "Find in 1 game" else "Find in ${items.size} games", Modifier.fillMaxWidth())
+                if (items.isNotEmpty()) SearchField(find, { find = it }, trn(items.size, "Find in 1 game", "Find in {n} games"), Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (items.isNotEmpty()) {
                         val played = remember(items) { items.filter { it.played }.map { it.key } }
                         val all = remember(items) { items.map { it.key } }
-                        if (played.isNotEmpty()) Chip(chosen == played.toSet(), { picked = ArrayList(played) }, "Pick played")
-                        Chip(chosen == all.toSet(), { picked = ArrayList(all) }, "Pick all")
+                        if (played.isNotEmpty()) Chip(chosen == played.toSet(), { picked = ArrayList(played) }, tr("Pick played"))
+                        Chip(chosen == all.toSet(), { picked = ArrayList(all) }, tr("Pick all"))
                     }
                     chips()
-                    if (chosen.isNotEmpty()) Chip(false, { picked = ArrayList() }, "Clear")
+                    if (chosen.isNotEmpty()) Chip(false, { picked = ArrayList() }, tr("Clear"))
                 }
             }
         }
@@ -85,10 +87,10 @@ fun PickScreen(
             when {
                 shown == null && problem != null -> item { Slab(Modifier.fillMaxWidth(), content = problem) }
                 shown == null -> item {
-                    Waiting("Loading games", wait, Modifier.fillMaxWidth()) { FaintGames() }
+                    Waiting(tr("Loading games"), wait, Modifier.fillMaxWidth()) { FaintGames() }
                 }
                 items.isNullOrEmpty() -> item { Muted(nothingLeft, Modifier.padding(vertical = 24.dp), Backlit.body) }
-                shown.isEmpty() -> item { Muted("No games match \"${find.trim()}\"", Modifier.padding(vertical = 24.dp), Backlit.body) }
+                shown.isEmpty() -> item { Muted(tr("No games match \"{1}\"", find.trim()), Modifier.padding(vertical = 24.dp), Backlit.body) }
                 else -> items(shown, key = { it.key }) { item ->
                     val on = item.key in keys
                     Row(
@@ -109,7 +111,7 @@ fun PickScreen(
         if (!items.isNullOrEmpty()) Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (note.isNotEmpty()) Muted(note, Modifier.padding(bottom = 12.dp), Backlit.meta)
             MainButton(
-                when (chosen.size) { 0 -> "Pick games to add"; 1 -> "Add 1 game"; else -> "Add ${chosen.size} games" },
+                when (chosen.size) { 0 -> tr("Pick games to add"); 1 -> tr("Add 1 game"); else -> tr("Add {1} games", chosen.size) },
                 { add(chosen); picked = ArrayList(); back() }, Modifier.fillMaxWidth(), chosen.isNotEmpty(),
             )
         }

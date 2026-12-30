@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.Language
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -81,7 +84,6 @@ import app.backlit.data.YearReview
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.max
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -107,8 +109,8 @@ internal fun YearPart(
             Glow()
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.widthIn(max = 600.dp).padding(bottom = 32.dp)) {
-                    PageHeader("Statistics", back, Modifier.padding(horizontal = 20.dp)) {
-                        if (review.played.isNotEmpty()) RoundAction(Icons.Share, "Share this year", {
+                    PageHeader(tr("Statistics"), back, Modifier.padding(horizontal = 20.dp)) {
+                        if (review.played.isNotEmpty()) RoundAction(Icons.Share, tr("Share this year"), {
                             scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "$year") }
                         })
                     }
@@ -126,19 +128,19 @@ internal fun YearPart(
                     )
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
                         if (review.played.isNotEmpty()) Column(Modifier.fillMaxWidth().acrylic()) {
-                            OpenRow("Recap", null, { open("recap/$year/0") })
+                            OpenRow(tr("Recap"), null, { open("recap/$year/0") })
                             if (state.preferences.shows(Extra.AWARDS)) {
                                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = c.line)
-                                OpenRow("Your awards", null, { open("awards/$year") }, under = "Game, story, art and soundtrack of the year")
+                                OpenRow(tr("Your awards"), null, { open("awards/$year") }, under = tr("Game, story, art and soundtrack of the year"))
                             }
                         }
                         if (year == now && goal == 0) Slab(Modifier.fillMaxWidth(), onClick = { setting = true }) {
-                            SectionTitle("Goal")
-                            Muted("Choose how many games to finish this year", Modifier.padding(top = 4.dp), Backlit.body)
+                            SectionTitle(tr("Goal"))
+                            Muted(tr("Choose how many games to finish this year"), Modifier.padding(top = 4.dp), Backlit.body)
                         }
                         if (state.ready(Extra.CHALLENGES)) ChallengesPart(model, state, year)
-                        if (!complete) Muted("More appears here once you have logged three days and scored three games.", Modifier.padding(4.dp), Backlit.meta)
-                        Muted("Hours count logged sessions only.", Modifier.padding(4.dp), Backlit.meta)
+                        if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
+                        Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
                     }
                 }
             }
@@ -147,14 +149,14 @@ internal fun YearPart(
 
     if (setting) LightOf(review.mostPlayed?.let { model.covers.art(it.game) }) { SheetFrame({ setting = false }) { leave ->
         var games by rememberSaveable { mutableIntStateOf(if (goal > 0) goal else 12) }
-        SheetTitle("Goal for each year", "How many games you want to finish")
+        SheetTitle(tr("Goal for each year"), tr("How many games you want to finish"))
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconAction(Icons.Minus, "One less", { games = (games - 1).coerceAtLeast(1) })
+            IconAction(Icons.Minus, tr("One less"), { games = (games - 1).coerceAtLeast(1) })
             Text("$games", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.numeral(44), textAlign = TextAlign.Center)
-            IconAction(Icons.Add, "One more", { games = (games + 1).coerceAtMost(365) })
+            IconAction(Icons.Add, tr("One more"), { games = (games + 1).coerceAtMost(365) })
         }
-        MainButton("Save goal", { model.setGoal(games); leave() }, Modifier.fillMaxWidth())
-        if (goal > 0) QuietButton("Remove goal", { model.setGoal(0); leave() }, Modifier.fillMaxWidth())
+        MainButton(tr("Save goal"), { model.setGoal(games); leave() }, Modifier.fillMaxWidth())
+        if (goal > 0) QuietButton(tr("Remove goal"), { model.setGoal(0); leave() }, Modifier.fillMaxWidth())
     } }
 }
 
@@ -164,22 +166,22 @@ private fun Poster(model: BacklitViewModel, review: YearReview, goal: Int, editG
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
         if (review.played.isEmpty()) {
             Text("${review.year}", style = Backlit.numeral(88))
-            Muted("Nothing logged or finished in ${review.year}", style = Backlit.body)
+            Muted(tr("Nothing logged or finished in {1}", review.year), style = Backlit.body)
         } else {
             Column(Modifier.padding(bottom = 8.dp).semantics(mergeDescendants = true) {}) {
                 val (value, unit) = hoursAndUnit(review.minutes / 60 * 60 + if (review.minutes < 60) review.minutes else 0)
                 Text(value, Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
-                Muted("${if (unit == "h") if (value == "1") "hour" else "hours" else "minutes"} logged in ${review.year}", Modifier.padding(top = 12.dp), Backlit.section)
+                Muted(if (unit == "h") if (value == "1") tr("hour logged in {1}", review.year) else tr("hours logged in {1}", review.year) else tr("minutes logged in {1}", review.year), Modifier.padding(top = 12.dp), Backlit.section)
             }
             if (review.minutes > 0 || review.finishes > 0) Months(review)
         }
         if (goal > 0) Goal(review.finishes, goal, review.year, editGoal)
         if (review.played.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure("${review.daysPlayed}", if (review.daysPlayed == 1) "day played" else "days played", Modifier.weight(1f))
-                Figure("${review.finishes}", if (review.finishes == 1) "game finished" else "games finished", Modifier.weight(1f))
+                Figure("${review.daysPlayed}", trn(review.daysPlayed, "day played", "days played"), Modifier.weight(1f))
+                Figure("${review.finishes}", trn(review.finishes, "game finished", "games finished"), Modifier.weight(1f))
             }
-            SectionTitle("Your top games", Modifier.padding(top = 8.dp))
+            SectionTitle(tr("Your top games"), Modifier.padding(top = 8.dp))
             review.top.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { entry ->
@@ -187,7 +189,7 @@ private fun Poster(model: BacklitViewModel, review: YearReview, goal: Int, editG
                         Cover(
                             model.covers.art(game), game.title, 18.dp,
                             Modifier.travels("year-${game.id}").weight(1f).aspectRatio(2 / 3f).clip(RoundedCornerShape(18.dp))
-                                .clickable(onClickLabel = "Open game", role = Role.Button) { openGame(game.id) }.semantics { text = AnnotatedString(game.title) },
+                                .clickable(onClickLabel = tr("Open game"), role = Role.Button) { openGame(game.id) }.semantics { text = AnnotatedString(game.title) },
                             titled = true, badge = game.tenths?.let(::score),
                         )
                     }
@@ -195,7 +197,7 @@ private fun Poster(model: BacklitViewModel, review: YearReview, goal: Int, editG
                 }
             }
         }
-        Muted("Logged in Backlit", Modifier.padding(top = 4.dp), Backlit.meta)
+        Muted(tr("Logged in Backlit"), Modifier.padding(top = 4.dp), Backlit.meta)
     }
 }
 
@@ -213,18 +215,18 @@ private fun Months(review: YearReview) {
     LaunchedEffect(review.year, finishes) { grown.animateTo(1f, androidx.compose.animation.core.spring(1f, 90f)) }
     val haptics = LocalHapticFeedback.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    fun name(month: Int, style: TextStyle) = Month.of(month + 1).getDisplayName(style, Locale.getDefault())
-    fun said(month: Int): Pair<String, String> = if (finishes) "${values[month]}" to (if (values[month] == 1) "game finished" else "games finished")
-        else hoursAndUnit(values[month]).let { (value, unit) -> value to if (unit == "m") "minutes" else if (value == "1") "hour" else "hours" }
+    fun name(month: Int, style: TextStyle) = Month.of(month + 1).getDisplayName(style, Language.locale)
+    fun said(month: Int): Pair<String, String> = if (finishes) "${values[month]}" to (trn(values[month], "game finished", "games finished"))
+        else hoursAndUnit(values[month]).let { (value, unit) -> value to if (unit == "m") tr("minutes") else if (value == "1") tr("hour") else tr("hours") }
     val point by rememberUpdatedState { x: Float, width: Int ->
         val month = ((if (rtl) width - x else x) / width * 12).toInt().coerceIn(0, last)
         if (month != shown) { shown = month; haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
     }
 
     Column {
-        if (both) Segments(listOf("Hours", "Finished"), if (finishes) 1 else 0, { finishes = it == 1 }, Modifier.padding(bottom = 24.dp))
+        if (both) Segments(listOf(tr("Hours"), tr("Finished")), if (finishes) 1 else 0, { finishes = it == 1 }, Modifier.padding(bottom = 24.dp))
         val (value, unit) = said(shown)
-        Numeral(value, "$unit in ${name(shown, TextStyle.FULL_STANDALONE)}", 36, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Numeral(value, tr("{1} in {2}", unit, name(shown, TextStyle.FULL_STANDALONE)), 36, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Box(
             Modifier.fillMaxWidth().height(184.dp).clearAndSetSemantics {}
                 .pointerInput(Unit) { detectTapGestures { point(it.x, size.width) } }
@@ -236,7 +238,7 @@ private fun Months(review: YearReview) {
                 val chosen = month == shown
                 Box(
                     Modifier.weight(1f).height(48.dp).selectable(chosen, remember { MutableInteractionSource() }, null, enabled = month <= last, role = Role.Tab) { shown = month }
-                        .semantics { contentDescription = name(month, TextStyle.FULL_STANDALONE) + if (month <= last) said(month).let { (value, unit) -> ", $value $unit" } else ", still to come" },
+                        .semantics { contentDescription = name(month, TextStyle.FULL_STANDALONE) + if (month <= last) said(month).let { (value, unit) -> ", $value $unit" } else ", " + tr("still to come") },
                     Alignment.TopCenter,
                 ) {
                     Box(Modifier.size(28.dp).then(if (chosen) Modifier.clip(CircleShape).background(c.main) else Modifier), Alignment.Center) {
@@ -290,8 +292,8 @@ private fun Figure(value: String, label: String, modifier: Modifier) = Slab(modi
 private fun Goal(finished: Int, goal: Int, year: Int, edit: () -> Unit) = Slab(Modifier.fillMaxWidth(), onClick = edit) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Muted("Goal for $year")
-            Text("$finished of $goal finished", Modifier.padding(top = 4.dp), style = Backlit.currentTitle.copy(fontWeight = FontWeight(400)))
+            Muted(tr("Goal for {1}", year))
+            Text(tr("{1} of {2} finished", finished, goal), Modifier.padding(top = 4.dp), style = Backlit.currentTitle.copy(fontWeight = FontWeight(400)))
         }
         Ring(finished / goal.toFloat(), 72.dp, 7.dp) { Text("${finished * 100 / goal}%", style = Backlit.item) }
     }

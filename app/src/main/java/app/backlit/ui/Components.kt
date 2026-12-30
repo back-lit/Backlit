@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -247,7 +248,7 @@ fun Segments(labels: List<String>, chosen: Int, choose: (Int) -> Unit, modifier:
 @Composable
 fun PageHeader(title: String, back: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        RoundAction(Icons.Back, "Back", back)
+        RoundAction(Icons.Back, tr("Back"), back)
         Text(title, Modifier.weight(1f).semantics { heading() }, style = Backlit.currentTitle.copy(fontWeight = FontWeight(400)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         actions()
     }
@@ -304,8 +305,8 @@ fun RatingBlocks(tenths: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Mo
             .fillMaxWidth()
             .height(48.dp)
             .semantics {
-                contentDescription = "Your rating"
-                stateDescription = tenths?.let { "${score(it)} out of 10" } ?: "Not rated"
+                contentDescription = tr("Your rating")
+                stateDescription = tenths?.let { tr("{1} out of 10", score(it)) } ?: tr("Not rated")
                 // A screen reader moves in halves. The buttons beside the score move in tenths.
                 progressBarRangeInfo = ProgressBarRangeInfo((tenths ?: 0) / 10f, 0f..10f, 19)
                 setProgress { target ->
@@ -440,7 +441,7 @@ fun Ring(part: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, conte
 fun FoldRow(label: String, detail: String?, open: Boolean, toggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val turn by animateFloatAsState(if (open) 180f else 0f, Springs.settle, label = "fold")
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = toggle).semantics { stateDescription = if (open) "Open" else "Closed" }
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) tr("Close") else tr("Open"), onClick = toggle).semantics { stateDescription = if (open) tr("Open") else tr("Closed") }
             .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {

@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import app.backlit.data.Ownership
 import app.backlit.data.Platform
 import androidx.compose.animation.core.animateFloatAsState
@@ -78,22 +80,22 @@ private fun center(size: Size) = Offset(size.width / 2, size.height / 2)
 @Composable
 internal fun SelectPanel(count: Int, move: () -> Unit, lists: () -> Unit, edit: () -> Unit, delete: () -> Unit, stop: () -> Unit, modifier: Modifier) = Column(modifier.padding(12.dp), Arrangement.spacedBy(8.dp)) {
     Row(Modifier.padding(start = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Text(if (count == 0) "Tap the games you want" else "${gameCount(count)} selected", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.section)
-        IconAction(Icons.Close, "Stop selecting", stop)
+        Text(if (count == 0) tr("Tap the games you want") else tr("{1} selected", gameCount(count)), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.section)
+        IconAction(Icons.Close, tr("Stop selecting"), stop)
     }
-    val ways = listOf("Move" to move, "Lists" to lists, "Edit" to edit, "Delete" to delete)
+    val ways = listOf(tr("Move") to move, tr("Lists") to lists, tr("Edit") to edit, tr("Delete") to delete)
     // Four fit beside each other until the text is large.
     ways.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { (name, go) -> QuietButton(name, go, Modifier.weight(1f), count > 0, 4.dp) } }
     }
 }
 
-internal fun gameCount(count: Int) = if (count == 1) "1 game" else "$count games"
+internal fun gameCount(count: Int) = trn(count, "1 game", "{n} games")
 
 /** One tap puts all of them on a shelf. */
 @Composable
 internal fun MoveForm(games: List<GameEntry>, move: (Shelf) -> Unit) {
-    SheetTitle("Move ${gameCount(games.size)}")
+    SheetTitle(tr("Move {1}", gameCount(games.size)))
     Column(Modifier.fillMaxWidth().acrylic()) {
         Shelf.entries.forEachIndexed { i, shelf ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Backlit.colors.line)
@@ -103,11 +105,11 @@ internal fun MoveForm(games: List<GameEntry>, move: (Shelf) -> Unit) {
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 Text(shelf.label, Modifier.weight(1f), if (here < games.size) Backlit.colors.ink else Backlit.colors.muted, style = Backlit.item)
-                if (here == games.size) Muted("Already here") else if (here > 0) Muted("$here already here")
+                if (here == games.size) Muted(tr("Already here")) else if (here > 0) Muted(tr("{1} already here", here))
             }
         }
     }
-    Muted("Games moved to Finished or Dropped get no date.", style = Backlit.meta)
+    Muted(tr("Games moved to Finished or Dropped get no date."), style = Backlit.meta)
 }
 
 /** One platform and one kind of copy for all of them. What is not chosen stays as it is on each game. */
@@ -115,13 +117,13 @@ internal fun MoveForm(games: List<GameEntry>, move: (Shelf) -> Unit) {
 internal fun CopyForSeveral(games: List<GameEntry>, save: (String?, Ownership?) -> Unit) {
     var platform by rememberSaveable { mutableStateOf<Platform?>(null) }
     var ownership by rememberSaveable { mutableStateOf<Ownership?>(null) }
-    SheetTitle("Platform and copy", gameCount(games.size))
-    SectionTitle("Played on")
+    SheetTitle(tr("Platform and copy"), gameCount(games.size))
+    SectionTitle(tr("Played on"))
     Options(Platform.entries.map { Triple(it.label, iconOf(it.usual), platform == it) }) { i -> platform = Platform.entries[i].takeIf { it != platform } }
-    SectionTitle("Owned as", Modifier.padding(top = 8.dp))
+    SectionTitle(tr("Owned as"), Modifier.padding(top = 8.dp))
     Options(Ownership.entries.map { Triple(it.label, iconOf(it), ownership == it) }) { i -> ownership = Ownership.entries[i].takeIf { it != ownership } }
-    Muted("What you leave open stays as it is", style = Backlit.meta)
-    MainButton("Save", { save(platform?.usual, ownership) }, Modifier.fillMaxWidth(), platform != null || ownership != null)
+    Muted(tr("What you leave open stays as it is"), style = Backlit.meta)
+    MainButton(tr("Save"), { save(platform?.usual, ownership) }, Modifier.fillMaxWidth(), platform != null || ownership != null)
 }
 
 /** A chip is filled once every chosen game is on that list. What nobody touches stays as it was. */
@@ -132,7 +134,7 @@ internal fun ListsForSeveral(games: List<GameEntry>, state: AppState, save: (Set
     var off by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var fresh by rememberSaveable { mutableStateOf("") }
     val names = allLists(state.entries)
-    SheetTitle("Lists", gameCount(games.size))
+    SheetTitle(tr("Lists"), gameCount(games.size))
     if (names.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name ->
             val here = games.count { name in it.game.listNames }
@@ -143,12 +145,12 @@ internal fun ListsForSeveral(games: List<GameEntry>, state: AppState, save: (Set
             }, name, count = here.takeIf { it in 1 until games.size && name !in on && name !in off })
         }
     }
-    if (names.any { name -> games.count { name in it.game.listNames } in 1 until games.size }) Muted("The number is how many of these are on the list", style = Backlit.meta)
+    if (names.any { name -> games.count { name in it.game.listNames } in 1 until games.size }) Muted(tr("The number is how many of these are on the list"), style = Backlit.meta)
     OutlinedTextField(
-        fresh, { fresh = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("New list") }, singleLine = true,
+        fresh, { fresh = it.take(30) }, Modifier.fillMaxWidth(), label = { Text(tr("New list")) }, singleLine = true,
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    MainButton("Save lists", {
+    MainButton(tr("Save lists"), {
         val name = fresh.trim().let { typed -> names.find { it.equals(typed, ignoreCase = true) } ?: typed }
         save(if (name.isEmpty()) on.toSet() else on.toSet() + name, off.toSet() - name)
     }, Modifier.fillMaxWidth(), on.isNotEmpty() || off.isNotEmpty() || fresh.isNotBlank())

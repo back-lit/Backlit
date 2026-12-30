@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,38 +62,38 @@ internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, preferences: P
         if (find != game.title) delay(500)
         value = model.matches(find.trim())
     }
-    SheetTitle("Which game is this?", "Your title, score, notes and hours stay")
-    SearchField(find, { find = it }, "Title", Modifier.fillMaxWidth())
+    SheetTitle(tr("Which game is this?"), tr("Your title, score, notes and hours stay"))
+    SearchField(find, { find = it }, tr("Title"), Modifier.fillMaxWidth())
     val seen = found
     Column {
         when {
-            find.isBlank() -> Muted("Type a title to look for", Modifier.padding(vertical = 12.dp), Backlit.body)
-            seen == null -> Muted("Searching", Modifier.padding(vertical = 12.dp), Backlit.body)
+            find.isBlank() -> Muted(tr("Type a title to look for"), Modifier.padding(vertical = 12.dp), Backlit.body)
+            seen == null -> Muted(tr("Searching"), Modifier.padding(vertical = 12.dp), Backlit.body)
             seen.failed -> {
-                Muted("Nobody could be reached. Check your connection", Modifier.padding(vertical = 12.dp), Backlit.body)
-                QuietButton("Try again", { tries++ })
+                Muted(tr("Nobody could be reached. Check your connection"), Modifier.padding(vertical = 12.dp), Backlit.body)
+                QuietButton(tr("Try again"), { tries++ })
             }
-            seen.found.isEmpty() -> Muted("Nothing found for \"${find.trim()}\". Try fewer words", Modifier.padding(vertical = 12.dp), Backlit.body)
+            seen.found.isEmpty() -> Muted(tr("Nothing found for \"{1}\". Try fewer words", find.trim()), Modifier.padding(vertical = 12.dp), Backlit.body)
             else -> seen.found.take(20).forEach { match ->
                 val now = match.igdbId != null && match.igdbId == game.igdbId || match.rawg != null && match.rawg.id == game.rawgId || match.steamId != null && match.steamId == game.storeId
                 val on = match.platforms.split("|").filter { it.isNotBlank() }
-                MatchRow(match, joinDetails(match.year?.toString(), on.take(3).joinToString(", "), if (on.size > 3) "${on.size - 3} more" else null), now) { choose(match) }
+                MatchRow(match, joinDetails(match.year?.toString(), on.take(3).joinToString(", "), if (on.size > 3) tr("{1} more", on.size - 3) else null), now) { choose(match) }
             }
         }
     }
-    if (!preferences.igdbReady && preferences.rawgKey.isBlank()) Muted("For console games, connect a game database in Settings.", style = Backlit.meta)
+    if (!preferences.igdbReady && preferences.rawgKey.isBlank()) Muted(tr("For console games, connect a game database in Settings."), style = Backlit.meta)
     if (game.steamAppId != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Hours come from Steam", style = Backlit.item)
-            Muted("Stop this if it counts another game", Modifier.padding(top = 2.dp), Backlit.meta)
+            Text(tr("Hours come from Steam"), style = Backlit.item)
+            Muted(tr("Stop this if it counts another game"), Modifier.padding(top = 2.dp), Backlit.meta)
         }
-        Pill("Stop", { model.unlinkSteam(entry) }, does = "Stop adding hours from Steam")
+        Pill(tr("Stop"), { model.unlinkSteam(entry) }, does = tr("Stop adding hours from Steam"))
     }
 }
 
 @Composable
 private fun MatchRow(match: Match, detail: String, now: Boolean, open: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Choose this game", role = Role.Button, onClick = open).padding(vertical = 4.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = tr("Choose this game"), role = Role.Button, onClick = open).padding(vertical = 4.dp),
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     Cover(artOf(match.title, match.picture), match.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
@@ -99,7 +101,7 @@ private fun MatchRow(match: Match, detail: String, now: Boolean, open: () -> Uni
         Text(match.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (detail.isNotEmpty()) Muted(detail, Modifier.padding(top = 2.dp), Backlit.meta, 2)
     }
-    if (now) Icon(Icons.Check, "Matched now", Modifier.size(20.dp))
+    if (now) Icon(Icons.Check, tr("Matched now"), Modifier.size(20.dp))
 }
 
 /** Games that look like one, a pair at a time. */
@@ -115,15 +117,15 @@ fun TwinsScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PageHeader("Here twice", back) }
-            if (pairs.isEmpty()) item { Empty("Nothing is here twice", "You can also combine two games from the menu on a game's page.") { MainButton("Back", back) } }
-            else item { Muted("Combining adds up the hours and keeps every note.", Modifier.padding(bottom = 4.dp), Backlit.body) }
+            item { PageHeader(tr("Here twice"), back) }
+            if (pairs.isEmpty()) item { Empty(tr("Nothing is here twice"), tr("You can also combine two games from the menu on a game's page.")) { MainButton(tr("Back"), back) } }
+            else item { Muted(tr("Combining adds up the hours and keeps every note."), Modifier.padding(bottom = 4.dp), Backlit.body) }
             items(pairs, key = { "${it.keep.game.id}-${it.other.game.id}" }) { (keep, other) ->
                 Slab(Modifier.fillMaxWidth().animateItem(tween(180), Springs.slide, tween(120)), padding = PaddingValues(16.dp)) {
                     listOf(keep, other).forEach { Side(model, it) }
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-                        MainButton("Combine", { joining = listOf(keep.game.id, other.game.id) }, Modifier.weight(1f))
-                        QuietButton("Two games", { model.keepApart(keep, other) })
+                        MainButton(tr("Combine"), { joining = listOf(keep.game.id, other.game.id) }, Modifier.weight(1f))
+                        QuietButton(tr("Two games"), { model.keepApart(keep, other) })
                     }
                 }
             }
@@ -133,7 +135,7 @@ fun TwinsScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
 
 /** What tells one copy from the other: where it is from, its hours and its score. */
 private fun sideOf(entry: GameEntry) = joinDetails(
-    entry.game.shelf.label, entry.platform.ifBlank { null }, entry.minutes.takeIf { it > 0 }?.let(::hours), entry.game.tenths?.let { "rated ${score(it)}" },
+    entry.game.shelf.label, entry.platform.ifBlank { null }, entry.minutes.takeIf { it > 0 }?.let(::hours), entry.game.tenths?.let { tr("rated {1}", score(it)) },
 )
 
 @Composable
@@ -152,7 +154,7 @@ internal fun MergeForm(model: BacklitViewModel, one: GameEntry, other: GameEntry
     var second by rememberSaveable { mutableStateOf(false) }
     val keep = if (second) other else one
     val gone = if (second) one else other
-    SheetTitle("Combine into one", "Which title and cover should stay?")
+    SheetTitle(tr("Combine into one"), tr("Which title and cover should stay?"))
     Column(Modifier.selectableGroup()) {
         listOf(one, other).forEach { entry ->
             val on = entry === keep
@@ -163,18 +165,18 @@ internal fun MergeForm(model: BacklitViewModel, one: GameEntry, other: GameEntry
     }
     HorizontalDivider(color = Backlit.colors.line)
     val results = buildList {
-        if (one.minutes > 0 && other.minutes > 0) add("${hours(keep.minutes)} and ${hours(gone.minutes)} become ${hours(keep.minutes + gone.minutes)}")
-        else if (one.minutes + other.minutes > 0) add("${hours(one.minutes + other.minutes)} stay")
+        if (one.minutes > 0 && other.minutes > 0) add(tr("{1} and {2} become {3}", hours(keep.minutes), hours(gone.minutes), hours(keep.minutes + gone.minutes)))
+        else if (one.minutes + other.minutes > 0) add(tr("{1} stay", hours(one.minutes + other.minutes)))
         val a = keep.game.tenths
         val b = gone.game.tenths
-        if (a != null && b != null && a != b) add("Rated ${score(a)}. The ${score(b)} is kept as an earlier score")
-        else (a ?: b)?.let { add("Rated ${score(it)}") }
+        if (a != null && b != null && a != b) add(tr("Rated {1}. The {2} is kept as an earlier score", score(a), score(b)))
+        else (a ?: b)?.let { add(tr("Rated {1}", score(it))) }
         val notes = (one.playthroughs + other.playthroughs).flatMap { it.sessions }.count { it.note.isNotBlank() }
-        if (notes > 0) add(if (notes == 1) "1 note stays" else "All $notes notes stay")
-        if (one.game.review.isNotBlank() && other.game.review.isNotBlank()) add("Both reviews are put together")
+        if (notes > 0) add(trn(notes, "1 note stays", "All {n} notes stay"))
+        if (one.game.review.isNotBlank() && other.game.review.isNotBlank()) add(tr("Both reviews are put together"))
     }
     if (results.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { results.forEach { Text(it, style = Backlit.body) } }
-    MainButton("Combine", { merge(keep, gone) }, Modifier.fillMaxWidth())
+    MainButton(tr("Combine"), { merge(keep, gone) }, Modifier.fillMaxWidth())
 }
 
 /** Picks the other half by hand, for two titles nothing would connect. */
@@ -186,11 +188,11 @@ internal fun CombineForm(model: BacklitViewModel, entry: GameEntry, entries: Lis
     var find by rememberSaveable { mutableStateOf("") }
     val all = remember(entries, entry.game.id) { alike(entry.game, entries) }
     val shown = all.filter { it.game.title.contains(find.trim(), ignoreCase = true) }.take(8)
-    SheetTitle("Combine with", "${entry.game.title} and the game you pick become one")
-    if (all.size > 8) SearchField(find, { find = it }, "Title", Modifier.fillMaxWidth())
+    SheetTitle(tr("Combine with"), tr("{1} and the game you pick become one", entry.game.title))
+    if (all.size > 8) SearchField(find, { find = it }, tr("Title"), Modifier.fillMaxWidth())
     Column {
         shown.forEach { GameRow(model, it, sideOf(it)) { with = it.game.id } }
-        if (shown.isEmpty()) Muted(if (all.isEmpty()) "There is no other game in your library" else "No games match \"${find.trim()}\"", Modifier.padding(vertical = 12.dp), Backlit.body)
+        if (shown.isEmpty()) Muted(if (all.isEmpty()) tr("There is no other game in your library") else tr("No games match \"{1}\"", find.trim()), Modifier.padding(vertical = 12.dp), Backlit.body)
     }
 }
 

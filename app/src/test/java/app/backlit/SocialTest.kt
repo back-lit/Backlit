@@ -429,10 +429,10 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `someone blocked is gone, and can come back`() = following {
-        ui.onAllNodes(hasText("Mira finished and rated it 9.2")).onFirst().performClick(); waitFor("You and Mira"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Report").performClick()
+        ui.onAllNodes(hasText("Mira finished and rated it 9.2")).onFirst().performClick(); waitFor("You and Mira"); ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Report").performClick()
         waitFor("Report Mira"); ui.onNodeWithText("Spam").performClick(); shoot("social-report"); ui.onNodeWithText("Send report").performClick(); ui.waitUntil(5_000) { net.sent.any { "reasonSpam" in it.second } }
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Report Mira").fetchSemanticsNodes().isEmpty() }
-        ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Block Mira").performClick(); waitFor("Mira is blocked")
+        ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Block Mira").performClick(); waitFor("Mira is blocked")
         ui.waitUntil(5_000) { net.members.isEmpty() }; ui.onAllNodesWithText("Mira finished and rated it 9.2").assertCountEquals(0)
         assertEquals(setOf(net.did("Mira")), app.social.state.value.known.blocked)
     }

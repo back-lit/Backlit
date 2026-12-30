@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -86,13 +87,13 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, finished: Finished, o
         over()
     }
     BackHandler(onBack = over)
-    val said = listOfNotNull(game.title, "moved to Finished", finished.tenths?.let { "${score(it)} out of 10" }).joinToString(", ")
+    val said = listOfNotNull(game.title, tr("moved to Finished"), finished.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ")
     // It brings its own light, and leaves that of the page beneath as it was.
     CompositionLocalProvider(LocalLastLight provides null) { LightOf(model.covers.art(game), own = true) {
         val c = Backlit.colors
         BoxWithConstraints(
             Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.clickable(remember { MutableInteractionSource() }, null) { over() }
-                .clearAndSetSemantics { contentDescription = said; liveRegion = LiveRegionMode.Polite; onClick("Close") { over(); true } },
+                .clearAndSetSemantics { contentDescription = said; liveRegion = LiveRegionMode.Polite; onClick(tr("Close")) { over(); true } },
         ) {
             Glow()
             // On its side a phone has no room for words between the cover and the shelf, so they stand beside it.
@@ -127,9 +128,9 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, finished: Finished, o
             ) {
                 val much = LocalDensity.current.fontScale > 1.3f
                 Column(Modifier.graphicsLayer { alpha = words.value; translationY = (1 - words.value) * 8.dp.toPx() }, horizontalAlignment = if (low) Alignment.Start else Alignment.CenterHorizontally) {
-                    if (finished.tenths != null) ScoreNumeral(if (counting) finished.tenths else 0, "out of 10", if (much) 44 else 64, unitStyle = Backlit.section, from = 0, pace = 110f)
+                    if (finished.tenths != null) ScoreNumeral(if (counting) finished.tenths else 0, tr("out of 10"), if (much) 44 else 64, unitStyle = Backlit.section, from = 0, pace = 110f)
                     Text(game.title, style = Backlit.section, textAlign = if (low) TextAlign.Start else TextAlign.Center, maxLines = if (much) 1 else 2, overflow = TextOverflow.Ellipsis)
-                    Muted(joinDetails("Finished", entry.minutes.takeIf { it > 0 }?.let { "${hours(it)} played" }), maxLines = 1)
+                    Muted(joinDetails(tr("Finished"), entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }), maxLines = 1)
                 }
             }
             Cover(

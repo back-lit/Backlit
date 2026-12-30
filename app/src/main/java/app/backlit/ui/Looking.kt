@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.dates
+import app.backlit.tr
+import app.backlit.trn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -45,11 +48,9 @@ import app.backlit.data.Quiet
 import app.backlit.data.Turn
 import app.backlit.data.secondThoughts
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 
-private fun weeks(days: Long) = if (days < 60) "${days / 7} weeks" else "${days / 30} months"
+private fun weeks(days: Long) = if (days < 60) tr("{1} weeks", days / 7) else tr("{1} months", days / 30)
 
 /** Asks about one game that has been left lying. */
 @Composable
@@ -57,19 +58,19 @@ internal fun QuietCard(model: BacklitViewModel, quiet: Quiet, open: () -> Unit, 
     val game = quiet.entry.game
     Column(modifier.fillMaxWidth().acrylic()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Open game", role = Role.Button, onClick = open).padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = tr("Open game"), role = Role.Button, onClick = open).padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
             Column(Modifier.weight(1f)) {
-                Text("Still playing ${game.title}?", style = Backlit.section)
-                Muted("Not played for ${weeks(quiet.days)}", Modifier.padding(top = 2.dp))
+                Text(tr("Still playing {1}?", game.title), style = Backlit.section)
+                Muted(tr("Not played for {1}", weeks(quiet.days)), Modifier.padding(top = 2.dp))
             }
         }
         FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
-            Pill("Still playing", { model.stillPlaying(quiet.entry) }, does = "Keep it and ask again in a month")
-            Pill("Pause it", { model.pause(quiet.entry) })
-            Pill("Drop it", drop)
+            Pill(tr("Still playing"), { model.stillPlaying(quiet.entry) }, does = tr("Keep it and ask again in a month"))
+            Pill(tr("Pause it"), { model.pause(quiet.entry) })
+            Pill(tr("Drop it"), drop)
         }
     }
 }
@@ -78,21 +79,21 @@ internal fun QuietCard(model: BacklitViewModel, quiet: Quiet, open: () -> Unit, 
 @Composable
 internal fun Memories(model: BacklitViewModel, memories: List<Memory>, open: (Long) -> Unit, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null) {
     Column(modifier.fillMaxWidth().padding(top = if (end == null) 20.dp else 0.dp), Arrangement.spacedBy(8.dp)) {
-        val title = if (memories.first().exact) "On this day" else "Around this day"
+        val title = if (memories.first().exact) tr("On this day") else tr("Around this day")
         if (end == null) SectionTitle(title, Modifier.padding(bottom = 4.dp)) else TopLine(title) { end() }
         memories.forEach { memory ->
             val game = memory.entry.game
             Column(Modifier.fillMaxWidth().acrylic()) {
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Open game", role = Role.Button) { open(game.id) }.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                    Modifier.fillMaxWidth().clickable(onClickLabel = tr("Open game"), role = Role.Button) { open(game.id) }.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
                     Arrangement.spacedBy(12.dp), if (memory.note.length > 80) Alignment.Top else Alignment.CenterVertically,
                 ) {
                     Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
                     Column(Modifier.weight(1f)) {
-                        val ago = if (memory.years == 1) "A year ago" else "${memory.years} years ago"
-                        Muted(if (memory.exact) ago else "$ago, ${LocalDate.ofEpochDay(memory.on).format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))}", style = Backlit.meta)
+                        val ago = trn(memory.years, "A year ago", "{n} years ago")
+                        Muted(if (memory.exact) ago else "$ago, ${LocalDate.ofEpochDay(memory.on).format(dates("d MMMM"))}", style = Backlit.meta)
                         Text(game.title, Modifier.padding(top = 2.dp), style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        val did = when (memory.ended) { PlayState.FINISHED -> "You finished it"; PlayState.DROPPED -> "You dropped it"; else -> null }
+                        val did = when (memory.ended) { PlayState.FINISHED -> tr("You finished it"); PlayState.DROPPED -> tr("You dropped it"); else -> null }
                         if (memory.note.isNotEmpty()) Muted(memory.note, Modifier.padding(top = 2.dp), maxLines = 6)
                         if (did != null) Muted(did, Modifier.padding(top = 2.dp))
                     }
@@ -104,7 +105,7 @@ internal fun Memories(model: BacklitViewModel, memories: List<Memory>, open: (Lo
     }
 }
 
-private val monthYear get() = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+private val monthYear get() = dates("MMMM yyyy")
 
 /** Old scores, one at a time, to be kept or changed. Nothing when there are none. */
 @Composable
@@ -114,7 +115,7 @@ internal fun SecondThoughts(model: BacklitViewModel, state: AppState, modifier: 
     val left = remember(state.entries, skipped) { state.entries.secondThoughts(today).filter { it.game.id !in skipped } }
     val entry = left.firstOrNull() ?: return
     Column(modifier) {
-        SectionTitle("Second thoughts", Modifier.padding(bottom = 12.dp))
+        SectionTitle(tr("Second thoughts"), Modifier.padding(bottom = 12.dp))
         AnimatedContent(entry.game.id, label = "score", transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) }) { id ->
             // The one that leaves keeps showing its own game.
             val shown = remember(id) { entry }
@@ -132,16 +133,16 @@ private fun Again(model: BacklitViewModel, entry: GameEntry, left: Int, skip: ()
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(model.covers.art(game), game.title, 16.dp, Modifier.size(96.dp, 128.dp))
             Column(Modifier.weight(1f)) {
-                Text("Is ${game.title} still a ${score(before)}?", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.currentTitle)
-                val given = game.ratedOn?.let { "Rated in ${LocalDate.ofEpochDay(it).format(monthYear)}" } ?: entry.lastPlayedOn?.let { "Last played in ${LocalDate.ofEpochDay(it).format(monthYear)}" }
+                Text(tr("Is {1} still a {2}?", game.title, score(before)), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.currentTitle)
+                val given = game.ratedOn?.let { tr("Rated in {1}", LocalDate.ofEpochDay(it).format(monthYear)) } ?: entry.lastPlayedOn?.let { tr("Last played in {1}", LocalDate.ofEpochDay(it).format(monthYear)) }
                 Muted(joinDetails(given, entry.minutes.takeIf { it > 0 }?.let(::hours)), Modifier.padding(top = 8.dp))
             }
         }
         if (game.review.isNotBlank()) Muted(game.review, Modifier.padding(top = 16.dp), Backlit.body, 4)
         Spacer(Modifier.height(16.dp))
         RatingField(now, { now = it ?: before }, entry.game.id)
-        MainButton(if (now == before) "Still a ${score(before)}" else "Change to ${score(now)}", { if (now == before) model.stand(entry) else model.rerate(entry, now) }, Modifier.fillMaxWidth().padding(top = 20.dp))
-        TextButton(skip, Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) { Text(if (left == 1) "Skip" else "Skip, ${left - 1} more after this", color = Backlit.colors.ink) }
+        MainButton(if (now == before) tr("Still a {1}", score(before)) else tr("Change to {1}", score(now)), { if (now == before) model.stand(entry) else model.rerate(entry, now) }, Modifier.fillMaxWidth().padding(top = 20.dp))
+        TextButton(skip, Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) { Text(trn(left, "Skip", "Skip, {1} more after this", left - 1), color = Backlit.colors.ink) }
     }
 }
 
@@ -149,6 +150,6 @@ private fun Again(model: BacklitViewModel, entry: GameEntry, left: Int, skip: ()
 @Composable
 internal fun TurnRow(model: BacklitViewModel, turn: Turn, from: String, open: () -> Unit) =
     GameRow(
-        model, turn.entry, "${score(turn.from.tenths)}, now ${score(turn.entry.game.tenths!!)}", from = from,
-        end = { Text(difference(turn.by), Modifier.semantics { contentDescription = "${score(kotlin.math.abs(turn.by))} ${if (turn.by > 0) "higher" else "lower"}" }, style = Backlit.numeral(24)) }, open = open,
+        model, turn.entry, tr("{1}, now {2}", score(turn.from.tenths), score(turn.entry.game.tenths!!)), from = from,
+        end = { Text(difference(turn.by), Modifier.semantics { contentDescription = score(kotlin.math.abs(turn.by)).let { if (turn.by > 0) tr("{1} higher", it) else tr("{1} lower", it) } }, style = Backlit.numeral(24)) }, open = open,
     )
