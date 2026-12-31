@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.backlit.data.Hues
-import app.backlit.data.LightChoice
 import app.backlit.ui.AuroraColors
 import app.backlit.ui.Curtains
 import app.backlit.ui.Smoke
@@ -34,9 +33,9 @@ class AuroraTest {
     @Test fun `text passes over the aurora in the light of any game, bare and on a card`() {
         val random = Random(11)
         fun any() = random.nextInt() or (255 shl 24)
-        val hues = List(60) { Hues(any(), any(), any()) } + LightChoice.entries.mapNotNull { it.hues } + Hues.Slate
-        for (dark in listOf(true, false)) for (h in hues) for (own in listOf(null, Hues(any(), any(), any()))) {
-            val c = smokeOf(h, dark).let { if (own != null) it.copy(aurora = auroraOf(own)) else it }
+        val covers = List(120) { Hues(any(), any(), any()) } + Hues.House + Hues.Plain
+        for (dark in listOf(true, false)) for (cover in covers + null) {
+            val c = smokeOf(dark).let { if (cover != null) it.copy(aurora = auroraOf(cover)) else it }
             sky(c, random.nextDouble(600.0), 80).distinct().forEach { pixel ->
                 val light = Color(pixel)
                 fun check(name: String, text: Color, on: Color, least: Float = 4.5f) = assertTrue("$name is ${ratio(text, on)} on ${Integer.toHexString(pixel)}, dark $dark", ratio(text, on) >= least)
@@ -53,7 +52,7 @@ class AuroraTest {
     }
 
     @Test fun `it moves, leaves the bottom of the page dark, and begins in the light it came from`() {
-        val c = smokeOf(Hues.Slate, true)
+        val c = smokeOf(true)
         val now = sky(c, 0.0)
         assertTrue(!now.contentEquals(sky(c, 3.0)))
         assertEquals("The far corner is bare ground", c.ground, Color(now[159 * wide]))
@@ -76,7 +75,7 @@ class AuroraTest {
     @Test fun pictures() {
         val out = File("build/screens/aurora").apply { mkdirs() }
         for (dark in listOf(true, false)) for (t in listOf(0, 12)) for ((name, w, h) in listOf(Triple("phone", 412, 915), Triple("tablet", 1280, 800))) {
-            val c = smokeOf(Hues.Slate, dark).copy(ground = Color(if (dark) 0xFF18181B else 0xFFFAFAFA))
+            val c = smokeOf(dark).copy(ground = Color(if (dark) 0xFF18181B else 0xFFFAFAFA))
             val high = wide * h / w
             val small = Bitmap.createBitmap(sky(c, t.toDouble(), high), wide, high, Bitmap.Config.ARGB_8888)
             File(out, "${name}_${if (dark) "dark" else "light"}_$t.png").outputStream().use { Bitmap.createScaledBitmap(small, w, h, true).compress(Bitmap.CompressFormat.PNG, 100, it) }

@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.MutableIntState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -206,14 +209,14 @@ private fun Heading(text: String, modifier: Modifier = Modifier) = Text(text, mo
 
 /** The button that stays at the bottom, and what stands beside it. */
 @Composable
-private fun TourBottom(modifier: Modifier, tall: Boolean = false, content: @Composable () -> Unit) {
-    val ground = Backlit.colors.ground
-    Box(
-        modifier.fillMaxWidth().background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), .36f to ground.copy(alpha = .92f), 1f to ground))
-            .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = if (tall) 48.dp else 32.dp, bottom = 16.dp),
-        Alignment.BottomCenter,
-    ) { Box(Modifier.widthIn(max = 600.dp).fillMaxWidth()) { content() } }
-}
+private fun TourBottom(modifier: Modifier, foot: MutableIntState, tall: Boolean = false, content: @Composable () -> Unit) = Box(
+    modifier.fillMaxWidth().onSizeChanged { foot.intValue = it.height }
+        .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = if (tall) 48.dp else 32.dp, bottom = 16.dp),
+    Alignment.BottomCenter,
+) { Box(Modifier.widthIn(max = 600.dp).fillMaxWidth()) { content() } }
+
+/** The page fades out before the buttons at its foot. */
+private fun Modifier.aboveFoot(foot: MutableIntState) = fadesFoot(.04f to 0f) { foot.intValue.toFloat() }
 
 @Composable
 private fun Sources(
@@ -225,8 +228,9 @@ private fun Sources(
     val linked = state.preferences.steamConnected
     val counted = state.entries.count { it.game.phonePackage != null }
     val found = state.entries.size + onSteam
+    val foot = remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().aboveFoot(foot).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             top()
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
                 if (found == 0) {
@@ -270,7 +274,7 @@ private fun Sources(
                 Spacer(Modifier.navigationBarsPadding().height(120.dp))
             }
         }
-        TourBottom(Modifier.align(Alignment.BottomCenter)) { MainButton(tr("Next"), next, Modifier.fillMaxWidth()) }
+        TourBottom(Modifier.align(Alignment.BottomCenter), foot) { MainButton(tr("Next"), next, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -324,9 +328,10 @@ private fun PickStep(
         }
     }
     val chosen = picked.map { it.key }.toSet()
+    val foot = remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), Modifier.widthIn(max = 600.dp).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 232.dp),
+            GridCells.Adaptive(104.dp), Modifier.widthIn(max = 600.dp).fillMaxSize().aboveFoot(foot), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 232.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "top") {
@@ -358,7 +363,7 @@ private fun PickStep(
                 }
             }
         }
-        TourBottom(Modifier.align(Alignment.BottomCenter), tall = true) {
+        TourBottom(Modifier.align(Alignment.BottomCenter), foot, tall = true) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                 LitShelf(picked, art, Modifier.weight(1f))
                 MainButton(action, next)
@@ -410,8 +415,9 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
     val wide = tall * 2 / 3
     LightOf(art(now), own = true) {
         Glow()
+        val foot = remember { mutableIntStateOf(0) }
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().aboveFoot(foot).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 top()
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp)) {
                     Heading(tr("How good was it?"))
@@ -440,7 +446,7 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
                 }
                 Spacer(Modifier.navigationBarsPadding().height(104.dp))
             }
-            TourBottom(Modifier.align(Alignment.BottomCenter)) {
+            TourBottom(Modifier.align(Alignment.BottomCenter), foot) {
                 val last = pages.currentPage == games.lastIndex
                 MainButton(if (last) tr("Open your library") else tr("Next game"), { if (last) done() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = Springs.scroll) } }, Modifier.fillMaxWidth())
             }

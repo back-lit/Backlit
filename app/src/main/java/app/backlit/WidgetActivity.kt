@@ -34,7 +34,7 @@ class WidgetActivity : ComponentActivity() {
         setContent {
             val state by remember { combine(graph.library.entries, graph.settings.values, ::Pair) }.collectAsStateWithLifecycle(null)
             state?.let { (entries, saved) ->
-                BacklitTheme(saved.theme, saved.light.hues, saved.spark) {
+                BacklitTheme(saved.theme) {
                     SheetFrame(::finish) { leave ->
                         WidgetForm(graph.covers, entries, saved.widgets[widget]) { id ->
                             lifecycleScope.launch { graph.settings.setWidget(widget, id); HomeWidget.refresh(graph); leave() }

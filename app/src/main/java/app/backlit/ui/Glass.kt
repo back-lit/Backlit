@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -70,17 +72,20 @@ half4 main(float2 p) {
  * and on Android 13 and newer it bends at the rim. Older phones get the frost, and the oldest a smooth enlargement.
  *
  * [pane] is in pixels of this box. Text belongs inside it, on [Smoke.glass], where [ReadableTint] has capped the picture.
- * With [height], the picture ends there and fades into the ground.
+ * With [height], the picture ends there and fades into the aurora, which goes on under the pane.
  */
 @Composable
 fun GlassScene(pictures: List<Any>, pane: Rect, corner: Dp, modifier: Modifier = Modifier, height: Dp? = null, alignment: Alignment = Alignment.Center) {
     val c = Backlit.colors
     val showing = rememberShowing(pictures)
-    @Composable fun Layer(size: Int, readable: Boolean, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().clipToBounds().background(c.ground)) {
-        if (height == null) Picture(showing, Modifier.fillMaxSize().drifts(), size, readable, alignment)
-        else Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
-            Picture(showing, Modifier.fillMaxSize().drifts(), size, readable)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.62f to Color.Transparent, 1f to c.ground)))
+    @Composable fun Layer(size: Int, readable: Boolean, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().clipToBounds()) {
+        if (height == null) Picture(showing, Modifier.fillMaxSize().background(c.ground).drifts(), size, readable, alignment)
+        else {
+            Glow()
+            Box(Modifier.fillMaxWidth().height(height).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            }.clipToBounds()) { Picture(showing, Modifier.fillMaxSize().drifts(), size, readable) }
         }
     }
     Box(modifier.clearAndSetSemantics {}) {
@@ -98,24 +103,22 @@ fun GlassScene(pictures: List<Any>, pane: Rect, corner: Dp, modifier: Modifier =
             }
         }
         val edge = remember(c, pane) { Brush.verticalGradient(listOf(c.lit, c.side), pane.top, pane.top + 80f) }
-        // In Slate the pane has a thick clear rim, and the words stand on a second pane inside it.
+        // The pane has a thick clear rim, and the words stand on a second pane inside it.
         val inner = remember(pane, corner, density) { pane.deflate(with(density) { RIM.toPx() }) }
         val sheen = remember(c, inner) { Brush.linearGradient(listOf(c.sheen, c.sheen.copy(alpha = c.sheen.alpha * .4f)), inner.topLeft, inner.bottomRight) }
         Box(Modifier.fillMaxSize().drawBehind {
-            drawPath(shape, edge, style = Stroke(1.dp.toPx()), alpha = if (c.slate) .6f else 1f)
-            if (c.slate) {
-                val pane = Path().apply { addRoundRect(RoundRect(inner, CornerRadius((corner - RIM).toPx()))) }
-                drawPath(pane, sheen)
-                clipPath(pane) { translate(inner.left, inner.top) { inset(0f, 0f, size.width - inner.width, size.height - inner.height) {
-                    lamp(c.bloom, Offset(size.width * 1.04f, size.height * .2f), size.width * .5f, size.height * 1.3f, 1f)
-                } } }
-                drawPath(pane, edge, style = Stroke(1.dp.toPx()))
-            }
+            drawPath(shape, edge, style = Stroke(1.dp.toPx()), alpha = .6f)
+            val pane = Path().apply { addRoundRect(RoundRect(inner, CornerRadius((corner - RIM).toPx()))) }
+            drawPath(pane, sheen)
+            clipPath(pane) { translate(inner.left, inner.top) { inset(0f, 0f, size.width - inner.width, size.height - inner.height) {
+                lamp(c.bloom, Offset(size.width * 1.04f, size.height * .2f), size.width * .5f, size.height * 1.3f, 1f)
+            } } }
+            drawPath(pane, edge, style = Stroke(1.dp.toPx()))
         })
     }
 }
 
-/** How wide Slate's clear rim is. */
+/** How wide the pane's clear rim is. */
 val RIM = 6.dp
 
 private val FROST = 20.dp

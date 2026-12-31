@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.layer.drawLayer
 import app.backlit.Language
 import app.backlit.tr
 import app.backlit.trn
@@ -101,7 +102,7 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(32.dp))) {
                             RecapCard(model, recap, card, name, Modifier.drawWithContent {
                                 layers[card.ordinal].record { glow(c); this@drawWithContent.drawContent() }
-                                drawRect(c.ground); drawContent()
+                                drawLayer(layers[card.ordinal])
                             })
                         }
                     }

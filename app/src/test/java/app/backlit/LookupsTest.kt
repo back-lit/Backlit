@@ -20,6 +20,9 @@ import app.backlit.data.thumbnail
 import app.backlit.data.tidy
 import app.backlit.ui.automaticCounts
 import app.backlit.ui.automaticLists
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -366,5 +369,17 @@ class LookupsTest {
         // Some networks are sent to the front page instead.
         stores.status = 302
         assertTrue(runCatching { steam.liked(400) }.exceptionOrNull() is LookupException)
+    }
+
+    /** Posts of others show the wide picture of the game. Those in view together are one question. */
+    @Test fun `wide pictures are asked for together, and only once`() = runBlocking {
+        val server = FakeRawg(); app.steamUrl = server.url
+        server.routes["GetItems"] = """{"response":{"store_items":[{"appid":10,"assets":{"asset_url_format":"steam/apps/10/${'$'}{FILENAME}?t=1","library_capsule":"a.jpg","library_hero":"hero.jpg"}},{"appid":20}]}}"""
+        assertNull(app.lookups.wideKnown(10)); val before = server.all.size
+        val all = coroutineScope { listOf(10L, 20L, 10L).map { async { app.lookups.wide(it) } }.awaitAll() }
+        assertTrue(all[0], all[0].endsWith("steam/apps/10/hero.jpg?t=1")); assertEquals("Steam has none", "", all[1]); assertEquals(all[0], all[2])
+        app.lookups.wide(20); assertEquals(1, server.all.size - before); assertEquals(all[0], app.lookups.wideKnown(10))
+        // What could not be asked is asked again later.
+        server.status = 500; server.routes.clear(); assertEquals("", app.lookups.wide(30)); assertNull(app.lookups.wideKnown(30))
     }
 }

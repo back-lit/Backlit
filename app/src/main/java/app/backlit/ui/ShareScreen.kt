@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.layer.drawLayer
 import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,8 +68,7 @@ fun ShareScreen(model: BacklitViewModel, entry: GameEntry?, back: () -> Unit) {
                 Box(Modifier.clip(RoundedCornerShape(28.dp))) {
                     Card(model, entry, words, Modifier.drawWithContent {
                         layer.record { glow(c); this@drawWithContent.drawContent() }
-                        drawRect(c.ground)
-                        drawContent()
+                        drawLayer(layer)
                     })
                 }
                 if (game.review.isNotBlank()) SwitchRow(tr("Include the review"), words, { words = it }, Modifier)

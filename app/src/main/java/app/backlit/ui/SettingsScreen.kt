@@ -83,12 +83,10 @@ import app.backlit.data.Change
 import app.backlit.data.Covers
 import app.backlit.data.Extra
 import app.backlit.data.Hues
-import app.backlit.data.LightChoice
 import app.backlit.data.Preferences
 import app.backlit.social.Copy
 import app.backlit.social.SocialState
 import app.backlit.data.RawgProblem
-import app.backlit.data.RoomChoice
 import app.backlit.data.Shelf
 import app.backlit.data.Steam
 import app.backlit.data.ThemeChoice
@@ -158,7 +156,6 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     val updates = if (model.updates) Setting(tr("Updates"), update.ready?.let { tr("{1} is ready", it) } ?: BuildConfig.VERSION_NAME, tr("version new release install download automatic github")) { Updates(model, saved, update) } else null
     val first = listOfNotNull(
         updates?.takeIf { update.ready != null },
-        Setting(tr("Colors and movement"), saved.light.label, tr("theme look dark light slate graphite background colour color effect lava aurora dust tilt follow phone spark")) { if (find.isNotBlank()) Column(Modifier.padding(horizontal = 20.dp)) { Look(model, state) }; Background(model, state) },
         if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS)) { SocialSettings(model, people, open) } else null,
     ) + linked
     val second = listOfNotNull(
@@ -188,7 +185,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     )
     val typed = find.trim().lowercase()
     fun Setting.fits() = typed.isEmpty() || typed in "$title $words".lowercase()
-    val lit = tr("Lit by the game")
+    val tilts = tr("Move with the phone")
     val left = (first + others + second + rest).filter { it.fits() }
     // With only one row left, there is nothing else to tap.
     val only = left.singleOrNull()?.takeIf { typed.isNotEmpty() }
@@ -204,7 +201,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
             }
         }
     }
-    val litRow = @Composable { Line(); SwitchRow(lit, saved.spark || saved.light == LightChoice.GAME, { model.setSpark(it) }, Modifier.padding(horizontal = 20.dp), under = tr("Ratings and progress take the color of their cover")) }
+    val tiltRow = @Composable { Line(); SwitchRow(tilts, saved.moves, { model.setMoves(it) }, Modifier.padding(horizontal = 20.dp), under = tr("The background follows how you hold it")) }
 
     SettingsPage(tr("Settings"), back, wide = true, { RoundAction(if (searching) Icons.Close else Icons.Search, if (searching) tr("Close search") else tr("Search settings"), { searching = !searching; find = "" }) }) {
         if (searching) {
@@ -213,9 +210,11 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
         }
         if (typed.isNotEmpty()) Column(Modifier.outset(20.dp)) {
             rows(left)
-            val found = typed in "$lit ${tr("spark color cover")}".lowercase() && saved.light != LightChoice.GAME
-            if (found) litRow()
-            if (left.isEmpty() && !found) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(horizontal = 24.dp), Backlit.body)
+            val look = typed in tr("theme look dark light follow phone").lowercase()
+            val tilt = typed in "$tilts ${tr("tilt background")}".lowercase()
+            if (look) Look(model, state, Modifier.padding(horizontal = 20.dp))
+            if (tilt) tiltRow()
+            if (left.isEmpty() && !look && !tilt) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(horizontal = 24.dp), Backlit.body)
         } else {
             val main = @Composable { Column {
                 Look(model, state)
@@ -223,8 +222,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
                     rows(first)
                     if (others.isNotEmpty()) { Line(); FoldRow(tr("Add a connection"), if (linked.isEmpty()) tr("Steam, Xbox and more") else null, adding, { adding = !adding }) { rows(others) } }
                     rows(second)
-                    // With a light of its own on every page, the choice is made already.
-                    if (saved.light != LightChoice.GAME) litRow()
+                    tiltRow()
                     if (!twoPanes) { Line(); FoldRow(tr("More"), null, tr("More") in folded, { fold(tr("More")) }) { rows(rest) } }
                 }
             } }
@@ -331,68 +329,10 @@ private fun ago(at: Long): String {
     return if (on.toLocalDate() == LocalDate.now()) on.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else day(on.toLocalDate().toEpochDay()).midway()
 }
 
-/** The three looks as small pages, and the effects as they move behind them. */
+/** Dark, light, or whichever the phone is in. */
 @Composable
-private fun Look(model: BacklitViewModel, state: AppState) = Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(20.dp)) {
-    val c = Backlit.colors
-    val light = state.preferences.light
-    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        @Composable fun tile(name: String, dark: Boolean, choice: LightChoice) {
-            val on = c.dark == dark && light == choice
-            val look = remember(dark, choice) { smokeOf(choice.hues!!, dark) }
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).selectable(on, role = Role.RadioButton) { model.setTheme(if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT); model.setLight(choice) },
-                Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().height(112.dp).border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, RoundedCornerShape(24.dp)).padding(4.dp).clip(RoundedCornerShape(20.dp))
-                        .background(Brush.verticalGradient(listOf(look.lampA.compositeOver(look.ground), look.ground))).padding(12.dp),
-                    Arrangement.spacedBy(6.dp, Alignment.Bottom),
-                ) {
-                    Box(Modifier.fillMaxWidth(.9f).height(6.dp).clip(CircleShape).background(look.ink))
-                    Box(Modifier.fillMaxWidth(.5f).height(6.dp).clip(CircleShape).background(look.muted))
-                    Box(Modifier.padding(top = 6.dp).fillMaxWidth(.7f).height(14.dp).clip(CircleShape).background(look.main).align(Alignment.CenterHorizontally))
-                }
-                Text(name, Modifier.padding(bottom = 8.dp), if (on) c.ink else c.muted, style = Backlit.secondary, textAlign = TextAlign.Center)
-            }
-        }
-        tile(LightChoice.SLATE.label, true, LightChoice.SLATE)
-        tile(LightChoice.GRAPHITE.label, true, LightChoice.GRAPHITE)
-        tile(tr("Light"), false, LightChoice.SLATE)
-    }
-    Row(Modifier.fillMaxWidth().selectableGroup()) {
-        RoomChoice.entries.forEach { room ->
-            val on = state.preferences.room == room
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.RadioButton) { model.setRoom(room) }.padding(vertical = 4.dp),
-                Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.size(64.dp).border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, CircleShape).padding(4.dp).clip(CircleShape).background(Color(0xFF0B0F16)).drawBehind { effect(room) })
-                Text(room.label, color = if (on) c.ink else c.muted, style = Backlit.secondary, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-/** Each effect as it would stand still. */
-private fun DrawScope.effect(room: RoomChoice) {
-    val w = size.width
-    when (room) {
-        RoomChoice.AURORA -> drawRect(Brush.linearGradient(listOf(Color(0xFF123A4A), Color(0xFF3F9C96), Color(0xFF4C5C9E), Color(0xFF6B4A86)), Offset(0f, w), Offset(w, 0f)))
-        RoomChoice.LAMPS -> {
-            drawRect(Brush.radialGradient(listOf(Color(0xFFB7793F), Color.Transparent), Offset(w * .85f, w * .1f), w * .75f))
-            drawRect(Brush.radialGradient(listOf(Color(0xFF2E6E8C), Color.Transparent), Offset(w * .1f, w * .8f), w * .75f))
-        }
-        RoomChoice.LAVA -> {
-            drawRect(Color(0xFF2A120E))
-            drawCircle(Color(0xFFD9764C), w * .2f, Offset(w * .36f, w * .34f)); drawCircle(Color(0xFFB4543A), w * .16f, Offset(w * .68f, w * .7f))
-        }
-        RoomChoice.DUST -> {
-            drawRect(Color(0xFF201E19))
-            listOf(.3f to .36f, .64f to .24f, .74f to .58f, .42f to .74f, .52f to .5f).forEachIndexed { i, (x, y) -> drawCircle(Color(0xFFE7DDB8), w * if (i % 2 == 0) .028f else .018f, Offset(w * x, w * y)) }
-        }
-    }
-}
+private fun Look(model: BacklitViewModel, state: AppState, modifier: Modifier = Modifier) =
+    Segments(ThemeChoice.entries.map { it.label }, state.preferences.theme.ordinal, { model.setTheme(ThemeChoice.entries[it]) }, modifier.padding(top = 4.dp))
 
 /** Phones disagree on what kind of file a CSV is. */
 internal val TABLES = arrayOf("text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream")
@@ -483,44 +423,6 @@ private fun Credits() {
         TextLink(tr("Visit isthereanydeal.com"), "https://isthereanydeal.com")
         TextLink(tr("Visit igdb.com"), "https://www.igdb.com")
         Muted(tr("Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."), Modifier.padding(bottom = 12.dp))
-    }
-}
-
-/** What lights the room, and whether it moves. */
-@Composable
-private fun Background(model: BacklitViewModel, state: AppState) {
-    val c = Backlit.colors
-    val lead = state.playing.firstOrNull() ?: state.entries.firstOrNull()
-    val own = rememberHues(lead?.let { model.covers.art(it.game) }) ?: Hues.House
-    Column(Modifier.fillMaxWidth()) {
-        Muted(tr("Each game lights its own pages, or one color lights them all."), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp))
-        Column(Modifier.selectableGroup().padding(horizontal = 12.dp)) {
-            LightChoice.entries.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { choice ->
-                        val selected = state.preferences.light == choice
-                        val hues = choice.hues ?: own
-                        val smoke = remember(hues, c.dark) { smokeOf(hues, c.dark) }
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.RadioButton) { model.setLight(choice) }.padding(vertical = 8.dp),
-                            Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
-                        ) {
-                            // A small room: its two lights, and its accent in the middle.
-                            Box(
-                                Modifier.size(48.dp).border(if (selected) 2.dp else 1.dp, if (selected) c.ink else c.line, CircleShape).padding(4.dp).clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(smoke.lampB, smoke.lampA))),
-                                Alignment.Center,
-                            ) { Box(Modifier.size(14.dp).clip(CircleShape).background(smoke.edge)) }
-                            Text(choice.label, style = Backlit.meta, color = if (selected) c.ink else c.muted, textAlign = TextAlign.Center)
-                        }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-        SwitchRow(tr("Dark and light with the phone"), state.preferences.theme == ThemeChoice.PHONE, { model.setTheme(if (it) ThemeChoice.PHONE else if (c.dark) ThemeChoice.DARK else ThemeChoice.LIGHT) }, Modifier.padding(horizontal = 20.dp))
-        SwitchRow(tr("Move with the phone"), state.preferences.moves, { model.setMoves(it) }, Modifier.padding(horizontal = 20.dp))
-        if (state.preferences.room != RoomChoice.LAMPS) Muted(tr("The effect uses more battery. It holds still in Battery Saver."), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), Backlit.meta)
     }
 }
 

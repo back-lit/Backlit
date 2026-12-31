@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.selection.selectableGroup
 import app.backlit.tr
 import app.backlit.social.bundled
 import androidx.compose.foundation.clickable
@@ -91,7 +92,7 @@ fun HomeScreen(
             else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty(tr("Nothing shared yet"), tr("To share a game, open its menu."), fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
             else Empty(tr("Nobody to follow yet"), "", fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
         }
-        items(lines, { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else PostCard(model, people, mine, some.first, open) } }
+        items(lines, { it.key }) { some -> Box(fits.padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedCard(model, people, mine, some.posts, open) else FeedPost(model, people, mine, some.first, open) } }
         if (people.known.everyone && people.known.next != null && feed.isNotEmpty()) item(key = "more") {
             // Reaching the end asks for the next page, and so does its arrival when all of it is hidden.
             LaunchedEffect(people.known.next) { model.social.more() }
@@ -112,13 +113,13 @@ fun HomeScreen(
 @Composable
 private fun FeedLine(people: SocialState, setEveryone: (Boolean) -> Unit, open: (String) -> Unit, openSettings: () -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val beside = maxWidth >= 336.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val choice = @Composable { m: Modifier -> Segments(listOf(tr("Everyone"), tr("Following")), if (people.known.everyone) 0 else 1, { setEveryone(it == 0) }, m, tight = beside) }
+    val choice = @Composable { m: Modifier -> Row(m.selectableGroup(), Arrangement.spacedBy(20.dp)) { WordTab(tr("Everyone"), people.known.everyone, Role.RadioButton) { setEveryone(true) }; WordTab(tr("Following"), !people.known.everyone, Role.RadioButton) { setEveryone(false) } } }
     val actions = @Composable {
         Bell(people.fresh) { open("activity") }
-        RoundAction(Icons.PersonAdd, tr("Find people"), { open("people") })
-        RoundAction(Icons.Settings, tr("Settings"), openSettings)
+        IconAction(Icons.PersonAdd, tr("Find people"), { open("people") })
+        IconAction(Icons.Settings, tr("Settings"), openSettings)
     }
-    if (beside) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { choice(Modifier.weight(1f)); actions() }
+    if (beside) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { choice(Modifier.weight(1f)); actions() }
     else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TopLine(null) { actions() }; choice(Modifier) }
 }
 

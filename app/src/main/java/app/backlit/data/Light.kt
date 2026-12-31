@@ -7,18 +7,12 @@ import kotlin.math.roundToInt
 
 /** The colours a cover gives the app: two for the light behind the glass and one for accents. Plain ARGB, not yet safe to read on. */
 data class Hues(val first: Int, val second: Int, val accent: Int) {
-    /** Also when a game lends it an accent. */
-    val slate get() = first == Slate.first && second == Slate.second
-
     companion object {
         /** Before there is a game: tungsten light in a teal room. */
         val House = Hues(0xFF17606F.toInt(), 0xFF6A3A14.toInt(), 0xFFFFA252.toInt())
 
         /** For black and white covers, which have no colour to give. */
         val Plain = Hues(0xFF4B4D54.toInt(), 0xFF3F3A36.toInt(), 0xFFE9DCC6.toInt())
-
-        /** No colour at all: black in the dark theme, white in the light one. It has tokens of its own. */
-        val Slate = Hues(0xFF282D35.toInt(), 0xFF1F2329.toInt(), 0xFFF4F5F7.toInt())
     }
 }
 

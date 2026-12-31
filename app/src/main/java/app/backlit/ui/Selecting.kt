@@ -52,8 +52,8 @@ import app.backlit.data.Shelf
 internal fun Modifier.marked(chosen: Boolean?, corner: Dp, small: Boolean = false): Modifier {
     if (chosen == null) return this
     val c = Backlit.colors
-    val fill = if (c.slate) c.main else c.edge
-    val ink = if (c.slate) c.onMain else c.onEdge
+    val fill = c.main
+    val ink = c.onMain
     val on by animateFloatAsState(if (chosen) 1f else 0f, tween(180, easing = TouchEasing), label = "chosen")
     return drawWithCache {
         val radius = 12.dp.toPx()

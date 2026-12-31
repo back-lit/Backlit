@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.0
+
+Home shows one post at a time across the screen, on the game's own wide art. A shared list opens as a page of its own, and Activity lets you answer the newest comment right there.
+
+A finished game gets a page with what it took and the ten blocks to rate it. A person's page shows how alike you two rate, and where you differ most. The wishlist starts with the largest sale.
+
+Backlit has one look now: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar.
+
 ## 3.9
 
 Seven screens are redrawn. A game's page has tabs for your log, its reviews, its checklist and its achievements, and one menu that moves it between shelves.

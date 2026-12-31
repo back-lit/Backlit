@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import app.backlit.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -159,7 +160,8 @@ internal fun Screenshots(urls: List<String>, first: Int, noun: String = tr("Scre
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val pages = rememberPagerState(first) { urls.size }
         var zoomed by remember { mutableStateOf(false) }
-        Box(Modifier.fillMaxSize().background(Backlit.colors.ground)) {
+        Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalCovered provides null) { Glow() }
             HorizontalPager(pages, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->
                 Zoomable(fullSize(urls[page]), tr("{1} {2} of {3}", noun, page + 1, urls.size), page == pages.currentPage) { zoomed = it }
             }

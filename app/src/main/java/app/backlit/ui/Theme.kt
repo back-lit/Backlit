@@ -32,12 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.backlit.R
 import app.backlit.data.Hues
-import app.backlit.data.Settings
 import app.backlit.data.ThemeChoice
-import app.backlit.data.mixed
-import app.backlit.data.within
 
-/** Tokens from BRAND.md. Change them there first. [ground], the two lamps and [edge] come from the game on view. */
+/** Tokens from BRAND.md. Change them there first. */
 @Immutable
 data class Smoke(
     val dark: Boolean,
@@ -64,11 +61,10 @@ data class Smoke(
     val sheet: Color,
     /** Smoke in a pane that lies on a picture. */
     val glass: Color,
-    /** Slate only. [bloom] is a soft light at one end of a pane, and [sheen] fills the inner pane of glass that floats in a thick rim. */
-    val slate: Boolean = false,
+    /** [bloom] is a soft light at one end of a pane, and [sheen] fills the inner pane of glass that floats in a thick rim. */
     val bloom: Color = Color.Transparent,
     val sheen: Color = Color.Transparent,
-    /** What the aurora is made of. */
+    /** What the aurora is made of: its own colours, or on a page about one game those of the cover. */
     val aurora: List<Int> = AuroraColors,
 )
 
@@ -78,86 +74,42 @@ val Smoke.rose: Color get() = if (dark) Color(0xFFFF8296) else Color(0xFFB4233F)
 /** The smoke in a bar of liquid glass: as little as the names of the tabs can be read over. */
 val Smoke.liquid: Color get() = if (dark) bar.copy(alpha = .46f) else bar.copy(alpha = .58f)
 
-/** Makes a cover's colours safe to read on. ContrastTest holds the limits. */
-fun smokeOf(hues: Hues, dark: Boolean): Smoke = (if (hues.slate) slateOf(hues.accent, dark) else roomOf(hues, dark)).let {
-    // A card is smoked with the ground, so whatever moves behind it stays quiet and its words keep their contrast.
+/** A card is smoked with the ground, so whatever moves behind it stays quiet and its words keep their contrast. */
+fun smokeOf(dark: Boolean): Smoke = slate(dark).let {
     if (dark) it.copy(pane = it.pane.compositeOver(it.ground.copy(alpha = SMOKED)), paneLow = it.paneLow.compositeOver(it.ground.copy(alpha = SMOKED))) else it
 }
 
 private const val SMOKED = .48f
 
-private fun roomOf(hues: Hues, dark: Boolean): Smoke = if (dark) Smoke(
+/** Slate has no hue of its own: black in the dark theme and white in the light one, so the covers and the aurora are the only colour. */
+private fun slate(dark: Boolean): Smoke = if (dark) Smoke(
     dark = true,
-    ground = Color(within(hues.first, .004, .0065)),
-    lampA = Color(within(hues.first, .045, .066)),
-    lampB = Color(within(hues.second, .022, .045)),
-    ink = Color(0xFFF7F4F1), muted = Color(0xFFE0DBD8),
-    edge = Color(within(hues.accent, .34, .60)), onEdge = Color(0xFF140C08),
-    main = Color(0xFFFBF8F5), onMain = Color(0xFF17130F),
-    pane = Color.White.copy(alpha = .12f), paneLow = Color.White.copy(alpha = .07f),
-    lit = Color.White.copy(alpha = .32f), side = Color.White.copy(alpha = .09f),
-    quiet = Color.White.copy(alpha = .10f), line = Color.White.copy(alpha = .14f),
-    bar = Color(0xFF1E1A1E).copy(alpha = .62f),
-    sheet = Color(mixed(within(hues.first, .014, .020), 0xFF1C191C.toInt(), .45)),
-    glass = Color(0xFF141014).copy(alpha = .40f), aurora = auroraOf(hues),
+    ground = Color(0xFF090A0C), lampA = Color(0xFF282D35), lampB = Color(0xFF1F2329),
+    ink = Color(0xFFF4F5F7), muted = Color(0xFFCDD1D8),
+    edge = Color(0xFFF4F5F7), onEdge = Color(0xFF0E1013),
+    main = Color(0xFFF4F5F7), onMain = Color(0xFF0E1013),
+    pane = Color.White.copy(alpha = .10f), paneLow = Color.White.copy(alpha = .05f),
+    lit = Color.White.copy(alpha = .32f), side = Color.White.copy(alpha = .08f),
+    quiet = Color.White.copy(alpha = .10f), line = Color.White.copy(alpha = .12f),
+    bar = Color(0xFF101114).copy(alpha = .66f), sheet = Color(0xFF17191D),
+    glass = Color(0xFF101114).copy(alpha = .60f),
+    bloom = Color.White.copy(alpha = .11f), sheen = Color.White.copy(alpha = .07f),
 ) else Smoke(
     dark = false,
-    ground = Color(within(paper(hues.first), .80, .82)),
-    lampA = Color(within(paper(hues.first, .45), .66, .72)),
-    lampB = Color(within(paper(hues.second, .45), .68, .74)),
-    ink = Color(0xFF1D1A14), muted = Color(0xFF4A453B),
-    edge = Color(within(hues.accent, .03, .115)), onEdge = Color.White,
-    main = Color(0xFF1D1A14), onMain = Color(0xFFFFFDF6),
-    pane = Color.White.copy(alpha = .62f), paneLow = Color.White.copy(alpha = .46f),
-    lit = Color.White, side = Color.White.copy(alpha = .70f),
-    quiet = Color(0xFF1D1A14).copy(alpha = .10f), line = Color(0xFF1D1A14).copy(alpha = .16f),
-    bar = Color(0xFFFFFDF9).copy(alpha = .78f),
-    sheet = Color(within(paper(hues.first, .75), .88, .90)),
-    glass = Color(0xFFFFFDF9).copy(alpha = .56f), aurora = auroraOf(hues),
+    ground = Color(0xFFE6E8EC), lampA = Color(0xFFFAFBFC), lampB = Color(0xFFD3D7DD),
+    ink = Color(0xFF111316), muted = Color(0xFF474C54),
+    edge = Color(0xFF111316), onEdge = Color.White,
+    main = Color(0xFF111316), onMain = Color.White,
+    pane = Color.White.copy(alpha = .74f), paneLow = Color.White.copy(alpha = .46f),
+    // White on white needs a lower edge to read as a button.
+    lit = Color.White, side = Color(0xFF111316).copy(alpha = .11f),
+    quiet = Color(0xFF111316).copy(alpha = .09f), line = Color(0xFF111316).copy(alpha = .13f),
+    bar = Color.White.copy(alpha = .66f), sheet = Color(0xFFF3F4F6),
+    glass = Color.White.copy(alpha = .62f),
+    bloom = Color.White.copy(alpha = .80f), sheen = Color.White.copy(alpha = .30f),
 )
 
-/** Slate has no hue of its own, so the covers are the only colour. [accent] is white, or lent by a game. */
-private fun slateOf(accent: Int, dark: Boolean): Smoke {
-    val own = accent == Hues.Slate.accent
-    return if (dark) Smoke(
-        dark = true,
-        ground = Color(0xFF090A0C), lampA = Color(Hues.Slate.first), lampB = Color(Hues.Slate.second),
-        ink = Color(0xFFF4F5F7), muted = Color(0xFFCDD1D8),
-        edge = if (own) Color(accent) else Color(within(accent, .42, .62)), onEdge = Color(0xFF0E1013),
-        main = Color(0xFFF4F5F7), onMain = Color(0xFF0E1013),
-        pane = Color.White.copy(alpha = .10f), paneLow = Color.White.copy(alpha = .05f),
-        lit = Color.White.copy(alpha = .32f), side = Color.White.copy(alpha = .08f),
-        quiet = Color.White.copy(alpha = .10f), line = Color.White.copy(alpha = .12f),
-        bar = Color(0xFF101114).copy(alpha = .66f), sheet = Color(0xFF17191D),
-        glass = Color(0xFF101114).copy(alpha = .60f),
-        slate = true, bloom = Color.White.copy(alpha = .11f), sheen = Color.White.copy(alpha = .07f),
-    ) else Smoke(
-        dark = false,
-        ground = Color(0xFFE6E8EC), lampA = Color(0xFFFAFBFC), lampB = Color(0xFFD3D7DD),
-        ink = Color(0xFF111316), muted = Color(0xFF474C54),
-        edge = if (own) Color(0xFF111316) else Color(within(accent, .03, .115)), onEdge = Color.White,
-        main = Color(0xFF111316), onMain = Color.White,
-        pane = Color.White.copy(alpha = .74f), paneLow = Color.White.copy(alpha = .46f),
-        // White on white needs a lower edge to read as a button.
-        lit = Color.White, side = Color(0xFF111316).copy(alpha = .11f),
-        quiet = Color(0xFF111316).copy(alpha = .09f), line = Color(0xFF111316).copy(alpha = .13f),
-        bar = Color.White.copy(alpha = .66f), sheet = Color(0xFFF3F4F6),
-        glass = Color.White.copy(alpha = .62f),
-        slate = true, bloom = Color.White.copy(alpha = .80f), sheen = Color.White.copy(alpha = .30f),
-    )
-}
-
-/** Daylight washes colour out. */
-private fun paper(color: Int, amount: Double = .6) = mixed(color, 0xFFFFFDF6.toInt(), amount)
-
-/** One light for the whole app, when the user has chosen it over each game's own. */
-val LocalFixedLight = compositionLocalOf<Hues?> { null }
-
-/** In Slate, each game still lends its accent to ratings and progress. */
-val LocalSpark = compositionLocalOf { false }
-
-val LocalHues = compositionLocalOf { Hues.House }
-private val LocalSmoke = compositionLocalOf { smokeOf(Hues.House, dark = true) }
+private val LocalSmoke = compositionLocalOf { smokeOf(dark = true) }
 
 /** What only fades or changes colour keeps to a time. */
 val EnterEasing = CubicBezierEasing(.22f, 1f, .36f, 1f)
@@ -216,31 +168,32 @@ object Backlit {
 }
 
 @Composable
-fun BacklitTheme(choice: ThemeChoice = ThemeChoice.DARK, light: Hues? = null, spark: Boolean = false, content: @Composable () -> Unit) {
+fun BacklitTheme(choice: ThemeChoice = ThemeChoice.DARK, content: @Composable () -> Unit) {
     val dark = when (choice) {
         ThemeChoice.DARK -> true
         ThemeChoice.LIGHT -> false
         ThemeChoice.PHONE -> isSystemInDarkTheme()
     }
-    CompositionLocalProvider(LocalFixedLight provides light, LocalSpark provides (spark && light?.slate == true)) { Lit(light ?: LocalHues.current, dark, content = content) }
+    Lit(smokeOf(dark), content)
 }
 
-/** Lights everything inside with one game's colours. */
+/** Hangs an aurora in the colours of one game behind everything inside. Null leaves it as it is. */
 @Composable
-fun GameLight(hues: Hues, aurora: Hues? = null, content: @Composable () -> Unit) = Lit(hues, Backlit.colors.dark, aurora, content)
+fun GameLight(aurora: Hues?, content: @Composable () -> Unit) {
+    val c = Backlit.colors
+    Lit(remember(c, aurora) { if (aurora == null) c else c.copy(aurora = auroraOf(aurora)) }, content)
+}
 
 /** Controls that lie on a picture are smoked glass with white ink, in either theme. */
 @Composable
-fun OnArt(content: @Composable () -> Unit) = Lit(LocalHues.current, true, content = content)
+fun OnArt(content: @Composable () -> Unit) {
+    val aurora = Backlit.colors.aurora
+    Lit(remember(aurora) { smokeOf(dark = true).copy(aurora = aurora) }, content)
+}
 
-/** What a pane of glass on a picture holds. In Slate the pane itself turns white in the light theme. */
 @Composable
-fun OnPane(content: @Composable () -> Unit) = if (Backlit.colors.slate) content() else OnArt(content)
-
-@Composable
-private fun Lit(hues: Hues, dark: Boolean, aurora: Hues? = null, content: @Composable () -> Unit) {
-    val c = remember(hues, dark, aurora) { smokeOf(hues, dark).let { if (aurora != null) it.copy(aurora = auroraOf(aurora)) else it } }
-    val base = if (dark) darkColorScheme() else lightColorScheme()
+private fun Lit(c: Smoke, content: @Composable () -> Unit) {
+    val base = if (c.dark) darkColorScheme() else lightColorScheme()
     val raised = c.quiet.compositeOver(c.sheet)
     val scheme = base.copy(
         primary = c.main, onPrimary = c.onMain,
@@ -258,7 +211,7 @@ private fun Lit(hues: Hues, dark: Boolean, aurora: Hues? = null, content: @Compo
         // Field outlines need 3 to 1 against the sheet.
         outline = c.muted.copy(alpha = .75f), outlineVariant = c.line,
     )
-    CompositionLocalProvider(LocalHues provides hues, LocalSmoke provides c) {
+    CompositionLocalProvider(LocalSmoke provides c) {
         MaterialTheme(colorScheme = scheme, typography = type, shapes = Shapes(extraSmall = RoundedCornerShape(16.dp))) {
             CompositionLocalProvider(LocalContentColor provides c.ink, content = content)
         }

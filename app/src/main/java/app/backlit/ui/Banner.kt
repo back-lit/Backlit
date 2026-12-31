@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.RowScope
@@ -62,7 +65,7 @@ internal fun Banner(art: GameArt, aside: Boolean = false, gone: () -> Float) {
 
 /** Game art at the top of a page. It dissolves into the room behind the words at its foot. */
 @Composable
-internal fun ArtHead(art: GameArt?, above: Dp, words: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxWidth(), Alignment.BottomCenter) {
+internal fun ArtHead(art: GameArt?, above: Dp, bare: Dp = 72.dp, words: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxWidth(), Alignment.BottomCenter) {
     var under by remember { mutableIntStateOf(0) }
     if (art != null) Picture(
         rememberShowing(art.scenes),
@@ -72,18 +75,23 @@ internal fun ArtHead(art: GameArt?, above: Dp, words: @Composable ColumnScope.()
             drawRect(Brush.verticalGradient(0f to Color.Black, (top - .22f).coerceAtLeast(.02f) to Color.Black.copy(alpha = .92f), top to Color.Black.copy(alpha = .22f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }, 1440,
     )
-    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = if (art == null) 72.dp else above).onSizeChanged { under = it.height }.padding(horizontal = 20.dp), content = words)
+    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = if (art == null) bare else above).onSizeChanged { under = it.height }.padding(horizontal = 20.dp), content = words)
 }
 
-/** The buttons that stay above a page that begins with art. What scrolls under them and the clock fades out. */
+/** The buttons that stay above a page that begins with art. The page itself is [underTop]. */
 @Composable
-internal fun FloatingTop(scroll: ScrollState, buttons: @Composable RowScope.() -> Unit) {
-    val c = Backlit.colors
-    Row(
-        Modifier.fillMaxWidth().drawBehind { val shade = (scroll.value / 160.dp.toPx()).coerceIn(0f, 1f); if (shade > 0f) drawRect(Brush.verticalGradient(0f to c.ground.copy(alpha = shade), .6f to c.ground.copy(alpha = shade * .8f), 1f to c.ground.copy(alpha = 0f))) }
-            .statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
-        Arrangement.SpaceBetween, Alignment.CenterVertically, buttons,
-    )
+internal fun FloatingTop(buttons: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+    Arrangement.SpaceBetween, Alignment.CenterVertically, buttons,
+)
+
+/** A page that fades out under the clock and the buttons as it scrolls. Goes before the scrolling itself. */
+@Composable
+internal fun Modifier.underTop(scroll: ScrollState): Modifier {
+    val density = LocalDensity.current
+    val reach = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.toPx() }
+    val whole = with(density) { 160.dp.toPx() }
+    return fadesTop(reach) { (scroll.value / whole).coerceIn(0f, 1f) }
 }
 
 /** A banner runs out into the room below it. */

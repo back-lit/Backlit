@@ -117,18 +117,9 @@ fun rememberHues(art: GameArt?): Hues? {
     return found
 }
 
-/**
- * Lights the content by a game. Keeps the light it came from until the cover has been read. [own] is for a page about one game:
- * in Slate, which has no colour itself, the aurora there takes the colours of the cover.
- */
+/** Hangs an aurora in the colours of the cover behind a page about one game. Any other page keeps the app's own. */
 @Composable
-fun LightOf(art: GameArt?, own: Boolean = false, content: @Composable () -> Unit) {
-    val fixed = LocalFixedLight.current
-    val spark = LocalSpark.current && art != null
-    val tinted = own && fixed?.slate == true && art != null
-    val hues = if (fixed == null || spark || tinted) rememberHues(art) else null
-    GameLight(if (fixed == null) hues ?: LocalHues.current else if (hues != null && spark) fixed.copy(accent = hues.accent) else fixed, hues.takeIf { tinted }, content)
-}
+fun LightOf(art: GameArt?, own: Boolean = false, content: @Composable () -> Unit) = GameLight(if (own && art != null) rememberHues(art) else null, content)
 
 /**
  * A game's cover as an object on the shelf. With [titled], the title is written on pictures that do not carry it themselves.

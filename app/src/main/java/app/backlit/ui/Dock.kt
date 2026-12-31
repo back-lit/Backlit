@@ -175,15 +175,13 @@ private fun Modifier.tab(tab: Tab, dock: DockState, go: (Tab) -> Unit) = this.se
 @Composable
 private fun TwoInks(pill: (DrawScope) -> RoundRect, modifier: Modifier, tabs: @Composable (Color, Boolean) -> Unit) {
     val c = Backlit.colors
-    // Slate keeps the accent for ratings and progress.
-    val fill = if (c.slate) c.main else c.edge
     val path = remember { Path() }
     Box(modifier.selectableGroup()) {
         tabs(c.ink, false)
         Box(Modifier.matchParentSize().clearAndSetSemantics {}.drawWithContent {
             path.reset(); path.addRoundRect(pill(this))
-            drawPath(path, fill)
+            drawPath(path, c.main)
             clipPath(path) { this@drawWithContent.drawContent() }
-        }) { tabs(if (c.slate) c.onMain else c.onEdge, true) }
+        }) { tabs(c.onMain, true) }
     }
 }

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.Game
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -198,21 +199,19 @@ internal fun NoticeOf(model: BacklitViewModel, notice: Notice, open: (String) ->
 internal fun SceneCard(scenes: List<Any>, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 440.dp, hold: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val touch = remember { MutableInteractionSource() }
     var pane by remember { mutableStateOf(Rect.Zero) }
-    OnPane {
-        Box(
-            modifier.fillMaxWidth().pressScale(touch).clip(RoundedCornerShape(36.dp))
-                .opens(touch, hold, open = onClick).heightIn(min = height),
-            Alignment.BottomCenter,
-        ) {
-            // The pane covers the foot, so a tall picture is shown from its top.
-            GlassScene(scenes, pane, 28.dp, Modifier.matchParentSize(), alignment = Alignment.TopCenter)
-            Column(
-                // On a long title the pane grows, and the picture above it keeps its room. With large text the buttons need some of it.
-                Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = if (LocalDensity.current.fontScale > 1.15f) 144.dp else 232.dp).fillMaxWidth()
-                    .onGloballyPositioned { pane = it.boundsInParent() }.padding(if (Backlit.colors.slate) 20.dp + RIM / 2 else 20.dp),
-                content = content,
-            )
-        }
+    Box(
+        modifier.fillMaxWidth().pressScale(touch).clip(RoundedCornerShape(36.dp))
+            .opens(touch, hold, open = onClick).heightIn(min = height),
+        Alignment.BottomCenter,
+    ) {
+        // The pane covers the foot, so a tall picture is shown from its top.
+        GlassScene(scenes, pane, 28.dp, Modifier.matchParentSize(), alignment = Alignment.TopCenter)
+        Column(
+            // On a long title the pane grows, and the picture above it keeps its room. With large text the buttons need some of it.
+            Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = if (LocalDensity.current.fontScale > 1.15f) 144.dp else 232.dp).fillMaxWidth()
+                .onGloballyPositioned { pane = it.boundsInParent() }.padding(20.dp + RIM / 2),
+            content = content,
+        )
     }
 }
 
@@ -226,6 +225,40 @@ internal fun Ahead(state: AppState, open: (String) -> Unit, modifier: Modifier =
 /** What comes out first is on top, and games without a date are last. */
 private val soonest = compareBy<GameEntry> { it.game.releasedOn ?: Long.MAX_VALUE }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.game.title }
 
+/** The wishlist in the order it is worth looking at. */
+internal class Wishlist(all: List<GameEntry>, today: java.time.LocalDate) {
+    private val cut = all.filter { it.game.onSale }.sortedByDescending { it.game.off }
+    val best = cut.firstOrNull()
+    val sales = cut.drop(1)
+    /** Out already, as far as is known: by its day, by having a price, or by its year. */
+    val waiting = all.filter { !it.game.onSale && it.game.releasedOn.let { on -> if (on != null) on <= today.toEpochDay() else it.game.price != null || (it.game.year ?: Int.MAX_VALUE) < today.year } }
+    val coming = all.filter { !it.game.onSale && it !in waiting }
+}
+
+/** What is taken off the price, in percent. */
+internal val Game.off: Int get() = if (onSale) (100 - 100.0 * price!! / fullPrice!!).let { Math.round(it).toInt() } else 0
+
+/** The largest sale on the wishlist, on the game's own art, with the way to the shop. */
+@Composable
+private fun BestSale(model: BacklitViewModel, entry: GameEntry, open: () -> Unit, hold: () -> Unit) {
+    val game = entry.game
+    val touch = remember { MutableInteractionSource() }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val art = model.covers.art(game)
+    ArtCard(art, art.scenes, Modifier.clip(RoundedCornerShape(CARD)).opens(touch, hold, open = open)) {
+        Text(tr("{1}% off on {2}", game.off, game.shopName), style = Backlit.nav)
+        GameTitle(game.title, listOf(36, 30, 24), Modifier.padding(top = 4.dp), color = OnShade, isHeading = false)
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
+            Text(money(game.price!!, game.currency), Modifier.alignByBaseline(), style = Backlit.numeral(40), maxLines = 1)
+            Text(money(game.fullPrice!!, game.currency), Modifier.alignByBaseline().semantics { contentDescription = tr("was {1}", money(game.fullPrice, game.currency)) }, color = Backlit.colors.muted, style = Backlit.body.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough), maxLines = 1)
+        }
+        Buttons(Modifier.padding(top = 16.dp, bottom = 12.dp)) {
+            game.shopLink?.let { link -> MainButton(tr("Open in {1}", game.shopName), { uri.openUri(link) }, Modifier.weight(1f)) }
+            QuietButton(tr("I have it"), { model.moveTo(game.id, Shelf.BACKLOG) }, if (game.shopLink == null) Modifier.weight(1f) else Modifier)
+        }
+    }
+}
+
 @Composable
 private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?, open: () -> Unit, hold: () -> Unit, change: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
@@ -238,9 +271,14 @@ private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?,
         Cover(model.covers.art(game), game.title, 12.dp, Modifier.travels("library-${game.id}").size(60.dp, 80.dp).marked(chosen, 12.dp, small = true), small = true)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Muted(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), Modifier.padding(top = 2.dp))
-            if (game.price != null) Text(if (game.onSale) tr("{1}, was {2}", money(game.price, game.currency), money(game.fullPrice!!, game.currency)) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop) else money(game.price, game.currency) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop), Modifier.padding(top = 2.dp), style = if (game.onSale) Backlit.nav else Backlit.secondary)
+            val shop = if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop)
+            if (game.onSale) Muted(tr("Was {1}", money(game.fullPrice!!, game.currency)) + shop, Modifier.padding(top = 2.dp))
+            else {
+                Muted(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), Modifier.padding(top = 2.dp))
+                if (game.price != null) Text(money(game.price, game.currency) + shop, Modifier.padding(top = 2.dp), style = Backlit.secondary)
+            }
         }
+        if (game.onSale) Column(Modifier.padding(end = 8.dp), horizontalAlignment = Alignment.End) { Text(money(game.price!!, game.currency), style = Backlit.section); Muted(tr("{1}% off", game.off), style = Backlit.meta) }
         // Large text needs the room for the title, and the day is under it already.
         if (days != null && days > 1 && LocalDensity.current.fontScale < 1.2f) Numeral("$days", trn(days, "day", "days"), 24)
         // Lit while a reminder is set. The label says the same. A game that is out needs none.
@@ -319,6 +357,8 @@ internal fun LibraryScreen(
     val filter = smartList?.name ?: joinDetails(finder.device?.label?.takeIf { !finding }, list ?: automatic?.let { tr(it) }).ifEmpty { null }
     // What is being played has a page of its own. Looking for something or choosing games brings back the shelf.
     val playing = if (shelf == Shelf.PLAYING && filter == null && find.isBlank() && !selecting) state.playing.filter { entry -> shown.any { it.game.id == entry.game.id } } else emptyList()
+    // The wishlist begins with what is on sale. Then comes what is not out yet, and last what only waits for a better price.
+    val wishes = remember(shown, shelf, selecting) { if (shelf == Shelf.WISHLIST && !selecting) Wishlist(shown, java.time.LocalDate.now()) else null }
     // What was typed or chosen starts at its first game.
     val grid = rememberLazyGridState()
     OnAgain(Tab.LIBRARY) { if (grid.firstVisibleItemIndex > 12) grid.scrollToItem(12); grid.animateScrollToItem(0) }
@@ -354,7 +394,7 @@ internal fun LibraryScreen(
             // The line that names what is listed. It stands at the top of the page when nothing else does.
             val line: LazyGridScope.() -> Unit = {
                 across {
-                    TopLine(filter ?: if (staged) shelf?.label else if (playing.isNotEmpty()) tr("Playing now") else if (shelf == Shelf.WISHLIST) tr("Release day") else order.label) {
+                    TopLine(filter ?: if (staged) shelf?.label else if (playing.isNotEmpty()) tr("Playing now") else if (shelf == Shelf.WISHLIST) null else order.label) {
                         if (selecting) {
                             val ids = shown.map { it.game.id }
                             val all = ids.isNotEmpty() && chosen.orEmpty().containsAll(ids)
@@ -385,7 +425,7 @@ internal fun LibraryScreen(
                 }
             }
             if (shelf == Shelf.BACKLOG && state.seen.any { it.game.shelf == Shelf.BACKLOG }) across { Ahead(state, open) }
-            if (shelf == Shelf.WISHLIST && state.seen.any { it.game.shelf == Shelf.WISHLIST }) across { Awaited(model, state, open) }
+            if (shelf == Shelf.WISHLIST && wishes == null && state.seen.any { it.game.shelf == Shelf.WISHLIST }) across { Awaited(model, state, open) }
             if (shown.isEmpty()) across {
                 Muted(when {
                     find.isNotBlank() -> tr("No games match \"{1}\"", find.trim())
@@ -408,6 +448,18 @@ internal fun LibraryScreen(
         }
         if (playing.isNotEmpty()) across("playing") {
             PlayingPart(model, state, playing, { id -> model.around = playing.map { it.game.id }; openGame(id, "playing") }, { openSheet(Sheet(Sheet.Kind.HELD, it)) }, openSheet, open)
+        }
+        else if (wishes != null) {
+            val row: LazyGridScope.(List<GameEntry>) -> Unit = { some -> items(some, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { push(entry) { WishRow(model, entry, null, { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() } } }
+            wishes.best?.let { best -> item(best.game.id, { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { BestSale(model, best, { openHere(best.game.id) }, { hold(best.game.id) }) } } }
+            if (wishes.sales.isNotEmpty()) across { SectionTitle(tr("Also on sale"), Modifier.padding(top = 12.dp)) }
+            row(wishes.sales)
+            // The calendar belongs to what is still to come.
+            if (shown.isNotEmpty() || state.seen.any { it.game.shelf == Shelf.WISHLIST }) across("awaited") { Awaited(model, state, open) }
+            if (wishes.coming.isNotEmpty() && (wishes.best != null || wishes.waiting.isNotEmpty())) across { SectionTitle(tr("Coming up"), Modifier.padding(top = 12.dp)) }
+            row(wishes.coming)
+            if (wishes.waiting.isNotEmpty()) across { Row(Modifier.fillMaxWidth().padding(top = 12.dp)) { SectionTitle(tr("Waiting for a sale"), Modifier.weight(1f)); Muted("${wishes.waiting.size}") } }
+            items(wishes.waiting, key = { it.game.id }) { entry -> LibraryTile(model, entry, null, 0, shelf, null, Modifier.animateItem(tween(180), Springs.slide, tween(120)), { hold(entry.game.id) }) { openHere(entry.game.id) } }
         }
         else if (shelf == Shelf.WISHLIST) items(shown, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { push(entry) { WishRow(model, entry, chosen?.contains(entry.game.id), { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() } }
         else items(shown, key = { it.game.id }, span = { GridItemSpan(if (view == LibraryView.LIST) maxLineSpan else 1) }) { entry ->

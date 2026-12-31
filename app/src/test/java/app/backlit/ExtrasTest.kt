@@ -82,7 +82,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.toPlaying(); waitFor("Left off"); shoot("n-playing")
         up(2); shoot("n-playing-2")
         shelf("Backlog"); waitFor("What to play next"); shoot("n-backlog")
-        shelf("Wishlist"); waitFor("Tell me about sales"); shoot("n-wishlist")
+        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); shoot("n-wishlist")
         desc("Profile").performClick(); waitFor("Search your notes"); up(2); shoot("n-diary")
     }
 
@@ -147,7 +147,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.onNode(hasText("Move") and hasClickAction()).performClick(); waitFor("Move 3 games"); shoot("n-select-move"); Espresso.pressBack(); ui.waitForIdle()
         ui.onNode(hasText("Lists") and hasClickAction()).performClick(); waitFor("New list"); shoot("n-select-lists"); Espresso.pressBack(); ui.waitForIdle()
         meanwhile { app.settings.setView(LibraryView.LIST) }; ui.waitForIdle(); shoot("n-select-list")
-        shelf("Wishlist"); waitFor("Tell me about sales"); ui.onNode(hasText("Hollow Knight: Silksong") and isToggleable()).performClick(); shoot("n-select-wishlist")
+        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); ui.cover("Hollow Knight: Silksong"); ui.onNode(hasText("Hollow Knight: Silksong") and isToggleable()).performClick(); shoot("n-select-wishlist")
         ui.onNode(hasText("Delete") and hasClickAction()).performClick(); waitFor("4 games deleted"); shoot("n-select-delete")
         meanwhile { app.settings.setView(LibraryView.SMALL) }
     }
@@ -521,7 +521,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     /** A finished game, from the lift to the shelf, in steps of the clock. The page stands on the shelf it left behind. */
-    @Test fun finishing() = open(before = { rich(); meanwhile { app.settings.setRoom(RoomChoice.AURORA) } }) {
+    @Test fun finishing() = open(before = { rich() }) {
         ui.atHome(); ui.toPlaying(); ui.onAllNodes(hasText("Finish") and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished")
         ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(9.3f) }
         ui.waitForIdle(); ui.mainClock.autoAdvance = false
@@ -531,9 +531,8 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         org.junit.Assert.assertTrue(there())
         var at = 0L
         for (stop in listOf(160L, 640L, 1500L, 2100L, 3000L)) { ui.mainClock.advanceTimeBy(stop - at); at = stop; captureScreenRoboImage("build/screens/${look.name.lowercase()}/finishing-$stop.png") }
-        for (i in 0..200) { if (!there()) break; ui.mainClock.advanceTimeByFrame() }
-        org.junit.Assert.assertFalse("It goes by itself", there())
-        ui.mainClock.autoAdvance = true; waitFor("Library"); shoot("aurora-playing-now")
+        org.junit.Assert.assertTrue("It stays until it is closed", there())
+        ui.mainClock.autoAdvance = true; ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitForIdle(); org.junit.Assert.assertFalse(there()); waitFor("Library"); shoot("aurora-playing-now")
         shelf("All"); shoot("aurora-library")
         ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("aurora-game")
     }

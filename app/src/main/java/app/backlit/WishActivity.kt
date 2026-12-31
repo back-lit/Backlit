@@ -59,7 +59,7 @@ class WishActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             val found by model.found.collectAsStateWithLifecycle()
             state?.let { (entries, saved) ->
-                BacklitTheme(saved.theme, saved.light.hues, saved.spark) {
+                BacklitTheme(saved.theme) {
                     SheetFrame(::finish) { leave ->
                         WishForm(
                             model.covers, model.shared, found, entries,

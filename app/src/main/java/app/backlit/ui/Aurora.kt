@@ -32,7 +32,7 @@ import kotlin.math.sin
 val AuroraColors = listOf(0xFF3E74E8, 0xFF8F84F7, 0xFF4C9CF2, 0xFFA9B4FB, 0xFF5B55D6).map { it.toInt() }
 
 /** A cover's own colours, each as bright as its place in the curtains asks for. */
-fun auroraOf(hues: Hues): List<Int> = if (hues.slate) AuroraColors else listOf(
+fun auroraOf(hues: Hues): List<Int> = listOf(
     alike(hues.first, .20), alike(mixed(hues.second, WHITE, .25), .30), alike(hues.accent, .38), alike(mixed(hues.accent, WHITE, .4), .50), alike(hues.first, .14),
 )
 

@@ -35,18 +35,18 @@ class New34Test : SocialRenders(Look.DARK) {
 
     @Test fun `a list is saved, found again, and its games open`() = following {
         ui.waitUntil(8_000) { state.feed.any { it.title == rainy } }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(rainy)); val uri = list().uri
-        ui.onNodeWithContentDescription("Save this list").performScrollTo().performClick(); ui.waitUntil(5_000) { state.saved(uri) }; waitFor("Do not save this list"); shoot("list-saved")
+        ui.onNodeWithContentDescription("Save this list").press(ui); ui.waitUntil(5_000) { state.saved(uri) }; waitFor("Do not save this list"); shoot("list-saved")
         assertTrue("Nobody is told", net.records[net.me]!!.none { rainy in it.value.toString() })
         // Its author takes it down, and the copy here stays.
         net.records[net.did("Jonas")]!!.entries.removeIf { rainy in it.value.toString() }; runBlocking { app.social.refresh(force = true) }
         assertTrue(state.saved.single().title == rainy)
         tab("Profile"); waitFor("Lists"); ui.onNodeWithText("Lists").press(ui); waitFor("Saved from others"); shoot("profile-lists"); ui.onNodeWithText("Saved from others").press(ui); waitFor("Back"); waitFor("Saved"); shoot("lists")
         ui.onAllNodesWithText(rainy).onFirst().performClick(); waitFor("Add comment..."); shoot("list-page")
-        ui.onNodeWithContentDescription("Citizen Sleeper").performScrollTo().performClick(); waitFor("Not in your library"); shoot("list-game"); ui.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+        ui.onNode(hasText("Citizen Sleeper") and hasClickAction()).press(ui); waitFor("Not in your library"); shoot("list-game"); ui.onAllNodesWithContentDescription("More options").assertCountEquals(0)
         ui.onNodeWithText("Add to wishlist").performClick(); ui.waitUntil(8_000) { meanwhile { app.library.all() }.any { it.game.title == "Citizen Sleeper" && it.game.shelf == Shelf.WISHLIST } }
         ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodesWithText("Not in your library").fetchSemanticsNodes().isEmpty() }
         ui.onNodeWithContentDescription("Back").press(ui); waitFor("Add comment...")
-        ui.onNodeWithContentDescription("Tunic").performScrollTo().performClick(); waitFor("More options"); ui.onAllNodesWithText("Not in your library").assertCountEquals(0)
+        ui.onNode(hasText("Tunic") and hasClickAction()).press(ui); waitFor("More options"); ui.onAllNodesWithText("Not in your library").assertCountEquals(0)
     }
 
     @Test fun `lists stand where games are looked for`() = inTown {
@@ -61,7 +61,7 @@ class New34Test : SocialRenders(Look.DARK) {
     // Mute
 
     @Test fun `someone muted is off Home and nowhere else`() = following {
-        val mira = net.did("Mira"); waitFor("The strawberries"); assertTrue(state.feed.any { it.by == mira })
+        val mira = net.did("Mira"); waitFor("Hard, but"); assertTrue(state.feed.any { it.by == mira })
         ui.onAllNodesWithContentDescription("More options").onFirst().press(ui); waitFor("Mute Mira"); shoot("mute"); ui.onNodeWithText("Mute Mira").performClick(); waitFor("stay off Home")
         ui.waitUntil(5_000) { state.everyone.none { it.by == mira } && state.following.none { it.by == mira } }; assertTrue(state.follows(mira)); assertTrue("The page still has them", state.postsBy(mira).isNotEmpty()); assertTrue(state.friendsOn("Celeste").any { it.by == mira })
         assertTrue("Nobody is told", net.sent.none { "mute" in it.second.lowercase() })

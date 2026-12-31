@@ -90,7 +90,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
 
     LightOf(art, own = true) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().underTop(scroll).verticalScroll(scroll).navigationBarsPadding().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (pick == null) Spacer(Modifier.statusBarsPadding().height(72.dp))
             else AnimatedContent(
                 pick, contentKey = { it.entry.game.id }, label = "pick",
@@ -143,7 +143,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
                 }
             }
         }
-        FloatingTop(scroll) { RoundAction(Icons.Back, tr("Back"), back, onArt = art != null) }
+        FloatingTop { RoundAction(Icons.Back, tr("Back"), back, onArt = art != null) }
     } }
 }
 

@@ -1,150 +1,105 @@
 package app.backlit.ui
 
-import app.backlit.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
-import app.backlit.data.Shelf
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import app.backlit.data.GameEntry
+import app.backlit.data.MadeArt
+import app.backlit.data.PlayState
+import app.backlit.tr
+import app.backlit.trn
+import java.time.LocalDate
 
-/** A game that was just finished, with the score it got. */
-class Finished(val id: Long, val tenths: Int?)
-
-private val SLOT = 56.dp
-private val SLOT_HIGH = 84.dp
-private val BETWEEN = 12.dp
-
-/**
- * A game is finished: its cover rises, the score counts up, and the cover takes its place on the shelf between the ones finished before it.
- * It takes about three seconds, asks for nothing, and a tap or the back button ends it. With animations off it never opens.
- */
-@Composable
-fun FinishMoment(model: BacklitViewModel, state: AppState, finished: Finished, over: () -> Unit) {
-    val entry = remember(finished) { state.entry(finished.id) }
-    if (entry == null) { LaunchedEffect(finished) { over() }; return }
-    val game = entry.game
-    val others = remember(finished) { state.seen.filter { it.game.shelf == Shelf.FINISHED && it.game.id != finished.id }.sortedByDescending { it.lastPlayedOn ?: 0 }.take(4) }
-    val haptics = LocalHapticFeedback.current
-    val veil = remember { Animatable(0f) }
-    val lift = remember { Animatable(0f) }
-    val words = remember { Animatable(0f) }
-    val land = remember { Animatable(0f) }
-    var counting by remember { mutableStateOf(false) }
-    LaunchedEffect(finished) {
-        launch { veil.animateTo(1f, tween(280, easing = EnterEasing)) }
-        launch { lift.animateTo(1f, spring(.64f, 120f, .001f)) }
-        delay(420)
-        counting = true
-        launch { words.animateTo(1f, tween(260, easing = EnterEasing)) }
-        delay(if (finished.tenths != null) 1_800 else 900)
-        launch { words.animateTo(0f, tween(180, easing = TouchEasing)) }
-        launch { delay(260); haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
-        land.animateTo(1f, spring(.70f, 170f, .001f))
-        delay(320)
-        veil.animateTo(0f, tween(300, easing = TouchEasing))
-        over()
+/** What there is to say about a game that was just finished. Only what was really written down: a day that is not known is not counted. */
+internal class Ending(entry: GameEntry, all: List<GameEntry>) {
+    private val last = entry.playthroughs.filter { it.playthrough.state == PlayState.FINISHED }.maxByOrNull { it.playthrough.id }
+    val on: Long? = last?.playthrough?.endedOn
+    val minutes: Int = last?.minutes ?: 0
+    private val days = last?.sessions.orEmpty().filter { it.since == null }.groupBy { it.playedOn }.mapValues { (_, s) -> s.sumOf { it.minutes } }
+    /** On how many days it was played. Time from before the app knew the game has no days, so then there is no number. */
+    val evenings: Int? = days.size.takeIf { it > 1 && last?.playthrough?.startingMinutes == 0 && last.sessions.none { s -> s.since != null } }
+    val longest: Int? = days.values.maxOrNull()?.takeIf { days.size > 1 && it >= 60 }
+    val started: Long? = last?.playthrough?.startedOn?.takeIf { it < (on ?: Long.MAX_VALUE) }
+    /** How many were finished in that year, this one included. */
+    val place: Int? = on?.let { LocalDate.ofEpochDay(it).year }?.let { year ->
+        all.sumOf { e -> e.playthroughs.count { p -> p.playthrough.state == PlayState.FINISHED && p.playthrough.endedOn?.let { LocalDate.ofEpochDay(it).year } == year } }
     }
-    BackHandler(onBack = over)
-    val said = listOfNotNull(game.title, tr("moved to Finished"), finished.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ")
-    // It brings its own light, and leaves that of the page beneath as it was.
-    CompositionLocalProvider(LocalLastLight provides null) { LightOf(model.covers.art(game), own = true) {
-        val c = Backlit.colors
-        BoxWithConstraints(
-            Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.clickable(remember { MutableInteractionSource() }, null) { over() }
-                .clearAndSetSemantics { contentDescription = said; liveRegion = LiveRegionMode.Polite; onClick(tr("Close")) { over(); true } },
-        ) {
-            Glow()
-            // On its side a phone has no room for words between the cover and the shelf, so they stand beside it.
-            val low = maxHeight < 560.dp
-            val high = minOf(maxHeight * (if (low) .44f else .36f), maxWidth * .82f, 420.dp)
-            val wide = high * (2 / 3f)
-            val middle = maxHeight * (if (low) .30f else .33f)
-            val shelf = maxHeight * (if (low) .90f else .86f)
-            val roomy = maxWidth >= SLOT * 5 + BETWEEN * 4 + 24.dp
+}
 
-            val row = SLOT * 5 + BETWEEN * 4
-            others.take(if (roomy) 4 else 2).forEachIndexed { i, other ->
-                // The last one finished stands at the left of the gap, the one before it at the right, and so on outward.
-                val place = (if (i % 2 == 0) -1 else 1) * (i / 2 + 1)
-                Cover(
-                    model.covers.art(other.game), other.game.title, 8.dp,
-                    Modifier.offset(maxWidth / 2 - SLOT / 2 + (SLOT + BETWEEN) * place, shelf - SLOT_HIGH).size(SLOT, SLOT_HIGH).graphicsLayer {
-                        alpha = lift.value.coerceIn(0f, 1f)
-                        // They stand close until the new one needs its place.
-                        translationX = -(1 - land.value.coerceIn(0f, 1.2f)) * place / kotlin.math.abs(place) * (SLOT + BETWEEN).toPx() / 2
-                    }, small = true,
-                )
-            }
-            Box(
-                Modifier.offset(maxWidth / 2 - row / 2 - 8.dp, shelf).width(row + 16.dp).height(4.dp).graphicsLayer { alpha = lift.value.coerceIn(0f, 1f) }
-                    .clip(RoundedCornerShape(2.dp)).background(c.ink.copy(alpha = .28f)),
+/** A game is finished: its art fills the screen, with what it took and the ten blocks to rate it. It stays until it is closed. */
+@Composable
+fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (String) -> Unit, over: () -> Unit) {
+    val entry = state.entry(id)
+    if (entry == null) { LaunchedEffect(id) { over() }; return }
+    val game = entry.game
+    val end = remember(entry, state.entries) { Ending(entry, state.entries) }
+    val haptics = LocalHapticFeedback.current
+    val veil = remember { Animatable(if (moving()) 0f else 1f) }
+    val rise = remember { Animatable(if (moving()) 0f else 1f) }
+    LaunchedEffect(id) { veil.animateTo(1f, tween(280, easing = EnterEasing)); haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    LaunchedEffect(id) { rise.animateTo(1f, Springs.rise) }
+    BackHandler(onBack = over)
+    val leave = { page: String -> over(); open(page) }
+    val art = model.covers.art(game)
+    // It brings its own light, and leaves that of the page beneath as it was. What lies under it is out of reach.
+    CompositionLocalProvider(LocalLastLight provides null) { OnArt {
+        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(Shade).pointerInput(Unit) {}.semantics { isTraversalGroup = true; paneTitle = "" }) {
+            val high = maxHeight
+            val aside = maxWidth >= 720.dp
+            Picture(
+                rememberShowing(remember(art) { art.covers.map { if (it is MadeArt) it.copy(use = MadeArt.Use.WIDE) else it } }),
+                Modifier.fillMaxSize().graphicsLayer { val s = 1.08f - .08f * rise.value; scaleX = s; scaleY = s }, 1600, alignment = Alignment.TopCenter,
             )
-            Column(
-                if (low) Modifier.offset(maxWidth / 2 + wide / 2 + 24.dp, middle - high / 2).size((maxWidth / 2 - wide / 2 - 48.dp).coerceAtLeast(0.dp), high)
-                else Modifier.offset(24.dp, middle + high / 2 + 16.dp).size(maxWidth - 48.dp, (shelf - SLOT_HIGH - middle - high / 2 - 32.dp).coerceAtLeast(0.dp)),
-                Arrangement.Center, if (low) Alignment.Start else Alignment.CenterHorizontally,
-            ) {
-                val much = LocalDensity.current.fontScale > 1.3f
-                Column(Modifier.graphicsLayer { alpha = words.value; translationY = (1 - words.value) * 8.dp.toPx() }, horizontalAlignment = if (low) Alignment.Start else Alignment.CenterHorizontally) {
-                    if (finished.tenths != null) ScoreNumeral(if (counting) finished.tenths else 0, tr("out of 10"), if (much) 44 else 64, unitStyle = Backlit.section, from = 0, pace = 110f)
-                    Text(game.title, style = Backlit.section, textAlign = if (low) TextAlign.Start else TextAlign.Center, maxLines = if (much) 1 else 2, overflow = TextOverflow.Ellipsis)
-                    Muted(joinDetails(tr("Finished"), entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }), maxLines = 1)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Shade.copy(alpha = .30f), .22f to Color.Transparent, .34f to Shade.copy(alpha = .30f), .56f to Shade.copy(alpha = .80f), 1f to Shade.copy(alpha = .94f))))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = if (aside) Alignment.Start else Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(min = high).systemBarsPadding().padding(horizontal = 20.dp).padding(top = high * .36f, bottom = 20.dp).graphicsLayer { translationY = (1 - rise.value) * 24.dp.toPx() },
+                    Arrangement.Bottom,
+                ) {
+                    val today = LocalDate.now().toEpochDay()
+                    Text(end.on.let { if (it == null) tr("Finished") else if (it == today) tr("Finished today") else tr("Finished on {1}", day(it).midway()) }, Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = listOf(game.title, tr("moved to Finished")).joinToString(", ") }, style = Backlit.section)
+                    GameTitle(game.title, listOf(48, 40, 32, 26), Modifier.padding(top = 4.dp), color = OnShade)
+                    Figures(
+                        listOfNotNull(
+                            end.minutes.takeIf { it > 0 }?.let { hours(it) to tr("played") }, end.evenings?.let { "$it" to trn(it, "day", "days") }, end.place?.let { "$it" to trn(it, "game finished this year", "games finished this year").takeIf { _ -> LocalDate.ofEpochDay(end.on!!).year == LocalDate.now().year } }?.takeIf { it.second != null }?.let { it.first to it.second!! },
+                        ), Modifier.padding(top = 20.dp),
+                    )
+                    listOfNotNull(end.started?.let { tr("You started on {1}.", day(it).midway()) }, end.longest?.let { tr("Your longest day was {1}.", hours(it)) }).joinToString(" ").takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 16.dp)) }
+                    Spacer(Modifier.height(16.dp))
+                    RatingField(game.tenths, { model.rate(id, it) }, id)
+                    Buttons(Modifier.padding(top = 20.dp)) {
+                        MainButton(tr("Done"), over, Modifier.weight(1f))
+                        QuietButton(if (game.review.isBlank()) tr("Write a review") else tr("Edit review"), { leave("review/$id") }, Modifier.weight(1f))
+                    }
                 }
             }
-            Cover(
-                model.covers.art(game), game.title, 18.dp,
-                Modifier.offset(maxWidth / 2 - wide / 2, middle - high / 2).size(wide, high).graphicsLayer {
-                    val down = land.value
-                    val small = lerp(1f, SLOT_HIGH.toPx() / size.height, down)
-                    val risen = lerp(.82f, 1f, lift.value)
-                    scaleX = small * risen; scaleY = scaleX
-                    rotationZ = lerp(-5f, 0f, lift.value)
-                    alpha = (lift.value * 2).coerceIn(0f, 1f)
-                    translationY = lerp((1 - lift.value) * 72.dp.toPx(), (shelf - SLOT_HIGH / 2 - middle).toPx(), down)
-                }.shadow(24.dp, RoundedCornerShape(18.dp)),
-            )
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween) {
+                RoundAction(Icons.Close, tr("Close"), over, onArt = true)
+                RoundAction(Icons.Share, tr("Share"), { leave("share/$id") }, onArt = true)
+            }
         }
     } }
 }

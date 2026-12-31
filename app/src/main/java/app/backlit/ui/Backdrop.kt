@@ -5,15 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
-import app.backlit.data.RoomChoice
 import app.backlit.data.within
 import coil3.transform.Transformation
 import androidx.compose.runtime.getValue
@@ -46,11 +47,9 @@ private fun Modifier.startingAt(ground: () -> Color, below: () -> Float) = drawW
     drawRect(Brush.verticalGradient(0f to ground(), 1f to ground().copy(alpha = 0f), startY = down, endY = down + soft), Offset(0f, 0f), Size(size.width, down + soft))
 }
 
-/** The room behind the glass, lit by the colours of the game on view. They run in from the light of the page before. */
+/** The aurora behind everything on a page. On a page about one game it takes the colours of the cover, which run in from the light of the page before. */
 @Composable
 fun Glow(modifier: Modifier = Modifier, below: (() -> Float)? = null) {
-    val tilt = LocalTilt.current
-    val room = LocalRoom.current
     val light = rememberTurning(Backlit.colors)
     val shared = LocalRoomBelow.current
     val covered = LocalCovered.current
@@ -58,20 +57,30 @@ fun Glow(modifier: Modifier = Modifier, below: (() -> Float)? = null) {
     // A page is resumed once it has arrived, and no longer is as soon as it starts to leave.
     if (covered != null) LaunchedEffect(covered, page) { page.repeatOnLifecycle(Lifecycle.State.RESUMED) { covered.intValue++; try { awaitCancellation() } finally { covered.intValue-- } } }
     Box(modifier.fillMaxSize().startingAt({ light.now().ground }) { (below ?: shared?.by)?.invoke() ?: 0f }) {
-        if (room != RoomChoice.LAMPS) LivingGlow(light, room)
-        else Box(Modifier.fillMaxSize().drawBehind { glow(light.now(), (tilt?.value ?: Offset.Zero) * 36.dp.toPx()) })
+        LivingGlow(light)
     }
 }
 
 /**
- * The left light moves twice as far as [shift], which is what gives the room depth.
- * In pixels, because turning dp into them fails while the year is being recorded as an image.
+ * What scrolls away under a bar fades out by itself, so the aurora goes on behind the bar. [reach] is how far down the bar comes,
+ * in pixels, and [much] how far the page has gone under it, from 0 to 1.
  */
-fun DrawScope.glow(c: Smoke, shift: Offset = Offset.Zero) {
-    drawRect(c.ground)
-    lamp(c.lampA, Offset(size.width, 0f) + shift, size.width * 1.2f, size.height * .6f, .70f)
-    lamp(c.lampB, Offset(0f, size.height * .38f) + shift * 2f, size.width * 1.1f, size.height * .55f, .72f)
+internal fun Modifier.fadesTop(reach: Float, much: () -> Float) = graphicsLayer {
+    compositingStrategy = if (much() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}.drawWithContent {
+    drawContent()
+    val gone = much()
+    if (gone > 0f) drawRect(Brush.verticalGradient(0f to left(1 - gone), .6f to left(1 - gone * .8f), 1f to left(1f), endY = reach), size = Size(size.width, reach), blendMode = BlendMode.DstIn)
 }
+
+/** The same at the foot of a page, over [reach] pixels. [stays] is how much is still seen halfway down and at the very end. */
+internal fun Modifier.fadesFoot(stays: Pair<Float, Float>, reach: DrawScope.() -> Float) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val top = (size.height - reach()).coerceAtLeast(0f)
+    drawRect(Brush.verticalGradient(0f to left(1f), .55f to left(stays.first), 1f to left(stays.second), startY = top, endY = size.height), Offset(0f, top), Size(size.width, size.height - top), blendMode = BlendMode.DstIn)
+}
+
+private fun left(much: Float) = Color.Black.copy(alpha = much)
 
 /** An oval of light that is gone at [reach] of its size. */
 internal fun DrawScope.lamp(color: Color, center: Offset, wide: Float, high: Float, reach: Float) {

@@ -166,7 +166,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                 }
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     RoundAction(Icons.Back, tr("Back"), leave, onArt = true)
-                    if (!joined) OnPane { MainButton(tr("Done"), leave, Modifier.shadow(8.dp, RoundedCornerShape(26.dp))) }
+                    if (!joined) MainButton(tr("Done"), leave, Modifier.shadow(8.dp, RoundedCornerShape(26.dp)))
                 }
             }
         }

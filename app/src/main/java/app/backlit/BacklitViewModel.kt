@@ -27,7 +27,6 @@ import app.backlit.data.GameEntry
 import app.backlit.data.Hits
 import app.backlit.data.InstalledApp
 import app.backlit.data.LibraryView
-import app.backlit.data.LightChoice
 import app.backlit.data.Link
 import app.backlit.data.LinkException
 import app.backlit.data.LinkProblem
@@ -46,7 +45,6 @@ import app.backlit.data.RawgException
 import app.backlit.data.RawgProblem
 import app.backlit.data.Releases
 import app.backlit.data.RetroGame
-import app.backlit.data.RoomChoice
 import app.backlit.data.Session
 import app.backlit.data.Shelf
 import app.backlit.data.SmartList
@@ -64,7 +62,6 @@ import app.backlit.data.barcodeIn
 import app.backlit.data.upNext
 import app.backlit.social.SocialModel
 import app.backlit.ui.FinishDraft
-import app.backlit.ui.Finished
 import app.backlit.ui.exactly
 import app.backlit.ui.joinDetails
 import app.backlit.ui.moving
@@ -169,7 +166,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private val outbox = Channel<Message>(Channel.BUFFERED)
     val messages = outbox.receiveAsFlow()
     /** The game that was finished just now, until that has been shown. */
-    val finished = MutableStateFlow<Finished?>(null)
+    val finished = MutableStateFlow<Long?>(null)
 
     val worked = Worked()
 
@@ -271,6 +268,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     // Descriptions, screenshots and covers
 
+    fun wideKnown(id: Long) = graph.lookups.wideKnown(id)
+    suspend fun wide(id: Long) = graph.lookups.wide(id)
     val lookingUp = graph.lookups.busy.asStateFlow()
     val lookupTrouble = graph.lookups.trouble.asStateFlow()
 
@@ -482,8 +481,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             library.rate(gameId, tenths)
             library.review(gameId, review)
         }
-        // The moment comes first, where things may move. The line with the way back follows it.
-        if (moving()) { finished.value = Finished(gameId, tenths); finished.first { it == null } }
+        // Its page comes first, and the line with the way back follows it.
+        finished.value = gameId; finished.first { it == null }
         outbox.send(Message(tr("Moved to Finished"), undo))
     }
 
@@ -1120,9 +1119,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setTheme(theme: ThemeChoice) = run { settings.setTheme(theme) }
-    fun setLight(light: LightChoice) = run { settings.setLight(light) }
-    fun setSpark(on: Boolean) = run { settings.setSpark(on) }
-    fun setRoom(room: RoomChoice) = run { settings.setRoom(room) }
     fun setView(view: LibraryView) = run { settings.setView(view) }
 
     fun setOrder(order: String) = run { settings.setOrder(order) }

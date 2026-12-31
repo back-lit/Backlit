@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
 import app.backlit.within
@@ -274,7 +278,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
             }
         } else Box(Modifier.fillMaxSize()) {
             Glow()
-            CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().goneUnder(bar) { shade }.verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().onSizeChanged { words = it.height }, Alignment.BottomCenter) {
                     // The picture dissolves into the room. Under the words, no more than a fifth of it is left.
                     var under by remember { mutableIntStateOf(0) }
@@ -302,9 +306,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                 Spacer(Modifier.height(16.dp))
                 Box(
                     Modifier.fillMaxWidth().zIndex(1f).onPlaced { tabsAt = it.positionInParent().y.toInt() }
-                        .graphicsLayer { translationY = (scroll.value - (tabsAt.toLong() - bar)).coerceAtLeast(0).toFloat() }
-                        // Text that passes under the tabs fades out below them.
-                        .drawBehind { if (scroll.value > tabsAt - bar) drawRect(Brush.verticalGradient(0f to c.ground, .72f to c.ground.copy(alpha = .94f), 1f to c.ground.copy(alpha = 0f), endY = size.height)) },
+                        .graphicsLayer { translationY = (scroll.value - (tabsAt.toLong() - bar)).coerceAtLeast(0).toFloat() },
                     Alignment.TopCenter,
                 ) {
                     if (tabs.size > 1) GameTabs(tabs, tab, {
@@ -313,12 +315,12 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                         if (scroll.value > tabsAt - bar) scope.launch { scroll.scrollTo(tabsAt - bar) }
                     }, inner.padding(bottom = 12.dp)) { if (it == GameTab.REVIEWS) said else 0 }
                 }
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().fadesUnderTabs { scroll.value - (tabsAt.toLong() - bar).toFloat() }.padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
                     showing()
                 }
                 Spacer(Modifier.navigationBarsPadding().height(32.dp))
             } }
-            Box(Modifier.fillMaxWidth().drawBehind { if (shade > 0f) drawRect(c.ground.copy(alpha = shade)) }) {
+            Box(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     RoundAction(Icons.Back, tr("Back"), back, onArt = !passed)
                     Box(Modifier.weight(1f), Alignment.Center) {
@@ -509,4 +511,26 @@ private fun GameMenu(model: BacklitViewModel, entry: GameEntry, openSheet: (Shee
             DropdownMenuItem({ Text(tr("Delete game")) }, { open = false; model.deleteGame(entry) })
         }
     }
+}
+
+/** Nothing is left of a page under its bar, whose height is [bar], once [much] is 1. */
+private fun Modifier.goneUnder(bar: Int, much: () -> Float) = graphicsLayer { compositingStrategy = if (much() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
+    drawContent()
+    val left = Color.Black.copy(alpha = 1 - much())
+    if (much() > 0f) drawRect(Brush.verticalGradient(0f to left, .85f to left, 1f to Color.Black, endY = bar.toFloat()), size = Size(size.width, bar.toFloat()), blendMode = BlendMode.DstIn)
+}
+
+/** Text that has gone [under] the tabs, in pixels, is gone, and fades out just before. Only the edge has a layer, as the page can be taller than one may be. */
+private fun Modifier.fadesUnderTabs(under: () -> Float) = drawWithContent {
+    val cut = under()
+    if (cut <= 0f) return@drawWithContent drawContent()
+    val soft = 16.dp.toPx()
+    clipRect(top = cut) { this@drawWithContent.drawContent() }
+    val edge = Rect(0f, cut - soft, size.width, cut)
+    drawContext.canvas.saveLayer(edge, Paint())
+    clipRect(edge.left, edge.top, edge.right, edge.bottom) {
+        this@drawWithContent.drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), edge.top, edge.bottom), edge.topLeft, edge.size, blendMode = BlendMode.DstIn)
+    }
+    drawContext.canvas.restore()
 }

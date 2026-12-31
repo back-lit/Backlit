@@ -96,7 +96,6 @@ import androidx.navigation.navArgument
 import app.backlit.data.Volume
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
-import app.backlit.data.RoomChoice
 import app.backlit.data.Extra
 import app.backlit.data.Library
 import dev.chrisbanes.haze.HazeState
@@ -225,8 +224,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     val scores = remember(state.seen, state.preferences.hidden) { if (state.preferences.shows(Extra.NEARBY)) Scores(state.seen, model.covers) else null }
     val seen = remember { LastLight() }
     val covered = remember { mutableIntStateOf(0) }
-    val room = LocalRoom.current
-    LaunchedEffect(room) { if (room != RoomChoice.LAMPS && moving()) clock.run() }
+    LaunchedEffect(Unit) { if (moving()) clock.run() }
     LightOf(lead?.let { model.covers.art(it.game) }) { CompositionLocalProvider(LocalScores provides scores, LocalLastLight provides seen, LocalRoomClock provides clock, LocalCovered provides covered) { Box(Modifier.fillMaxSize().touches(seen, clock).nestedScroll(clock)) {
         // Pages that bring a room of their own hide this one, so it is not drawn as well.
         if (covered.intValue == 0) CompositionLocalProvider(LocalCovered provides null) { Glow() }
@@ -304,7 +302,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     }
                     composable("card/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack -> ShareScreen(model, state.entry(stack.arguments?.getLong("id") ?: 0), back) }
                     composable("join") { JoinScreen(model, { if (!nav.popBackStack("home", false)) back() }, back) }
-                    composable("activity") { ActivityScreen(model, open, back) }
+                    composable("activity") { ActivityScreen(model, state, open, back) }
                     composable("people") { FindPeopleScreen(model, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
                     composable("person/{did}/{what}") { stack -> PersonShares(model, stack.arguments?.getString("did").orEmpty(), stack.arguments?.getString("what").orEmpty(), open, back) }
@@ -360,7 +358,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
         }
         sheet?.let { open -> Sheets(model, state, open, change = { sheet = it }) }
         val finished by model.finished.collectAsStateWithLifecycle()
-        finished?.let { FinishMoment(model, state, it) { model.finished.value = null } }
+        finished?.let { FinishMoment(model, state, it, open) { model.finished.value = null } }
     } } }
 }
 
@@ -420,9 +418,17 @@ fun Home(
 
     val below = remember { RoomBelow() }
     CompositionLocalProvider(LocalAgain provides again, LocalRoomBelow provides below) { Box(Modifier.fillMaxSize()) {
+        // How much of the library is on the screen. Its bar comes and goes with it.
+        val near by remember { derivedStateOf { state.seen.isNotEmpty() && abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) < .6f } }
+        val here by animateFloatAsState(if (finder.barred) 1f else 0f, Springs.settle, label = "bar")
+        fun nearness() = if (state.seen.isEmpty()) 0f else here.coerceIn(0f, 1f) * (1 - abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) / .6f).coerceIn(0f, 1f)
+        val lifts by rememberUpdatedState(lift)
+        // What scrolls under the bar fades first, so no line of text is cut in half by it. Around clear glass it fades less, or there would be nothing to bend.
+        val stays = if (Build.VERSION.SDK_INT >= 33 && chosen == null) .6f to .2f else .18f to 0f
+        val foot = if (chosen != null) 196 else if (rail) 32 else 128
         Box(Modifier.fillMaxSize().behindGlass(behind).hazeSource(haze)) {
             Glow()
-            HorizontalPager(pages, Modifier.fillMaxSize().then(if (rail) Modifier.windowInsetsPadding(SIDES).padding(start = 88.dp) else Modifier), userScrollEnabled = chosen == null) { page ->
+            HorizontalPager(pages, Modifier.fillMaxSize().fadesFoot(stays) { (foot + 64 * nearness()).dp.toPx() }.then(if (rail) Modifier.windowInsetsPadding(SIDES).padding(start = 88.dp) else Modifier), userScrollEnabled = chosen == null) { page ->
                 // A page fades a little on its way out, so the one arriving leads.
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f) * .6f }.semantics { tabs.getOrNull(page)?.let { paneTitle = it.label } }) { when (tabs.getOrNull(page)) {
                     null -> Unit
@@ -432,20 +438,11 @@ fun Home(
                 } }
             }
         }
-        // How much of the library is on the screen. Its bar comes and goes with it.
-        val near by remember { derivedStateOf { state.seen.isNotEmpty() && abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) < .6f } }
-        val here by animateFloatAsState(if (finder.barred) 1f else 0f, Springs.settle, label = "bar")
-        fun nearness() = if (state.seen.isEmpty()) 0f else here.coerceIn(0f, 1f) * (1 - abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) / .6f).coerceIn(0f, 1f)
-        val lifts by rememberUpdatedState(lift)
         val barred = near && finder.barred
         LaunchedEffect(near) { if (!near) finder.away = false }
         LaunchedEffect(barred) { lifts(barred) }
         DisposableEffect(Unit) { onDispose { lifts(false) } }
         if (near) FinderSheets(model, state, finder, open)
-        val c = Backlit.colors
-        // What scrolls under the bar fades first, so no line of text is cut in half by it. Around clear glass it fades less, or there would be nothing to bend.
-        val clear = Build.VERSION.SDK_INT >= 33 && chosen == null
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().layout { shade, room -> shade.measure(room.copy(minHeight = 0, maxHeight = ((if (chosen != null) 196 else if (rail) 32 else 128) + 64 * nearness()).dp.roundToPx()).let { it.copy(minHeight = it.maxHeight) }).let { layout(it.width, it.height) { it.place(0, 0) } } }.background(Brush.verticalGradient(0f to c.ground.copy(alpha = 0f), .55f to c.ground.copy(alpha = if (clear) .4f else .82f), 1f to c.ground.copy(alpha = if (clear) .8f else 1f))))
         val pane = Modifier.widthIn(max = 480.dp).fillMaxWidth()
         if (rail) Rail(dock, behind, haze, go, openAdd.takeIf { chosen == null && state.entries.isNotEmpty() }, Modifier.align(Alignment.CenterStart).windowInsetsPadding(SIDES))
         Column(

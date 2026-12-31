@@ -104,7 +104,11 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
             if (scored.size >= 3) Spread(spreadOf(scored.map { it.tenths!! }), null, Modifier.padding(top = 20.dp))
         }
 
-        if (!own) Together(model, state, person, posts)
+        if (!own) rememberCommon(state, posts).let { both ->
+            if (both.pairs.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 12.dp).acrylic()) {
+                OpenRow(tr("You and {1}", person.short), if (both.enough) tr("{1}% alike", both.agree) else null, { open("person/$did/together") }, under = trn(both.pairs.size, "1 game in common", "{n} games in common"))
+            }
+        }
 
         if (shown != null) {
             shown.goal?.let { GoalShown(it, Modifier.padding(top = 24.dp)) }
@@ -123,43 +127,12 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
     }
 }
 
-/** The scores both gave, side by side. Worked out on this phone, so nobody else learns the user's. */
-@Composable
-private fun Together(model: BacklitViewModel, state: AppState, person: Person, posts: List<Post>) {
-    val both = remember(posts, state.entries) { common(posts, state.entries.filter { it.game.tenths != null }.associate { core(it.game.title) to (it.game.id to it.game.tenths!!) }) }
-    if (both.pairs.isEmpty()) return
-    Row(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        SectionTitle(tr("You and {1}", person.short), Modifier.weight(1f)); Muted(trn(both.pairs.size, "1 game in common", "{n} games in common"), style = Backlit.meta)
-    }
-    Slab(Modifier.fillMaxWidth()) {
-        if (both.enough) both.average.let { apart ->
-            Text(if (apart < 8) tr("You mostly agree, give or take {1}", score(Math.round(apart).toInt())) else if (apart < 16) tr("You agree on some, {1} apart on average", score(Math.round(apart).toInt())) else tr("You see games differently, {1} apart on average", score(Math.round(apart).toInt())), style = Backlit.currentTitle)
-        }
-        if (both.pairs.size == 1) Versus(model, state, person, both.closest, null, both.enough)
-        else { Versus(model, state, person, both.closest, tr("Closest"), both.enough); Versus(model, state, person, both.furthest, tr("Furthest"), true) }
-    }
-}
-
-@Composable
-private fun Versus(model: BacklitViewModel, state: AppState, person: Person, pair: Common.Pair, lead: String?, gap: Boolean) = Row(Modifier.fillMaxWidth().padding(top = if (gap) 16.dp else 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-    pair.gameId?.let(state::entry)?.let { Cover(model.covers.art(it.game), pair.title, 12.dp, Modifier.width(56.dp).aspectRatio(2 / 3f), small = true) }
-    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-        Text(if (lead == null) pair.title else "$lead: ${pair.title}", style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        listOf(Triple(tr("You"), pair.mine, Backlit.colors.main), Triple(person.short, pair.theirs, Backlit.colors.muted.copy(alpha = .6f))).forEach { (who, points, color) ->
-            Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Muted(who, Modifier.width(56.dp), Backlit.meta, maxLines = 1)
-                Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(Backlit.colors.quiet)) { Box(Modifier.fillMaxHeight().fillMaxWidth(points / 100f).clip(CircleShape).background(color)) }
-                Text(score(points), style = Backlit.nav)
-            }
-        }
-    }
-}
-
 /** All reviews or all lists of one person. */
 @Composable
 fun PersonShares(model: BacklitViewModel, did: String, what: String, open: (String) -> Unit, back: () -> Unit) {
     val people by model.social.state.collectAsStateWithLifecycle()
     val state = model.state.collectAsStateWithLifecycle().value ?: return
+    if (what == "together") return TogetherScreen(model, state, people, did, open, back)
     if (what.startsWith("shelf-")) return ShelfScreen(model, state, people, did, what.removePrefix("shelf-"), open, back)
     val mine = rememberMine(state)
     val posts = people.postsBy(did).filter { if (what == "lists") it.kind == Kind.LIST else it.words.isNotEmpty() }
@@ -288,7 +261,7 @@ fun JoinScreen(model: BacklitViewModel, joined: () -> Unit, back: () -> Unit) {
     var elsewhere by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(people.joined) { if (people.joined) joined() }
     DisposableEffect(Unit) { onDispose { model.social.forgetProblem() } }
-    Box(Modifier.fillMaxSize().background(Backlit.colors.ground)) {
+    Box(Modifier.fillMaxSize()) {
         LeaningWall(Modifier.fillMaxWidth().height(window.height * .66f))
         Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).verticalScroll(rememberScrollState()).systemBarsPadding().padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 8.dp),

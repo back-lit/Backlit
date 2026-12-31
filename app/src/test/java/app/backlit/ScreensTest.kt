@@ -57,9 +57,6 @@ abstract class Renders(private val look: Look) {
             app.settings.setWelcomed(welcomed)
             app.settings.setTab("")
             app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
-            app.settings.setRoom(RoomChoice.LAMPS)
-            app.settings.setLight(LightChoice.SLATE)
-            app.settings.setSpark(false)
             app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
             app.settings.setBackupAsked()
             Extra.entries.forEach { app.settings.setShown(it, true) }
@@ -146,6 +143,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun finishing() = open {
         ui.toPlaying(); waitFor("Log session")
         ui.onNode(hasText("Finish") and hasClickAction()).press(ui); waitFor("Move to Finished"); shoot("finish")
+        ui.onNodeWithText("Move to Finished").press(ui); waitFor("moved to Finished"); shoot("finished")
     }
 
     @Test fun adding() {
@@ -176,16 +174,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         only("no such thing", "No setting matches", "settings-none")
         only("steamgriddb", "Save", "settings-covers"); only("twitch", "Client secret", "settings-times"); only("privacy", "Visit rawg.io", "settings-about"); only("alerts", "Ask how it was", "settings-alerts")
         ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Add a connection")
-        ui.onNodeWithContentDescription("Close search").press(ui); waitFor("Lava lamp"); ui.onNodeWithText("Lava lamp").press(ui)
-        ui.onNodeWithText("Colors and movement").press(ui); waitFor("Battery Saver"); shoot("settings-look")
-        ui.onNodeWithText("Move with the phone").performScrollTo(); shoot("settings-look-lava")
-    }
-
-    @Test fun lava() = open {
-        meanwhile { app.settings.setRoom(RoomChoice.LAVA) }
-        ui.atHome(); ui.waitForIdle(); shoot("lava-playing")
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); shoot("lava-diary")
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("lava-library")
     }
 
     private fun show(view: LibraryView) {
@@ -257,18 +245,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         server.stop()
     }
 
-    @Test fun rooms() = open {
-        ui.atHome()
-        listOf(RoomChoice.AURORA, RoomChoice.DUST).forEach { room ->
-            meanwhile { app.settings.setRoom(room) }
-            ui.waitForIdle()
-            val name = room.name.lowercase()
-            shoot("$name-playing")
-            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); shoot("$name-diary")
-            ui.onNodeWithContentDescription("Home").performClick(); ui.atHome()
-        }
-    }
-
     /** A month with enough in it to show which weeks were busy. */
     @Test fun busyMonth() = open {
         meanwhile {
@@ -279,31 +255,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
             }
         }
         ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); shoot("diary-busy")
-    }
-
-    /** A chosen colour lights the pages of every game. */
-    @Test fun chosenLight() = open {
-        meanwhile { app.settings.setLight(LightChoice.VIOLET) }
-        ui.atHome(); shoot("violet-playing")
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("violet-library")
-        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("violet-game")
-    }
-
-    /** The light of each game, which was the only one before Slate. */
-    @Test fun gameLight() = open {
-        meanwhile { app.settings.setLight(LightChoice.GAME) }
-        ui.atHome(); shoot("own-playing")
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("own-library")
-        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("own-game")
-    }
-
-    /** Slate with each game's accent on its ratings. */
-    @Test fun spark() = open {
-        meanwhile { app.settings.setSpark(true) }
-        ui.atHome(); shoot("spark-playing")
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.cover("Celeste").performClick(); waitFor("More options")
-        ui.rescore(); ui.onNodeWithContentDescription("Your rating").performScrollTo(); shoot("spark-game")
     }
 
     @Test fun empty() = open(full = false) {
@@ -486,7 +437,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun review() = open {
         ui.atHome()
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Celeste")
+        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui)
         waitFor("Done"); shoot("review")
@@ -537,7 +488,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
             app.settings.setGridKey("k")
         }
         ui.atHome()
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Celeste")
+        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.cover("Celeste").performClick()
         waitFor("More options"); shoot("about-played")
         ui.onNodeWithContentDescription("Back").performClick()

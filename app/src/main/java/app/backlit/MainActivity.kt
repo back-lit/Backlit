@@ -2,7 +2,6 @@ package app.backlit
 
 import androidx.compose.runtime.CompositionLocalProvider
 import app.backlit.social.Client
-import app.backlit.ui.LocalRoom
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -75,7 +74,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             state?.let { ready ->
-                BacklitTheme(ready.preferences.theme, ready.preferences.light.hues, ready.preferences.spark) {
+                BacklitTheme(ready.preferences.theme) {
                     val dark = Backlit.colors.dark
                     LaunchedEffect(dark) {
                         val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
@@ -84,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val clock = remember { RoomClock() }
                     Moving(ready.preferences.moves, clock) {
-                        CompositionLocalProvider(LocalRoom provides ready.preferences.room) { Root(model, ready, clock) }
+                        Root(model, ready, clock)
                     }
                 }
             }

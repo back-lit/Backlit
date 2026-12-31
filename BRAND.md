@@ -1,24 +1,10 @@
 # Backlit: visual system
 
-**Material:** smoked acrylic in a dark room, lit by the game on view.
+**Material:** smoked slate over the aurora.
 **What carries the screen:** the game's own art. Everything else is glass and light numerals.
 
 ## Colour
-There is no fixed brand colour. With the light set to Each game, `huesOf` reads three hues from the cover and `smokeOf` makes them safe to read on:
-
-| Token | Dark (default) | Light | Used for |
-|---|---|---|---|
-| ground | first hue, luminance under 0.0065 | first hue on paper, 0.80 to 0.82 | the room |
-| lamp A, lamp B | first hue to 0.066, second hue to 0.045 | washed out on paper, 0.66 to 0.74 | light from the top right and from the left |
-| accent | the most vivid hue, 0.34 to 0.60 | the same, 0.03 to 0.115 | filled blocks, the open tab, the lit bar |
-| ink | #F7F4F1 | #1D1A14 | text |
-| muted | #E0DBD8 | #4A453B | secondary text |
-| main button | #FBF8F5 with #17130F | #1D1A14 with #FFFDF6 | one per view, and the chosen chip |
-| pane | white 12% to 7% | white 62% to 46% | glass on the room |
-| glass on a picture | #141014 at 40% over a capped, frosted picture | #FFFDF9 at 56% | the playing pane and the review |
-| bar | #1E1A1E at 62% | #FFFDF9 at 78% | the floating bar |
-
-**Slate is the default light** (1.9). It has no hue, so the covers are the only colour. White marks what is chosen, and black does in the light theme.
+There is one look, slate, in dark and in light (4.0). It has no hue, so the covers and the aurora are the only colour. White marks what is chosen, and black does in the light theme.
 
 | Token | Slate, dark | Slate, light |
 |---|---|---|
@@ -34,13 +20,8 @@ There is no fixed brand colour. With the light set to Each game, `huesOf` reads 
 - In the light theme a pane has a faint grey lower edge, so a small button still shows on a white one.
 - Glass that floats, on a picture or as the bar, has a clear rim: 6 dp on a picture, 4 dp on the bar. The words stand on a second pane inside it. Glass on the room has no rim.
 - In the light theme the pane on a picture turns white too.
-- "Ratings and progress" in Settings can hand rings, blocks and lines back to each game's accent. The open tab stays white.
 
-**Other lights:** Each game (the light until 1.8), or one pair for every page: Teal, Violet, Ember, Forest, Rose or Graphite. They pass through the same limits.
-
-**House light**, for Each game before there is one: teal #17606F, tungsten #6A3A14, accent #FFA252. Black and white covers use a neutral set with a bone accent.
-
-`ContrastTest` holds 4.5 to 1 for text over 1,500 random rooms and 4,000 random pictures, in both themes. The accent never colours a button or text on the room.
+`ContrastTest` holds 4.5 to 1 for text on the ground, on panes and over 4,000 random pictures, in both themes.
 
 ## Acrylic
 - A card on the room is one flat step of smoke with no outline and no bloom, corner 24. Only what floats, and what can be pressed, has an edge. In the dark the smoke takes 48 percent of the ground, so words hold over the aurora.
@@ -80,7 +61,7 @@ A title takes the largest size that fits without cutting a word. Capitals are fo
 - 4 dp grid. Gutter 20 dp on every page. Titles, text and the edges of cards share it.
 - Corners: playing card and review pane 36, calendar and chart 32, pane inside the card 28, buttons 26, panes 24, covers 18, screenshots 12, rating blocks 8.
 - Buttons are 52 dp high, chips 44 dp and tags 36 dp in a 48 dp target, the bar 60 dp.
-- The open tab shows its name on the accent, or on white in Slate. The others show only an icon and say their name to a screen reader. The add button is a circle of its own beside the bar.
+- The open tab shows its name on white, or on black in the light theme. The others show only an icon and say their name to a screen reader. The add button is a circle of its own beside the bar.
 
 ## Diary list
 Three steps of size tell a month, a day and an entry apart: month 32 dp above, day 12 dp above, entries 8 dp apart. The month in view stands fixed over the list, which fades out under it over 12 dp. A day shows its hours only when it has more than one entry.
@@ -100,17 +81,11 @@ One main chart: each genre as a point on a line from the user's average, with th
 ## Calendar
 A played day is a square lit by the accent at .22, .42, .66 or .95, with the game's picture as a 32 dp disc on it. The rim that shows is what reads as light, so the number stays on the picture's own shade. One hue, four steps, with a legend. On a phone it opens in a sheet from the month above the list, and on a wide window it stands beside it.
 
-## Lava lamp
-Six lumps of wax in the two lights, each 26% to 54% of the screen's width, rising and sinking in 29 to 53 seconds. They run together when they nearly touch and are drawn out while they move. Text holds 4.5 to 1 over every mix of the two lights. About 30 frames a second at most.
-
 ## Aurora
-The default effect, drawn anew in 3.2. Three curtains of light hang one behind the other. The hem of each is a slow wave and its brightest line, the light above it thins out upward, and soft folds wander along it. It gives way toward the left, where the headings stand.
-- **Colours:** blue at the hem and violet above it in Slate. On a game's page they come from its cover, and with a coloured light from that light. They cross over in the finger's own time while a page is swiped.
+The one thing that moves behind every page, picture and bar. Nothing paints a solid band over it: what scrolls under a bar fades out by itself. Three curtains of light hang one behind the other. The hem of each is a slow wave and its brightest line, the light above it thins out upward, and soft folds wander along it. It gives way toward the left, where the headings stand.
+- **Colours:** blue at the hem and violet above it. On a game's own page they come from its cover. They cross over in the finger's own time while a page is swiped.
 - **Limits:** the light is capped so that text holds 4.5 to 1 over every shade it makes. `AuroraTest` measures real pixels for more than 60 lights in both themes.
 - **Cost:** worked out on a picture 72 cells wide and drawn large, 30 frames a second at most. It stands still when Android's animations are off.
-
-## Dust
-One beam from the upper right and 130 specks that light up as they cross it. It uses the two lights and nothing else, and follows the same limits.
 
 ## Shelf buttons
 Four circles of 56 dp in a row with their names under them. The shelf the game is on is filled in the main button's colours. Other takes the name of what it holds, such as Wishlist.
@@ -125,7 +100,7 @@ One bar as long as the longest time known. The accent is the user's own hours, a
 Rings of 64 dp in the accent, each with its number, whose it is and out of how much. Never more than four.
 
 ## The tour
-Marked covers get a rim and a tick in the accent, and drop on to a lit shelf at the foot of the page. The house light holds until the last step, where each game lights the page while it is scored.
+Marked covers get a rim and a tick in the accent, and drop on to a lit shelf at the foot of the page.
 
 ## Wide windows
 From 600 dp the bar becomes a rail at the left, 72 dp wide, with the names always shown. From 840 dp the picture and the main action stand on the left half and the rest scrolls on the right. Single lists and sheets are at most 600 dp wide and centred.
@@ -140,7 +115,7 @@ One fact to a card, over the picture of the game it is about. The picture gives 
 One pill. Its front edge leaves first and its back edge follows, over 70 percent of the way each, and it is 3 dp thinner at the middle. It moves with the pages and has no timing of its own. Icons and names under it are drawn in the ink that reads on it, so one that is half covered is half in each.
 
 ## Choosing games
-Every cover gets a circle: empty until chosen, then filled with a tick, with a 3 dp ring around the cover. Slate fills it in its main colour, the other lights in the accent. The panel with Move, Lists, Edit and Delete is the same glass as the tab bar and stands in its place.
+Every cover gets a circle: empty until chosen, then filled with a tick, with a 3 dp ring around the cover. The main colour fills it. The panel with Move, Lists, Edit and Delete is the same glass as the tab bar and stands in its place.
 
 ## The library bar
 Since 3.1 it slides 56 dp down and fades once a scroll has gone 60 px down, and comes back after 60 px up or at the top.

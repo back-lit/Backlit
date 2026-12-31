@@ -335,7 +335,7 @@ private fun Heading(text: String, minutes: Int, style: androidx.compose.ui.text.
 }
 
 /** Slate lends no light of its own, so the bars bring a warm one. */
-private fun barsOf(c: Smoke) = if (!c.slate) c.edge else if (c.dark) Color(0xFFE5AC55) else Color(0xFFB87414)
+private fun barsOf(c: Smoke) = if (c.dark) Color(0xFFE5AC55) else Color(0xFFB87414)
 
 /** The hours of the last fourteen days, side by side. A tap on a day that has some leads to it. */
 @Composable

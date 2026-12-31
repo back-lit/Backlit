@@ -197,7 +197,7 @@ internal fun PostCard(
     model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit, underDay: Boolean = false,
     comment: () -> Unit = { open("post/${Uri.encode(post.uri)}?write=true") },
 ) = PostFrame(model, people, post, post.did, open, underDay, comment, reviewOf(mine, post, open)) {
-    if (post.kind == Kind.LIST) ListCard(model, mine, post, false, open)
+    if (post.kind == Kind.LIST) ListCard(model, mine, post)
     else if (post.kind == Kind.GOAL) GoalCard(post)
     else {
         val own = mine.find(post.title)?.game
@@ -221,7 +221,7 @@ internal fun PostCard(
 @Composable
 private fun Standing(model: BacklitViewModel, people: SocialState, own: Game?, post: Post, open: (String) -> Unit) {
     if (own != null) Pill(own.shelf.label, { open("game/${own.id}?from=shelf") }, icon = Icons.Next, does = tr("Open your copy"))
-    else if (post.by != people.known.me) Pill(tr("Want to play"), { model.add(Game(title = post.title, year = post.year, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg, shelf = Shelf.BACKLOG), "", 0) { } }, icon = Icons.Add, does = tr("Add to your backlog"))
+    else if (post.by != people.known.me) Pill(tr("Want to play"), { model.add(wanted(post), "", 0) { } }, icon = Icons.Add, does = tr("Add to your backlog"))
 }
 
 /** What a rating says is the review on the game's own page, so that is where it is changed. */
@@ -327,18 +327,13 @@ private fun HeartMark(liked: Boolean, wide: androidx.compose.ui.unit.Dp = 22.dp)
 }
 
 @Composable
-private fun ListCard(model: BacklitViewModel, mine: OwnGames, post: Post, whole: Boolean, open: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
+private fun ListCard(model: BacklitViewModel, mine: OwnGames, post: Post) = Column(Modifier.fillMaxWidth()) {
     Text(post.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Muted(gameCount(post.size), Modifier.padding(top = 4.dp))
-    val games = if (whole) post.games else post.games.take(SocialModel.COVERED)
-    games.chunked(SocialModel.COVERED).forEach { row ->
+    post.games.take(SocialModel.COVERED).let { row ->
         Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
             row.forEach { game ->
-                // Cards open the post. On its page each game opens its own.
-                val go = if (!whole) Modifier.semantics { contentDescription = game.title } else Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) {
-                    open(mine.find(game.title)?.let { "game/${it.game.id}?from=shelf" } ?: "look/${Uri.encode(game.title)}?year=${game.year ?: 0}")
-                }.semantics { contentDescription = game.title }
-                Box(Modifier.weight(1f).then(go)) { Cover(artOf(model, mine, game.title, game.cover, post), game.title, 12.dp, Modifier.fillMaxWidth().aspectRatio(2 / 3f), titled = true, badge = game.tenths?.let(::score)) }
+                Box(Modifier.weight(1f).semantics { contentDescription = game.title }) { Cover(artOf(model, mine, game.title, game.cover, post), game.title, 12.dp, Modifier.fillMaxWidth().aspectRatio(2 / 3f), titled = true, badge = game.tenths?.let(::score)) }
             }
             repeat(SocialModel.COVERED - row.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -395,14 +390,18 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
         model.social.reply(post, words, answered) { arrived = true }.invokeOnCompletion { if (!arrived) { leaving = null; if (text.isBlank()) { text = words; toward = answered?.uri.orEmpty() } } }
     }
     val game = post.kind != Kind.LIST && post.kind != Kind.GOAL
+    val list = post.kind == Kind.LIST
     val lead = if (game) post.title to post.cover else post.games.firstOrNull()?.let { it.title to it.cover }
     val art = lead?.let { (title, cover) -> artOf(model, mine, title, cover, post) }
     val own = if (game) mine.find(post.title)?.game else null
     LightOf(art) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                ArtHead(art, 216.dp) {
+            Column(Modifier.weight(1f).fillMaxWidth().underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // A list has its own covers on top, and no picture that only stands for one of its games.
+                if (list && post.games.isNotEmpty()) Fan(post.games.take(4).map { artOf(model, mine, it.title, it.cover, post) to it.title }, Modifier.statusBarsPadding().padding(top = 72.dp))
+                ArtHead(art.takeIf { !list }, 216.dp, if (list && post.games.isNotEmpty()) 24.dp else 72.dp) {
+                    if (list) PageTitle(post.title)
                     if (game) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                         GameTitle(post.title, listOf(44, 36, 30, 24), Modifier.weight(1f))
                         post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(56), maxLines = 1) }
@@ -415,17 +414,17 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                         Face(by, 40)
                         Column {
                             Text(named(by.short, post.did), style = Backlit.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Muted(joinDetails(post.minutes?.takeIf { game && post.progress == null }?.let(::hours), post.platform.takeIf { game }, since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
+                            Muted(joinDetails(post.minutes?.takeIf { game && post.progress == null }?.let(::hours), post.platform.takeIf { game }, (gameCount(post.size) + if (post.by == people.known.me) "" else played(mine, post.games).let { if (it == 0) "" else ", " + tr("you have played {1}", it) }).takeIf { list }, since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
                         }
                     }
                 }
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
                 if (game) Progress(post)
                 Words(post, whole = true, above = 16.dp)
-                if (post.kind == Kind.LIST) Column(Modifier.padding(top = 12.dp)) { ListCard(model, mine, post, true, open) }
                 if (post.kind == Kind.GOAL) Column(Modifier.padding(top = 12.dp)) { GoalCard(post) }
                 if (game) Box(Modifier.padding(top = 8.dp)) { Standing(model, people, own, post, open) }
                 Marks(model, people, post, people.signedIn) { field.requestFocus(); keyboard?.show() }
+                if (list) ListRows(model, mine, post, open)
                 HorizontalDivider(Modifier.padding(top = 8.dp, bottom = 16.dp), color = Backlit.colors.line)
                 val going = @Composable { l: Leaving ->
                     key(l) {
@@ -469,9 +468,9 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
             }
             }
         }
-        FloatingTop(scroll) {
-            RoundAction(Icons.Back, tr("Back"), back, onArt = art != null)
-            PersonMenu(model, people, by, post, reviewOf(mine, post, open), onArt = art != null, gone = back)
+        FloatingTop {
+            RoundAction(Icons.Back, tr("Back"), back, onArt = game && art != null)
+            PersonMenu(model, people, by, post, reviewOf(mine, post, open), onArt = game && art != null, gone = back)
         }
     } }
 }

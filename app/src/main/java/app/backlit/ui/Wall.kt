@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,7 +104,6 @@ internal fun wallPlace(row: Int, rows: Int, column: Int, seconds: Float): Float 
 /** Covers on a wall that leans back, each column drifting down at its own pace. It stands still for whoever turned animations off. */
 @Composable
 internal fun LeaningWall(modifier: Modifier) {
-    val ground = Backlit.colors.ground
     var seconds by remember { mutableFloatStateOf(0f) }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
@@ -109,7 +112,12 @@ internal fun LeaningWall(modifier: Modifier) {
             while (true) withInfiniteAnimationFrameNanos { now -> seconds += ((now - last) / 1e9f).coerceIn(0f, .1f); last = now }
         }
     }
-    BoxWithConstraints(modifier.clipToBounds().clearAndSetSemantics {}, Alignment.TopCenter) {
+    // The wall thins out over the aurora, under the clock and toward the words below it.
+    BoxWithConstraints(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        fun left(much: Float) = Color.Black.copy(alpha = much)
+        drawRect(Brush.verticalGradient(0f to left(.38f), .26f to left(.96f), .54f to left(.74f), .82f to left(.06f), 1f to left(0f)), blendMode = BlendMode.DstIn)
+    }.clipToBounds().clearAndSetSemantics {}, Alignment.TopCenter) {
         // Everything is laid out as on a phone 390 dp wide, and larger on something wider.
         val unit = (maxWidth / 390.dp).coerceIn(.8f, 1.35f)
         val (columns, rows) = wallSize(maxWidth.value / unit, maxHeight.value / unit)
@@ -138,6 +146,5 @@ internal fun LeaningWall(modifier: Modifier) {
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to ground.copy(alpha = .62f), .26f to ground.copy(alpha = .04f), .54f to ground.copy(alpha = .26f), .82f to ground.copy(alpha = .94f), 1f to ground)))
     }
 }

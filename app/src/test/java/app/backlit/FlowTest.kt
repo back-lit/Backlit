@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.backlit.data.ThemeChoice
 import app.backlit.data.*
 import java.io.File
 import java.time.LocalDate
@@ -52,7 +53,6 @@ class FlowTest {
         app.settings.setWelcomed(true)
         app.settings.setTab("")
         app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
-        app.settings.setRoom(RoomChoice.LAMPS)
         app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
         Extra.entries.forEach { app.settings.setShown(it, true) }
     }
@@ -70,8 +70,8 @@ class FlowTest {
         ui.onNode(hasText(text) and hasClickAction()).let { if (it.scrolls()) it.press(ui) else it.performClick() }
     }
 
-    /** A tap ends the moment a finished game gets. */
-    private fun over() { ui.onNode(hasContentDescription("moved to Finished", substring = true)).performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("moved to Finished", substring = true)).fetchSemanticsNodes().isEmpty() } }
+    /** The page a finished game gets stays until it is closed. */
+    private fun over() { ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("moved to Finished", substring = true)).fetchSemanticsNodes().isEmpty() } }
 
     private fun type(label: String, text: String) = ui.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
     private fun only() = meanwhile { app.library.all().single() }
@@ -114,7 +114,7 @@ class FlowTest {
             ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(8.5f) }
             ui.onNode(hasText("Move to Finished")).press(ui)
-            waitFor("moved to Finished, 8.5 out of 10"); over()
+            waitFor("moved to Finished"); ui.onNode(hasContentDescription("Your rating") and hasStateDescription("8.5 out of 10")).assertExists(); over()
             waitFor("Nothing in Playing yet"); ui.onNodeWithContentDescription("Home").performClick(); ui.atHome()
             with(only()) {
                 assertEquals(Shelf.FINISHED, game.shelf)
@@ -397,27 +397,24 @@ class FlowTest {
         }
     }
 
-    @Test fun `Slate is the light until another is chosen, and can lend ratings each game's colour`() {
-        // What a phone that has never opened these settings reads.
-        assertEquals(LightChoice.SLATE, Preferences().light)
-        val names = LightChoice.entries.map { it.name }
-        assertEquals("Slate stands to the right of Graphite", names.indexOf("GRAPHITE") + 1, names.indexOf("SLATE"))
+    @Test fun `there is one look, dark until light or the phone is chosen, whatever an older version kept`() {
+        assertEquals(ThemeChoice.DARK, Preferences().theme)
         fun saved() = meanwhile { app.settings.values.first() }
-        meanwhile { app.library.replaceAll(app.sampleLibrary()); app.settings.setLight(LightChoice.SLATE); app.settings.setSpark(false) }
+        meanwhile { app.library.replaceAll(app.sampleLibrary()); app.settings.setTheme(ThemeChoice.DARK) }
+        // What another phone with an older version sends along: a color, an effect and the gray background.
+        val old = """{"theme":"LIGHT","light":"VIOLET","base":"GRAPHITE","spark":true,"room":"LAVA","goal":12}"""
+        meanwhile { app.settings.take(kotlinx.serialization.json.Json.parseToJsonElement(old) as kotlinx.serialization.json.JsonObject) }
+        assertEquals(ThemeChoice.LIGHT, saved().theme); assertEquals(12, saved().goal)
+        assertTrue(meanwhile { app.settings.look.first() }.keys.none { it in setOf("light", "base", "spark", "room") })
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            waitFor("Lit by the game")
-            ui.onNode(hasText("Lit by the game") and isToggleable()).press(ui)
-            until { saved().spark }
-            // With a light of its own on every page, there is nothing left to switch.
-            tap("Colors and movement"); ui.onNode(hasText("Each game") and hasClickAction()).press(ui)
-            until { saved().light == LightChoice.GAME && ui.onAllNodes(hasText("Lit by the game")).fetchSemanticsNodes().isEmpty() }
-            ui.onAllNodes((hasText("Slate") or hasContentDescription("Slate")) and hasClickAction()).onFirst().press(ui)
-            until { saved().light == LightChoice.SLATE }
-            waitFor("Lit by the game")
+            waitFor("Follow phone")
+            ui.onNode(hasText("Follow phone") and hasClickAction()).press(ui); until { saved().theme == ThemeChoice.PHONE }
+            ui.onNode(hasText("Dark") and hasClickAction()).press(ui); until { saved().theme == ThemeChoice.DARK }
+            listOf("Slate", "Graphite", "Lava lamp", "Lit by the game", "Colors and movement").forEach { ui.onNodeWithText(it).assertDoesNotExist() }
         }
-        meanwhile { app.settings.setSpark(false) }
+        meanwhile { app.settings.setGoal(0) }
     }
 
     @Test fun `the year is read month by month, by hours and by games finished`() {
