@@ -17,19 +17,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -70,64 +65,54 @@ internal fun partsOf(state: AppState): List<StatPart> {
     return StatPart.entries.filter { it == StatPart.YEAR || it == StatPart.HABITS && logged || it == StatPart.TASTE && (scored || again) }
 }
 
-/** Everything the log and the scores add up to, on one page: a year with its goals, the hours and the taste. */
+/** Everything the log and the scores add up to: a year with its goals, the hours and the taste. It has a margin of its own. */
 @Composable
-fun StatisticsScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, ranked: () -> Unit, back: () -> Unit) {
+fun StatisticsPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, ranked: () -> Unit) {
     val all = remember(state.entries, state.preferences.hidden) { partsOf(state) }
     var chosen by rememberSaveable { mutableStateOf(StatPart.YEAR) }
     val part = chosen.takeIf { it in all } ?: StatPart.YEAR
     val parts = @Composable { if (all.size > 1) Segments(all.map { it.label }, all.indexOf(part), { chosen = all[it] }) }
     when (part) {
-        StatPart.YEAR -> YearPart(model, state, openGame, open, back, complete = all.size == StatPart.entries.size, parts)
-        StatPart.HABITS -> HoursPart(model, state, openGame, back, parts)
-        StatPart.TASTE -> TastePart(model, state, openGame, ranked, back, parts)
+        StatPart.YEAR -> YearPart(model, state, openGame, open, complete = all.size == StatPart.entries.size, parts)
+        StatPart.HABITS -> HoursPart(model, state, openGame, parts)
+        StatPart.TASTE -> TastePart(model, state, openGame, ranked, parts)
     }
 }
 
-/** The page while a large library is still being counted. */
+/** While a large library is still being counted. */
 @Composable
-internal fun Unready(back: () -> Unit, parts: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-    Glow()
-    Column(Modifier.widthIn(max = pageWidth).fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) { PageHeader(tr("Statistics"), back); parts() }
-}
+internal fun Unready(parts: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().heightIn(min = 400.dp).padding(horizontal = 20.dp)) { parts() }
 
 /** Figures over the whole log, or one year of it. One chart, and the rest as lists. */
 @Composable
-private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, back: () -> Unit, parts: @Composable () -> Unit) {
+private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, parts: @Composable () -> Unit) {
     var year by rememberSaveable { mutableIntStateOf(0) }
     val years = remember(state.entries) { YearReview.years(state.entries) }
-    val seen = rememberWorked(model.worked, "hours $year", state.entries.size, state.entries) { Statistics(state.entries, year.takeIf { it > 0 }) } ?: return Unready(back, parts)
-    LightOf(seen.longest?.first?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
-        Column(
-            Modifier.widthIn(max = pageWidth).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
-            Arrangement.spacedBy(12.dp),
-        ) {
-            PageHeader(tr("Statistics"), back)
-            parts()
-            if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty(tr("Nothing to count yet"), tr("Log a few sessions first.")) { MainButton(tr("Back"), back) }
+    val seen = rememberWorked(model.worked, "hours $year", state.entries.size, state.entries) { Statistics(state.entries, year.takeIf { it > 0 }) } ?: return Unready(parts)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+        parts()
+        if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty(tr("Nothing to count yet"), tr("Log a few sessions first."))
+        else {
+            if (years.size > 1) Strip(8.dp) {
+                item { Chip(year == 0, { year = 0 }, tr("All time"), small = true) }
+                items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) }
+            }
+            Halves {
+            if (seen.minutes == 0) Muted(if (year > 0) tr("Nothing logged in {1}", year) else tr("No sessions logged yet"), Modifier.padding(4.dp), Backlit.body)
             else {
-                if (years.size > 1) Strip(8.dp) {
-                    item { Chip(year == 0, { year = 0 }, tr("All time"), small = true) }
-                    items(years) { y -> Chip(year == y, { year = y }, "$y", small = true) }
-                }
-                Halves {
-                if (seen.minutes == 0) Muted(if (year > 0) tr("Nothing logged in {1}", year) else tr("No sessions logged yet"), Modifier.padding(4.dp), Backlit.body)
-                else {
-                    Weekdays(seen)
-                    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                        seen.average?.let { hoursAndUnit(it).let { (value, unit) -> Stat(value, unit, tr("a session on average"), Modifier.weight(1f)) } }
-                        seen.longest?.let { (entry, s) -> hoursAndUnit(s.minutes).let { (value, unit) -> Stat(value, unit, tr("longest session, {1}", entry.game.title), Modifier.weight(1f)) { openGame(entry.game.id, "stats") } } }
-                    }
-                }
-                if (seen.platforms.isNotEmpty()) Bars(tr("By platform"), seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
-                if (year == 0 && seen.years.size > 1) Years(seen.years) { year = it }
-                Subscriptions(model, state, year) { openGame(it, "stats") }
-                if (year == 0 && seen.paid.isNotEmpty()) Money(model, seen) { openGame(it, "stats") }
+                Weekdays(seen)
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                    seen.average?.let { hoursAndUnit(it).let { (value, unit) -> Stat(value, unit, tr("a session on average"), Modifier.weight(1f)) } }
+                    seen.longest?.let { (entry, s) -> hoursAndUnit(s.minutes).let { (value, unit) -> Stat(value, unit, tr("longest session, {1}", entry.game.title), Modifier.weight(1f)) { openGame(entry.game.id, "stats") } } }
                 }
             }
+            if (seen.platforms.isNotEmpty()) Bars(tr("By platform"), seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
+            if (year == 0 && seen.years.size > 1) Years(seen.years) { year = it }
+            Subscriptions(model, state, year) { openGame(it, "stats") }
+            if (year == 0 && seen.paid.isNotEmpty()) Money(model, seen) { openGame(it, "stats") }
+            }
         }
-    } }
+    }
 }
 
 /** The week as seven bars. The fullest day carries the accent. */

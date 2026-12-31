@@ -473,7 +473,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         shares()
         tab("Profile"); waitFor("@robin.bsky.social"); waitFor("Statistics"); ui.onAllNodesWithText("Sign in or sign up").assertCountEquals(0)
         val mine = app.social.state.value.known.posts[net.me].orEmpty().map { it.title }; assertTrue("$mine", mine.isNotEmpty())
-        ui.onAllNodesWithText("Diary").assertCountEquals(0); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Like")); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("@robin.bsky.social")); ui.onNode(hasText("@robin.bsky.social")).performScrollTo().performClick(); waitFor("Back")
+        ui.onNodeWithText("Diary").assertIsSelected(); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Like")); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("@robin.bsky.social")); ui.onNode(hasText("@robin.bsky.social")).performScrollTo().performClick(); waitFor("Back")
         ui.onNodeWithContentDescription("Back").performScrollTo().performClick(); waitFor("Statistics")
     }
 

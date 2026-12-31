@@ -2,10 +2,11 @@ package app.backlit.ui
 
 import app.backlit.Language
 import app.backlit.tr
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.heightIn
 import app.backlit.trn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -17,19 +18,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -73,7 +69,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -91,55 +86,48 @@ import kotlinx.coroutines.launch
 /** One year: what it came to, its goal and its challenges. */
 @Composable
 internal fun YearPart(
-    model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, back: () -> Unit,
+    model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit,
     /** Whether every other part is there already. */ complete: Boolean, parts: @Composable () -> Unit,
 ) {
     val now = LocalDate.now().year
     var year by rememberSaveable { mutableIntStateOf(now) }
     var awarding by rememberSaveable { mutableStateOf(false) }
     val years = remember(state.entries, state.challenges) { (YearReview.years(state.entries) + state.challenges.map { it.year } + state.entries.flatMap { e -> e.awards.map { it.year } }).distinct().sortedDescending() }
-    val review = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) } ?: return Unready(back, parts)
+    val review = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) } ?: return Unready(parts)
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
 
     LightOf(review.mostPlayed?.let { model.covers.art(it.game) }) {
         val c = Backlit.colors
-        Box(Modifier.fillMaxSize()) {
-            Glow()
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.widthIn(max = pageWidth).padding(bottom = 32.dp)) {
-                    PageHeader(tr("Statistics"), back, Modifier.padding(horizontal = 20.dp)) {
-                        if (review.played.isNotEmpty()) RoundAction(Icons.Share, tr("Share this year"), {
-                            scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "$year") }
-                        })
-                    }
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
-                        parts()
-                        if (years.size > 1) Strip(8.dp) { items(years) { y -> Chip(year == y, { year = y }, "$y", small = true, role = Role.RadioButton) } }
-                    }
-                    Halves(0.dp) {
-                    Poster(
-                        model, review, { openGame(it, "year") },
-                        // The picture that is shared gets the light of the room behind it.
-                        Modifier.drawWithContent {
-                            layer.record { glow(c); this@drawWithContent.drawContent() }
-                            drawContent()
-                        },
-                    )
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
-                        if (review.played.isNotEmpty()) Column(Modifier.fillMaxWidth().acrylic()) {
-                            OpenRow(tr("Recap"), null, { open("recap/$year/0") })
-                            if (state.preferences.shows(Extra.AWARDS)) {
-                                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = c.line)
-                                OpenRow(tr("Your awards"), null, { awarding = true }, under = tr("Game, story, art and soundtrack of the year"))
-                            }
-                        }
-                        GoalsPart(model, state, year, review.finishes)
-                        if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
-                        Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
-                    }
+        Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+                parts()
+                if (years.size > 1 || review.played.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(Modifier.weight(1f).keepsSwipe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (years.size > 1) items(years) { y -> Chip(year == y, { year = y }, "$y", small = true, role = Role.RadioButton) } }
+                    if (review.played.isNotEmpty()) IconAction(Icons.Share, tr("Share this year"), { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "$year") } })
+                }
+            }
+            Halves(0.dp) {
+            Poster(
+                model, review, { openGame(it, "year") },
+                // The picture that is shared gets the light of the room behind it.
+                Modifier.drawWithContent {
+                    layer.record { glow(c); this@drawWithContent.drawContent() }
+                    drawContent()
+                },
+            )
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
+                if (review.played.isNotEmpty()) Column(Modifier.fillMaxWidth().acrylic()) {
+                    OpenRow(tr("Recap"), null, { open("recap/$year/0") })
+                    if (state.preferences.shows(Extra.AWARDS)) {
+                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = c.line)
+                        OpenRow(tr("Your awards"), null, { awarding = true }, under = tr("Game, story, art and soundtrack of the year"))
                     }
                 }
+                GoalsPart(model, state, year, review.finishes)
+                if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
+                Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
+            }
             }
         }
     }

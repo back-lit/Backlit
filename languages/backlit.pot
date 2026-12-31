@@ -3052,11 +3052,11 @@ msgstr ""
 msgid "h"
 msgstr ""
 
-#: Format.kt
+#: Format.kt ProfileScreen.kt
 msgid "Today"
 msgstr ""
 
-#: Format.kt
+#: Format.kt ProfileScreen.kt
 msgid "Yesterday"
 msgstr ""
 
@@ -3174,7 +3174,7 @@ msgstr ""
 msgid "Take out of Up next"
 msgstr ""
 
-#: GamePage.kt People.kt Ratings.kt Selecting.kt
+#: GamePage.kt People.kt ProfileScreen.kt Ratings.kt
 msgid "Lists"
 msgstr ""
 
@@ -4053,7 +4053,7 @@ msgstr ""
 
 #. {1} is score(it)
 #. {1} is score(game.tenths)
-#: HomeScreens.kt SeriesScreen.kt
+#: HomeScreens.kt ProfileScreen.kt SeriesScreen.kt
 msgid "Rated {1} out of 10"
 msgstr ""
 
@@ -5270,28 +5270,12 @@ msgstr ""
 msgid "Picture {1} of {2}"
 msgstr ""
 
-#: ProfileScreen.kt StatisticsScreen.kt TasteScreen.kt YearScreen.kt
+#: ProfileScreen.kt
+msgid "Diary"
+msgstr ""
+
+#: ProfileScreen.kt
 msgid "Statistics"
-msgstr ""
-
-#. {1} is finished
-#. {1} is series.finished
-#: ProfileScreen.kt SeriesScreen.kt
-msgid "{1} finished"
-msgstr ""
-
-#. {1} is score(scores.average().roundToInt())
-#. {1} is score(it)
-#: ProfileScreen.kt SeriesScreen.kt
-msgid "{1} on average"
-msgstr ""
-
-#: ProfileScreen.kt
-msgid "Saved lists"
-msgstr ""
-
-#: ProfileScreen.kt
-msgid "Settle unknown days"
 msgstr ""
 
 #: ProfileScreen.kt
@@ -5332,7 +5316,19 @@ msgid "Sessions and finished games show up here."
 msgstr ""
 
 #: ProfileScreen.kt
-msgid "Last two weeks"
+msgid "Settle unknown days"
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "No lists yet"
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "Put a game on a list from its page, or save a list someone shared."
+msgstr ""
+
+#: ProfileScreen.kt
+msgid "Saved from others"
 msgstr ""
 
 #: ProfileScreen.kt
@@ -5962,6 +5958,11 @@ msgstr ""
 msgid "None of your games belong to this series now."
 msgstr ""
 
+#. {1} is score(it)
+#: SeriesScreen.kt
+msgid "{1} on average"
+msgstr ""
+
 #: SeriesScreen.kt
 msgid "Next in the series"
 msgstr ""
@@ -5986,6 +5987,11 @@ msgstr ""
 #. {1} is part.title
 #: SeriesScreen.kt
 msgid "Add {1} to your wishlist"
+msgstr ""
+
+#. {1} is series.finished
+#: SeriesScreen.kt
+msgid "{1} finished"
 msgstr ""
 
 #: SettingsScreen.kt TourScreen.kt
@@ -7867,9 +7873,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Your banner can be placed now. In Edit profile, drag it to where you like it and pinch to zoom in. Other people see it the same way."
+msgid "Your profile has a new layout. Your best four games run edge to edge under your name, and your diary starts right below them."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "The game you're playing fills the top of your library, with your shelves and covers right below. Your profile is centered, and the sign-in page has a wall of moving covers."
+msgid "Diary, Statistics and Lists are tabs now, so nothing opens on another screen. A list opens in your library."
+msgstr ""
+
+#: CHANGELOG.md
+msgid "A score changed again right after the last change went out no longer waits for the next refresh."
 msgstr ""

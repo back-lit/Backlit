@@ -40,7 +40,7 @@ class New34Test : SocialRenders(Look.DARK) {
         // Its author takes it down, and the copy here stays.
         net.records[net.did("Jonas")]!!.entries.removeIf { rainy in it.value.toString() }; runBlocking { app.social.refresh(force = true) }
         assertTrue(state.saved.single().title == rainy)
-        tab("Profile"); waitFor("Saved lists"); ui.onNodeWithText("Saved lists").performScrollTo().performClick(); waitFor("Lists"); waitFor("Saved"); shoot("lists")
+        tab("Profile"); waitFor("Lists"); ui.onNodeWithText("Lists").press(ui); waitFor("Saved from others"); shoot("profile-lists"); ui.onNodeWithText("Saved from others").press(ui); waitFor("Back"); waitFor("Saved"); shoot("lists")
         ui.onAllNodesWithText(rainy).onFirst().performClick(); waitFor("Add comment..."); shoot("list-page")
         ui.onNodeWithContentDescription("Citizen Sleeper").performScrollTo().performClick(); waitFor("Not in your library"); shoot("list-game"); ui.onAllNodesWithContentDescription("More options").assertCountEquals(0)
         ui.onNodeWithText("Add to wishlist").performClick(); ui.waitUntil(8_000) { meanwhile { app.library.all() }.any { it.game.title == "Citizen Sleeper" && it.game.shelf == Shelf.WISHLIST } }

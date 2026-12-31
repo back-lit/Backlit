@@ -215,7 +215,7 @@ private fun Placing(art: GameArt, spot: Spot, state: SpotState?, moved: () -> Un
     fun step(x: Float = 0f, y: Float = 0f, by: Float = 1f): Boolean { state?.move(Offset(x * frame.width, y * frame.height), by, frame, picture); tell(); return true }
     val hint = tr("Banner"); val says = tr("Drag to move, pinch to zoom")
     Box(
-        Modifier.fillMaxWidth().aspectRatio(3 / 2f).clip(RoundedCornerShape(20.dp)).background(c.ground).onSizeChanged { frame = it.toSize() }
+        Modifier.fillMaxWidth().aspectRatio(4 / 3f).clip(RoundedCornerShape(20.dp)).background(c.ground).onSizeChanged { frame = it.toSize() }
             .then(if (state == null) Modifier else Modifier.pointerInput(state) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)

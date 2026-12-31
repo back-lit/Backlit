@@ -22,9 +22,11 @@ internal val twoPanes: Boolean @Composable get() = window.width >= 840.dp
 /** Parts below each other, or in two columns where there is room: each goes under the shorter one. */
 @Composable
 internal fun Halves(gap: Dp = 12.dp, content: @Composable () -> Unit) {
-    val two = twoPanes
+    val panes = twoPanes
     Layout(content) { parts, room ->
         val space = gap.roundToPx()
+        // Half a page has no room for two columns.
+        val two = panes && room.maxWidth >= 720.dp.roundToPx()
         val between = if (two) space * 2 else 0
         val width = if (two) (room.maxWidth - between) / 2 else room.maxWidth
         val heights = IntArray(2)

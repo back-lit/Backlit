@@ -93,6 +93,18 @@ class ReturnTest : SocialRenders(Look.DARK) {
         meanwhile { app.library.rate(sleeper, null) }; until("gone") { own().size == 1 }
     }
 
+    @Test fun `what changes as the last change is crossed off still goes out`() = joined {
+        net.rate(net.me, "Sable", 70, 80); until("read") { runBlocking { app.social.refresh(true) }; known.posts[net.me].orEmpty().size == 1 }
+        val id = meanwhile { app.library.add(Game(title = "Sable", tenths = 70, shelf = Shelf.FINISHED)) }; quiet()
+        // Nothing gets through, so it stays owed after the one try.
+        net.refuse = "Record" to 503; meanwhile { app.library.rate(id, 75) }; until("owed") { id in known.owed }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4)); quiet(); quiet()
+        net.refuse = null; quiet(); assertTrue("Waits for a reason to try again", id in known.owed)
+        // Both before the app gets to look, as when a change comes in the very moment the last one is crossed off.
+        kotlin.concurrent.thread { app.social.paid(id); app.social.owe(mapOf(id to false)) }.join()
+        until("sent") { known.owed.isEmpty() && own().values.any { it["score"].toString() == "75" } }
+    }
+
     @Test fun `opening a backup while signed in moves nothing online`() = joined {
         net.rate(net.me, "Celeste", 85, 90); until("read") { runBlocking { app.social.refresh(true) }; state.rated("Celeste") != null }; runBlocking { app.social.setRates(Seen.EVERYONE) }
         val id = game("Celeste").game.id; val other = all().first { it.game.tenths == null }.game.id

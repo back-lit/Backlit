@@ -170,12 +170,18 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
 @Composable
 internal fun ShelfTabs(state: AppState, finder: Finder, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Shelves(state, finder, 20.dp) { on, choose, label, count ->
-        val c = Backlit.colors
-        Box(
-            Modifier.heightIn(min = 48.dp).selectable(on, role = Role.Checkbox, onClick = choose).drawBehind { if (on) drawRect(c.ink, Offset(0f, size.height - 6.dp.toPx()), Size(size.width, 2.dp.toPx())) },
-            Alignment.Center,
-        ) { Text("$label $count", color = if (on) c.ink else c.muted, style = if (on) Backlit.item else Backlit.body, maxLines = 1) }
+        WordTab("$label $count", on, Role.Checkbox, choose)
     }
+}
+
+/** A choice that is only a word, underlined while it is on. */
+@Composable
+internal fun WordTab(label: String, on: Boolean, role: Role = Role.Tab, choose: () -> Unit) {
+    val c = Backlit.colors
+    Box(
+        Modifier.heightIn(min = 48.dp).selectable(on, role = role, onClick = choose).drawBehind { if (on) drawRect(c.ink, Offset(0f, size.height - 6.dp.toPx()), Size(size.width, 2.dp.toPx())) },
+        Alignment.Center,
+    ) { Text(label, color = if (on) c.ink else c.muted, style = if (on) Backlit.item else Backlit.body, maxLines = 1) }
 }
 
 /** Every shelf and list that has something in it, and the way to all the other filters. */

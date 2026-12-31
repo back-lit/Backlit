@@ -1173,7 +1173,13 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         recount(draft.title, old, made)
     }
 
-    fun owe(games: Map<Long, Boolean>, due: Map<Long, Due> = emptyMap()) = change { k -> k.copy(owed = k.owed + games.mapValues { (id, first) -> first || k.owed[id] == true }, due = k.due + due) }
+    fun owe(games: Map<Long, Boolean>, due: Map<Long, Due> = emptyMap()) {
+        change { k -> k.copy(owed = k.owed + games.mapValues { (id, first) -> first || k.owed[id] == true }, due = k.due + due) }
+        asked.update { it + 1 }
+    }
+
+    /** Counts every [owe]. A game that was paid and is owed again at once looks the same as one nobody touched. */
+    val asked = kotlinx.coroutines.flow.MutableStateFlow(0)
     suspend fun keepOwed() = store()
     fun paid(id: Long) = change { it.copy(owed = it.owed - id, due = it.due - id) }
 

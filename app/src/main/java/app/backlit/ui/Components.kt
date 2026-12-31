@@ -421,7 +421,7 @@ fun ScoreBlocks(tenths: Int, modifier: Modifier = Modifier) = Row(modifier.fillM
 }
 
 @Composable
-fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit, modifier: Modifier = Modifier, under: String = "") {
+fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit, modifier: Modifier = Modifier, under: String = "", edge: Dp = 20.dp) {
     Row(
         modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).padding(vertical = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -436,9 +436,9 @@ fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit, modifier: M
 
 /** A row that opens a page, with what is on it. */
 @Composable
-fun OpenRow(label: String, detail: String?, open: () -> Unit, modifier: Modifier = Modifier, under: String = "") {
+fun OpenRow(label: String, detail: String?, open: () -> Unit, modifier: Modifier = Modifier, under: String = "", edge: Dp = 20.dp) {
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).heightIn(min = 56.dp).padding(horizontal = edge, vertical = 8.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

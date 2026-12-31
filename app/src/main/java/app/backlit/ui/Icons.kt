@@ -20,6 +20,7 @@ object Icons {
     val Play = icon("Play", "M7 5l12 7-12 7z")
     val Library = icon("Library", "M5 4v16M10 4v16M14 5l5 15")
     val Diary = icon("Diary", "M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M8 3v4M16 3v4")
+    val Calendar = icon("Calendar", "M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M8 3v4M16 3v4")
     val CalendarAdd = icon("CalendarAdd", "M20 11V8a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h5M4 10h16M8 3v4M16 3v4M18 14.500v6M15 17.500h6")
     val Add = icon("Add", "M12 5v14M5 12h14")
     val Minus = icon("Minus", "M5 12h14")

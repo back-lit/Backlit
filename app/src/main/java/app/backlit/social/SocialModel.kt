@@ -198,7 +198,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
                 if (prev != null) compare(prev, all)
             }
         }
-        launch { combine(state.map { it.signedIn to it.known.owed.keys }, writing) { (on, owed), busy -> if (on) owed - busy else emptySet() }.distinctUntilChanged().collectLatest { if (it.isNotEmpty()) { delay(SETTLES); scope.launch { settle() } } } }
+        launch { combine(state.map { it.signedIn to it.known.owed.keys }, writing, social.asked) { (on, owed), busy, asked -> (if (on) owed - busy else emptySet()) to asked }.distinctUntilChanged().collectLatest { (owed, _) -> if (owed.isNotEmpty()) { delay(SETTLES); scope.launch { settle() } } } }
     }
 
     private suspend fun compare(prev: Map<Long, GameEntry>, all: List<GameEntry>) {
@@ -232,6 +232,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             if (id in writing.value) continue
             var entry = graph.library.entry(id)
             var told = false
+            var last: GameEntry? = null
             while (entry != null) {
                 val first = new || state.value.known.owed[id] == true
                 val now = state.value.rated(entry.game.title)
@@ -242,10 +243,13 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
                 try { bring(entry, to, due?.spoilers ?: now?.spoilers ?: false, again); told = true } catch (e: SocialException) { if (e.trouble == Trouble.REFUSED) say(Message(tr("Bluesky did not accept your rating of {1}", entry.game.title))) else return@withLock }
                 // Changed on this phone while it was on its way.
                 val sent = entry
+                last = sent
                 entry = graph.library.entry(id)?.takeIf { said(it) != said(sent) }
                 if (entry != null && id in writing.value) continue@games
             }
             social.paid(id)
+            // Or in the moment before it was crossed off.
+            if (last != null && graph.library.entry(id)?.let { said(it) != said(last) } == true) social.owe(mapOf(id to false))
         }
         social.keepOwed()
     }

@@ -35,11 +35,10 @@ import app.backlit.data.GameArt
 import app.backlit.data.*
 import app.backlit.social.*
 import app.backlit.social.Found
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 
@@ -81,13 +80,13 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
     Page(art) {
         if (art != null) PageHeader("", back, onArt = true) { PersonMenu(model, people, person, null, onArt = true, gone = back) } else PageHeader("", back) { PersonMenu(model, people, person, null, gone = back) }
         Spacer(Modifier.height(if (art != null) ABOVE else 8.dp))
-        WhoItIs(art != null, { Face(person, 96) }, {
-            Text(person.short, Modifier.padding(top = 8.dp), style = Backlit.screenTitle.copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        WhoItIs({ Face(person, 64) }, {
+            NameShown(person.short)
             Muted(person.at, maxLines = 1)
             if (did in people.known.followers) Muted(if (did in people.known.friends) tr("You follow each other") else tr("Follows you"))
         }, person.about)
-        if (own) { var editing by rememberSaveable { mutableStateOf(false) }; Pill(tr("Edit profile"), { editing = true }, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)); if (editing) SheetFrame({ editing = false }) { leave -> ProfileForm(model, state, people, leave) } }
-        if (!own) Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)) { if (did in people.known.blocked) QuietButton(tr("Unblock"), { model.social.unblock(did) }) else FollowButton(model, people, person) }
+        if (own) { var editing by rememberSaveable { mutableStateOf(false) }; Pill(tr("Edit profile"), { editing = true }, Modifier.padding(top = 16.dp)); if (editing) SheetFrame({ editing = false }) { leave -> ProfileForm(model, state, people, leave) } }
+        if (!own) Box(Modifier.padding(top = 16.dp)) { if (did in people.known.blocked) QuietButton(tr("Unblock"), { model.social.unblock(did) }) else FollowButton(model, people, person) }
         if (people.known.hidden(did)) { Muted(tr("You blocked {1}", person.short), Modifier.padding(top = 24.dp), Backlit.body); return@Page }
         if (own) Slab(Modifier.fillMaxWidth().padding(top = 24.dp), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
             val busy by model.social.publishing.collectAsStateWithLifecycle()
@@ -96,7 +95,7 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
         if (posts.isEmpty() && shown == null) { Muted(if (own) tr("Nothing shared yet. To share a game, open its menu.") else tr("Nothing shared yet"), Modifier.padding(top = 32.dp), Backlit.body); return@Page }
 
         if (shown != null && shown.favorites.isNotEmpty()) FavoritesShown(model, mine, did, shown.favorites)
-        if (best.size >= 2) Fan(best.map { post -> FanCard(artOf(model, mine, post.title, post.cover, post), post.title, post.tenths) { open("post/${Uri.encode(post.uri)}") } }, Modifier.padding(top = 20.dp))
+        if (best.size >= 2) BestFour(best.map { post -> BestCard(artOf(model, mine, post.title, post.cover, post), post.title, post.tenths) { open("post/${Uri.encode(post.uri)}") } }, Modifier.padding(top = 20.dp))
         if (games.isNotEmpty()) Slab(Modifier.fillMaxWidth().padding(top = if (own) 12.dp else 24.dp)) {
             Figures(listOf(
                 "${scored.size}" to trn(scored.size, "rating", "ratings"), games.count { it.words.isNotEmpty() }.let { "$it" to trn(it, "review", "reviews") },
@@ -253,28 +252,28 @@ internal fun Figures(all: List<Pair<String?, String>>, modifier: Modifier = Modi
     all.forEach { (value, label) -> if (value != null) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) { Text(value, style = Backlit.numeral(32), maxLines = 1); Muted(label, Modifier.padding(top = 8.dp), Backlit.meta) } }
 }
 
-/** Someone's picture, name and own words, in the middle of the page. Over a banner the picture has a rim of the room's own color. */
+/** Someone's picture with the name beside it, and their own words below. */
 @Composable
-private fun WhoItIs(onArt: Boolean, face: @Composable () -> Unit, name: @Composable ColumnScope.() -> Unit, about: String) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(if (onArt) Modifier.clip(CircleShape).background(Backlit.colors.ground).padding(4.dp) else Modifier) { face() }
-    name()
-    if (about.isNotEmpty()) Text(about, Modifier.padding(top = 8.dp).widthIn(max = 320.dp), style = Backlit.body.copy(textAlign = TextAlign.Center), maxLines = 6, overflow = TextOverflow.Ellipsis)
+private fun WhoItIs(face: @Composable () -> Unit, name: @Composable ColumnScope.() -> Unit, about: String) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { face(); Column(Modifier.weight(1f)) { name() } }
+    if (about.isNotEmpty()) Text(about, style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
 }
+
+@Composable
+private fun NameShown(name: String) = Text(name, Modifier.semantics { heading() }, style = Backlit.numeral(if (name.length > 14) 28 else 36).copy(lineHeight = if (name.length > 14) 32.sp else 40.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 /** The top of the profile: the user's picture, and who they are to others or the way to sign in for whoever wants to. */
 @Composable
-internal fun WhoAmI(model: BacklitViewModel, people: SocialState, kept: String, onArt: Boolean, edit: () -> Unit, open: (String) -> Unit) {
+internal fun WhoAmI(model: BacklitViewModel, people: SocialState, kept: String, edit: () -> Unit, open: (String) -> Unit) {
     val me = people.me
-    val center = Backlit.secondary.copy(textAlign = TextAlign.Center)
-    WhoItIs(onArt, { OwnFace(me, if (me != null) me.icon.orEmpty() else kept, 96, edit) }, {
+    WhoItIs({ OwnFace(me, if (me != null) me.icon.orEmpty() else kept, 64, edit) }, {
         if (me == null) {
-            MainButton(tr("Sign in or sign up"), { open("join") }, Modifier.padding(top = 16.dp))
-            Muted(tr("Optional. Share games and see what others play"), Modifier.padding(top = 8.dp), center)
+            MainButton(tr("Sign in or sign up"), { open("join") })
+            Muted(tr("Optional. Share games and see what others play"), Modifier.padding(top = 8.dp), Backlit.secondary)
         } else Column(
-            Modifier.padding(top = 4.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("See your page as others do")) { open("person/${me.did}") }.padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("See your page as others do")) { open("person/${me.did}") },
         ) {
-            Text(me.short, style = Backlit.screenTitle.copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameShown(me.short)
             Muted(me.at, maxLines = 1)
             Muted(joinDetails(trn(people.known.follows.size, "follows 1", "follows {n}"), people.known.friends.size.let { if (it == 0) "" else trn(it, "1 friend", "{n} friends") }).replaceFirstChar(Char::uppercase), maxLines = 1)
         }

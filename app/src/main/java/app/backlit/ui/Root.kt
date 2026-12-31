@@ -341,7 +341,6 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("releases") { ReleasesScreen(model, state, openGame, { sheet = it }, back) }
                     composable("sort") { SortScreen(model, state, back = back) }
                     composable("queue") { QueueScreen(model, state, openGame, { open("pick") }, back) }
-                    composable("stats") { StatisticsScreen(model, state, openGame, open, { model.showRanking(); nav.popBackStack("home", false) }, back) }
                     composable("recap/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
                         RecapScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
                     }
@@ -429,7 +428,7 @@ fun Home(
                     null -> Unit
                     Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openAdd, openSettings, open) { finder.shelf = null; go(Tab.LIBRARY) }
                     Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openAdd, openSettings, openSheet, open)
-                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
+                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list, smart -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; finder.smart = smart; go(Tab.LIBRARY) }) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
                 } }
             }
         }

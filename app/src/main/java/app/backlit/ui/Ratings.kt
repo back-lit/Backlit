@@ -278,7 +278,7 @@ internal fun ShelvesShown(model: BacklitViewModel, mine: OwnGames, did: String, 
 /** Four covers with their scores, side by side. */
 @Composable
 internal fun FavoritesShown(model: BacklitViewModel, mine: OwnGames, did: String, games: List<Listed>) {
-    Fan(games.take(4).map { FanCard(artOf(model, mine, it.title, it.cover, did), it.title, it.tenths) }, Modifier.padding(top = 20.dp))
+    BestFour(games.take(4).map { BestCard(artOf(model, mine, it.title, it.cover, did), it.title, it.tenths) }, Modifier.padding(top = 20.dp))
 }
 
 /** With large text a title needs a wider cover, or its words break in the middle. */

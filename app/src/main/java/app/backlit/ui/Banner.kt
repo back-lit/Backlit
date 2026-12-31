@@ -22,13 +22,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
-import androidx.compose.ui.zIndex
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
-import app.backlit.BacklitViewModel
 import app.backlit.data.GameArt
 import app.backlit.data.GameEntry
 import app.backlit.data.favored
@@ -64,44 +57,31 @@ internal fun Modifier.melting(dark: Boolean, aside: Boolean = false) = drawWithC
             if (aside) drawRect(Brush.horizontalGradient(0f to left(0f), .035f to left(1f), .8f to left(1f), 1f to left(0f)), blendMode = BlendMode.DstIn)
 }
 
-internal val BANNER = 264.dp
+internal val BANNER = 304.dp
 /** Where the room behind it begins: the picture is nearly gone there. */
-internal val UNDER = 112.dp
+internal val UNDER = 144.dp
 /** How much of the banner is left free above the name. */
-internal val ABOVE = 60.dp
+internal val ABOVE = 88.dp
 
 /** What stands for the user on their profile: the list named Favorites, or else the best scores. Never more than four. */
 internal fun List<GameEntry>.favorites(): List<GameEntry> = favored().ifEmpty { filter { it.game.tenths != null } }.sortedWith(rankOrder).take(4)
 
-/** One cover of a [Fan]. Without [open] it is only looked at. */
-internal class FanCard(val art: GameArt, val title: String, val tenths: Int?, val modifier: Modifier = Modifier, val open: (() -> Unit)? = null)
+/** One cover of [BestFour]. Without [open] it is only looked at. */
+internal class BestCard(val art: GameArt, val title: String, val tenths: Int?, val modifier: Modifier = Modifier, val open: (() -> Unit)? = null)
 
-/** Where the covers of a fan stand from left to right: which one, how far it leans, how far it hangs lower, and how wide it is. The best stand in the middle. */
-private class Leaf(val at: Int, val lean: Float, val low: Int, val wide: Int)
-private val fans = listOf(
-    listOf(Leaf(0, 0f, 0, 104)),
-    listOf(Leaf(0, -4f, 0, 104), Leaf(1, 4f, 0, 104)),
-    listOf(Leaf(1, -7f, 14, 88), Leaf(0, 0f, 0, 104), Leaf(2, 7f, 14, 88)),
-    listOf(Leaf(2, -7f, 14, 84), Leaf(0, -2f, 0, 98), Leaf(1, 3f, 0, 98), Leaf(3, 8f, 14, 84)),
-)
-
-/** Up to four covers held like cards. */
+/** Up to four covers side by side, as close and as near to the edges as in the library. */
 @Composable
-internal fun Fan(cards: List<FanCard>, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth(), Alignment.TopCenter) {
-    if (cards.isEmpty()) return@BoxWithConstraints
-    val unit = (maxWidth / 350.dp).coerceIn(.7f, 1.2f)
-    Row(Modifier.padding(top = 8.dp, bottom = 12.dp), Arrangement.spacedBy(-10.dp * unit)) {
-        fans[cards.size.coerceAtMost(4) - 1].forEach { leaf ->
-            val card = cards[leaf.at]
-            val corner = RoundedCornerShape(14.dp)
-            Cover(
-                card.art, card.title, 14.dp,
-                Modifier.zIndex(4f - leaf.at).padding(top = leaf.low.dp * unit).width(leaf.wide.dp * unit).aspectRatio(2 / 3f)
-                    .graphicsLayer { rotationZ = leaf.lean; shadowElevation = 12.dp.toPx(); shape = corner; clip = false }.then(card.modifier).clip(corner)
-                    .then(if (card.open != null) Modifier.clickable(onClickLabel = tr("Open game"), role = Role.Button, onClick = card.open) else Modifier)
-                    .semantics { contentDescription = listOfNotNull(card.title, card.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ") },
-                titled = true, badge = card.tenths?.let(::score), badgeAt = if (leaf.lean < -5f) Alignment.BottomStart else Alignment.BottomEnd,
-            )
-        }
+internal fun BestFour(cards: List<BestCard>, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().then(if (cards.size >= 4) Modifier.outset(16.dp) else Modifier), Arrangement.spacedBy(4.dp)) {
+    val corner = RoundedCornerShape(8.dp)
+    cards.take(4).forEach { card ->
+        Cover(
+            card.art, card.title, 8.dp,
+            Modifier.weight(1f).aspectRatio(2 / 3f).then(card.modifier).clip(corner)
+                .then(if (card.open != null) Modifier.clickable(onClickLabel = tr("Open game"), role = Role.Button, onClick = card.open) else Modifier)
+                .semantics { contentDescription = listOfNotNull(card.title, card.tenths?.let { tr("{1} out of 10", score(it)) }).joinToString(", ") },
+            titled = true, badge = card.tenths?.let(::score),
+        )
     }
+    // Fewer than four are no larger than four would be.
+    repeat(4 - cards.size) { Spacer(Modifier.weight(1f)) }
 }

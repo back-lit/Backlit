@@ -435,12 +435,8 @@ private fun Stage(model: BacklitViewModel, state: AppState, open: (Long) -> Unit
     val large = LocalDensity.current.fontScale > 1.15f
     val high = (window.height * .56f).coerceIn(340.dp, 520.dp) + if (large) 72.dp else 0.dp
     Box(
-        Modifier.layout { stage, room ->
-            // Past the margin the covers keep.
-            val out = GAP.roundToPx()
-            val placed = stage.measure(room.copy(minWidth = 0, maxWidth = room.maxWidth + out * 2))
-            layout(room.maxWidth, placed.height) { placed.place(-out, 0) }
-        }.fillMaxWidth().height(high),
+        // Past the margin the covers keep.
+        Modifier.outset(GAP).fillMaxWidth().height(high),
     ) {
         HorizontalPager(pages, Modifier.fillMaxSize().keepsSwipe(), key = { playing.getOrNull(it)?.game?.id ?: it }) { page -> playing.getOrNull(page)?.let { Scene(model, state, it, playing.size > 1, { open(it.game.id) }, openSheet) } }
         Row(Modifier.align(Alignment.TopEnd).padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 12.dp, end = 20.dp), Arrangement.spacedBy(8.dp)) { end() }
@@ -543,15 +539,18 @@ internal fun SalesRow(model: BacklitViewModel, state: AppState, modifier: Modifi
     SwitchRow(tr("Tell me about sales"), state.preferences.sales, { on -> if (!on) model.setSales(false) else ask { allowed -> if (allowed) model.setSales(true) else model.tellBlocked() } }, modifier, under = if (state.preferences.dealKey.isEmpty()) tr("On Steam") else tr("On Steam and other PC stores"))
 }
 
+/** Reaches [by] past the margin of the page on both sides. */
+internal fun Modifier.outset(by: Dp) = layout { part, room ->
+    val out = by.roundToPx()
+    val placed = part.measure(room.copy(minWidth = 0, maxWidth = room.maxWidth + out * 2))
+    layout(room.maxWidth, placed.height) { placed.place(-out, 0) }
+}
+
 /** A row that scrolls out to both edges of the screen, past the page's own margin. */
 @Composable
 internal fun Strip(gap: Dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     LazyRow(
-        Modifier.layout { row, room ->
-            val margin = 20.dp.roundToPx()
-            val placed = row.measure(room.copy(minWidth = 0, maxWidth = room.maxWidth + margin * 2))
-            layout(room.maxWidth, placed.height) { placed.place(-margin, 0) }
-        },
+        Modifier.outset(20.dp),
         state, PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content,
     )
 }

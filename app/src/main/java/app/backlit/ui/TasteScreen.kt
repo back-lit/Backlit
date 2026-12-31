@@ -5,23 +5,18 @@ import app.backlit.trn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -45,51 +40,43 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.ENOUGH_VOTES
 import app.backlit.data.Extra
 import app.backlit.data.Taste
-import app.backlit.data.rankOrder
 import app.backlit.data.turns
 import kotlin.math.abs
 import kotlinx.coroutines.flow.map
 
 /** What the user's scores say about them. */
 @Composable
-internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, ranked: () -> Unit, back: () -> Unit, parts: @Composable () -> Unit) {
+internal fun TastePart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, ranked: () -> Unit, parts: @Composable () -> Unit) {
     val taste = remember(state.seen) { Taste(state.seen) }
     val average = taste.average
-    LightOf(remember(taste) { taste.rated.minWithOrNull(rankOrder) }?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
-        Column(
-            Modifier.widthIn(max = pageWidth).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
-            Arrangement.spacedBy(12.dp),
-        ) {
-            PageHeader(tr("Statistics"), back)
-            parts()
-            val again = @Composable { if (state.preferences.shows(Extra.SECOND)) SecondThoughts(model, state, Modifier.padding(top = 12.dp)) }
-            if (average == null || taste.rated.size < 3) again()
-            if (average == null || taste.rated.size < 3) Empty(tr("Not enough scores yet"), tr("Rate at least three games first.")) { MainButton(tr("Back"), back) }
-            else {
-                Column(Modifier.padding(top = 12.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
-                    Text(score(average), Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
-                    Muted(tr("average over {1} rated games", taste.rated.size), Modifier.padding(top = 12.dp), Backlit.section)
-                }
-                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow(tr("Your ranking"), null, ranked, under = tr("Every scored game, best first")) }
-                Halves {
-                again()
-                if (taste.genres.size > 1) Genres(taste.genres.take(8), average)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Differences(model, taste, state.preferences.rawgKey.isNotEmpty() || state.preferences.igdbReady) { openGame(it, "taste") } }
-                val turns = remember(state.entries) { state.entries.turns().take(3) }
-                if (turns.isNotEmpty() && state.preferences.shows(Extra.SECOND)) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionTitle(tr("You changed your mind"), Modifier.padding(top = 12.dp))
-                    Column { turns.forEach { TurnRow(model, it, "taste") { openGame(it.entry.game.id, "taste") } } }
-                }
-                if (taste.lengths.size > 1) Groups(tr("By length"), taste.lengths)
-                if (taste.platforms.size > 1) Groups(tr("By platform"), taste.platforms.take(6))
-                if (taste.moods.size > 1) Groups(tr("By mood"), taste.moods.take(8))
-                if (taste.parts.size > 1) Groups(tr("Parts of a game"), taste.parts)
-                if (taste.reasons.isNotEmpty()) Bars(tr("Why you drop games"), taste.reasons.map { (reason, count) -> Triple(reason.label, games(count), count) })
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+        parts()
+        val again = @Composable { if (state.preferences.shows(Extra.SECOND)) SecondThoughts(model, state, Modifier.padding(top = 12.dp)) }
+        if (average == null || taste.rated.size < 3) again()
+        if (average == null || taste.rated.size < 3) Empty(tr("Not enough scores yet"), tr("Rate at least three games first."))
+        else {
+            Column(Modifier.padding(top = 12.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
+                Text(score(average), Modifier.snug(88), style = Backlit.numeral(88), maxLines = 1)
+                Muted(tr("average over {1} rated games", taste.rated.size), Modifier.padding(top = 12.dp), Backlit.section)
+            }
+            Column(Modifier.fillMaxWidth().acrylic()) { OpenRow(tr("Your ranking"), null, ranked, under = tr("Every scored game, best first")) }
+            Halves {
+            again()
+            if (taste.genres.size > 1) Genres(taste.genres.take(8), average)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Differences(model, taste, state.preferences.rawgKey.isNotEmpty() || state.preferences.igdbReady) { openGame(it, "taste") } }
+            val turns = remember(state.entries) { state.entries.turns().take(3) }
+            if (turns.isNotEmpty() && state.preferences.shows(Extra.SECOND)) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle(tr("You changed your mind"), Modifier.padding(top = 12.dp))
+                Column { turns.forEach { TurnRow(model, it, "taste") { openGame(it.entry.game.id, "taste") } } }
+            }
+            if (taste.lengths.size > 1) Groups(tr("By length"), taste.lengths)
+            if (taste.platforms.size > 1) Groups(tr("By platform"), taste.platforms.take(6))
+            if (taste.moods.size > 1) Groups(tr("By mood"), taste.moods.take(8))
+            if (taste.parts.size > 1) Groups(tr("Parts of a game"), taste.parts)
+            if (taste.reasons.isNotEmpty()) Bars(tr("Why you drop games"), taste.reasons.map { (reason, count) -> Triple(reason.label, games(count), count) })
             }
         }
-    } }
+    }
 }
 
 /** Each genre against the user's own average: how far the point stands from the line is what they think of it. */

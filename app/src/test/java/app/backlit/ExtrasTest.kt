@@ -215,7 +215,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Search your notes"); shoot("p-diary"); up(2); shoot("p-diary-end")
         // On a wide screen the calendar is always there.
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
-            ui.onNode(SemanticsMatcher("chooses a day") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Choose a day" }).performClick(); waitFor("Previous month"); shoot("p-diary-month")
+            ui.chooseDay(); waitFor("Previous month"); shoot("p-diary-month")
             Espresso.pressBack(); ui.waitForIdle()
         }
         up(-9)
@@ -454,7 +454,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     @Test fun month25() = open(before = ::untidy) {
         ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes"); ui.diary()
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
-            ui.onNode(SemanticsMatcher("chooses a day") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Choose a day" }).performClick(); waitFor("Previous month"); shoot("v-month")
+            ui.chooseDay(); waitFor("Previous month"); shoot("v-month")
         }
         val on = today.minusDays(12)
         if (on.month != today.month) desc("Previous month").performClick()

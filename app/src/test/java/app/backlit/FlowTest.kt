@@ -378,9 +378,7 @@ class FlowTest {
             ui.onNodeWithContentDescription("One more, Games").performClick()
             tap("Save goal")
             waitFor("Finish 13 games in"); waitFor("of 13")
-            ui.onNodeWithContentDescription("Back").press(ui)
 
-            waitFor("Profile")
             ui.onNodeWithContentDescription("Settings").performClick()
             ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
             waitFor("Delete entire library")
@@ -998,7 +996,7 @@ class FlowTest {
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("More appears here")
             ui.onAllNodes(hasText("under 10 hours", substring = true)).assertCountEquals(0)
-            ui.onAllNodes(hasText("Your awards")).assertCountEquals(0); back(); waitFor("Search your notes")
+            ui.onAllNodes(hasText("Your awards")).assertCountEquals(0)
             ui.toLibrary(); ui.onAllNodes(hasText("Fez") and hasClickAction()).onFirst().performClick(); waitFor("Your log")
             listOf("Checklist", "Your verdict").forEach { ui.onAllNodes(hasText(it)).assertCountEquals(0) }
             ui.onAllNodes(hasText("Tense", substring = true)).assertCountEquals(0); ui.onAllNodes(hasText("Score its parts and mood")).assertCountEquals(0)

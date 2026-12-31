@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.8
+
+Your profile has a new layout. Your best four games run edge to edge under your name, and your diary starts right below them.
+
+Diary, Statistics and Lists are tabs now, so nothing opens on another screen. A list opens in your library.
+
+A score changed again right after the last change went out no longer waits for the next refresh.
+
 ## 3.7.1
 
 Your banner can be placed now. In Edit profile, drag it to where you like it and pinch to zoom in. Other people see it the same way.

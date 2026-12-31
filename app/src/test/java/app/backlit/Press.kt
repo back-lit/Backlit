@@ -68,6 +68,9 @@ fun ComposeTestRule.rescore() {
 /** From the top of the profile down to the diary. With large letters it starts below the screen. */
 fun ComposeTestRule.diary() { onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performTouchInput { swipeUp(centerY * 1.4f, centerY * .6f, 500) }; waitForIdle() }
 
+/** Opens the calendar: from beside the tabs, or from the month at the top once the diary fills the page. */
+fun ComposeTestRule.chooseDay() = onAllNodes(hasContentDescription("Choose a day") or SemanticsMatcher("chooses a day") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Choose a day" }).onFirst().performClick()
+
 /** Opens a game from the covers in the library, which start below the one being played. */
 fun ComposeTestRule.cover(title: String): SemanticsNodeInteraction {
     val one = hasText(title) and hasClickAction()
