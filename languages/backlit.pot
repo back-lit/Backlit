@@ -2610,8 +2610,47 @@ msgid "rated"
 msgstr ""
 
 #: FeedPost.kt Following.kt
+msgid "Do not save this list"
+msgstr ""
+
+#: FeedPost.kt Following.kt
+msgid "Save this list"
+msgstr ""
+
+#. {1} is post.title
+#: FeedPost.kt
+msgid "Add {1} to your backlog"
+msgstr ""
+
+#. {1} is joinDetails(lead!!.title, lead.tenths?.let(::score))
+#. {1} is it.title
+#: FeedPost.kt Ratings.kt
+msgid "Most liked: {1}"
+msgstr ""
+
+#. {1} is it
+#. {1} is "\u0000"
+#: FeedPost.kt Following.kt
+msgid "by {1}"
+msgstr ""
+
+#: FeedPost.kt
+msgctxt "With: rated {n} games"
+msgid "rated 1 game"
+msgid_plural "rated {n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: FeedPost.kt Following.kt
 msgid "Open the post"
 msgstr ""
+
+#: FeedPost.kt Ratings.kt
+msgctxt "With: And {n} more games"
+msgid "And 1 more game"
+msgid_plural "And {n} more games"
+msgstr[0] ""
+msgstr[1] ""
 
 #. {1} is by.short
 #: FeedPost.kt Following.kt Ratings.kt
@@ -2630,36 +2669,10 @@ msgstr ""
 msgid "edited"
 msgstr ""
 
-#. {1} is it
-#. {1} is "\u0000"
-#: FeedPost.kt Following.kt
-msgid "by {1}"
-msgstr ""
-
-#: FeedPost.kt Following.kt
-msgid "Do not save this list"
-msgstr ""
-
-#: FeedPost.kt Following.kt
-msgid "Save this list"
-msgstr ""
-
-#. {1} is post.title
-#: FeedPost.kt
-msgid "Add {1} to your backlog"
-msgstr ""
-
 #. {1} is score(it)
 #: FeedPost.kt
 msgid "You gave it {1}"
 msgstr ""
-
-#: FeedPost.kt Ratings.kt
-msgctxt "With: And {n} more games"
-msgid "And 1 more game"
-msgid_plural "And {n} more games"
-msgstr[0] ""
-msgstr[1] ""
 
 #: Finder.kt
 msgid "Last played"
@@ -5619,27 +5632,9 @@ msgstr ""
 msgid "No review fits"
 msgstr ""
 
-#: Ratings.kt
-msgctxt "With: rated {n} games"
-msgid "rated 1 game"
-msgid_plural "rated {n} games"
-msgstr[0] ""
-msgstr[1] ""
-
-#. {1} is post.title
-#. {2} is score(post.tenths!!)
-#: Ratings.kt Together.kt
-msgid "{1}, {2} out of 10"
-msgstr ""
-
 #. {1} is part
 #: Ratings.kt
 msgid "about {1}% of the main story"
-msgstr ""
-
-#. {1} is it.title
-#: Ratings.kt
-msgid "Most liked: {1}"
 msgstr ""
 
 #. {1} is goal.year
@@ -7430,6 +7425,12 @@ msgstr ""
 msgid "{1} loved, you have not played"
 msgstr ""
 
+#. {1} is post.title
+#. {2} is score(post.tenths!!)
+#: Together.kt
+msgid "{1}, {2} out of 10"
+msgstr ""
+
 #. {1} is pair.title
 #. {2} is score(pair.mine)
 #. {3} is person.short
@@ -7813,13 +7814,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Posts on Home show the game's box down their left side. Who made the game stands under its title now, apart from the person's own words. Rate and review is redrawn too, with the art above and the ten blocks right below your score."
+msgid "Every post on Home has the same shape now. Games rated in one go show their covers down the side, with each score next to its title, and so does a goal someone reached."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Settings are tiles now, and each one opens a short page of its own. The row for a library that is safe in your account is gone."
+msgid "Box art shows sooner on a slow connection and is remembered between visits. Release dates and sale prices no longer stop at one game that cannot be read. A full phone no longer closes the app, and it writes less to storage."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "RetroAchievements and IsThereAnyDeal are gone, with the keys you had for them. The games you added stay, and sales come from Steam."
+msgid "A post dated in the future no longer holds the top of Home."
 msgstr ""

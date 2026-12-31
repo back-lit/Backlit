@@ -98,7 +98,7 @@ internal fun SemanticsNodeInteractionsProvider.flaws(): List<String> {
     val nameless = onAllNodes(hasClickAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)).fetchSemanticsNodes().filter { it.boundsInWindow.let { b -> b.width > 0 && b.height > 0 } && !it.named() }.map { "a button without a name at ${it.boundsInWindow}" }
     fun SemanticsNode.up() = generateSequence(parent) { it.parent }
     fun SemanticsNode.list() = up().firstOrNull { SemanticsProperties.VerticalScrollAxisRange in it.config }?.id
-    val texts = onAllNodes(any, useUnmergedTree = true).fetchSemanticsNodes().filter { it.children.isEmpty() && !it.words().isNullOrBlank() && it.list() != null && (sequenceOf(it) + it.up()).none { n -> SemanticsProperties.Selected in n.config } }.groupBy { it.list() }
+    val texts = onAllNodes(any, useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced && it.children.isEmpty() && !it.words().isNullOrBlank() && it.list() != null && (sequenceOf(it) + it.up()).none { n -> SemanticsProperties.Selected in n.config } }.groupBy { it.list() }
     val over = texts.values.flatMap { all -> all.flatMapIndexed { i, a -> all.drop(i + 1).mapNotNull { b ->
         // A line of large letters is higher than its letters, so only what lies well inside it counts. A number that rolls stands there twice.
         fun SemanticsNode.inner() = boundsInWindow.let { box -> box.deflate(0f).copy(top = box.top + box.height * .25f, bottom = box.bottom - box.height * .25f) }

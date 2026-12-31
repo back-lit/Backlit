@@ -120,7 +120,7 @@ internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGam
             Column(Modifier.weight(1f)) {
                 Text(post.title, style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 // The first studio of several is enough here. The post's own page has them all.
-                (if (list) gameCount(post.size) else if (many) tr("Most liked: {1}", joinDetails(lead!!.title, lead.tenths?.let(::score))) else post.studio?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
+                (if (list) gameCount(post.size) else if (many) tr("Most liked: {1}", joinDetails(lead!!.title, lead.tenths?.let(::score))) else post.studio.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
             }
             if (!list) post.tenths?.let { Scored(it, 40) }
         }

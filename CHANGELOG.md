@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.2
+
+Every post on Home has the same shape now. Games rated in one go show their covers down the side, with each score next to its title, and so does a goal someone reached.
+
+Box art shows sooner on a slow connection and is remembered between visits. Release dates and sale prices no longer stop at one game that cannot be read. A full phone no longer closes the app, and it writes less to storage.
+
+A post dated in the future no longer holds the top of Home.
+
 ## 4.1
 
 Posts on Home show the game's box down their left side. Who made the game stands under its title now, apart from the person's own words. Rate and review is redrawn too, with the art above and the ten blocks right below your score.

@@ -188,7 +188,7 @@ The two bars of a comparison are ink for you and grey for them, always with the 
 At the top of the Library. The games being played are cards of 28 dp corners and at least 224 dp, one across the page or a strip where the next one shows. Two round buttons on the picture, never more. Sections are 32 dp apart.
 
 ## Ratings of everyone
-Your score and the average stand side by side as numerals of the same size, with a hairline between. Under them ten bars, 1 to 10, in grey, and yours in ink. A rating bundle is a row of up to four covers with the score in the corner, three with large text.
+Your score and the average stand side by side as numerals of the same size, with a hairline between. Under them ten bars, 1 to 10, in grey, and yours in ink. Games rated in one go are one post: up to four covers down its side, and beside them each title with its score. Past five, the first four stand and the rest open in place.
 
 ## Home
 No tab has a title: the dock names it, and so does TalkBack. The bell, Find people and Settings stand in one line with the first thing on the page, or in a line above it where the width is short. News is an 8 dp rose dot in a 2 dp ring of the ground color at the upper right of the bell, and in words for TalkBack. In the list a new line has the same dot at its end.
