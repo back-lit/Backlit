@@ -195,6 +195,8 @@ No tab has a title: the dock names it, and so does TalkBack. The bell, Find peop
 
 The feed starts under its two choices. No game of your own stands above it. In Everyone, someone you do not follow takes at most three cards out of any 24 hours, scores given in one go count as one, and the same longer text stands once. Their profile shows all of it, and Following has no limit.
 
+Everyone goes by day, newest day first. Within a day a post moves up by 5 hours when it is by someone you follow or someone they follow, by 4 when it is about a game in your library or on your wishlist, and by 2 when it says something. The same person or game never comes twice in a row while the day has another post to put between. The next page always goes below what was there, and nothing moves until the feed is read again. Following is newest first.
+
 ## Profile banner
 264 dp of the favorite game's art from the top edge, fading out before the name. 72 dp of it stay free above the name. Four covers in a row below. No banner without a favorite or a score.
 

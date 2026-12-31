@@ -77,6 +77,12 @@ data class Known(
     val wall: Set<String> = emptySet(),
     val depth: Long = 0,
     val next: String? = null,
+    /** How far down each page before the last one reached. */
+    val cuts: List<Long> = emptyList(),
+    /** Whom the people the user follows do follow, those most of them do first, when that was read, and for which follows. */
+    val near: Set<String> = emptySet(),
+    val nearAt: Long = 0,
+    val nearOf: Set<String> = emptySet(),
     /** Who chose which of the app's pictures. Empty for someone who was asked and has none. */
     val icons: Map<String, String> = emptyMap(),
     /** Whether the user's server can keep something between friends. Null until it was asked. */
@@ -774,6 +780,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 if (known.friendsWork == true) coroutineScope { (known.friends + me).map { did -> async { limit.withPermit { roomOf(did) } } }.awaitAll() }
             }
             var named = false
+            if (known.everyone) part { nearby() }
             if (known.everyone) part { named = page(null) }
             part { meet() }
             // The newest each time, and of the older ones those that nobody asked about for longest.
@@ -822,6 +829,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 others = k.others + found.map { it.by }.filter { !own(it) },
                 wall = if (on == null && !joins) uris else k.wall - gone + uris,
                 next = if (joins) k.next else links.more?.takeIf { links.from.isNotEmpty() },
+                cuts = if (joins) k.cuts else if (on == null) emptyList() else k.cuts + k.depth,
                 depth = if (joins) k.depth else if (on == null) reach ?: 0 else minOf(k.depth, reach ?: k.depth),
             )
         }
@@ -840,6 +848,17 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 if (answer.ok) answer.json.let { r -> r["value"].obj()?.let { postOf(uri, r.text("cid").orEmpty(), did, it, false, at) } } else null
             } catch (e: IOException) { had } }
         } }.awaitAll() }.filterNotNull()
+    }
+
+    /** Reads whom the people the user follows do follow, once a day or when they follow someone else. */
+    private suspend fun nearby() {
+        val mine = known.follows
+        if (mine == known.nearOf && now() - known.nearAt < 24 * 60 * 60_000) return
+        val asked = mine.filter { !known.hidden(it) }.take(CIRCLE)
+        val theirs = coroutineScope { asked.map { did -> async { limit.withPermit { try { list(did, client.follow, 100).records.mapNotNull { it.value.text("subject")?.takeIf(AddressBook::isDid) }.toSet() } catch (e: IOException) { null } } } }.awaitAll() }.filterNotNull()
+        if (theirs.isEmpty() && asked.isNotEmpty()) return
+        val near = theirs.flatten().groupingBy { it }.eachCount().filterKeys { it != known.me && it !in mine }.entries.sortedByDescending { it.value }.take(NEAR).map { it.key }.toSet()
+        change { it.copy(near = near, nearAt = now(), nearOf = mine) }
     }
 
     /** The next page, for someone who reached the end of the last one. */
@@ -1354,6 +1373,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         const val MOST_PICTURE = 2_000_000
         /** How many people are asked one by one, beside those the user follows. */
         const val CROWD = 40
+        /** How many of the people followed are asked whom they follow, and how many of those are kept. */
+        private const val CIRCLE = 40
+        private const val NEAR = 1_000
         const val PAGE = 40
         /** How many games of a shelf come with their picture. */
         const val PICTURED = 9

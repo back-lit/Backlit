@@ -298,6 +298,39 @@ fun bundled(feed: List<Post>): List<Bundle> {
     return lines.flatMap { if (it.size >= 3) listOf(Bundle(it)) else it.map { one -> Bundle(listOf(one)) } }.sortedByDescending { it.first.at }
 }
 
+/**
+ * What the user may care about: [games] of theirs by what they are called in short, and [people] they follow or whom someone they follow does.
+ * It only moves posts about within a day, by as many hours as below.
+ */
+class Leaning(private val me: String?, private val people: Set<String>, private val games: Set<String>) {
+    fun nudge(line: Bundle): Long = HOUR * (
+        // Your own never sink below what they would be with everything going for them.
+        if (line.first.by == me) CLOSE + GAME + WORDS
+        else (if (line.first.by in people) CLOSE else 0) + (if (line.posts.any { it.ofGame && it.about in games }) GAME else 0) + if (line.first.words.isNotEmpty()) WORDS else 0
+    )
+    companion object { private const val HOUR = 60 * 60_000L; const val CLOSE = 5; const val GAME = 4; const val WORDS = 2 }
+}
+
+/**
+ * The order of Everyone. Newer days first, and within a day the newest first, but for the nudges of [to].
+ * The same person or the same game never comes twice in a row while that day has something else to put between.
+ * Each of [cuts] is where a page that was read ended, so what the next one brings always goes below what was there.
+ */
+fun arranged(lines: List<Bundle>, to: Leaning, cuts: List<Long> = emptyList(), day: (Long) -> Long = { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }): List<Bundle> {
+    val out = ArrayList<Bundle>(lines.size)
+    fun alike(a: Bundle, b: Bundle) = a.first.by == b.first.by || a.posts.size == 1 && b.posts.size == 1 && a.first.ofGame && b.first.ofGame && a.first.about == b.first.about
+    lines.groupBy { line -> cuts.count { line.first.at < it } to -day(line.first.at) }.toSortedMap(compareBy({ it.first }, { it.second })).values.forEach { group ->
+        val left = group.sortedByDescending { it.first.at + to.nudge(it) }.toMutableList()
+        while (left.isNotEmpty()) {
+            // Someone who has more than half of what is left goes next, or their posts would end up in a row at the foot of the day.
+            val most = left.groupingBy { it.first.by }.eachCount().entries.find { it.value * 2 > left.size }?.key
+            fun fits(it: Bundle) = out.isEmpty() || !alike(out.last(), it)
+            out += left.removeAt(left.indexOfFirst { it.first.by == most && fits(it) }.takeIf { it >= 0 } ?: left.indexOfFirst(::fits).coerceAtLeast(0))
+        }
+    }
+    return out
+}
+
 internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it) } }
 
 internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? = reading { replyIn(uri, by, value, friends, now, cid) }

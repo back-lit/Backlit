@@ -2,6 +2,8 @@ package app.backlit.ui
 
 import androidx.compose.foundation.selection.selectableGroup
 import app.backlit.tr
+import app.backlit.social.Leaning
+import app.backlit.social.arranged
 import app.backlit.social.bundled
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,7 +83,9 @@ fun HomeScreen(
         }
     }
     val wait = rememberWait()
-    val lines = remember(people.feed) { bundled(people.feed) }
+    // What the user cares about is looked at anew with each reading, or a post would move away under the finger that added its game.
+    val leaning = remember(people.known.me, people.known.readAt, state.entries.isEmpty()) { Leaning(people.known.me, people.known.follows + people.known.near, state.entries.filter { it.game.shelf != Shelf.DROPPED }.map { core(it.game.title) }.toSet()) }
+    val lines = remember(people.feed, leaning, people.known.everyone) { bundled(people.feed).let { if (people.known.everyone) arranged(it, leaning, people.known.cuts) else it } }
     fun LazyListScope.feed() {
         if (!people.joined) return
         val feed = people.feed

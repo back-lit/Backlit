@@ -2,6 +2,12 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.4
+
+Everyone puts what matters to you first. Within each day, posts about games in your library or on your wishlist move up, and so do reviews and posts by people your friends follow.
+
+The same person or game no longer comes twice in a row when there is something else to show. Following is still newest first.
+
 ## 4.3
 
 Nobody can fill Everyone by themselves anymore. Of someone you don't follow you see up to three posts a day, and a text they repeat shows only once. Games rated in one go count as one post.
