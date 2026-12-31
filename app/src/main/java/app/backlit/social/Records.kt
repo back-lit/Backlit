@@ -256,12 +256,41 @@ fun lovedBy(state: SocialState, has: (String) -> Boolean): List<Pair<Post, List<
 /** One line of the feed: a share, or several ratings somebody gave in one go. */
 class Bundle(val posts: List<Post>) { val first get() = posts.first(); val key get() = first.uri }
 
+/** A score and nothing else, for everyone. Several of these become one card. */
+private val Post.quick get() = rating && words.isEmpty() && tenths != null && !friends
+
+/** How much of someone the user does not follow stands in Everyone: this many cards out of any day. */
+const val DAILY = 3
+
+/** What one account may take of a page of the index, so that nobody fills it alone. */
+internal const val SHARE = 15
+
+/**
+ * Keeps one account from filling Everyone. Of each stranger the newest [DAILY] of any 24 hours stay, and the same longer text only once.
+ * Scores given in one go count as one, as they are one card. Nothing one account writes can hide what another wrote. [feed] is newest first.
+ */
+fun calm(feed: List<Post>, free: (String) -> Boolean): List<Post> {
+    class Seen { val cards = mutableListOf<Long>(); val said = mutableSetOf<String>(); var run = 0L; var length = 0 }
+    val seen = mutableMapOf<String, Seen>()
+    return feed.filter { post ->
+        if (free(post.by)) return@filter true
+        val by = seen.getOrPut(post.by, ::Seen)
+        if (post.quick && by.length in 1..11 && by.run - post.at <= 12 * 60 * 60_000L) { by.length++; return@filter true }
+        if (by.cards.count { it - post.at < 24 * 60 * 60_000L } >= DAILY) return@filter false
+        val said = post.words.lowercase().filter { it.isLetterOrDigit() }
+        if (said.length >= 40 && !by.said.add(said)) return@filter false
+        by.cards += post.at
+        if (post.quick) { by.run = post.at; by.length = 1 }
+        true
+    }
+}
+
 /** Ratings without a word that one person gave within half a day stand together, where the newest of them is. */
 fun bundled(feed: List<Post>): List<Bundle> {
     val held = mutableMapOf<String, MutableList<Post>>()
     val lines = mutableListOf<MutableList<Post>>()
     for (post in feed) {
-        if (!post.rating || post.words.isNotEmpty() || post.tenths == null || post.friends) { lines += mutableListOf(post); continue }
+        if (!post.quick) { lines += mutableListOf(post); continue }
         val open = held[post.by]?.takeIf { it.first().at - post.at <= 12 * 60 * 60_000L && it.size < 12 }
         if (open != null) open += post else lines += mutableListOf(post).also { held[post.by] = it }
     }

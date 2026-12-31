@@ -187,6 +187,7 @@ data class SocialState(
         from(known.follows + listOfNotNull(known.me) + known.others.filter(::proper))
             // What is older than the last page waits for the next one, or that would slip in above what was just read.
             .let { all -> if (known.next == null) all else all.filter { it.at >= known.depth } }
+            .let { all -> calm(all) { it == known.me || it in known.follows } }
     } }
     /** All that decides who and what is in the feed. */
     private fun parts() = listOf<Any?>(known.posts, known.follows, known.me, known.blocked, known.muted, known.mutedGames)
@@ -804,7 +805,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
      */
     private suspend fun page(on: String?): Boolean {
         val links = book.pointers(MARK, client.share, "app", PAGE, on) ?: return false
-        val found = fetch(links)
+        val some = links.from.groupBy { it.first }.flatMap { (did, all) -> if (did == known.me || did in known.follows) all else all.take(SHARE) }.toSet()
+        val found = fetch(Links(links.total, links.from.filter { it in some }))
         // A date is only what someone wrote down, so a few that are far off do not decide.
         val reach = found.map { it.at }.sortedDescending().let { it.getOrNull(it.size * 9 / 10) }
         val uris = found.map { it.uri }.toSet()

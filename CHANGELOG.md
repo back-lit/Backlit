@@ -2,6 +2,12 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.3
+
+Nobody can fill Everyone by themselves anymore. Of someone you don't follow you see up to three posts a day, and a text they repeat shows only once. Games rated in one go count as one post.
+
+Following still shows everything, and so does each profile.
+
 ## 4.2
 
 Every post on Home has the same shape now. Games rated in one go show their covers down the side, with each score next to its title, and so does a goal someone reached.

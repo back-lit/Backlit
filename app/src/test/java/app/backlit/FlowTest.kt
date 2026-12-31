@@ -269,7 +269,7 @@ class FlowTest {
         meanwhile {
             app.library.addFromSteam(listOf(SteamGame(1, "Portal", 600, 0, 1_600_000_000), SteamGame(2, "Braid", 300, 0, 1_500_000_000), SteamGame(3, "Fez", 0, 0, 0)))
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Library").performClick()
             tap("2 played games to sort")
             waitFor("Portal")
@@ -350,7 +350,7 @@ class FlowTest {
 
     @Test fun `make a list, set a goal, then delete the library and undo`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Library").performClick()
             tap("Tunic")
             ui.shelves()
@@ -498,7 +498,7 @@ class FlowTest {
     @Test fun `share the year as an image`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         val file = File(app.cacheDir, "share/backlit-${LocalDate.now().year}.png")
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
@@ -560,7 +560,7 @@ class FlowTest {
 
     @Test fun `the log on a game page is where a session can be corrected`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Library").performClick()
             tap("Celeste")
             waitFor("More options")

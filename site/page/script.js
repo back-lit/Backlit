@@ -393,6 +393,20 @@ const card = (p, own) => {
   seen(e, () => listen(p, 20).then(tell))
   return e
 }
+/** The same as calm() in Records.kt: of each stranger three cards out of any day, and the same longer text only once. */
+const fewer = posts => {
+  const seen = {}
+  return posts.filter(p => {
+    if (p.by === S.me || S.follows.has(p.by)) return true
+    const o = seen[p.by] = seen[p.by] || { cards: [], said: new Set(), run: 0, length: 0 }, quick = p.rating && !p.words && p.score
+    if (quick && o.length && o.length < 12 && o.run - p.at <= 432e5) return !!++o.length
+    if (o.cards.filter(at => at - p.at < 864e5).length >= 3) return false
+    const said = (p.words || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+    if (said.length >= 40) { if (o.said.has(said)) return false; o.said.add(said) }
+    o.cards.push(p.at); if (quick) { o.run = p.at; o.length = 1 }
+    return true
+  })
+}
 /** Ratings without a word that one person gave within half a day stand together. */
 const bundled = posts => {
   const out = [], open = {}
@@ -433,7 +447,8 @@ const users = async () => { for (const relay of PLACES.relays) { const r = await
 const wall = async further => {
   const l = await links(MARK, 'share:app', 40, further ? S.next : null)
   let found
-  if (l) found = await Promise.all(l.from.map(x => { const had = S.posts.get('at://' + x.did + '/' + ROOT + '.share/' + x.rkey); return had && !had.rating ? had : turn(() => fetchPost(x.did, x.rkey)).catch(none) }))
+  const had = {}, mine = d => d === S.me || S.follows.has(d)
+  if (l) found = await Promise.all(l.from.filter(x => mine(x.did) || (had[x.did] = (had[x.did] || 0) + 1) <= 15).map(x => { const had = S.posts.get('at://' + x.did + '/' + ROOT + '.share/' + x.rkey); return had && !had.rating ? had : turn(() => fetchPost(x.did, x.rkey)).catch(none) }))
   else if (further) throw new Fail(0, 'Offline')
   else { // While the index is away, some of those who use Backlit are asked one by one.
     const who = await users(); if (!who) throw new Fail(0, 'Offline')
@@ -449,7 +464,7 @@ const nearby = async () => {
   await meet(all.map(p => p.by)); following = all.sort((a, b) => b.at - a.at).slice(0, 120)
 }
 const feed = async (into, live, mine, anew) => {
-  const ready = () => mine ? following : S.wall && S.wall.map(u => S.posts.get(u)).filter(p => p && shows(p.by))
+  const ready = () => mine ? following : S.wall && fewer(S.wall.map(u => S.posts.get(u)).filter(p => p && shows(p.by)).sort((a, b) => b.at - a.at))
   const show = () => {
     const all = ready(), more = !mine && S.next && el('div', 'end', faint(1)), out = el('div', 'stack', cards(all), more)
     if (!all.length && !more) out.append(mine && !S.follows.size ? empty('Nobody to follow yet', '', el('a', { class: 'button', href: '?show=people' }, 'Find people')) : empty('Nothing shared yet', '', el('a', { class: 'button', href: '?show=people' }, 'Find people')))

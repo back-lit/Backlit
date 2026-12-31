@@ -25,7 +25,7 @@ import androidx.test.espresso.Espresso
 abstract class SocialScreens(look: Look) : Renders(look) {
     protected val net = FakeNet(app)
     @After fun end() = net.stop()
-    protected fun tab(name: String) = ui.onNode(hasContentDescription(name) and isSelectable()).performClick()
+    protected fun tab(name: String) { ui.shown(name); ui.onNode(hasContentDescription(name) and isSelectable()).performClick() }
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
     protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
     protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished"); block() }
@@ -413,6 +413,11 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertTrue("Someone Bluesky flagged stays out", "Not for strangers" !in titles()); assertTrue("Friends-only is not in the index", state().known.wall.none { it.startsWith("at:space") })
         net.records[net.did(named(3))]!!.clear(); renew(); assertTrue("What was deleted goes", "Game 3" !in titles()); assertTrue("Someone at the very end stays there", "Game 90" in titles()); ui.waitForIdle()
         page.performScrollToNode(hasText("Game 60", substring = true))
+    }
+
+    @Test fun `one account cannot fill Everyone, and all of it stays on its profile`() = open(before = { net.neighbourhood(); val loud = net.person("Loud"); repeat(60) { net.share(loud, "Loud $it", it / 6) }; people(5, true); net.joined() }) {
+        ui.atHome(); toFeed(); kotlinx.coroutines.runBlocking { repeat(3) { app.social.more() } }; assertEquals(3, titles().count { it.startsWith("Loud ") }); assertTrue("Game 5" in titles())
+        kotlinx.coroutines.runBlocking { app.social.follow(Person(net.did("Loud"))) }; ui.waitUntil(8_000) { ui.waitForIdle(); titles().count { it.startsWith("Loud ") } > 10 }
     }
 
     @Test fun `the feed loads more by itself on the way down`() = open(before = { net.neighbourhood(); people(90, true); net.joined() }) {

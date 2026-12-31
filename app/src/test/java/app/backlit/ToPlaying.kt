@@ -23,3 +23,9 @@ fun ComposeTestRule.toPlaying() {
     onAllNodes(hasText("Playing", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
     waitForIdle()
 }
+
+/** Waits for the first page, which comes once the library and the settings were read. With [name], for that tab. A test that starts elsewhere goes on after a while. */
+fun ComposeTestRule.shown(name: String? = null) {
+    val there = if (name != null) hasContentDescription(name) and isSelectable() else SemanticsMatcher("says something") { SemanticsProperties.Text in it.config || SemanticsProperties.ContentDescription in it.config }
+    try { waitUntil(5_000) { runCatching { onAllNodes(there).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) } } catch (e: ComposeTimeoutException) { }
+}

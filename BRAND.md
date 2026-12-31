@@ -193,7 +193,7 @@ Your score and the average stand side by side as numerals of the same size, with
 ## Home
 No tab has a title: the dock names it, and so does TalkBack. The bell, Find people and Settings stand in one line with the first thing on the page, or in a line above it where the width is short. News is an 8 dp rose dot in a 2 dp ring of the ground color at the upper right of the bell, and in words for TalkBack. In the list a new line has the same dot at its end.
 
-The feed starts under its two choices. No game of your own stands above it.
+The feed starts under its two choices. No game of your own stands above it. In Everyone, someone you do not follow takes at most three cards out of any 24 hours, scores given in one go count as one, and the same longer text stands once. Their profile shows all of it, and Following has no limit.
 
 ## Profile banner
 264 dp of the favorite game's art from the top edge, fading out before the name. 72 dp of it stay free above the name. Four covers in a row below. No banner without a favorite or a score.

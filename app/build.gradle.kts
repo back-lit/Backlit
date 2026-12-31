@@ -20,8 +20,8 @@ android {
         applicationId = "app.backlit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "4.2"
+        versionCode = 40
+        versionName = "4.3"
         // The page that tells Bluesky about this app, such as https://name.github.io/backlit/oauth-client-metadata.json.
         // Set it in gradle.properties as backlit.page. Without it Bluesky signs people in as it does for apps being tried out.
         val page = providers.gradleProperty("backlit.page").getOrElse("").trim()

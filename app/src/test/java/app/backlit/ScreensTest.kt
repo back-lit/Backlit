@@ -63,7 +63,7 @@ abstract class Renders(private val look: Look) {
             if (full) app.library.replaceAll(app.sampleLibrary())
         }
         before()
-        ActivityScenario.launch<androidx.activity.ComponentActivity>(start).use { block() }
+        ActivityScenario.launch<androidx.activity.ComponentActivity>(start).use { ui.shown(); block() }
     }
 
     protected fun waitFor(text: String) {
