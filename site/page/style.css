@@ -44,7 +44,7 @@ header #open { margin-left: auto }
 /* Over a picture they stand on the same glass as the bar. */
 body:is(:has(.banner:not(.bare)), :has(.join), :has(#hello:not([hidden]))) :is(.brand, #open, #back) { background: var(--glass); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); color: var(--ink) }
 body:is(:has(.banner:not(.bare)), :has(.join), :has(#hello:not([hidden]))) .brand { padding: 0 16px 0 12px; margin-left: -4px; border-radius: 24px }
-.brand svg { width: 28px; height: 28px }
+.brand svg { width: 36px; height: 24px }
 main { flex: 1; padding-bottom: 48px }
 .column { max-width: 600px; margin: 0 auto }
 .stack { display: grid; gap: 16px }

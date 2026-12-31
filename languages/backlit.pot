@@ -7944,5 +7944,5 @@ msgid "A finished game gets a page with what it took and the ten blocks to rate 
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Backlit has one look now: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar. Times to beat that cannot be true are left out."
+msgid "Backlit has a new icon, and one look: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar. Times to beat that cannot be true are left out."
 msgstr ""

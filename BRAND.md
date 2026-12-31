@@ -202,5 +202,8 @@ A light glyph on one of eight quiet grounds: rust, plum, teal, navy, moss, wine,
 ## On the web
 The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its wide art above the words, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
 
+## The mark
+A B with a four-pointed star cut out of its waist and a ring around it, always in one colour. The app icon has it in white on slate, with the aurora blue at the top right and violet at the bottom left. Themed icons, notifications and the head of the web page use the shape alone.
+
 ## Icons
 Outlined, 1.75 stroke, rounded ends, in the text colour. Never emoji, never decorative.

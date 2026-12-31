@@ -8,7 +8,7 @@ Home shows one post at a time across the screen, on the game's own wide art. A s
 
 A finished game gets a page with what it took and the ten blocks to rate it. A person's page shows how alike you two rate, and where you differ most. The wishlist starts with the largest sale.
 
-Backlit has one look now: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar. Times to beat that cannot be true are left out.
+Backlit has a new icon, and one look: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar. Times to beat that cannot be true are left out.
 
 ## 3.9
 

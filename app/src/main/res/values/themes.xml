@@ -6,7 +6,6 @@
     <color name="main">#F4F5F7</color>
     <color name="on_main">#0E1013</color>
     <color name="line">#343A43</color>
-    <color name="icon_ground">#0B1D23</color>
     <style name="Theme.Backlit" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
