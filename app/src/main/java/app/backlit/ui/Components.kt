@@ -176,14 +176,17 @@ fun MainButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, sides: Dp = 20.dp) {
+fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, sides: Dp = 20.dp, icon: ImageVector? = null) {
     val touch = remember { MutableInteractionSource() }
     val c = Backlit.colors
     Button(
         onClick, modifier.pressScale(touch).heightIn(min = 52.dp), enabled, buttonShape,
         colors = ButtonDefaults.buttonColors(c.quiet, c.ink, disabledContainerColor = c.quiet.copy(alpha = c.quiet.alpha / 2), disabledContentColor = c.muted.copy(alpha = .6f)),
         elevation = null, contentPadding = PaddingValues(horizontal = sides, vertical = 12.dp), interactionSource = touch,
-    ) { Text(label, style = Backlit.item, textAlign = TextAlign.Center) }
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp))
+        Text(label, style = Backlit.item, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable

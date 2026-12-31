@@ -311,7 +311,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("lists") { ListsScreen(model, open, back) }
                     composable("reviews/{title}") { stack -> ReviewsScreen(model, stack.arguments?.getString("title").orEmpty(), open, back) }
                     composable("post/{uri}?write={write}", listOf(navArgument("write") { defaultValue = "false" })) { stack -> PostScreen(model, state, stack.arguments?.getString("uri").orEmpty(), stack.arguments?.getString("write") == "true", open, back) }
-                    composable("pick") { PickForMeScreen(model, state, openGame, openSheet = { sheet = it }, back = back) }
+                    composable("pick") { PickForMeScreen(model, state, openGame, openSheet = { sheet = it }, open = open, back = back) }
                     composable("series") { AllSeriesScreen(model, state, { open("series/${Uri.encode(it)}") }, back) }
                     composable("series/{name}") { stack -> SeriesScreen(model, state, stack.arguments?.getString("name").orEmpty(), openGame, { open("volume/${Uri.encode(it.series)}/${Uri.encode(it.title)}") }, back) }
                     composable("volume/{series}/{title}") { stack ->
@@ -340,7 +340,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     }
                     composable("releases") { ReleasesScreen(model, state, openGame, { sheet = it }, back) }
                     composable("sort") { SortScreen(model, state, back = back) }
-                    composable("queue") { QueueScreen(model, state, openGame, { open("pick") }, back) }
+                    composable("queue") { QueueScreen(model, state, openGame, { if (!nav.popBackStack("pick", false)) open("pick") }, back) }
                     composable("recap/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
                         RecapScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
                     }

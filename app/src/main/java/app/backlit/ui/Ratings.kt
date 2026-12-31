@@ -1,5 +1,14 @@
 package app.backlit.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
 import app.backlit.mark
 import app.backlit.tr
 import app.backlit.trn
@@ -35,7 +44,7 @@ import app.backlit.data.*
 import app.backlit.social.*
 
 internal fun postPage(post: Post) = "post/${Uri.encode(post.uri)}"
-private fun ratings(n: Int) = trn(n, "1 rating", "{1} ratings", "%,d".format(n))
+internal fun ratings(n: Int) = trn(n, "1 rating", "{1} ratings", "%,d".format(n))
 
 /** "Finished, 41 h", for a line under a name. */
 private fun stateOf(post: Post): String = when (post.kind) {
@@ -60,7 +69,7 @@ internal fun SeenMenu(people: SocialState, open: Boolean, close: () -> Unit, cho
 
 /** How many ratings there are at each whole number. The bar that holds [own] is the bright one. */
 @Composable
-internal fun Spread(counts: List<Int>, own: Int?, modifier: Modifier = Modifier) {
+internal fun Spread(counts: List<Int>, own: Int?, modifier: Modifier = Modifier, high: Int = 72, digits: Boolean = true) {
     val c = Backlit.colors
     val most = counts.max().coerceAtLeast(1)
     val mine = own?.let(::bucketOf)
@@ -71,11 +80,11 @@ internal fun Spread(counts: List<Int>, own: Int?, modifier: Modifier = Modifier)
         counts.forEachIndexed { i, n ->
             val here = i + 1 == mine
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().height(72.dp), Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().height(high.dp), Alignment.BottomCenter) {
                     // The baseline stays where nobody gave a score, so ten places can be counted.
-                    Box(Modifier.fillMaxWidth().height(if (n == 0) 2.dp else (72 * n / most.toFloat()).coerceAtLeast(6f).dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (here) c.main else c.muted.copy(alpha = if (n == 0) .3f else .5f)))
+                    Box(Modifier.fillMaxWidth().height(if (n == 0) 2.dp else (high * n / most.toFloat()).coerceAtLeast(6f).dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(if (here) c.main else c.muted.copy(alpha = if (n == 0) .3f else .5f)))
                 }
-                Text("${i + 1}", Modifier.padding(top = 6.dp), color = if (here) c.ink else c.muted, style = Backlit.meta, textAlign = TextAlign.Center, maxLines = 1)
+                if (digits) Text("${i + 1}", Modifier.padding(top = 6.dp), color = if (here) c.ink else c.muted, style = Backlit.meta, textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }
@@ -89,51 +98,55 @@ internal fun OnBacklit(model: BacklitViewModel, game: Game, open: (String) -> Un
     LaunchedEffect(game.title) { model.social.look(game.title) }
     val tally = people.tally(game.title)?.takeIf { it.count > 0 }
     val friends = people.friendsOn(game.title).filter { it.kind != Kind.WISHED && it.kind != Kind.PLANNED }
-    val talk = people.talks[markOf(game.title)]
-    val reviews = people.reviews(game.title)
-    if (tally != null) Slab(modifier.padding(horizontal = 20.dp)) {
+    if (tally != null) Row(modifier.padding(horizontal = 20.dp).fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.Bottom) {
         if (tally.enough) {
-            val own = people.rated(game.title)?.takeIf { !it.friends }?.tenths
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(20.dp)) {
-                if (game.tenths != null) {
-                    Mean(score(game.tenths), tr("Your score"), if (own != null) tr("Public") else if (people.rated(game.title) != null) tr("Friends only") else tr("On this phone"), Modifier.weight(1f))
-                    VerticalDivider(color = Backlit.colors.line)
-                }
-                Mean(score(tally.average), tr("On Backlit"), ratings(tally.count), Modifier.weight(1f))
-            }
-            Spread(tally.spread, own, Modifier.padding(top = 20.dp))
-        } else {
-            Text(tr("{1} on Backlit so far", ratings(tally.count)), style = Backlit.item)
-            Muted(tr("The average shows once there are {1}", Tally.ENOUGH), Modifier.padding(top = 2.dp))
-        }
+            Column(Modifier.semantics(mergeDescendants = true) {}) { Text(score(tally.average), style = Backlit.numeral(44), maxLines = 1); Muted(ratings(tally.count), Modifier.padding(top = 4.dp)) }
+            Spread(tally.spread, people.rated(game.title)?.takeIf { !it.friends }?.tenths, Modifier.weight(1f), 56, digits = false)
+        } else Muted(tr("{1} on Backlit so far", ratings(tally.count)))
     }
-    if (friends.isNotEmpty()) Column(modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-        var all by rememberSaveable(game.title) { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { SectionTitle(tr("People you follow"), Modifier.weight(1f)); Muted(tr("{1} played it", friends.size)) }
-        Column(Modifier.fillMaxWidth().acrylic().padding(vertical = 8.dp)) {
-            friends.take(if (all) friends.size else 4).forEach { post ->
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(postPage(post)) }.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    if (friends.isNotEmpty()) Friends(people, friends, open, modifier.padding(horizontal = 20.dp))
+}
+
+internal fun SocialState.reviewCount(title: String): Int = reviews(title).size.let { here -> if (here == 0) 0 else maxOf(here, talks[markOf(title)]?.total ?: 0) }
+
+/** The people someone follows who played it, as one line that folds out. */
+@Composable
+private fun Friends(people: SocialState, friends: List<Post>, open: (String) -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    val c = Backlit.colors
+    var all by rememberSaveable { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (all) 180f else 0f, Springs.settle, label = "fold")
+    HorizontalDivider(color = c.line)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (all) tr("Close") else tr("Open"), role = Role.Button) { all = !all }.semantics { stateDescription = if (all) tr("Open") else tr("Closed") }.heightIn(min = 72.dp).padding(vertical = 12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        // The first few faces, each a little over the one before it.
+        Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy((-10).dp)) { friends.take(3).forEach { Box(Modifier.clip(CircleShape).background(c.ground).padding(2.dp)) { Face(people.person(it.by), 32) } } }
+        Column(Modifier.weight(1f)) {
+            Text(trn(friends.size, "1 person you follow played it", "{n} people you follow played it"), style = Backlit.item)
+            if (!all) Muted(friends.take(3).joinToString(", ") { joinWords(people.person(it.by).short, it.tenths?.let(::score)) }, Modifier.padding(top = 2.dp), Backlit.meta, 1)
+        }
+        Icon(Icons.Down, null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
+    }
+    AnimatedVisibility(all, enter = expandVertically(Springs.fold) + fadeIn(tween(220)), exit = shrinkVertically(Springs.fold) + fadeOut(tween(120))) {
+        Column {
+            friends.forEach { post ->
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(postPage(post)) }.heightIn(min = 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Face(people.person(post.by), 40)
                     Column(Modifier.weight(1f)) { Text(people.person(post.by).short, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis); Muted(stateOf(post)) }
                     post.tenths?.let { Text(score(it), style = Backlit.numeral(28)) }
                 }
             }
-            if (friends.size > 4 && !all) TextButton({ all = true }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(tr("Show all {1}", friends.size), color = Backlit.colors.ink, style = Backlit.nav) }
         }
-    }
-    if (reviews.isNotEmpty() && talk != null) Column(modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
-        val total = maxOf(talk.total, reviews.size)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { SectionTitle(tr("Reviews"), Modifier.weight(1f)); Muted("$total") }
-        reviews.popular(people).take(2).forEach { ReviewCard(model, people, it, open) }
-        if (total > 2) QuietButton(tr("All {1} reviews", total), { open("reviews/${Uri.encode(game.title)}") }, Modifier.fillMaxWidth())
     }
 }
 
+/** What people wrote about it, the best liked first. */
 @Composable
-private fun Mean(value: String, label: String, under: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
-    Text(value, style = Backlit.numeral(44), maxLines = 1)
-    Text(label, Modifier.padding(top = 8.dp), style = Backlit.item)
-    Muted(under, Modifier.padding(top = 2.dp))
+internal fun ReviewsPart(model: BacklitViewModel, people: SocialState, game: Game, open: (String) -> Unit, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(12.dp)) {
+    val total = people.reviewCount(game.title)
+    people.reviews(game.title).popular(people).take(5).forEach { ReviewCard(model, people, it, open) }
+    if (total > 2) QuietButton(tr("All {1} reviews", total), { open("reviews/${Uri.encode(game.title)}") }, Modifier.fillMaxWidth())
 }
 
 private fun List<Post>.popular(people: SocialState) = sortedWith(compareByDescending<Post> { people.hearts(it.uri) }.thenByDescending { people.replies(it.uri).size }.thenByDescending { it.at })
@@ -152,7 +165,7 @@ internal fun ReviewCard(model: BacklitViewModel, people: SocialState, post: Post
         }
         post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(32)) }
     }
-    Words(post, whole = false, above = 8.dp)
+    Words(post, above = 8.dp)
     Marks(model, people, post, true) { open("${postPage(post)}?write=true") }
 }
 
@@ -322,61 +335,31 @@ internal fun rememberDiscover(model: BacklitViewModel, state: AppState): Pair<So
     val people by model.social.state.collectAsStateWithLifecycle()
     if (people.joined) LaunchedEffect(Unit) { model.social.refresh().join(); model.social.findBest() }
     val mine = rememberMine(state)
-    return people to remember(people, mine) { if (!people.joined) Discover(emptyList(), emptyList(), emptyList()) else Discover(playedNow((people.everyone + people.following).distinctBy { it.uri }, System.currentTimeMillis()).take(3), people.best?.games.orEmpty().filter { !people.known.quiet(it.first) }, lovedBy(people) { mine.find(it) != null }, (people.saved + people.lists).distinctBy { it.uri }) }
+    return people to remember(people, mine) { if (!people.joined) Discover(emptyList(), emptyList(), emptyList()) else Discover(playedNow((people.everyone + people.following).distinctBy { it.uri }, System.currentTimeMillis()), people.best?.games.orEmpty().filter { !people.known.quiet(it.first) }, lovedBy(people) { mine.find(it) != null }, (people.saved + people.lists).distinctBy { it.uri }) }
 }
 
 internal fun gameOf(post: Post) = Game(title = post.title, year = post.year, steamAppId = null, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg)
 
 @Composable
-internal fun DiscoverParts(model: BacklitViewModel, state: AppState, people: SocialState, found: Discover, open: (String) -> Unit, pick: (Post) -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(32.dp)) {
-    val mine = rememberMine(state)
-    if (found.played.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(tr("Being played this week"))
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            found.played.forEach { (post, n) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp, 16.dp, 4.dp, 4.dp)).clickable(role = Role.Button, onClickLabel = tr("Open {1}", post.title)) { pick(post) }) {
-                    Cover(artOf(model, mine, post.title, post.cover, post), post.title, 16.dp, Modifier.fillMaxWidth().aspectRatio(2 / 3f), titled = true)
-                    Text(post.title, Modifier.padding(top = 8.dp), style = Backlit.nav, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Muted(trn(n, "1 person", "{n} people"), style = Backlit.meta)
-                }
-            }
-            repeat(3 - found.played.size) { Spacer(Modifier.weight(1f)) }
+internal fun FoundLoved(model: BacklitViewModel, mine: OwnGames, people: SocialState, loved: List<Pair<Post, List<Post>>>, pick: (Post) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    loved.forEach { (post, by) ->
+        Row(Modifier.fillMaxWidth().acrylic().clickable(role = Role.Button) { pick(post) }.padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Cover(artOf(model, mine, post.title, post.cover, post), post.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
+            Column(Modifier.weight(1f)) { Text(post.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(by.take(3).joinToString(", ") { "${people.person(it.by).short} ${score(it.tenths!!)}" }, maxLines = 2) }
+            Pill(tr("Want to play"), { model.wishFor(gameOf(post)) })
         }
     }
-    if (found.best.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(tr("Best rated on Backlit"))
-        Column(Modifier.fillMaxWidth().acrylic().padding(vertical = 8.dp)) {
-            found.best.forEachIndexed { i, (post, tally) ->
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { pick(post) }.padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Muted("${i + 1}", Modifier.widthIn(min = 16.dp), Backlit.item)
-                    Cover(artOf(model, mine, post.title, post.cover, post), post.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
-                    Column(Modifier.weight(1f)) { Text(post.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(joinDetails(post.year?.toString(), ratings(tally.count))) }
-                    Text(score(tally.average), style = Backlit.numeral(28))
-                }
-            }
+}
+
+/** Lists that people shared, and those the user saved. */
+@Composable
+internal fun FoundLists(model: BacklitViewModel, mine: OwnGames, people: SocialState, lists: List<Post>, open: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    lists.take(LISTS).forEach { list ->
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open("post/${Uri.encode(list.uri)}") }.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            list.games.firstOrNull()?.let { Cover(artOf(model, mine, it.title, it.cover, list), it.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true) }
+            Column(Modifier.weight(1f)) { Text(list.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(joinDetails(people.person(list.by).short, gameCount(list.size)), maxLines = 1) }
+            if (people.saved(list.uri)) Icon(Icons.SaveFull, tr("Saved"))
         }
     }
-    if (found.loved.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(tr("Loved by people you follow"))
-        found.loved.forEach { (post, by) ->
-            Row(Modifier.fillMaxWidth().acrylic().clickable(role = Role.Button) { pick(post) }.padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Cover(artOf(model, mine, post.title, post.cover, post), post.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
-                Column(Modifier.weight(1f)) { Text(post.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(by.take(3).joinToString(", ") { "${people.person(it.by).short} ${score(it.tenths!!)}" }, maxLines = 2) }
-                Pill(tr("Want to play"), { model.wishFor(gameOf(post)) })
-            }
-        }
-    }
-    if (found.lists.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(tr("Lists"))
-        Column(Modifier.fillMaxWidth().acrylic().padding(top = 8.dp, bottom = if (found.lists.size > LISTS) 0.dp else 8.dp)) {
-            found.lists.take(LISTS).forEach { list ->
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open("post/${Uri.encode(list.uri)}") }.padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    list.games.firstOrNull()?.let { Cover(artOf(model, mine, it.title, it.cover, list), it.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true) }
-                    Column(Modifier.weight(1f)) { Text(list.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(joinDetails(people.person(list.by).short, gameCount(list.size)), maxLines = 1) }
-                    if (people.saved(list.uri)) Icon(Icons.SaveFull, tr("Saved"))
-                }
-            }
-            if (found.lists.size > LISTS) { Line(); OpenRow(tr("All lists"), "${found.lists.size}", { open("lists") }) }
-        }
-    }
+    if (lists.size > LISTS) { Line(); OpenRow(tr("All lists"), "${lists.size}", { open("lists") }, edge = 0.dp) }
 }

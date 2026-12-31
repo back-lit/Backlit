@@ -66,7 +66,7 @@ class New36Test : SocialScreens(Look.DARK) {
         val first = game()
         net.put(net.me, net.client.share, "old", recordOf(SocialModel.draftOf(first, true, true, false, rating = true), net.client.share, null, emptyList(), null, System.currentTimeMillis() - 5 * 86_400_000L, true))
         until("known") { renew(); mine().singleOrNull()?.rating == true }
-        fun change(to: Float) { ui.onNode(hasText("Change your rating") and hasClickAction()).press(ui); waitFor("Review (optional)"); ui.score(to) }
+        fun change(to: Float) { ui.rescore(); waitFor("Review (optional)"); ui.score(to) }
         ui.toLibrary(); ui.cover("Celeste").performClick(); waitFor("Play again"); shoot("game-36"); change(7f); shoot("rate-again")
         ui.onNode(hasText("Post") and hasClickAction()).press(ui); until("a second post") { mine().size == 2 && mine().count { it.rating } == 1 }
         assertEquals("changed the score from 8.5 to 7.0", mine().first().did); assertTrue(mine().first().rating); assertEquals("What stood there stays, and no longer counts", 85 to false, mine().last().let { it.tenths to it.rating })
@@ -86,7 +86,7 @@ class New36Test : SocialScreens(Look.DARK) {
         server.routes["/player/titleHistory"] = """{"xuid":"99","titles":[{"titleId":"1","name":"Halo Infinite","type":"Game","titleHistory":{"lastTimePlayed":"2026-05-01T20:00:00Z"}}]}"""
         server.routes["/player/stats"] = """{"statlistscollection":[{"stats":[{"name":"MinutesPlayed","titleid":"1","value":"754"}]}]}"""
         open(full = false, before = { meanwhile { app.settings.setXbox("key", "99") } }) {
-            ui.atHome(); shoot("empty-home-36"); ui.onNodeWithText("Add a game").performClick(); waitFor("Search by title"); ui.onNodeWithText("Import").performClick(); waitFor("From Xbox"); ui.onNodeWithText("From Xbox").performClick(); waitFor("Halo Infinite"); ui.onNodeWithText("Last played May 1", substring = true).assertExists(); ui.onNode(hasText("Halo Infinite") and hasClickAction()).press(ui); ui.onNodeWithText("Add 1 game").performClick()
+            ui.atHome(); shoot("empty-home-36"); ui.onNodeWithText("Add a game").performClick(); waitFor("Search any game"); ui.onNodeWithText("Import").performClick(); waitFor("From Xbox"); ui.onNodeWithText("From Xbox").performClick(); waitFor("Halo Infinite"); ui.onNodeWithText("Last played May 1", substring = true).assertExists(); ui.onNode(hasText("Halo Infinite") and hasClickAction()).press(ui); ui.onNodeWithText("Add 1 game").performClick()
             until("added") { meanwhile { app.library.all() }.singleOrNull()?.minutes == 754 }; waitFor("1 game added"); ui.onNodeWithText("Undo").performClick(); until("undone") { meanwhile { app.library.all() }.isEmpty() }
         }
         server.stop()

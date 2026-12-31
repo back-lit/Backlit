@@ -143,9 +143,11 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     protected fun inTown(block: () -> Unit) = open(before = { town(); net.joined() }) { ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; block() }
     protected fun gameOf(title: String) { ui.toLibrary(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction()); ui.onAllNodes(hasText(title) and hasClickAction()).onLast().press(ui); waitFor("More options") }
 
+    protected fun reviews() { ui.onNode(hasText("Reviews", substring = true) and hasClickAction() and isSelectable()).press(ui); ui.waitForIdle() }
+
     @Test fun `ratings on a game`() = inTown {
-        gameOf("Celeste"); waitFor("People you follow"); ui.onNode(hasContentDescription("Ratings by score", substring = true)).performScrollTo(); ui.waitForIdle(); shoot("r-game")
-        ui.onNode(hasText("Reviews") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading)).performScrollTo(); ui.onRoot().performTouchInput { swipeUp(centerY * 1.5f, centerY * .8f, 500) }; ui.waitForIdle(); shoot("r-game-reviews")
+        gameOf("Celeste"); waitFor("you follow played it"); ui.onNode(hasContentDescription("Ratings by score", substring = true)).performScrollTo(); ui.waitForIdle(); shoot("r-game")
+        ui.onNode(hasText("you follow played it", substring = true)).press(ui); ui.waitForIdle(); shoot("r-game-friends"); reviews(); shoot("r-game-reviews")
         ui.onNode(hasText("All 4 reviews")).press(ui); waitFor("9 and up"); ui.waitForIdle(); shoot("r-reviews")
     }
 
@@ -186,8 +188,8 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     }
 
     @Test fun `finding a game`() = inTown {
-        ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("Best rated on Backlit"); ui.waitForIdle(); shoot("r-find")
-        ui.onRoot().performTouchInput { swipeUp(centerY * 1.6f, centerY * .4f, 600) }; ui.waitForIdle(); shoot("r-find-more")
+        ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("Best rated"); ui.waitForIdle(); shoot("r-find")
+        listOf("Best rated", "Lists", "Well known").forEach { ui.onNode(hasText(it) and isSelectable()).press(ui); ui.waitForIdle(); shoot("r-find-${it.lowercase().replace(' ', '-')}") }
     }
 
     @Test fun `the library starts with what is being played`() = open { ui.atHome(); shoot("home-quiet"); ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).assertIsDisplayed(); shoot("library-now") }
@@ -222,7 +224,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         ui.waitUntil(5_000) { net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } }; waitFor("On my list now"); ui.waitUntil(5_000) { ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }; ui.onAllNodesWithText("On my list now").assertCountEquals(1); shoot("social-commented")
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); waitFor("Delete your comment?"); shoot("social-delete-comment"); ui.onNodeWithText("Cancel").performClick(); ui.waitForIdle(); assertTrue(net.records[net.me]!!.any { it.key.startsWith(net.client.reply) })
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(5_000) { net.records[net.me]!!.none { it.key.startsWith(net.client.reply) } }
-        ui.onNodeWithContentDescription("Back").performScrollTo().performClick(); waitFor("Mira finished and rated it 9.2"); tab("Home"); waitFor("Find people")
+        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished and rated it 9.2"); tab("Home"); waitFor("Find people")
         ui.onNodeWithContentDescription("Find people").performScrollTo().performClick(); waitFor("Follow Ada")
         ui.onNodeWithContentDescription("Follow Ada").performScrollTo().performClick()
         ui.waitUntil(5_000) { net.records[net.me]!!.containsKey("${net.client.follow}/${net.did("Ada")}") }
@@ -262,7 +264,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertEquals("Likes counted once", 3, state().hearts(post.uri))
         waitFor("Activity, 1 new"); ui.onNodeWithContentDescription("Activity, 1 new").press(ui); waitFor("liked your post about Celeste"); ui.waitUntil(5_000) { ui.waitForIdle(); state().fresh == 0 }
         ui.onAllNodes(hasStateDescription("New")).assertCountEquals(1)
-        ui.onNodeWithText("liked your post about Celeste", substring = true).performClick(); waitFor("Add comment..."); ui.onNodeWithContentDescription("Back").press(ui); waitFor("follows you"); ui.onNodeWithContentDescription("Back").performClick(); ui.atHome()
+        ui.onNodeWithText("liked your post about Celeste", substring = true).performClick(); waitFor("Add comment..."); ui.onNodeWithContentDescription("Back").performClick(); waitFor("follows you"); ui.onNodeWithContentDescription("Back").performClick(); ui.atHome()
         look(); assertEquals("Reading again makes nothing new", 0, state().fresh); ui.onNodeWithContentDescription("Activity").assertExists()
         // A like taken back and given again does not ring twice, and nobody blocked is in it.
         net.records[mira]!!.keys.filter { it.startsWith(net.client.like) && post.uri in net.records[mira]!![it].toString() }.forEach { net.records[mira]!!.remove(it) }; look(); assertEquals(1, state().activity.first { it.what == What.LIKED_POST }.by.size)
@@ -343,7 +345,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     @Test fun `a post is edited where it stands, and keeps its likes and comments`() = joined {
         shares(); val post = mine("Celeste"); val mira = net.did("Mira"); net.like(mira, post.uri); net.say(mira, post.uri, "Lovely", 3); look()
         tab("Profile"); waitFor("Statistics"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Lovely", substring = true)); ui.onAllNodesWithText("Lovely", substring = true).onFirst().press(ui); waitFor("Add comment...")
-        ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onAllNodesWithText("Send a link").assertCountEquals(if (BuildConfig.SIGN_IN_PAGE.isEmpty()) 0 else 1); ui.onNodeWithText("Edit post").performClick(); waitFor("Save changes"); ui.onNodeWithText("Save changes").assertIsNotEnabled()
+        ui.onAllNodesWithContentDescription("More options").onLast().performClick(); ui.onAllNodesWithText("Send a link").assertCountEquals(if (BuildConfig.SIGN_IN_PAGE.isEmpty()) 0 else 1); ui.onNodeWithText("Edit post").performClick(); waitFor("Save changes"); ui.onNodeWithText("Save changes").assertIsNotEnabled()
         ui.onNode(hasSetTextAction() and hasText("Your words")).performTextInput("Second thoughts"); ui.onNodeWithText("Has spoilers").performClick(); shoot("social-edit"); ui.onNodeWithText("Save changes").performClick()
         ui.waitUntil(5_000) { ui.waitForIdle(); mine("Celeste").words == "Second thoughts" }; waitFor("edited")
         val kept = net.records[net.me]!!.entries.single { post.key in it.key }.value; assertEquals("true", kept["spoilers"].toString()); assertTrue("cover and the rest stay", "game" in kept && "createdAt" in kept)
@@ -365,7 +367,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `a link to a post that was never read fetches it`() {
         net.neighbourhood(); val far = net.person("Far"); val uri = net.share(far, "Citizen Sleeper", 3000, text = "Dice and kindness", marked = false).let { "at://$far/${net.client.share}/" + net.records[far]!!.keys.single { it.startsWith(net.client.share) }.substringAfter("/") }
-        open(before = { net.joined() }, start = link("post=" + uri.removePrefix("at://").replace("/${net.client.share}/", "/"))) { waitFor("Dice and kindness"); waitFor("Far"); ui.onNodeWithContentDescription("Back").press(ui); ui.atHome() }
+        open(before = { net.joined() }, start = link("post=" + uri.removePrefix("at://").replace("/${net.client.share}/", "/"))) { waitFor("Dice and kindness"); waitFor("Far"); ui.onNodeWithContentDescription("Back").performClick(); ui.atHome() }
     }
     @Test fun `a link works without an account too, and a dead one goes home again`() {
         net.neighbourhood(); val mira = net.did("Mira"); val key = net.records[mira]!!.entries.first { it.key.startsWith(net.client.share) && "Celeste" in it.value.toString() }.key.substringAfter("/")
@@ -442,7 +444,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `everything shared can be taken back, and the tab goes with it`() = joined {
         net.share(net.me, "Old one", 5); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.onNode(hasText("Bluesky account")).press(ui); waitFor("Delete what I shared")
-        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("What to show")
+        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("Add a connection")
         assertTrue("${net.records[net.me]!!.keys}", net.records[net.me]!!.isEmpty()); assertFalse(app.social.state.value.joined)
         ui.onNodeWithContentDescription("Back").performScrollTo().performClick(); ui.atHome(); ui.onAllNodesWithText("Following").assertCountEquals(0)
     }
@@ -630,7 +632,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `reviews can be sorted, narrowed and searched, and spoilers stay shut`() = inTown {
-        gameOf("Celeste"); waitFor("People you follow"); ui.onNode(hasText("All 4 reviews")).press(ui); waitFor("9 and up")
+        gameOf("Celeste"); waitFor("you follow played it"); reviews(); ui.onNode(hasText("All 4 reviews")).press(ui); waitFor("9 and up")
         fun shown(text: String) = ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         assertTrue(shown("Every screen teaches")); assertFalse(shown("The ending explains"))
         ui.onNodeWithText("Under 6").performClick(); waitFor("bounced off"); assertFalse(shown("Every screen teaches")); ui.onNodeWithText("Finished").performClick(); waitFor("No review fits"); ui.onNodeWithText("Finished").performClick(); ui.onNodeWithText("Any score").performClick()

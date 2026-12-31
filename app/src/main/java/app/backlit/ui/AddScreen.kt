@@ -1,5 +1,29 @@
 package app.backlit.ui
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import app.backlit.social.Post
+import app.backlit.data.popularGames
+import app.backlit.data.GameArt
+import app.backlit.trn
+import app.backlit.mark
 import app.backlit.tr
 import app.backlit.data.having
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,16 +82,24 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
+/** What there is to look at before anything is searched for. */
+private enum class Wall(val english: String) { NOW(mark("Played now")), BEST(mark("Best rated")), LOVED(mark("Loved")), LISTS(mark("Lists")), KNOWN(mark("Well known")); val label get() = tr(english) }
+
+/** Made once. The list never changes. */
+private val wellKnown by lazy { popularGames.map { Tile(it.title, artOf(it.title, it.coverUrl), Game(title = it.title, year = it.year, priceId = it.appId, coverUrl = it.coverUrl), null, null) } }
+
+private class Tile(val title: String, val art: GameArt, val game: Game, val badge: String?, val said: String?)
+
 private val GameSaver = Saver<Game?, String>(
     save = { it?.let { game -> Json.encodeToString(game) } ?: "" },
     restore = { if (it.isEmpty()) null else Json.decodeFromString<Game>(it) },
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit, openSteam: () -> Unit, openWishes: () -> Unit, openPhone: () -> Unit, openXbox: () -> Unit, openRetro: () -> Unit, openGame: (Long) -> Unit, open: (String) -> Unit, back: () -> Unit) {
     val query by model.query.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
-    val focus = remember { FocusRequester() }
     var byHand by rememberSaveable { mutableStateOf(false) }
     var placing by rememberSaveable(stateSaver = GameSaver) { mutableStateOf(null) }
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -78,27 +110,38 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
 
     val (people, ideas) = rememberDiscover(model, state)
     val wait = rememberWait()
-    // With something to look at, the keyboard waits until the field is tapped.
-    LaunchedEffect(Unit) { if (query.isEmpty() && ideas.empty) focus.requestFocus() }
+    val mine = rememberMine(state)
+    val tabs = Wall.entries.filter { when (it) { Wall.NOW -> ideas.played.isNotEmpty(); Wall.BEST -> ideas.best.isNotEmpty(); Wall.LOVED -> ideas.loved.isNotEmpty(); Wall.LISTS -> ideas.lists.isNotEmpty(); Wall.KNOWN -> true } }
+    var chosen by rememberSaveable { mutableStateOf<Wall?>(null) }
+    val tab = chosen?.takeIf { it in tabs } ?: tabs.first()
+    fun choose(game: Game) { val had = state.entries.having(game)?.game?.id; if (had != null) openGame(had) else placing = boxed(game) }
+    @Composable fun tile(post: Post, badge: String?, said: String?) = Tile(post.title, artOf(model, mine, post.title, post.cover, post), gameOf(post), badge, said)
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp)) {
-            PageHeader(tr("Add a game"), back) {
-                RoundAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true })
-                Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From RetroAchievements") to openRetro, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
-            }
-            SearchField(query, { model.query.value = it; if (it.isBlank()) barcode = "" }, tr("Search by title"), Modifier.fillMaxWidth().focusRequester(focus))
+        Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = 8.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (search == SearchState.Idle) Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(20.dp)) { tabs.forEach { WordTab(it.label, it == tab) { chosen = it } } }
+            else Text(tr("Add a game"), Modifier.weight(1f).padding(start = 20.dp).semantics { heading() }, style = Backlit.section)
+            IconAction(Icons.Close, tr("Close"), back)
         }
-        LazyColumn(
+        if (search == SearchState.Idle && tab != Wall.LISTS && tab != Wall.LOVED) {
+            val tiles = when (tab) {
+                Wall.NOW -> ideas.played.map { (post, n) -> tile(post, null, trn(n, "1 person", "{n} people")) }
+                Wall.BEST -> ideas.best.map { (post, tally) -> tile(post, score(tally.average), ratings(tally.count)) }
+                else -> wellKnown
+            }
+            LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.widthIn(max = 900.dp).weight(1f).fillMaxWidth(), rememberSaveable(tab, saver = LazyGridState.Saver) { LazyGridState() }, PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(tiles, { it.title }) { t ->
+                    val had = remember(state.entries, t) { state.entries.having(t.game)?.game?.id }
+                    WallCover(t, had != null, { if (had != null) openGame(had) else model.addAndStay(t.game, "", 0) { } }) { choose(t.game) }
+                }
+            }
+        } else LazyColumn(
             Modifier.widthIn(max = 600.dp).weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when (val s = search) {
-                SearchState.Idle -> item {
-                    if (ideas.empty) Muted(tr("Type at least two letters to search"), style = Backlit.body)
-                    else DiscoverParts(model, state, people, ideas, open) { post -> val had = state.entries.having(gameOf(post))?.game?.id; if (had != null) openGame(had) else placing = boxed(gameOf(post)) }
-                }
+                SearchState.Idle -> item { Column { if (tab == Wall.LISTS) FoundLists(model, mine, people, ideas.lists, open) else FoundLoved(model, mine, people, ideas.loved) { choose(gameOf(it)) } } }
                 SearchState.Loading -> item {
                     Waiting(tr("Searching"), wait, Modifier.fillMaxWidth()) { FaintGames() }
                 }
@@ -141,6 +184,11 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }
         }
+        if (query.isEmpty() && !WindowInsets.isImeVisible) Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From RetroAchievements") to openRetro, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
+        SearchField(
+            query, { model.query.value = it; if (it.isBlank()) barcode = "" }, tr("Search any game"), Modifier.widthIn(max = 600.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(),
+            end = { IconAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true }) },
+        )
     }
 
     val picked = placing
@@ -194,6 +242,27 @@ private fun Import(ways: List<Pair<String, () -> Unit>>) {
         Pill(tr("Import"), { open = true }, icon = Icons.Down, does = tr("Choose where from"), role = Role.DropdownList)
         DropdownMenu(open, { open = false }) {
             ways.forEach { (name, go) -> DropdownMenuItem({ Text(name) }, { open = false; go() }) }
+        }
+    }
+}
+
+/** A cover that opens its game, with a button in its corner that adds it at once. */
+@Composable
+private fun WallCover(tile: Tile, had: Boolean, add: () -> Unit, open: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    Box(Modifier.pressScale(touch)) {
+        Cover(
+            tile.art, tile.title, 10.dp,
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).opens(touch, null, open = open).semantics { contentDescription = joinDetails(tile.title, tile.badge?.let { tr("{1} out of 10", it) }, tile.said) },
+            titled = true, badge = tile.badge, badgeAt = Alignment.TopStart,
+        )
+        // Small to look at, and as large to touch as any other button.
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(52.dp).clip(CircleShape).clickable(onClickLabel = if (had) tr("Open game") else tr("Add to your backlog"), role = Role.Button, onClick = add)
+                .semantics { contentDescription = if (had) tr("{1} is in your library", tile.title) else tr("Add {1}", tile.title) },
+            Alignment.Center,
+        ) {
+            Box(Modifier.size(32.dp).clip(CircleShape).background(if (had) OnShade else Shade.copy(alpha = .74f)), Alignment.Center) { Icon(if (had) Icons.Check else Icons.Add, null, Modifier.size(18.dp), if (had) Shade else OnShade) }
         }
     }
 }

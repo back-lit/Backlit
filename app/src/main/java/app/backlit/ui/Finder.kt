@@ -159,7 +159,7 @@ internal fun FinderBar(state: AppState, finder: Finder, modifier: Modifier = Mod
         val stop = { finder.finding = false; finder.find = "" }
         BackHandler(onBack = stop)
         LaunchedEffect(Unit) { if (finder.find.isEmpty()) focus.requestFocus() }
-        SearchField(finder.find, { finder.find = it }, tr("Title"), Modifier.weight(1f).focusRequester(focus), stop)
+        SearchField(finder.find, { finder.find = it }, tr("Title"), Modifier.weight(1f).focusRequester(focus), close = stop)
         return@Row
     }
     IconAction(Icons.Search, tr("Find in your library"), { finder.finding = true })

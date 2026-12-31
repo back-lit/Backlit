@@ -81,7 +81,7 @@ class FlowTest {
             ui.atHome()
             tap("Add a game")
             // No store answers here, and that is no reason not to add a game.
-            type("Search by title", "Outer Wilds")
+            type("Search any game", "Outer Wilds")
             tap("Add manually")
             waitFor("Enter a game")
             tap("Next")
@@ -94,14 +94,14 @@ class FlowTest {
             assertEquals("PC", only().current!!.playthrough.platform)
             ui.onAllNodes(hasText("playthrough", substring = true)).assertCountEquals(0)
 
-            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search by title")
-            ui.onNodeWithContentDescription("Back").performClick()
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search any game")
+            ui.onNodeWithContentDescription("Close").performClick()
             ui.atHome()
 
             // Two taps from the Library.
             ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).performClick()
-            waitFor("Save session")
-            ui.onNode(hasText("Save session")).press(ui)
+            waitFor("Where did you leave off?")
+            ui.onNode(hasText("Save") and hasClickAction()).press(ui)
             waitFor("Session logged")
             assertEquals(60, only().current!!.minutes)
 
@@ -171,7 +171,7 @@ class FlowTest {
         meanwhile { app.settings.setRawgKey("key") }
         ActivityScenario.launch(MainActivity::class.java).use {
             tap("Add a game")
-            waitFor("Search by title")
+            waitFor("Search any game")
             ui.onNode(hasSetTextAction()).performTextInput("tun")
             waitFor("TUNIC")
             ui.onNodeWithText("Don't see it? Add manually").assertIsDisplayed()
@@ -184,11 +184,11 @@ class FlowTest {
             ui.onAllNodes(hasText("RAWG", substring = true)).assertCountEquals(0)
             assertEquals(Shelf.BACKLOG, only().game.shelf)
             assertEquals(5L, only().game.rawgId)
-            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search by title")
-            ui.onNodeWithContentDescription("Back").performClick()
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search any game")
+            ui.onNodeWithContentDescription("Close").performClick()
             ui.atHome(); waitFor("From your backlog")
             ui.onNodeWithContentDescription("Add a game").performClick()
-            waitFor("Search by title")
+            waitFor("Search any game")
             ui.onNode(hasSetTextAction()).performTextInput("tun")
             waitFor("In library")
             // The shops still answer when the key does not.
@@ -353,13 +353,13 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.onNodeWithContentDescription("Library").performClick()
             tap("Tunic")
-            ui.onNode(hasText("Other") and hasClickAction()).press(ui)
+            ui.shelves()
             tap("Lists")
             waitFor("New list")
             type("New list", "Cozy")
             ui.onNode(hasText("Save lists")).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.lists == "Cozy" } }
-            ui.onNode(hasText("Other") and hasClickAction()).press(ui)
+            ui.shelves()
             waitFor("Lists, 1")
             androidx.test.espresso.Espresso.pressBack()
             ui.onNodeWithContentDescription("Back").performClick()
@@ -380,7 +380,7 @@ class FlowTest {
             waitFor("Finish 13 games in"); waitFor("of 13")
 
             ui.onNodeWithContentDescription("Settings").performClick()
-            ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
+            ui.more(); ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
             waitFor("Delete entire library")
             ui.onNode(hasText("Delete entire library")).press(ui)
             waitFor("all 6 games")
@@ -407,16 +407,15 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            tap("Look")
-            waitFor("Ratings and progress")
-            ui.onNode(hasText("Each game\u2019s color")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Each game\u2019s color") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
-            assertEquals(true, saved().spark)
-            ui.onNode(hasText("Graphite")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Ratings and progress")).fetchSemanticsNodes().isEmpty() }
-            ui.onNode(hasText("Slate")).press(ui)
-            waitFor("Ratings and progress")
-            assertEquals(LightChoice.SLATE, saved().light)
+            waitFor("Lit by the game")
+            ui.onNode(hasText("Lit by the game") and isToggleable()).press(ui)
+            until { saved().spark }
+            // With a light of its own on every page, there is nothing left to switch.
+            tap("Colors and movement"); ui.onNode(hasText("Each game") and hasClickAction()).press(ui)
+            until { saved().light == LightChoice.GAME && ui.onAllNodes(hasText("Lit by the game")).fetchSemanticsNodes().isEmpty() }
+            ui.onAllNodes((hasText("Slate") or hasContentDescription("Slate")) and hasClickAction()).onFirst().press(ui)
+            until { saved().light == LightChoice.SLATE }
+            waitFor("Lit by the game")
         }
         meanwhile { app.settings.setSpark(false) }
     }
@@ -431,7 +430,7 @@ class FlowTest {
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
-            waitFor("logged in ${today.year}")
+            waitFor("in ${today.year}")
             if (year.minutes > 0 && year.finishes > 0) {
                 ui.onNode(hasText("Finished") and hasClickAction()).press(ui)
                 waitFor("finished in ")
@@ -474,7 +473,7 @@ class FlowTest {
             ui.onNodeWithContentDescription("Home").performClick()
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
+            ui.more(); ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
             waitFor("Remove 2 backlog games")
             ui.onNode(hasText("Remove 2 backlog games")).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); all().none { it.game.shelf == Shelf.BACKLOG } }
@@ -492,8 +491,8 @@ class FlowTest {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         val balatro = meanwhile { app.library.all() }.single { it.game.title == "Balatro" }.game.id
         ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.LOG, balatro))).use {
-            waitFor("Save session")
-            ui.onNode(hasText("Save session")).press(ui)
+            waitFor("Where did you leave off?")
+            ui.onNode(hasText("Save") and hasClickAction()).press(ui)
             waitFor("Session logged")
             assertEquals(2, meanwhile { app.library.entry(balatro)!! }.playthroughs.single().sessions.size)
         }
@@ -641,7 +640,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            waitFor("Take the tour again")
+            ui.more()
             ui.onNode(hasText("Take the tour again")).press(ui)
             waitFor("3 games found")
             ui.onNode(hasText("Put the rest of them in your backlog")).assertIsDisplayed()
@@ -673,9 +672,9 @@ class FlowTest {
         fun game(title: String) = meanwhile { app.library.all() }.single { it.game.title == title }
         val wilds = game("Outer Wilds").game.id
         ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, wilds))).use {
-            waitFor("Set progress")
-            ui.onNode(hasText("Playing") and hasClickAction() and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, true)).assertIsDisplayed()
-            tap("Set progress")
+            waitFor("More options")
+            ui.onNode(hasText("Playing") and hasClickAction()).assertIsDisplayed()
+            ui.onNode(does("Set progress")).performClick()
             waitFor("How far in are you")
             // A drag from the top to the right is a quarter, and one back over the top stops at nothing.
             val ring = ui.onNode(hasContentDescription("Progress") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
@@ -701,14 +700,14 @@ class FlowTest {
             assertEquals("Nintendo Switch", game("Outer Wilds").platform)
             assertEquals("Nintendo Switch", game("Outer Wilds").current!!.playthrough.platform)
 
-            ui.onNode(hasText("Backlog") and hasClickAction()).press(ui)
+            ui.shelves(); tap("Backlog")
             ui.waitUntil(5_000) { ui.waitForIdle(); game("Outer Wilds").game.shelf == Shelf.BACKLOG }
-            ui.onNode(hasText("Finished") and hasClickAction()).press(ui)
+            ui.shelves(); tap("Finished")
             waitFor("Move to Finished")
             ui.onNode(hasText("Move to Finished")).press(ui)
             waitFor("moved to Finished"); over()
             ui.waitForIdle(); assertEquals(100, game("Outer Wilds").game.progress)
-            ui.onNode(hasText("Other") and hasClickAction()).press(ui)
+            ui.shelves()
             tap("Dropped")
             waitFor("What made you stop?")
             ui.onNode(hasText("Drop without a reason")).press(ui)
@@ -827,8 +826,8 @@ class FlowTest {
             meanwhile { app.settings.setTimer(timer()!!.copy(spent = 50 * 60_000L)) }
             waitFor("50:00")
             ui.onNodeWithText("Stop and log").performClick(); waitFor("Throw this time away")
-            type("Where you left off (optional)", "At the Vessel")
-            ui.onNode(hasText("Save session")).press(ui)
+            type("Where did you leave off?", "At the Vessel")
+            ui.onNode(hasText("Save") and hasClickAction()).press(ui)
             waitFor("Session logged")
             assertEquals(50, only().minutes)
             assertNull(timer())
@@ -841,7 +840,7 @@ class FlowTest {
         val ids = meanwhile { listOf("Tunic", "Fez", "Braid").map { app.library.add(Game(title = it)) } }
         meanwhile { app.library.add(Game(title = "Hades", shelf = Shelf.PLAYING), "PC") }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("From your backlog"); ui.toPlaying(); tap("Up next"); waitFor("In your backlog")
+            waitFor("From your backlog"); ui.toPlaying(); tap("What to play next"); tap("Up next"); waitFor("In your backlog")
             ids.zip(listOf("Tunic", "Fez", "Braid")).forEach { (_, name) -> ui.onNodeWithContentDescription("Add $name to Up next").press(ui); waitFor("Take $name out") }
             fun order() = meanwhile { app.library.all() }.upNext().map { it.game.title }
             until { order() == listOf("Tunic", "Fez", "Braid") }
@@ -878,10 +877,10 @@ class FlowTest {
         meanwhile { app.library.add(Game(title = "Anthem", shelf = Shelf.PLAYING), "PC") }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.toLibrary(); ui.onAllNodes(hasText("Anthem") and hasClickAction()).onFirst().performClick(); waitFor("More options")
-            ui.onNode(hasText("Playing") and hasClickAction()).press(ui); tap("Endless")
+            ui.shelves(); tap("Endless")
             until { only().game.status == Mode.ENDLESS }
             waitFor("Endless")
-            tap("Other"); tap("Dropped"); waitFor("What made you stop?"); tap("Pushes spending")
+            ui.shelves(); tap("Dropped"); waitFor("What made you stop?"); tap("Pushes spending")
             until { only().game.run { shelf == Shelf.DROPPED && dropReason == DropReason.SPENDING } }
         }
     }
@@ -989,7 +988,7 @@ class FlowTest {
         }
         val before = meanwhile { app.library.entry(id) }!!
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.toPlaying(); waitFor("Find the owl"); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Everything"); ui.onNode(hasText("What to show") and hasClickAction()).press(ui); waitFor("deletes nothing")
+            ui.toPlaying(); waitFor("Find the owl"); ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); waitFor("Everything"); ui.onNode(hasText("What to show") and hasClickAction()).press(ui); waitFor("deletes nothing")
             Extra.entries.forEach { ui.onNode(hasText(it.label) and isToggleable()).press(ui) }
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
             waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
@@ -1066,8 +1065,8 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
             fun push(title: String, by: Float) = ui.cover(title).performTouchInput { swipe(center, Offset(center.x + by * density, center.y), 300) }
-            push("Balatro", 40f); ui.waitForIdle(); ui.onAllNodes(hasText("Save session")).assertCountEquals(0)
-            push("Balatro", 110f); waitFor("Save session"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
+            push("Balatro", 40f); ui.waitForIdle(); ui.onAllNodes(hasText("Where did you leave off?")).assertCountEquals(0)
+            push("Balatro", 110f); waitFor("Where did you leave off?"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             push("Balatro", -110f); waitFor("Shelf"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             push("Tunic", 110f); waitFor("Platform"); androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             // The tabs stay where they are.
@@ -1086,12 +1085,12 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.toLibrary(); ui.onAllNodes(hasText("Portal") and hasClickAction()).onFirst().performClick(); waitFor("More options")
             ui.onNode(hasText("Your log")).press(ui); ui.onNode(hasText("Exact day unknown", substring = true) and hasClickAction()).press(ui)
-            waitFor("Which day was it?"); ui.onAllNodes(hasText("Yesterday") and hasClickAction()).onFirst().press(ui); ui.onNode(hasText("Great") and hasClickAction()).press(ui)
-            ui.onNode(hasText("Save changes")).press(ui)
+            waitFor("Which day was it?"); ui.onAllNodes(hasContentDescription("Yesterday") and hasClickAction()).onFirst().press(ui); ui.onNode(hasText("Great") and hasClickAction()).press(ui)
+            ui.onNode(hasText("Save") and hasClickAction()).press(ui)
             until { sessions().single().let { it.since == null && it.playedOn == today - 1 && it.feel == Feel.GREAT && it.minutes == 190 } }
             ui.onNode(hasText("Chamber 9", substring = true) and hasClickAction()).press(ui); waitFor("Some of it was on another day")
-            ui.onNode(hasText("Some of it was on another day")).press(ui); waitFor("On the other day"); ui.onNodeWithContentDescription("15 minutes less on the other day").press(ui)
-            ui.onNode(hasText("Save changes")).press(ui)
+            ui.onNode(hasText("Some of it was on another day")).press(ui); waitFor("On the other day"); ui.onNodeWithContentDescription("Time on the other day").performSemanticsAction(SemanticsActions.SetProgress) { it(80f) }
+            ui.onNode(hasText("Save") and hasClickAction()).press(ui)
             until { sessions().map { it.playedOn to it.minutes } == listOf(today - 2 to 80, today - 1 to 110) }
             assertEquals("Chamber 9", sessions().last().note)
             tap("Undo"); until { sessions().singleOrNull()?.minutes == 190 }

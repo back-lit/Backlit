@@ -81,3 +81,29 @@ fun ComposeTestRule.cover(title: String): SemanticsNodeInteraction {
 
 /** Whether it lies on a page that scrolls down. */
 fun SemanticsNodeInteraction.scrolls() = generateSequence(fetchSemanticsNode().parent) { it.parent }.any { androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange in it.config }
+
+/** Types into the search of the settings, which opens from its button. */
+fun ComposeTestRule.seek(words: String) {
+    waitForIdle()
+    if (onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()) {
+        waitUntil(8_000) { waitForIdle(); onAllNodes(hasContentDescription("Search settings")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Search settings").press(this); waitForIdle()
+    }
+    onNode(hasSetTextAction()).performTextReplacement(words); waitForIdle()
+}
+
+/** Folds out the settings few people need. On a tablet they stand open. */
+fun ComposeTestRule.more() {
+    waitUntil(8_000) { waitForIdle(); onAllNodes((hasText("More") or hasText("Take the tour again")) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+    if (onAllNodes(hasText("More") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) onNode(hasText("More") and hasClickAction()).press(this); waitForIdle()
+}
+
+/** Something whose tap is announced as [label]. */
+fun does(label: String) = SemanticsMatcher("does: $label") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == label }
+
+/** Opens the menu on the page of a game that moves it to another shelf. */
+fun ComposeTestRule.shelves() {
+    waitForIdle()
+    onNode(does("Move it, or change how you play it")).performClick()
+    waitForIdle()
+}

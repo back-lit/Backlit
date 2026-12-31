@@ -85,8 +85,8 @@ class LanguageTest : Renders(Look.DARK) {
             go("Library"); waitFor("Celeste"); page("library")
             ui.cover("Celeste").performClick(); waitFor("[More options"); page("game"); go("Back")
             ui.waitForIdle(); go("Profile"); ui.waitForIdle(); page("profile")
-            go("Settings"); waitFor("[Look"); page("settings"); go("Back"); ui.waitForIdle()
-            go("Add a game"); waitFor("[Search by title"); page("add")
+            go("Settings"); waitFor("[Colors and movement"); page("settings"); go("Back"); ui.waitForIdle()
+            go("Add a game"); waitFor("[Search any game"); page("add")
         }
     }
 }

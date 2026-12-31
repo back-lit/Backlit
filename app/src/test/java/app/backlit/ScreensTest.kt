@@ -140,7 +140,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun logging() = open {
         ui.toPlaying(); waitFor("Log session")
-        ui.onNodeWithText("Log session").press(ui); waitFor("Save session"); shoot("log")
+        ui.onNodeWithText("Log session").press(ui); waitFor("Where did you leave off?"); shoot("log")
     }
 
     @Test fun finishing() = open {
@@ -155,11 +155,11 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         open(key = "key") {
             ui.atHome()
             ui.onNodeWithContentDescription("Add a game").performClick()
-            waitFor("Search by title")
-            ui.onNode(hasSetTextAction()).performTextInput("hollow")
-            waitFor("Silksong"); shoot("search")
+            waitFor("Search any game"); shoot("add-wall")
             ui.onNodeWithText("Import").performClick(); waitFor("From this phone"); shoot("search-import")
             androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
+            ui.onNode(hasSetTextAction()).performTextInput("hollow")
+            waitFor("Silksong"); shoot("search")
             ui.onNode(hasText("Hollow Knight: Silksong") and hasClickAction()).performClick()
             waitFor("Add to Playing"); shoot("place")
         }
@@ -172,12 +172,12 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         fun only(words: String, shows: String, name: String) {
             ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(words); waitFor(shows); shoot(name)
         }
-        ui.onNode(hasSetTextAction()).performTextInput("key"); waitFor("Box art"); shoot("settings-find")
+        ui.seek("key"); waitFor("Box art"); shoot("settings-find")
         only("no such thing", "No setting matches", "settings-none")
         only("steamgriddb", "Save", "settings-covers"); only("twitch", "Client secret", "settings-times"); only("privacy", "Visit rawg.io", "settings-about"); only("alerts", "Ask how it was", "settings-alerts")
         ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Add a connection")
-        ui.onNodeWithText("Look").press(ui); waitFor("Theme"); shoot("settings-look")
-        ui.onNodeWithText("Lava lamp").performScrollTo().performClick(); waitFor("Battery Saver")
+        ui.onNodeWithContentDescription("Close search").press(ui); waitFor("Lava lamp"); ui.onNodeWithText("Lava lamp").press(ui)
+        ui.onNodeWithText("Colors and movement").press(ui); waitFor("Battery Saver"); shoot("settings-look")
         ui.onNodeWithText("Move with the phone").performScrollTo(); shoot("settings-look-lava")
     }
 
@@ -249,7 +249,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
             fun up(times: Int) = repeat(times) { ui.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * .75f), androidx.compose.ui.geometry.Offset(centerX, height * .25f), 600) }; ui.waitForIdle() }
             up(1); shoot("game-full-2"); up(1); shoot("game-full-3"); up(3); shoot("game-full-4")
             ui.onNode(hasText("Achievements")).performClick(); waitFor("Hotshot"); shoot("game-achievements")
-            ui.onNode(hasText("60% through")).performScrollTo().performClick(); waitFor("How far in"); shoot("progress")
+            ui.onNode(hasText("About") and hasClickAction()).press(ui); ui.onNode(hasText("60% through", substring = true)).performScrollTo().performClick(); waitFor("How far in"); shoot("progress")
             androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             ui.onNode(hasText("Digital")).performScrollTo().performClick(); waitFor("Your copy"); shoot("copy")
             meanwhile { app.settings.disconnectSteam() }
@@ -308,7 +308,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun empty() = open(full = false) {
         ui.atHome(); shoot("empty-playing")
-        ui.onNodeWithText("Add a game").performClick(); waitFor("Type at least two letters"); shoot("empty-add")
+        ui.onNodeWithText("Add a game").performClick(); waitFor("Search any game"); shoot("empty-add")
         ui.onNode(hasSetTextAction()).performTextInput("Outer Wilds"); waitFor("Add manually"); shoot("search-failed"); ui.onNodeWithText("Add manually").performClick(); waitFor("Enter a game"); shoot("by-hand")
     }
 
@@ -403,11 +403,11 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun picking() = open {
         rated()
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("Up next"); shoot("library-backlog")
+        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("What to play next"); shoot("library-backlog")
         ui.onNodeWithContentDescription("Sort and filter").performClick(); waitFor("Remove all backlog games"); ui.onNodeWithText("Remove all backlog games").performScrollTo(); shoot("backlog-menu")
         androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
-        ui.onNode(hasText("Up next") and hasClickAction()).press(ui); waitFor("Pick for me"); ui.onNode(hasText("Pick for me") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
-        ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("The only game"); shoot("pick-one")
+        ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
+        ui.onNodeWithText("Any length").press(ui); waitFor("10 to 40 hours"); shoot("pick-length"); ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("Play this"); ui.onAllNodesWithText("Another").assertCountEquals(0); shoot("pick-one")
     }
 
     @Test fun sharing() = open {
@@ -443,7 +443,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.bar("Cozy"); shoot("library-lists")
         ui.cover("Celeste").performClick()
         waitFor("More options")
-        ui.onNode(hasText("Other") and hasClickAction()).press(ui); waitFor("Lists"); shoot("game-lists")
+        ui.shelves(); waitFor("Lists"); shoot("game-lists")
         ui.onNode(hasText("Lists", substring = true)).performClick(); waitFor("New list"); shoot("lists")
     }
 
@@ -479,7 +479,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun deleting() = open {
         ui.atHome()
-        ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Delete games")
+        ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); shoot("settings-more"); waitFor("Delete games")
         ui.onNodeWithText("Delete games").press(ui); waitFor("Delete entire library"); shoot("settings-data")
         ui.onNodeWithText("Delete entire library").press(ui); waitFor("all 6 games"); shoot("delete-all")
     }

@@ -49,10 +49,10 @@ class New31Test : Renders(Look.DARK) {
 
     @Test fun `settings offer to open links here only where the browser takes them`() {
         val row = "Open links in Backlit"
-        open { ui.onNodeWithContentDescription("Settings").performClick(); ui.waitForIdle(); ui.onAllNodesWithText(row).assertCountEquals(0) }
+        open { ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); ui.onAllNodesWithText(row).assertCountEquals(0) }
         app.phone.linked = false
         open {
-            ui.onNodeWithContentDescription("Settings").performClick(); ui.waitForIdle(); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle()
+            ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle()
             val sent = generateSequence { org.robolectric.Shadows.shadowOf(app).nextStartedActivity }.first { it.action == android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS }
             assertEquals("package:" + app.packageName, sent.dataString)
         }

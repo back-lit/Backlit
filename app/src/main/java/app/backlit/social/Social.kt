@@ -1223,7 +1223,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val rated = (live.value.everyone + live.value.following).distinctBy { it.uri }.filter { it.rating && !it.friends && it.tenths != null }.groupBy { it.about }.values
         val asked = rated.sortedWith(compareByDescending<List<Post>> { all -> all.distinctBy { it.by }.size }.thenByDescending { all -> all.map { it.tenths!! }.average() }).take(CANDIDATES)
         val found = coroutineScope { asked.map { all -> async { limit.withPermit { count(all.first().title) }?.takeIf { it.enough }?.let { (all.find { p -> p.cover != null } ?: all.first()) to it } } }.awaitAll() }.filterNotNull()
-        live.update { it.copy(best = Best(found.sortedWith(compareByDescending<Pair<Post, Tally>> { it.second.average }.thenByDescending { it.second.count }).take(5), now())) }
+        live.update { it.copy(best = Best(found.sortedWith(compareByDescending<Pair<Post, Tally>> { it.second.average }.thenByDescending { it.second.count }).take(9), now())) }
         store()
     }
 

@@ -3,7 +3,7 @@ package app.backlit.data
 import java.time.LocalDate
 
 /** One year of play. Hours are logged sessions only, because starting hours have no date. */
-class YearReview(entries: List<GameEntry>, val year: Int) {
+class YearReview(entries: List<GameEntry>, val year: Int, today: LocalDate = LocalDate.now()) {
     private val days = LocalDate.of(year, 1, 1).toEpochDay()..LocalDate.of(year, 12, 31).toEpochDay()
     // Everything below asks for these, so each game is gone through once.
     private val ended = java.util.IdentityHashMap<GameEntry, List<Long>>()
@@ -27,6 +27,15 @@ class YearReview(entries: List<GameEntry>, val year: Int) {
         entries.forEach { e -> endings(e).forEach { sums[LocalDate.ofEpochDay(it).monthValue - 1]++ } }
     }.toList()
     val daysPlayed: Int = entries.flatMap { e -> sessions(e).map { it.playedOn } }.distinct().size
+
+    /** The year before, and for the year that is still going only as much of it. Null when nothing was logged by then. */
+    val before: Int? = today.takeIf { it.year == year }.let { now ->
+        val until = now?.minusYears(1)?.toEpochDay() ?: (days.first - 1)
+        entries.sumOf { e -> e.playthroughs.sumOf { p -> p.sessions.sumOf { if (it.playedOn in LocalDate.of(year - 1, 1, 1).toEpochDay()..until) it.minutes else 0 } } }.takeIf { it > 0 }
+    }
+    /** What went into each game this year, most first. */
+    val hoursIn: List<Pair<GameEntry, Int>> = entries.map { e -> e to sessions(e).sumOf { it.minutes } }.filter { it.second > 0 }.sortedByDescending { it.second }
+    val average: Int? = played.mapNotNull { it.game.tenths }.takeIf { it.isNotEmpty() }?.average()?.let { Math.round(it).toInt() }
 
     /** Its cover lights the page. */
     val mostPlayed: GameEntry? = played.maxByOrNull { e -> sessions(e).sumOf { it.minutes } }

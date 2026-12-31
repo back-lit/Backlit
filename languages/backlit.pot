@@ -353,7 +353,7 @@ msgstr ""
 #. {2} is urls.size
 #. {1} is steps.count { it.done }
 #. {2} is steps.size
-#: BacklitViewModel.kt About.kt Checklist.kt GoalsScreen.kt
+#: BacklitViewModel.kt About.kt Checklist.kt GamePage.kt
 msgid "{1} of {2}"
 msgstr ""
 
@@ -610,7 +610,7 @@ msgstr[1] ""
 msgid "After you play"
 msgstr ""
 
-#: Evening.kt Sheets.kt
+#: Evening.kt
 msgid "Where you left off"
 msgstr ""
 
@@ -661,7 +661,7 @@ msgstr ""
 msgid "Add a note"
 msgstr ""
 
-#: HomeWidget.kt GameScreen.kt QuickSheet.kt Sheets.kt
+#: HomeWidget.kt QuickSheet.kt Timer.kt strings.xml
 msgid "Log session"
 msgstr ""
 
@@ -714,7 +714,7 @@ msgid_plural "days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: HomeWidget.kt GamePage.kt HomeFeed.kt HomeScreens.kt
+#: HomeWidget.kt GamePage.kt HomeFeed.kt PickForMeScreen.kt
 msgid "Up next"
 msgstr ""
 
@@ -1392,7 +1392,7 @@ msgstr ""
 msgid "A scare"
 msgstr ""
 
-#: Settings.kt
+#: Settings.kt SettingsScreen.kt
 msgid "Light"
 msgstr ""
 
@@ -1574,7 +1574,7 @@ msgstr ""
 msgid "Checklist"
 msgstr ""
 
-#: Records.kt ProfileScreen.kt Ratings.kt
+#: Records.kt ProfileScreen.kt Ratings.kt YearScreen.kt
 msgid "finished"
 msgstr ""
 
@@ -1622,7 +1622,7 @@ msgstr ""
 msgid "Counts in the average"
 msgstr ""
 
-#: Records.kt Ratings.kt
+#: Records.kt
 msgid "Friends only"
 msgstr ""
 
@@ -1874,8 +1874,9 @@ msgid "after {1}"
 msgstr ""
 
 #. {1} is score(it)
+#. {1} is it
 #. {1} is score(tenths)
-#: SocialModel.kt Banner.kt Components.kt FinishMoment.kt
+#: SocialModel.kt AddScreen.kt Banner.kt Components.kt
 msgid "{1} out of 10"
 msgstr ""
 
@@ -1960,7 +1961,7 @@ msgstr ""
 msgid "{1} {2} of {3}"
 msgstr ""
 
-#: About.kt Components.kt FinishMoment.kt ShareOnline.kt
+#: About.kt AddScreen.kt Components.kt FinishMoment.kt
 msgid "Close"
 msgstr ""
 
@@ -2083,45 +2084,36 @@ msgstr ""
 msgid "your post about {1}"
 msgstr ""
 
+#: AddScreen.kt
+msgid "Played now"
+msgstr ""
+
+#: AddScreen.kt
+msgid "Best rated"
+msgstr ""
+
+#: AddScreen.kt
+msgid "Loved"
+msgstr ""
+
+#: AddScreen.kt GamePage.kt People.kt ProfileScreen.kt
+msgid "Lists"
+msgstr ""
+
+#: AddScreen.kt
+msgid "Well known"
+msgstr ""
+
 #: AddScreen.kt HomeFeed.kt HomeScreens.kt Root.kt
 msgid "Add a game"
 msgstr ""
 
-#: AddScreen.kt
-msgid "Scan a barcode"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From Steam"
-msgstr ""
-
-#: AddScreen.kt LinkScreens.kt
-msgid "Steam wishlist"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From Xbox"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From RetroAchievements"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From this phone"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From a spreadsheet"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Search by title"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Type at least two letters to search"
-msgstr ""
+#: AddScreen.kt ShareOnline.kt
+msgctxt "With: {n} people"
+msgid "1 person"
+msgid_plural "{n} people"
+msgstr[0] ""
+msgstr[1] ""
 
 #: AddScreen.kt Matching.kt People.kt TourScreen.kt
 msgid "Searching"
@@ -2193,6 +2185,38 @@ msgid "IGDB and the stores"
 msgstr ""
 
 #: AddScreen.kt
+msgid "From Steam"
+msgstr ""
+
+#: AddScreen.kt LinkScreens.kt
+msgid "Steam wishlist"
+msgstr ""
+
+#: AddScreen.kt
+msgid "From Xbox"
+msgstr ""
+
+#: AddScreen.kt
+msgid "From RetroAchievements"
+msgstr ""
+
+#: AddScreen.kt
+msgid "From this phone"
+msgstr ""
+
+#: AddScreen.kt
+msgid "From a spreadsheet"
+msgstr ""
+
+#: AddScreen.kt
+msgid "Search any game"
+msgstr ""
+
+#: AddScreen.kt
+msgid "Scan a barcode"
+msgstr ""
+
+#: AddScreen.kt
 msgid "Enter a game"
 msgstr ""
 
@@ -2214,6 +2238,26 @@ msgstr ""
 
 #: AddScreen.kt
 msgid "Choose where from"
+msgstr ""
+
+#: AddScreen.kt Banner.kt Following.kt Looking.kt
+msgid "Open game"
+msgstr ""
+
+#: AddScreen.kt Following.kt
+msgid "Add to your backlog"
+msgstr ""
+
+#. {1} is tile.title
+#: AddScreen.kt
+msgid "{1} is in your library"
+msgstr ""
+
+#. {1} is tile.title
+#. {1} is hours(gap.minutes)
+#. {1} is wanted
+#: AddScreen.kt PlayLog.kt TourScreen.kt
+msgid "Add {1}"
 msgstr ""
 
 #: Automatic.kt
@@ -2298,10 +2342,6 @@ msgstr ""
 
 #: Automatic.kt GamePage.kt
 msgid "Your copy"
-msgstr ""
-
-#: Banner.kt Following.kt Looking.kt ProfileScreen.kt
-msgid "Open game"
 msgstr ""
 
 #: BarcodeForm.kt
@@ -2483,7 +2523,7 @@ msgstr ""
 msgid "One more, {1}"
 msgstr ""
 
-#: Components.kt GameScreen.kt Matching.kt People.kt
+#: Components.kt Following.kt GameScreen.kt Matching.kt
 msgid "Back"
 msgstr ""
 
@@ -2495,7 +2535,7 @@ msgstr ""
 msgid "Not rated"
 msgstr ""
 
-#: Components.kt
+#: Components.kt Ratings.kt
 msgid "Closed"
 msgstr ""
 
@@ -2703,9 +2743,10 @@ msgid "out of 10"
 msgstr ""
 
 #. {1} is hours(it)
+#. {1} is it
 #. {1} is unit
 #. {1} is hours(entry.minutes)
-#: FinishMoment.kt GameScreen.kt PlayLog.kt QuickSheet.kt
+#: FinishMoment.kt GamePage.kt GameScreen.kt PlayLog.kt
 msgid "{1} played"
 msgstr ""
 
@@ -2806,10 +2847,6 @@ msgid "Open your copy"
 msgstr ""
 
 #: Following.kt
-msgid "Add to your backlog"
-msgstr ""
-
-#: Following.kt
 msgid "Take back your like"
 msgstr ""
 
@@ -2885,19 +2922,19 @@ msgid "Send comment"
 msgstr ""
 
 #: Following.kt
-msgid "Take back your like of this comment"
-msgstr ""
-
-#: Following.kt
-msgid "Like this comment"
-msgstr ""
-
-#: Following.kt
 msgid "Reply"
 msgstr ""
 
 #: Following.kt
 msgid "Delete your comment"
+msgstr ""
+
+#: Following.kt
+msgid "Take back your like of this comment"
+msgstr ""
+
+#: Following.kt
+msgid "Like this comment"
 msgstr ""
 
 #: Following.kt
@@ -3048,7 +3085,7 @@ msgstr ""
 msgid "m"
 msgstr ""
 
-#: Format.kt
+#: Format.kt PickForMeScreen.kt
 msgid "h"
 msgstr ""
 
@@ -3138,28 +3175,16 @@ msgstr ""
 msgid "Your log"
 msgstr ""
 
+#: GamePage.kt People.kt Ratings.kt
+msgid "Reviews"
+msgstr ""
+
 #: GamePage.kt
 msgid "Achievements"
 msgstr ""
 
 #: GamePage.kt
-msgid "Tap to say how you play it"
-msgstr ""
-
-#: GamePage.kt
-msgid "Current"
-msgstr ""
-
-#: GamePage.kt
-msgid "Other"
-msgstr ""
-
-#: GamePage.kt
-msgid "Wishlist, dropped and lists"
-msgstr ""
-
-#: GamePage.kt
-msgid "Current shelf"
+msgid "Move it, or change how you play it"
 msgstr ""
 
 #: GamePage.kt MoreForms.kt QuickSheet.kt
@@ -3174,34 +3199,19 @@ msgstr ""
 msgid "Take out of Up next"
 msgstr ""
 
-#: GamePage.kt People.kt ProfileScreen.kt Ratings.kt
-msgid "Lists"
-msgstr ""
-
 #. {1} is lists.size
 #: GamePage.kt
 msgid "Lists, {1}"
-msgstr ""
-
-#. {1} is it
-#: GamePage.kt HomeScreens.kt
-msgid "{1}% through"
 msgstr ""
 
 #: GamePage.kt
 msgid "Set progress"
 msgstr ""
 
-#: GamePage.kt
-msgid "Set platform"
-msgstr ""
-
-#: GamePage.kt
-msgid "Disc"
-msgstr ""
-
-#: GamePage.kt
-msgid "Set copy"
+#. {1} is game.progress
+#. {1} is it
+#: GamePage.kt HomeScreens.kt
+msgid "{1}% through"
 msgstr ""
 
 #: GamePage.kt
@@ -3272,6 +3282,18 @@ msgstr ""
 
 #: GamePage.kt
 msgid "What others thought"
+msgstr ""
+
+#: GamePage.kt
+msgid "Set platform"
+msgstr ""
+
+#: GamePage.kt Selecting.kt
+msgid "Owned as"
+msgstr ""
+
+#: GamePage.kt
+msgid "Set copy"
 msgstr ""
 
 #: GamePage.kt
@@ -3352,6 +3374,10 @@ msgid "Platforms"
 msgstr ""
 
 #: GamePage.kt
+msgid "Change your copy"
+msgstr ""
+
+#: GamePage.kt
 msgctxt "With: playing on Steam right now"
 msgid "person playing on Steam right now"
 msgid_plural "playing on Steam right now"
@@ -3411,10 +3437,6 @@ msgstr ""
 msgid "Progress"
 msgstr ""
 
-#: GamePage.kt Selecting.kt
-msgid "Owned as"
-msgstr ""
-
 #: GamePage.kt MoreForms.kt
 msgid "Belongs to"
 msgstr ""
@@ -3431,13 +3453,29 @@ msgstr ""
 msgid "Nothing logged yet"
 msgstr ""
 
-#: GameScreen.kt HomeScreens.kt Timer.kt
-msgid "Start the timer"
-msgstr ""
-
 #. {1} is clock(rememberMillis(timer))
 #: GameScreen.kt
 msgid "Stop at {1}"
+msgstr ""
+
+#: GameScreen.kt HomeScreens.kt QuickSheet.kt
+msgid "Log"
+msgstr ""
+
+#: GameScreen.kt
+msgid "I have it now"
+msgstr ""
+
+#: GameScreen.kt QuickSheet.kt
+msgid "Rate it"
+msgstr ""
+
+#: GameScreen.kt QuickSheet.kt
+msgid "Play again"
+msgstr ""
+
+#: GameScreen.kt QuickSheet.kt Sheets.kt
+msgid "Start playing"
 msgstr ""
 
 #: GameScreen.kt
@@ -3448,28 +3486,8 @@ msgstr ""
 msgid "Pause the timer"
 msgstr ""
 
-#: GameScreen.kt
-msgid "I have it now"
-msgstr ""
-
-#: GameScreen.kt QuickSheet.kt Sheets.kt
-msgid "Start playing"
-msgstr ""
-
-#: GameScreen.kt QuickSheet.kt
-msgid "Rate it"
-msgstr ""
-
-#: GameScreen.kt QuickSheet.kt
-msgid "Change your rating"
-msgstr ""
-
-#: GameScreen.kt QuickSheet.kt
-msgid "Play again"
-msgstr ""
-
-#: GameScreen.kt QuickSheet.kt
-msgid "Start a new playthrough"
+#: GameScreen.kt HomeScreens.kt Timer.kt
+msgid "Start the timer"
 msgstr ""
 
 #: GameScreen.kt
@@ -3502,7 +3520,7 @@ msgid "Edit parts and mood"
 msgstr ""
 
 #. {1} is it.label.within()
-#. {1} is p.label
+#. {1} is it.label
 #: GameScreen.kt PickForMeScreen.kt
 msgid "{1} pace"
 msgstr ""
@@ -3656,7 +3674,7 @@ msgstr[1] ""
 msgid "Finish games"
 msgstr ""
 
-#: GoalsScreen.kt ShareOnline.kt Sheets.kt StatisticsScreen.kt
+#: GoalsScreen.kt LogForm.kt ShareOnline.kt Sheets.kt
 msgid "Hours"
 msgstr ""
 
@@ -3763,7 +3781,7 @@ msgstr ""
 msgid "From your backlog"
 msgstr ""
 
-#: HomeFeed.kt PickForMeScreen.kt QueueScreen.kt
+#: HomeFeed.kt QueueScreen.kt
 msgid "Pick for me"
 msgstr ""
 
@@ -3913,6 +3931,10 @@ msgid "Set up a backup"
 msgstr ""
 
 #: HomeScreens.kt
+msgid "What to play next"
+msgstr ""
+
+#: HomeScreens.kt
 msgid "Line up games, or let Backlit pick one"
 msgstr ""
 
@@ -3996,10 +4018,6 @@ msgstr ""
 msgid "Hold a game to log, rate or move it"
 msgstr ""
 
-#: HomeScreens.kt QuickSheet.kt
-msgid "Log"
-msgstr ""
-
 #: HomeScreens.kt
 msgid "Also playing"
 msgstr ""
@@ -4057,7 +4075,7 @@ msgstr ""
 msgid "Rated {1} out of 10"
 msgstr ""
 
-#: HomeScreens.kt
+#: HomeScreens.kt SettingsScreen.kt
 msgid "Close search"
 msgstr ""
 
@@ -4258,6 +4276,38 @@ msgstr ""
 
 #: Linked.kt
 msgid "Add link"
+msgstr ""
+
+#: LogForm.kt Sheets.kt
+msgid "Minutes"
+msgstr ""
+
+#: LogForm.kt
+msgid "Type the time"
+msgstr ""
+
+#: LogForm.kt
+msgid "Time on the other day"
+msgstr ""
+
+#: LogForm.kt
+msgid "Time played"
+msgstr ""
+
+#: LogForm.kt ProfileScreen.kt
+msgid "Choose a day"
+msgstr ""
+
+#: LogForm.kt
+msgid "Where did you leave off?"
+msgstr ""
+
+#: LogForm.kt
+msgid "Adding pictures"
+msgstr ""
+
+#: LogForm.kt
+msgid "Add pictures"
 msgstr ""
 
 #. {1} is days / 7
@@ -4516,18 +4566,6 @@ msgstr ""
 msgid "Remove picture {1}"
 msgstr ""
 
-#: Moments.kt
-msgid "Adding pictures"
-msgstr ""
-
-#: Moments.kt
-msgid "Add pictures"
-msgstr ""
-
-#: Moments.kt
-msgid "Add more pictures"
-msgstr ""
-
 #. {1} is entry.game.title
 #: MoreForms.kt
 msgid "Drop {1}"
@@ -4616,7 +4654,8 @@ msgid "Enter an amount such as {1}"
 msgstr ""
 
 #. {1} is same[0].game.title
-#: Nearby.kt
+#. {1} is review.year - 1
+#: Nearby.kt YearScreen.kt
 msgid "Level with {1}"
 msgstr ""
 
@@ -4763,10 +4802,6 @@ msgstr[1] ""
 
 #: People.kt
 msgid "average score"
-msgstr ""
-
-#: People.kt Ratings.kt
-msgid "Reviews"
 msgstr ""
 
 #: People.kt
@@ -5030,6 +5065,47 @@ msgstr ""
 msgid "Show all apps"
 msgstr ""
 
+#: PickForMeScreen.kt
+msgid "Done in a weekend"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "A few weeks"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "For the long haul"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "Length unknown"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "Tonight, maybe"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "Today, maybe"
+msgstr ""
+
+#. {1} is it
+#: PickForMeScreen.kt QueueScreen.kt
+msgid "about {1} h"
+msgstr ""
+
+#. {1} is people.person(friend.by).short
+#. {2} is score(friend.tenths!!)
+#: PickForMeScreen.kt
+msgid "{1} gave it {2}"
+msgstr ""
+
+#. {1} is tr(liked.name)
+#. {2} is score(liked.average)
+#: PickForMeScreen.kt
+msgid "You rate {1} {2} on average"
+msgstr ""
+
 #: PickForMeScreen.kt QueueScreen.kt
 msgid "Your backlog is empty"
 msgstr ""
@@ -5046,35 +5122,17 @@ msgstr ""
 msgid "Show any game"
 msgstr ""
 
-#. {1} is it
-#: PickForMeScreen.kt QueueScreen.kt
-msgid "about {1} h"
-msgstr ""
-
-#. {1} is tr(liked.name)
-#. {2} is score(liked.average)
-#: PickForMeScreen.kt
-msgid "You rate {1} {2} on average"
-msgstr ""
-
 #: PickForMeScreen.kt
 msgid "Play this"
 msgstr ""
 
-#. {1} is at % picks.size + 1
 #: PickForMeScreen.kt
-msgctxt "With: {1} of {n} that fit"
-msgid "The only game that fits"
-msgid_plural "{1} of {n} that fit"
-msgstr[0] ""
-msgstr[1] ""
+msgid "Any pace"
+msgstr ""
 
 #: PickForMeScreen.kt
-msgctxt "With: {n} more have no known length"
-msgid "1 more has no known length"
-msgid_plural "{n} more have no known length"
-msgstr[0] ""
-msgstr[1] ""
+msgid "Put games in your own order"
+msgstr ""
 
 #: PickScreen.kt
 msgid "Never played"
@@ -5145,12 +5203,6 @@ msgstr ""
 #. {2} is hours(gap.total)
 #: PlayLog.kt
 msgid "{1} counts {2}"
-msgstr ""
-
-#. {1} is hours(gap.minutes)
-#. {1} is wanted
-#: PlayLog.kt TourScreen.kt
-msgid "Add {1}"
 msgstr ""
 
 #: PlayLog.kt
@@ -5276,10 +5328,6 @@ msgstr ""
 
 #: ProfileScreen.kt
 msgid "Statistics"
-msgstr ""
-
-#: ProfileScreen.kt
-msgid "Choose a day"
 msgstr ""
 
 #. {1} is SocialModel.what(missing)
@@ -5467,6 +5515,14 @@ msgid "Finish"
 msgstr ""
 
 #: QuickSheet.kt
+msgid "Change your rating"
+msgstr ""
+
+#: QuickSheet.kt
+msgid "Start a new playthrough"
+msgstr ""
+
+#: QuickSheet.kt
 msgid "Shelf"
 msgstr ""
 
@@ -5516,46 +5572,17 @@ msgstr ""
 msgid "Yours is at {1}"
 msgstr ""
 
-#: Ratings.kt SmartForm.kt
-msgid "Your score"
-msgstr ""
-
-#: Ratings.kt
-msgid "Public"
-msgstr ""
-
-#: Ratings.kt
-msgid "On this phone"
-msgstr ""
-
-#: Ratings.kt
-msgid "On Backlit"
-msgstr ""
-
 #. {1} is ratings(tally.count)
 #: Ratings.kt
 msgid "{1} on Backlit so far"
 msgstr ""
 
-#. {1} is Tally.ENOUGH
 #: Ratings.kt
-msgid "The average shows once there are {1}"
-msgstr ""
-
-#: Ratings.kt
-msgid "People you follow"
-msgstr ""
-
-#. {1} is friends.size
-#: Ratings.kt
-msgid "{1} played it"
-msgstr ""
-
-#. {1} is friends.size
-#. {1} is all.size
-#: Ratings.kt TidyScreen.kt
-msgid "Show all {1}"
-msgstr ""
+msgctxt "With: {n} people you follow played it"
+msgid "1 person you follow played it"
+msgid_plural "{n} people you follow played it"
+msgstr[0] ""
+msgstr[1] ""
 
 #. {1} is total
 #: Ratings.kt
@@ -5676,31 +5703,6 @@ msgid "And 1 more game"
 msgid_plural "And {n} more games"
 msgstr[0] ""
 msgstr[1] ""
-
-#: Ratings.kt
-msgid "Being played this week"
-msgstr ""
-
-#. {1} is post.title
-#. {1} is next.title
-#: Ratings.kt SeriesScreen.kt
-msgid "Open {1}"
-msgstr ""
-
-#: Ratings.kt ShareOnline.kt
-msgctxt "With: {n} people"
-msgid "1 person"
-msgid_plural "{n} people"
-msgstr[0] ""
-msgstr[1] ""
-
-#: Ratings.kt
-msgid "Best rated on Backlit"
-msgstr ""
-
-#: Ratings.kt
-msgid "Loved by people you follow"
-msgstr ""
 
 #: Ratings.kt
 msgid "All lists"
@@ -5942,7 +5944,7 @@ msgstr ""
 msgid "For every game in it"
 msgstr ""
 
-#: SeriesScreen.kt
+#: SeriesScreen.kt SettingsScreen.kt
 msgid "More"
 msgstr ""
 
@@ -5965,6 +5967,11 @@ msgstr ""
 
 #: SeriesScreen.kt
 msgid "Next in the series"
+msgstr ""
+
+#. {1} is next.title
+#: SeriesScreen.kt
+msgid "Open {1}"
 msgstr ""
 
 #: SeriesScreen.kt
@@ -6075,68 +6082,28 @@ msgid "isthereanydeal itad key prices cheap discount shops wishlist"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Look"
+msgid "Updates"
+msgstr ""
+
+#. {1} is it
+#: SettingsScreen.kt
+msgid "{1} is ready"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "theme dark light slate graphite background colour color effect lava aurora dust movement tilt"
+msgid "version new release install download automatic github"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "What to show"
-msgstr ""
-
-#. {1} is saved.hidden.size
-#: SettingsScreen.kt
-msgid "{1} hidden"
+msgid "Colors and movement"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "hide turn off"
+msgid "theme look dark light slate graphite background colour color effect lava aurora dust tilt follow phone spark"
 msgstr ""
 
 #: SettingsScreen.kt
 msgid "Bluesky account"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Open links in Backlit"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "browser web page post share link default"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Language"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Alerts"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "notifications remind ask sales steam after play note monthly recap"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Connections"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Your data"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Recent changes"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "None"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "undo history sync take back restore"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6172,6 +6139,51 @@ msgid "google drive folder save"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "Alerts"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "notifications remind ask sales steam after play note monthly recap"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "What to show"
+msgstr ""
+
+#. {1} is saved.hidden.size
+#: SettingsScreen.kt
+msgid "{1} hidden"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "hide turn off"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Open links in Backlit"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "browser web page post share link default"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Language"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Recent changes"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "None"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "undo history sync take back restore"
+msgstr ""
+
+#: SettingsScreen.kt
 msgid "Export and import"
 msgstr ""
 
@@ -6192,19 +6204,6 @@ msgid "remove backlog library everything clear"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Updates"
-msgstr ""
-
-#. {1} is it
-#: SettingsScreen.kt
-msgid "{1} is ready"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "version new release install download automatic github"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "Take the tour again"
 msgstr ""
 
@@ -6221,7 +6220,19 @@ msgid "about rawg igdb isthereanydeal licence data tracking"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "Lit by the game"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Ratings and progress take the color of their cover"
+msgstr ""
+
+#: SettingsScreen.kt
 msgid "Search settings"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "spark color cover"
 msgstr ""
 
 #. {1} is find.trim()
@@ -6307,10 +6318,6 @@ msgstr ""
 
 #: SettingsScreen.kt
 msgid "Show older changes"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Theme"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6449,39 +6456,19 @@ msgid "Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Background light"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "Each game lights its own pages, or one color lights them all."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Ratings and progress"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "White"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Black"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Each game’s color"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Effect"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Uses more battery. Holds still in Battery Saver"
+msgid "Dark and light with the phone"
 msgstr ""
 
 #: SettingsScreen.kt
 msgid "Move with the phone"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "The effect uses more battery. It holds still in Battery Saver."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6716,8 +6703,9 @@ msgstr ""
 msgid "Which day was it?"
 msgstr ""
 
+#. {1} is span(session)
 #: Sheets.kt
-msgid "It could be any of these days. Tap the right one, or leave it open."
+msgid "{1}. Leave it open if you don’t know."
 msgstr ""
 
 #: Sheets.kt
@@ -6755,47 +6743,11 @@ msgid "Nothing would be left on the first day"
 msgstr ""
 
 #: Sheets.kt
-msgid "Where you left off (optional)"
-msgstr ""
-
-#: Sheets.kt
-msgid "Save session"
-msgstr ""
-
-#: Sheets.kt
 msgid "Throw this time away"
 msgstr ""
 
 #: Sheets.kt
 msgid "Delete session"
-msgstr ""
-
-#: Sheets.kt
-msgid "Minutes"
-msgstr ""
-
-#: Sheets.kt
-msgid "15 minutes less on the other day"
-msgstr ""
-
-#: Sheets.kt
-msgid "15 minutes less"
-msgstr ""
-
-#: Sheets.kt
-msgid "Type the time"
-msgstr ""
-
-#: Sheets.kt
-msgid "15 minutes more on the other day"
-msgstr ""
-
-#: Sheets.kt
-msgid "15 minutes more"
-msgstr ""
-
-#: Sheets.kt
-msgid "How was it?"
 msgstr ""
 
 #. {1} is if (source == FROM_PHONE) tr("this phone") else who
@@ -6991,6 +6943,10 @@ msgstr ""
 
 #: SmartForm.kt
 msgid "40 h or more"
+msgstr ""
+
+#: SmartForm.kt
+msgid "Your score"
 msgstr ""
 
 #. {1} is t / 10
@@ -7446,6 +7402,11 @@ msgstr ""
 msgid "Only games that at least {1} players rated are compared"
 msgstr ""
 
+#. {1} is all.size
+#: TidyScreen.kt
+msgid "Show all {1}"
+msgstr ""
+
 #: TidyScreen.kt
 msgid "Nothing to tidy up"
 msgstr ""
@@ -7786,17 +7747,43 @@ msgstr ""
 
 #. {1} is review.year
 #: YearScreen.kt
-msgid "hour logged in {1}"
+msgid "game finished in {1}"
 msgstr ""
 
 #. {1} is review.year
 #: YearScreen.kt
-msgid "hours logged in {1}"
+msgid "games finished in {1}"
 msgstr ""
 
 #. {1} is review.year
 #: YearScreen.kt
-msgid "minutes logged in {1}"
+msgid "minutes in {1}"
+msgstr ""
+
+#. {1} is review.year
+#: YearScreen.kt
+msgid "hour in {1}"
+msgstr ""
+
+#. {1} is review.year
+#: YearScreen.kt
+msgid "hours in {1}"
+msgstr ""
+
+#. {1} is hours(by)
+#. {2} is review.year - 1
+#: YearScreen.kt
+msgid "{1} ahead of {2}"
+msgstr ""
+
+#. {1} is hours(-by)
+#. {2} is review.year - 1
+#: YearScreen.kt
+msgid "{1} behind {2}"
+msgstr ""
+
+#: YearScreen.kt
+msgid "average"
 msgstr ""
 
 #: YearScreen.kt
@@ -7807,11 +7794,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: YearScreen.kt
-msgid "Your top games"
+msgid "Logged in Backlit"
 msgstr ""
 
 #: YearScreen.kt
-msgid "Logged in Backlit"
+msgid "Choose a year"
+msgstr ""
+
+#: YearScreen.kt
+msgid "Where the hours went"
 msgstr ""
 
 #: YearScreen.kt
@@ -7826,7 +7817,7 @@ msgstr ""
 msgid "hours"
 msgstr ""
 
-#. {1} is unit
+#. {1} is "$value $unit"
 #. {2} is name(shown, TextStyle.FULL_STANDALONE)
 #: YearScreen.kt
 msgid "{1} in {2}"
@@ -7873,13 +7864,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Your profile has a new layout. Your best four games run edge to edge under your name, and your diary starts right below them."
+msgid "Seven screens are redrawn. A game's page has tabs for your log, its reviews, its checklist and its achievements, and one menu that moves it between shelves."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Diary, Statistics and Lists are tabs now, so nothing opens on another screen. A list opens in your library."
+msgid "Turn a dial to log a session, or tap the time to type it. Tap the plus on any cover to add a game. What to play next starts with one suggestion and sorts the rest by how long they take."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "A score changed again right after the last change went out no longer waits for the next refresh."
+msgid "Statistics compares a year with the one before, and Settings keeps what few people need under More."
 msgstr ""

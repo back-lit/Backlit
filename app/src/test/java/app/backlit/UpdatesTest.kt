@@ -178,7 +178,7 @@ class UpdatesTest : Renders(Look.DARK) {
         } finally { net.stop() }
     }
 
-    private fun settings() { ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Search settings"); ui.onNode(hasSetTextAction()).performTextInput("new release"); waitFor("Update by itself") }
+    private fun settings() { ui.onNodeWithContentDescription("Settings").performClick(); ui.seek("new release"); waitFor("Update by itself") }
 
     @Test fun `settings show the version, look for a new one and install it`() {
         val android = Android(app); app.updates = { updater(android) }; tag = "v3.3"

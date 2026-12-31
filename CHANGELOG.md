@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 3.9
+
+Seven screens are redrawn. A game's page has tabs for your log, its reviews, its checklist and its achievements, and one menu that moves it between shelves.
+
+Turn a dial to log a session, or tap the time to type it. Tap the plus on any cover to add a game. What to play next starts with one suggestion and sorts the rest by how long they take.
+
+Statistics compares a year with the one before, and Settings keeps what few people need under More.
+
 ## 3.8
 
 Your profile has a new layout. Your best four games run edge to edge under your name, and your diary starts right below them.

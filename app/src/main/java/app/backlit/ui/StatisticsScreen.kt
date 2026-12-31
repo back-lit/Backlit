@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import app.backlit.Language
 import app.backlit.mark
 import app.backlit.tr
@@ -71,7 +74,7 @@ fun StatisticsPart(model: BacklitViewModel, state: AppState, openGame: (Long, St
     val all = remember(state.entries, state.preferences.hidden) { partsOf(state) }
     var chosen by rememberSaveable { mutableStateOf(StatPart.YEAR) }
     val part = chosen.takeIf { it in all } ?: StatPart.YEAR
-    val parts = @Composable { if (all.size > 1) Segments(all.map { it.label }, all.indexOf(part), { chosen = all[it] }) }
+    val parts = @Composable { if (all.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(8.dp)) { all.forEach { Chip(it == part, { chosen = it }, it.label, small = true, role = Role.Tab) } } }
     when (part) {
         StatPart.YEAR -> YearPart(model, state, openGame, open, complete = all.size == StatPart.entries.size, parts)
         StatPart.HABITS -> HoursPart(model, state, openGame, parts)

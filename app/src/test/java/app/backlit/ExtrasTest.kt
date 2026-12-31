@@ -81,7 +81,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.atHome(); shoot("n-home"); up(2); shoot("n-home-2"); up(-3)
         ui.toPlaying(); waitFor("Left off"); shoot("n-playing")
         up(2); shoot("n-playing-2")
-        shelf("Backlog"); waitFor("Up next"); shoot("n-backlog")
+        shelf("Backlog"); waitFor("What to play next"); shoot("n-backlog")
         shelf("Wishlist"); waitFor("Tell me about sales"); shoot("n-wishlist")
         desc("Profile").performClick(); waitFor("Search your notes"); up(2); shoot("n-diary")
     }
@@ -97,7 +97,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.onNode(hasText("Checklist")).press(ui); waitFor("Quantum Moon"); shoot("n-checklist")
         ui.onNode(hasText("The anglerfish") and hasClickAction() and !isToggleable()).press(ui); waitFor("The winning try"); shoot("n-boss")
         Espresso.pressBack(); ui.waitForIdle()
-        ui.onNode(hasText("Digital")).press(ui); waitFor("Your copy"); shoot("n-copy")
+        ui.onNode(hasText("About") and hasClickAction()).press(ui); ui.onNode(hasText("Digital")).press(ui); waitFor("Your copy"); shoot("n-copy")
         ui.onNode(hasText("Subscription")).press(ui); waitFor("Leaves on"); shoot("n-copy-pass")
         Espresso.pressBack(); ui.waitForIdle()
         menu("Edit details"); ui.onNodeWithText("Belongs to another game").press(ui); waitFor("Belongs to"); shoot("n-parent")
@@ -111,7 +111,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun ahead() = full {
-        ui.toPlaying(); ui.onNode(hasText("Up next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("hours to go"); shoot("n-queue")
+        ui.toPlaying(); ui.onNode(hasText("What to play next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("Play this"); ui.onNode(hasText("Up next") and hasClickAction()).press(ui); waitFor("hours to go"); shoot("n-queue")
     }
 
     @Test fun drop() = full {
@@ -363,7 +363,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun changes24() = open(before = ::evenings) {
-        ui.atHome(); desc("Settings").performClick(); waitFor("Recent changes")
+        ui.atHome(); desc("Settings").performClick(); ui.more(); waitFor("Recent changes")
         ui.onNode(hasText("Recent changes") and hasClickAction()).press(ui); waitFor("Rated 9.5"); ui.onNode(hasText("Backup") and hasClickAction()).performScrollTo(); shoot("u-changes")
         ui.onNode(hasText("Alerts") and hasClickAction()).press(ui); waitFor("Ask how it was"); shoot("u-alerts")
     }
@@ -514,7 +514,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     @Test fun links() = open {
         ui.atHome(); desc("Settings").performClick(); waitFor("Add a connection"); shoot("n-settings")
         fun fold(row: String, shows: String, name: String) { ui.onNode(hasText(row) and hasClickAction()).press(ui); waitFor(shows); shoot(name); ui.onNode(hasText(row) and hasClickAction()).press(ui) }
-        fold("What to show", "deletes nothing", "n-shown"); ui.onNodeWithText("Add a connection").press(ui); waitFor("RetroAchievements"); fold("Xbox", "OpenXBL key", "n-xbox"); fold("RetroAchievements", "Web API key", "n-retro"); fold("Export and import", "Spreadsheet", "n-data"); fold("Backup", "Google Drive", "n-backup")
+        ui.more(); fold("What to show", "deletes nothing", "n-shown"); ui.onNodeWithText("Add a connection").press(ui); waitFor("RetroAchievements"); fold("Xbox", "OpenXBL key", "n-xbox"); fold("RetroAchievements", "Web API key", "n-retro"); fold("Export and import", "Spreadsheet", "n-data"); fold("Backup", "Google Drive", "n-backup")
         back(); ui.atHome()
         desc("Add a game").performClick(); waitFor("Scan a barcode"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
         Espresso.pressBack(); ui.waitForIdle(); desc("Scan a barcode").performClick(); waitFor("Take a photo"); shoot("n-barcode")

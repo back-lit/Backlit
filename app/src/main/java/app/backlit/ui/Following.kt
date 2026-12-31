@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.Brush
 import app.backlit.mark
 import app.backlit.tr
 import app.backlit.trn
@@ -160,15 +161,15 @@ internal fun By(studio: String, modifier: Modifier = Modifier) {
 /** The frame of every post: who did what and when, then the post itself, and at the foot what others make of it. */
 @Composable
 internal fun PostFrame(
-    model: BacklitViewModel, people: SocialState, post: Post, did: String, open: (String) -> Unit, whole: Boolean = false, underDay: Boolean = false,
+    model: BacklitViewModel, people: SocialState, post: Post, did: String, open: (String) -> Unit, underDay: Boolean = false,
     comment: () -> Unit = { open("post/${Uri.encode(post.uri)}?write=true") }, review: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    LaunchedEffect(post.uri) { if (!whole) { delay(600); model.social.notice(post) } }
+    LaunchedEffect(post.uri) { delay(600); model.social.notice(post) }
     val by = people.person(post.by)
     val c = Backlit.colors
     val own = post.by == people.known.me
     val go = { open("post/${Uri.encode(post.uri)}") }
-    Column(Modifier.fillMaxWidth().acrylic().then(if (whole) Modifier else Modifier.clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().acrylic().clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(by, 40)
@@ -177,11 +178,11 @@ internal fun PostFrame(
                     Muted(joinDetails(if (underDay) timeAt(post.at) else since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { own && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
                 }
             }
-            if (!whole) Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, review) {} }
+            Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, review) {} }
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = content)
-        Marks(model, people, post, people.signedIn || !whole, comment)
-        if (!whole) people.replies(post.uri).firstOrNull()?.let { first ->
+        Marks(model, people, post, true, comment)
+        people.replies(post.uri).firstOrNull()?.let { first ->
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the comments"), onClick = go), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(people.person(first.by), 32)
                 Text(buildAnnotatedString { withStyle(SpanStyle(color = c.ink, fontWeight = Backlit.nav.fontWeight)) { append(if (first.by == people.known.me) tr("You") else people.person(first.by).short) }; append(" "); append(first.text) }, color = c.muted, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -190,13 +191,13 @@ internal fun PostFrame(
     }
 }
 
-/** One share as a small post: the game with who made it, what was said about it, and the shelf it stands on here. On its [whole] page every word is there. */
+/** One share as a small post: the game with who made it, what was said about it, and the shelf it stands on here. */
 @Composable
 internal fun PostCard(
-    model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit, whole: Boolean = false, underDay: Boolean = false,
+    model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit, underDay: Boolean = false,
     comment: () -> Unit = { open("post/${Uri.encode(post.uri)}?write=true") },
-) = PostFrame(model, people, post, post.did, open, whole, underDay, comment, reviewOf(mine, post, open)) {
-    if (post.kind == Kind.LIST) ListCard(model, mine, post, whole, open)
+) = PostFrame(model, people, post, post.did, open, underDay, comment, reviewOf(mine, post, open)) {
+    if (post.kind == Kind.LIST) ListCard(model, mine, post, false, open)
     else if (post.kind == Kind.GOAL) GoalCard(post)
     else {
         val own = mine.find(post.title)?.game
@@ -209,12 +210,18 @@ internal fun PostCard(
                 if (post.progress != null) Progress(post)
                 else joinDetails(post.platform, post.minutes?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(4.dp))
-                if (own != null) Pill(own.shelf.label, { open("game/${own.id}?from=shelf") }, icon = Icons.Next, does = tr("Open your copy"))
-                else if (post.by != people.known.me) Pill(tr("Want to play"), { model.add(Game(title = post.title, year = post.year, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg, shelf = Shelf.BACKLOG), "", 0) { } }, icon = Icons.Add, does = tr("Add to your backlog"))
+                Standing(model, people, own, post, open)
             }
         }
-        Words(post, whole)
+        Words(post)
     }
+}
+
+/** The shelf a posted game stands on here, or the way onto one. */
+@Composable
+private fun Standing(model: BacklitViewModel, people: SocialState, own: Game?, post: Post, open: (String) -> Unit) {
+    if (own != null) Pill(own.shelf.label, { open("game/${own.id}?from=shelf") }, icon = Icons.Next, does = tr("Open your copy"))
+    else if (post.by != people.known.me) Pill(tr("Want to play"), { model.add(Game(title = post.title, year = post.year, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg, shelf = Shelf.BACKLOG), "", 0) { } }, icon = Icons.Add, does = tr("Add to your backlog"))
 }
 
 /** What a rating says is the review on the game's own page, so that is where it is changed. */
@@ -234,20 +241,20 @@ internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, tal
 }
 
 @Composable
-internal fun Words(post: Post, whole: Boolean, above: androidx.compose.ui.unit.Dp = 12.dp) {
+internal fun Words(post: Post, whole: Boolean = false, above: androidx.compose.ui.unit.Dp = 12.dp) {
     if (post.words.isEmpty()) return
     var shown by rememberSaveable(post.uri) { mutableStateOf(!post.spoilers) }
-    if (shown) Text(post.words, Modifier.padding(top = above), style = Backlit.body, maxLines = if (whole) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
+    if (shown) Text(post.words, Modifier.padding(top = above), style = if (whole) Backlit.writing else Backlit.body, maxLines = if (whole) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
     else Pill(tr("Show the review, it has spoilers"), { shown = true }, Modifier.padding(top = above))
 }
 
 /** A mark with its name, or with how many there are of it. The line rolls the way it went. */
 @Composable
-private fun Count(count: Int, does: String, said: String, enabled: Boolean, act: () -> Unit, mark: @Composable () -> Unit) = Mark(does, said, enabled, act, mark) {
+private fun Count(count: Int, does: String, said: String, enabled: Boolean, act: () -> Unit, bare: Boolean = false, mark: @Composable () -> Unit) = Mark(does, said, enabled, act, mark) {
     AnimatedContent(count, label = "count", transitionSpec = {
         val way = if (targetState > initialState) 1 else -1
         (slideInVertically(Springs.slide) { it / 2 * way } + fadeIn(tween(160))) togetherWith (slideOutVertically(Springs.slide) { -it / 2 * way } + fadeOut(tween(120))) using SizeTransform(clip = false)
-    }) { Text(if (it > 0) said else does.takeIf { d -> d == tr("Comment") } ?: tr("Like"), style = Backlit.secondary.copy(fontFeatureSettings = "tnum"), maxLines = 1) }
+    }) { if (!bare || it > 0) Text(if (bare) "$it" else if (it > 0) said else does.takeIf { d -> d == tr("Comment") } ?: tr("Like"), style = Backlit.secondary.copy(fontFeatureSettings = "tnum"), maxLines = 1) }
 }
 
 /** One thing to do at the foot of a post. */
@@ -387,12 +394,39 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
         // What could not be sent comes back into the field.
         model.social.reply(post, words, answered) { arrived = true }.invokeOnCompletion { if (!arrived) { leaving = null; if (text.isBlank()) { text = words; toward = answered?.uri.orEmpty() } } }
     }
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+    val game = post.kind != Kind.LIST && post.kind != Kind.GOAL
+    val lead = if (game) post.title to post.cover else post.games.firstOrNull()?.let { it.title to it.cover }
+    val art = lead?.let { (title, cover) -> artOf(model, mine, title, cover, post) }
+    val own = if (game) mine.find(post.title)?.game else null
+    LightOf(art) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
-        Column(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding().imePadding()) {
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
-                PageHeader("", back) { PersonMenu(model, people, by, post, reviewOf(mine, post, open), gone = back) }
-                PostCard(model, people, mine, post, open, whole = true) { field.requestFocus(); keyboard?.show() }
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ArtHead(art, 216.dp) {
+                    if (game) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
+                        GameTitle(post.title, listOf(44, 36, 30, 24), Modifier.weight(1f))
+                        post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(56), maxLines = 1) }
+                    }
+                    if (game) By(post.studio.ifEmpty { own?.studio.orEmpty() }, Modifier.padding(top = 4.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp),
+                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                    ) {
+                        Face(by, 40)
+                        Column {
+                            Text(named(by.short, post.did), style = Backlit.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Muted(joinDetails(post.minutes?.takeIf { game && post.progress == null }?.let(::hours), post.platform.takeIf { game }, since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
+                        }
+                    }
+                }
+                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
+                if (game) Progress(post)
+                Words(post, whole = true, above = 16.dp)
+                if (post.kind == Kind.LIST) Column(Modifier.padding(top = 12.dp)) { ListCard(model, mine, post, true, open) }
+                if (post.kind == Kind.GOAL) Column(Modifier.padding(top = 12.dp)) { GoalCard(post) }
+                if (game) Box(Modifier.padding(top = 8.dp)) { Standing(model, people, own, post, open) }
+                Marks(model, people, post, people.signedIn) { field.requestFocus(); keyboard?.show() }
+                HorizontalDivider(Modifier.padding(top = 8.dp, bottom = 16.dp), color = Backlit.colors.line)
                 val going = @Composable { l: Leaving ->
                     key(l) {
                         val there = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -412,7 +446,9 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                     }
                     waiting?.takeIf { it.to == null }?.let { going(it) }
                 }
+                }
             }
+            Column(Modifier.widthIn(max = 600.dp)) {
             if (people.signedIn && answered != null) Row(Modifier.fillMaxWidth().padding(start = 72.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Muted(tr("Replying to {1}", if (answered.by == people.known.me) tr("yourself") else people.person(answered.by).short), Modifier.weight(1f), maxLines = 1)
                 IconAction(Icons.Close, tr("Comment on the post instead"), { toward = "" })
@@ -431,8 +467,13 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                     },
                 )
             }
+            }
         }
-    }
+        FloatingTop(scroll) {
+            RoundAction(Icons.Back, tr("Back"), back, onArt = art != null)
+            PersonMenu(model, people, by, post, reviewOf(mine, post, open), onArt = art != null, gone = back)
+        }
+    } }
 }
 
 @Composable
@@ -450,19 +491,21 @@ private fun Comment(people: SocialState, who: String, words: String, time: Strin
 }
 
 @Composable
-private fun ReplyRow(model: BacklitViewModel, people: SocialState, reply: Reply, open: (String) -> Unit, answer: (Reply) -> Unit) = Comment(people, reply.by, reply.text, since(reply.at), { open("person/${reply.by}") }, {
-    val liked = people.liked(reply.uri)
-    val hearts = people.hearts(reply.uri)
-    Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-        Count(hearts, if (liked) tr("Take back your like of this comment") else tr("Like this comment"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(reply, !liked) }) { Box(Modifier.size(18.dp), Alignment.Center) { HeartMark(liked, 18.dp) } }
-        if (people.signedIn) Text(
-            tr("Reply"), Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { answer(reply) }.heightIn(min = 48.dp).padding(horizontal = 12.dp).wrapContentHeight(), style = Backlit.secondary,
-        )
+private fun ReplyRow(model: BacklitViewModel, people: SocialState, reply: Reply, open: (String) -> Unit, answer: (Reply) -> Unit) {
+    var asking by rememberSaveable(reply.uri) { mutableStateOf(false) }
+    Comment(people, reply.by, reply.text, since(reply.at), { open("person/${reply.by}") }, {
+        Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+            if (people.signedIn) Text(
+                tr("Reply"), Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { answer(reply) }.heightIn(min = 48.dp).padding(horizontal = 12.dp).wrapContentHeight(), Backlit.colors.muted, style = Backlit.secondary,
+            )
+            if (reply.by == people.known.me) IconAction(Icons.Close, tr("Delete your comment"), { asking = true }, enabled = people.signedIn)
+            else PersonMenu(model, people, people.person(reply.by), null) {}
+        }
+    }) {
+        val liked = people.liked(reply.uri)
+        val hearts = people.hearts(reply.uri)
+        Count(hearts, if (liked) tr("Take back your like of this comment") else tr("Like this comment"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(reply, !liked) }, bare = true) { Box(Modifier.size(18.dp), Alignment.Center) { HeartMark(liked, 18.dp) } }
     }
-}) {
-    var asking by rememberSaveable { mutableStateOf(false) }
-    if (reply.by == people.known.me) IconAction(Icons.Close, tr("Delete your comment"), { asking = true }, enabled = people.signedIn)
-    else PersonMenu(model, people, people.person(reply.by), null) {}
     if (asking) {
         val under = people.under(reply).size
         AskDelete(tr("Delete your comment?"), (if (under == 0) "" else trn(under, "The reply to it goes too.", "{n} replies to it go too.") + " ") + tr("This cannot be undone."), { asking = false }) { model.social.remove(reply) }

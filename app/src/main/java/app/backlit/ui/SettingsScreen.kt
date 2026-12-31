@@ -1,5 +1,14 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.LaunchedEffect
 import app.backlit.mark
 import app.backlit.tr
 import app.backlit.trn
@@ -115,6 +124,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     val update by model.update.collectAsStateWithLifecycle()
     val untidy = remember(state.entries) { Untidy(state.entries).count }
     var find by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
     var folded by rememberSaveable { mutableStateOf(ArrayList<String>()) }
 
     val stopped = saved.stopped().map { it.service }
@@ -145,87 +155,94 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     // Only what is set up has a row of its own. The rest waits behind one.
     val (linked, others) = Connection.entries.map(::connection).partition { it.detail !in setOf(tr("Off"), tr("No key"), tr("Stores only")) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val groups = listOf(
-        "" to listOfNotNull(
-            Setting(tr("Look"), saved.theme.label, tr("theme dark light slate graphite background colour color effect lava aurora dust movement tilt")) { Look(model, state) },
-            Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) },
-            if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS)) { SocialSettings(model, people, open) } else null,
-            // Only where Android sends them to the browser.
-            if (phone.links) null else Setting(tr("Open links in Backlit"), tr("Off"), tr("browser web page post share link default"), {
-                try { context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:${context.packageName}"))) } catch (e: ActivityNotFoundException) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-            }),
-            if (Build.VERSION.SDK_INT < 33 || !Language.several) null else Setting(tr("Language"), Language.locale.getDisplayLanguage(Language.locale).replaceFirstChar(Char::titlecase), "language translation", {
-                context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${context.packageName}")))
-            }),
-            Setting(tr("Alerts"), null, tr("notifications remind ask sales steam after play note monthly recap")) { Alerts(model, state) },
-        ),
-        tr("Connections") to linked + if (find.isNotBlank()) others else emptyList(),
-        tr("Your data") to listOfNotNull(
-            Setting(tr("Recent changes"), if (changes.isEmpty()) tr("None") else null, tr("undo history sync take back restore")) { Changes(model, changes) },
-            if (people.signedIn && (copy.on || copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Setting(
+    val updates = if (model.updates) Setting(tr("Updates"), update.ready?.let { tr("{1} is ready", it) } ?: BuildConfig.VERSION_NAME, tr("version new release install download automatic github")) { Updates(model, saved, update) } else null
+    val first = listOfNotNull(
+        updates?.takeIf { update.ready != null },
+        Setting(tr("Colors and movement"), saved.light.label, tr("theme look dark light slate graphite background colour color effect lava aurora dust tilt follow phone spark")) { if (find.isNotBlank()) Column(Modifier.padding(horizontal = 20.dp)) { Look(model, state) }; Background(model, state) },
+        if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS)) { SocialSettings(model, people, open) } else null,
+    ) + linked
+    val second = listOfNotNull(
+        if (people.signedIn && (copy.on || copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Setting(
                 tr("Your library"), if (!people.keeps || copy.stranger || copy.declined) tr("Only on this phone") else if (copy.waiting) tr("Waiting") else if (copy.safe) tr("In your account") else tr("Saving"), tr("backup sync cloud bluesky private copy new phone export import"),
             ) { Account(model, people, copy) } else null,
-            // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
-            if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) },
-            if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) },
-            Setting(tr("Tidy up"), if (untidy > 0) "$untidy" else null, tr("duplicates twice merge combine missing covers finish dates platforms unknown days"), { open("tidy") }).takeIf { state.entries.isNotEmpty() },
-            Setting(tr("Delete games"), null, tr("remove backlog library everything clear")) { Removing(model, state) },
-        ),
-        "Backlit" to listOfNotNull(
-            if (model.updates) Setting(tr("Updates"), update.ready?.let { tr("{1} is ready", it) } ?: BuildConfig.VERSION_NAME, tr("version new release install download automatic github")) { Updates(model, saved, update) } else null,
-            Setting(tr("Take the tour again"), null, tr("help welcome start introduction"), { open("tour") }),
-            Setting(tr("Credits and privacy"), null, tr("about rawg igdb isthereanydeal licence data tracking")) { Credits() },
-        ),
+        // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
+        if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) },
+        Setting(tr("Alerts"), null, tr("notifications remind ask sales steam after play note monthly recap")) { Alerts(model, state) },
+    )
+    val rest = listOfNotNull(
+        Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) },
+        // Only where Android sends them to the browser.
+        if (phone.links) null else Setting(tr("Open links in Backlit"), tr("Off"), tr("browser web page post share link default"), {
+                try { context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:${context.packageName}"))) } catch (e: ActivityNotFoundException) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }),
+        if (Build.VERSION.SDK_INT < 33 || !Language.several) null else Setting(tr("Language"), Language.locale.getDisplayLanguage(Language.locale).replaceFirstChar(Char::titlecase), "language translation", {
+                context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${context.packageName}")))
+            }),
+        Setting(tr("Recent changes"), if (changes.isEmpty()) tr("None") else null, tr("undo history sync take back restore")) { Changes(model, changes) },
+        if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) },
+        Setting(tr("Tidy up"), if (untidy > 0) "$untidy" else null, tr("duplicates twice merge combine missing covers finish dates platforms unknown days"), { open("tidy") }).takeIf { state.entries.isNotEmpty() },
+        Setting(tr("Delete games"), null, tr("remove backlog library everything clear")) { Removing(model, state) },
+        updates?.takeIf { update.ready == null },
+        Setting(tr("Take the tour again"), null, tr("help welcome start introduction"), { open("tour") }),
+        Setting(tr("Credits and privacy"), null, tr("about rawg igdb isthereanydeal licence data tracking")) { Credits() },
     )
     val typed = find.trim().lowercase()
     fun Setting.fits() = typed.isEmpty() || typed in "$title $words".lowercase()
-    val left = groups.map { (title, all) -> title to all.filter { it.fits() } }.filter { (title, all) -> all.isNotEmpty() || title == tr("Connections") && typed.isEmpty() }
+    val lit = tr("Lit by the game")
+    val left = (first + others + second + rest).filter { it.fits() }
     // With only one row left, there is nothing else to tap.
-    val only = left.flatMap { it.second }.singleOrNull()?.takeIf { typed.isNotEmpty() }
+    val only = left.singleOrNull()?.takeIf { typed.isNotEmpty() }
+    val focus = remember { FocusRequester() }
+    fun fold(name: String) { folded = ArrayList(if (name in folded) folded - name else folded + name) }
 
-    SettingsPage(tr("Settings"), back, wide = true) {
-        SearchField(find, { find = it }, tr("Search settings"), Modifier.fillMaxWidth())
-        if (left.isEmpty()) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(4.dp), Backlit.body)
-        val group = @Composable { (title, all): Pair<String, List<Setting>> ->
-            Group(title) {
-                val rows = @Composable { some: List<Setting> ->
-                    some.forEachIndexed { i, one ->
-                        if (i > 0) Line()
-                        key(one.title) {
-                            if (one.leads != null) OpenRow(one.title, one.detail, one.leads)
-                            else FoldRow(one.title, one.detail, one === only || one.title in folded, { folded = ArrayList(if (one.title in folded) folded - one.title else folded + one.title) }, one.body)
-                        }
-                    }
-                }
-                rows(all)
-                if (title == tr("Connections") && typed.isEmpty() && others.isNotEmpty()) {
-                    if (all.isNotEmpty()) Line()
-                    FoldRow(tr("Add a connection"), if (linked.isEmpty()) tr("Steam, Xbox and more") else null, adding, { adding = !adding }) { Line(); rows(others) }
-                }
+    val rows = @Composable { some: List<Setting> ->
+        some.forEach { one ->
+            key(one.title) {
+                Line()
+                if (one.leads != null) OpenRow(one.title, one.detail, one.leads)
+                else FoldRow(one.title, one.detail, one === only || one.title in folded, { fold(one.title) }, one.body)
             }
         }
-        // On a tablet each group keeps its side, whatever folds out.
-        if (twoPanes && left.size > 1) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
-            val half = (left.size + 1) / 2
-            listOf(left.take(half), left.drop(half)).forEach { side -> Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) { side.forEach { group(it) } } }
-        } else left.forEach { group(it) }
+    }
+    val litRow = @Composable { Line(); SwitchRow(lit, saved.spark || saved.light == LightChoice.GAME, { model.setSpark(it) }, Modifier.padding(horizontal = 20.dp), under = tr("Ratings and progress take the color of their cover")) }
+
+    SettingsPage(tr("Settings"), back, wide = true, { RoundAction(if (searching) Icons.Close else Icons.Search, if (searching) tr("Close search") else tr("Search settings"), { searching = !searching; find = "" }) }) {
+        if (searching) {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            SearchField(find, { find = it }, tr("Search settings"), Modifier.fillMaxWidth().focusRequester(focus))
+        }
+        if (typed.isNotEmpty()) Column(Modifier.outset(20.dp)) {
+            rows(left)
+            val found = typed in "$lit ${tr("spark color cover")}".lowercase() && saved.light != LightChoice.GAME
+            if (found) litRow()
+            if (left.isEmpty() && !found) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(horizontal = 24.dp), Backlit.body)
+        } else {
+            val main = @Composable { Column {
+                Look(model, state)
+                Column(Modifier.padding(top = 20.dp).outset(20.dp)) {
+                    rows(first)
+                    if (others.isNotEmpty()) { Line(); FoldRow(tr("Add a connection"), if (linked.isEmpty()) tr("Steam, Xbox and more") else null, adding, { adding = !adding }) { rows(others) } }
+                    rows(second)
+                    // With a light of its own on every page, the choice is made already.
+                    if (saved.light != LightChoice.GAME) litRow()
+                    if (!twoPanes) { Line(); FoldRow(tr("More"), null, tr("More") in folded, { fold(tr("More")) }) { rows(rest) } }
+                }
+            } }
+            // On a tablet there is room for all of it.
+            if (twoPanes) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(48.dp)) { Box(Modifier.weight(1f)) { main() }; Column(Modifier.weight(1f)) { Column(Modifier.outset(20.dp)) { rows(rest) } } }
+            else main()
+        }
     }
 }
 
 @Composable
-private fun Group(title: String, rows: @Composable ColumnScope.() -> Unit) {
-    if (title.isNotEmpty()) SectionTitle(title, Modifier.padding(top = 16.dp))
-    Column(Modifier.fillMaxWidth().acrylic(), content = rows)
-}
-
-@Composable
-private fun SettingsPage(title: String, back: () -> Unit, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsPage(title: String, back: () -> Unit, wide: Boolean = false, action: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = if (wide) pageWidth else 600.dp).padding(horizontal = 20.dp).padding(bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
-            PageHeader(title, back)
+            PageHeader(title, back) { action() }
             content()
         }
     }
@@ -314,25 +331,67 @@ private fun ago(at: Long): String {
     return if (on.toLocalDate() == LocalDate.now()) on.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else day(on.toLocalDate().toEpochDay()).midway()
 }
 
+/** The three looks as small pages, and the effects as they move behind them. */
 @Composable
-private fun Look(model: BacklitViewModel, state: AppState) {
-    Slab(Modifier.fillMaxWidth(), padding = PaddingValues(top = 20.dp, bottom = 8.dp)) {
-        SectionTitle(tr("Theme"), Modifier.padding(start = 20.dp, bottom = 4.dp))
-        Column(Modifier.selectableGroup()) {
-            ThemeChoice.entries.forEach { choice ->
-                val selected = state.preferences.theme == choice
-                Row(
-                    Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { model.setTheme(choice) }
-                        .heightIn(min = 48.dp).padding(horizontal = 20.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+private fun Look(model: BacklitViewModel, state: AppState) = Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(20.dp)) {
+    val c = Backlit.colors
+    val light = state.preferences.light
+    Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        @Composable fun tile(name: String, dark: Boolean, choice: LightChoice) {
+            val on = c.dark == dark && light == choice
+            val look = remember(dark, choice) { smokeOf(choice.hues!!, dark) }
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).selectable(on, role = Role.RadioButton) { model.setTheme(if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT); model.setLight(choice) },
+                Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().height(112.dp).border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, RoundedCornerShape(24.dp)).padding(4.dp).clip(RoundedCornerShape(20.dp))
+                        .background(Brush.verticalGradient(listOf(look.lampA.compositeOver(look.ground), look.ground))).padding(12.dp),
+                    Arrangement.spacedBy(6.dp, Alignment.Bottom),
                 ) {
-                    RadioButton(selected, null, colors = RadioButtonDefaults.colors(selectedColor = Backlit.colors.ink))
-                    Text(choice.label, style = Backlit.body)
+                    Box(Modifier.fillMaxWidth(.9f).height(6.dp).clip(CircleShape).background(look.ink))
+                    Box(Modifier.fillMaxWidth(.5f).height(6.dp).clip(CircleShape).background(look.muted))
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth(.7f).height(14.dp).clip(CircleShape).background(look.main).align(Alignment.CenterHorizontally))
                 }
+                Text(name, Modifier.padding(bottom = 8.dp), if (on) c.ink else c.muted, style = Backlit.secondary, textAlign = TextAlign.Center)
+            }
+        }
+        tile(LightChoice.SLATE.label, true, LightChoice.SLATE)
+        tile(LightChoice.GRAPHITE.label, true, LightChoice.GRAPHITE)
+        tile(tr("Light"), false, LightChoice.SLATE)
+    }
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
+        RoomChoice.entries.forEach { room ->
+            val on = state.preferences.room == room
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.RadioButton) { model.setRoom(room) }.padding(vertical = 4.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(64.dp).border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, CircleShape).padding(4.dp).clip(CircleShape).background(Color(0xFF0B0F16)).drawBehind { effect(room) })
+                Text(room.label, color = if (on) c.ink else c.muted, style = Backlit.secondary, textAlign = TextAlign.Center)
             }
         }
     }
-    Background(model, state)
+}
+
+/** Each effect as it would stand still. */
+private fun DrawScope.effect(room: RoomChoice) {
+    val w = size.width
+    when (room) {
+        RoomChoice.AURORA -> drawRect(Brush.linearGradient(listOf(Color(0xFF123A4A), Color(0xFF3F9C96), Color(0xFF4C5C9E), Color(0xFF6B4A86)), Offset(0f, w), Offset(w, 0f)))
+        RoomChoice.LAMPS -> {
+            drawRect(Brush.radialGradient(listOf(Color(0xFFB7793F), Color.Transparent), Offset(w * .85f, w * .1f), w * .75f))
+            drawRect(Brush.radialGradient(listOf(Color(0xFF2E6E8C), Color.Transparent), Offset(w * .1f, w * .8f), w * .75f))
+        }
+        RoomChoice.LAVA -> {
+            drawRect(Color(0xFF2A120E))
+            drawCircle(Color(0xFFD9764C), w * .2f, Offset(w * .36f, w * .34f)); drawCircle(Color(0xFFB4543A), w * .16f, Offset(w * .68f, w * .7f))
+        }
+        RoomChoice.DUST -> {
+            drawRect(Color(0xFF201E19))
+            listOf(.3f to .36f, .64f to .24f, .74f to .58f, .42f to .74f, .52f to .5f).forEachIndexed { i, (x, y) -> drawCircle(Color(0xFFE7DDB8), w * if (i % 2 == 0) .028f else .018f, Offset(w * x, w * y)) }
+        }
+    }
 }
 
 /** Phones disagree on what kind of file a CSV is. */
@@ -433,8 +492,7 @@ private fun Background(model: BacklitViewModel, state: AppState) {
     val c = Backlit.colors
     val lead = state.playing.firstOrNull() ?: state.entries.firstOrNull()
     val own = rememberHues(lead?.let { model.covers.art(it.game) }) ?: Hues.House
-    Slab(Modifier.fillMaxWidth(), padding = PaddingValues(top = 20.dp, bottom = 8.dp)) {
-        SectionTitle(tr("Background light"), Modifier.padding(horizontal = 20.dp))
+    Column(Modifier.fillMaxWidth()) {
         Muted(tr("Each game lights its own pages, or one color lights them all."), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp))
         Column(Modifier.selectableGroup().padding(horizontal = 12.dp)) {
             LightChoice.entries.chunked(4).forEach { row ->
@@ -460,19 +518,9 @@ private fun Background(model: BacklitViewModel, state: AppState) {
                 }
             }
         }
-        if (state.preferences.light == LightChoice.SLATE) {
-            SectionTitle(tr("Ratings and progress"), Modifier.padding(start = 20.dp, top = 12.dp))
-            FlowRow(Modifier.selectableGroup().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-                Chip(!state.preferences.spark, { model.setSpark(false) }, if (c.dark) tr("White") else tr("Black"), small = true, role = Role.RadioButton)
-                Chip(state.preferences.spark, { model.setSpark(true) }, tr("Each game\u2019s color"), small = true, role = Role.RadioButton)
-            }
-        }
-        SectionTitle(tr("Effect"), Modifier.padding(start = 20.dp, top = 12.dp))
-        FlowRow(Modifier.selectableGroup().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-            RoomChoice.entries.forEach { Chip(state.preferences.room == it, { model.setRoom(it) }, it.label, small = true) }
-        }
-        if (state.preferences.room != RoomChoice.LAMPS) Muted(tr("Uses more battery. Holds still in Battery Saver"), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Backlit.meta)
+        SwitchRow(tr("Dark and light with the phone"), state.preferences.theme == ThemeChoice.PHONE, { model.setTheme(if (it) ThemeChoice.PHONE else if (c.dark) ThemeChoice.DARK else ThemeChoice.LIGHT) }, Modifier.padding(horizontal = 20.dp))
         SwitchRow(tr("Move with the phone"), state.preferences.moves, { model.setMoves(it) }, Modifier.padding(horizontal = 20.dp))
+        if (state.preferences.room != RoomChoice.LAMPS) Muted(tr("The effect uses more battery. It holds still in Battery Saver."), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), Backlit.meta)
     }
 }
 

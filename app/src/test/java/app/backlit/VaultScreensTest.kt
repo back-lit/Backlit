@@ -15,7 +15,7 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
     private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(12_000) { ui.waitForIdle(); renew(); ok() } } catch (e: Throwable) { throw AssertionError("$what: $copy ${app.social.state.value.trouble} ${net.asked.takeLast(6)}", e) }
     private fun all() = meanwhile { app.library.all() }
     private val model get() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().let { androidx.lifecycle.ViewModelProvider(it as MainActivity)[BacklitViewModel::class.java] }
-    private fun find(what: String) { ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Search settings"); ui.onNode(hasSetTextAction()).performTextReplacement(what); ui.waitForIdle() }
+    private fun find(what: String) { ui.onNodeWithContentDescription("Settings").performClick(); ui.seek(what) }
 
     /** What this phone would have put there. */
     private fun kept(vararg titles: String) {

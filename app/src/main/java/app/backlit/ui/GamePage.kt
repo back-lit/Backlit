@@ -72,7 +72,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -101,7 +103,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
-enum class GameTab(val english: String) { ABOUT(mark("About")), LOG(mark("Your log")), CHECKLIST(mark("Checklist")), ACHIEVEMENTS(mark("Achievements")); val label get() = tr(english) }
+enum class GameTab(val english: String) { ABOUT(mark("About")), LOG(mark("Your log")), REVIEWS(mark("Reviews")), CHECKLIST(mark("Checklist")), ACHIEVEMENTS(mark("Achievements")); val label get() = tr(english) }
 
 /** Who made it and when it came out, or the year and genres while the studio is unknown. */
 internal fun madeBy(game: Game): String {
@@ -112,58 +114,57 @@ internal fun madeBy(game: Game): String {
     return if (game.developer.isEmpty()) joinDetails(out, kinds(game.genres)) else joinDetails(game.developer, out)
 }
 
-/** The shelves as four round buttons. Moving to some of them asks a word first. */
+/** Where the game stands, and everything that changes it. Moving to some shelves asks a word first. */
 @Composable
-internal fun Shelves(model: BacklitViewModel, entry: GameEntry, openSheet: (Sheet) -> Unit, modifier: Modifier = Modifier) {
-    val shelf = entry.game.shelf
-    var more by remember { mutableStateOf(false) }
-    var how by remember { mutableStateOf(false) }
+internal fun ShelfMenu(model: BacklitViewModel, entry: GameEntry, openSheet: (Sheet) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
     val game = entry.game
-    val elsewhere = shelf == Shelf.WISHLIST || shelf == Shelf.DROPPED
-    Row(modifier.fillMaxWidth().selectableGroup()) {
-        listOf(Shelf.PLAYING to Icons.Play, Shelf.FINISHED to Icons.Flag, Shelf.BACKLOG to Icons.Box).forEach { (to, icon) ->
-            // A second tap on Playing says how it is played.
-            val asks = to == Shelf.PLAYING && shelf == to
-            Round(if (asks && game.status == Mode.PAUSED) Icons.Pause else icon, if (asks) game.status?.label ?: to.label else if (to == Shelf.BACKLOG && shelf == to && game.queued != null) tr("Up next") else to.label, shelf == to, if (asks) tr("Tap to say how you play it") else null) {
-                if (asks) how = true else moveTo(model, entry, to, openSheet)
-            }
-            if (asks) Box {
-                DropdownMenu(how, { how = false }) {
-                    (listOf<Mode?>(null) + Mode.entries).forEach { m -> DropdownMenuItem({ Text(m?.label ?: to.label) }, { how = false; model.setMode(game.id, m) }, trailingIcon = { if (game.status == m) Icon(Icons.Check, tr("Current")) }) }
-                }
-            }
+    val shelf = game.shelf
+    fun leave(act: () -> Unit) = { open = false; act() }
+    fun sheet(kind: Sheet.Kind) = leave { openSheet(Sheet(kind, game.id)) }
+    Box(modifier) {
+        val touch = remember { MutableInteractionSource() }
+        Row(
+            Modifier.fillMaxWidth().pressScale(touch).control(26.dp).clickable(touch, androidx.compose.material3.ripple(), onClickLabel = tr("Move it, or change how you play it"), role = Role.DropdownList) { open = true }
+                .heightIn(min = 52.dp).padding(start = 16.dp, end = 12.dp),
+            Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            Text(if (shelf == Shelf.PLAYING) game.status?.label ?: shelf.label else if (shelf == Shelf.BACKLOG && game.queued != null) tr("Up next") else shelf.label, style = Backlit.item, maxLines = 1)
+            Icon(Icons.Down, null, Modifier.size(20.dp))
         }
-        Round(Icons.More, if (elsewhere) shelf.label else tr("Other"), elsewhere, tr("Wishlist, dropped and lists")) { more = true }
-        Box {
-            DropdownMenu(more, { more = false }) {
-                listOf(Shelf.WISHLIST, Shelf.DROPPED).forEach { to ->
-                    DropdownMenuItem(
-                        { Text(to.label) }, { more = false; moveTo(model, entry, to, openSheet) },
-                        trailingIcon = { if (shelf == to) Icon(Icons.Check, tr("Current shelf")) },
-                    )
-                }
+        DropdownMenu(open, { open = false }) {
+            @Composable fun one(label: String, on: Boolean, act: () -> Unit) = DropdownMenuItem({ Text(label) }, act, Modifier.semantics { selected = on }, trailingIcon = { if (on) Icon(Icons.Check, null) })
+            Shelf.entries.forEach { to -> one(to.label, shelf == to && (to != Shelf.PLAYING || game.status == null), leave { if (shelf == to) { if (to == Shelf.PLAYING) model.setMode(game.id, null) } else moveTo(model, entry, to, openSheet) }) }
+            HorizontalDivider(color = Backlit.colors.line)
+            if (shelf == Shelf.PLAYING) {
+                Mode.entries.forEach { m -> one(m.label, game.status == m, leave { model.setMode(game.id, m) }) }
                 HorizontalDivider(color = Backlit.colors.line)
-                if (shelf == Shelf.DROPPED) DropdownMenuItem({ Text(tr("Why you dropped it")) }, { more = false; openSheet(Sheet(Sheet.Kind.DROP, game.id)) })
-                if (shelf == Shelf.BACKLOG || shelf == Shelf.WISHLIST) DropdownMenuItem({ Text(if (game.queued == null) tr("Add to Up next") else tr("Take out of Up next")) }, { more = false; model.queue(game.id, game.queued == null) })
-                val lists = entry.game.listNames
-                DropdownMenuItem({ Text(if (lists.isEmpty()) tr("Lists") else tr("Lists, {1}", lists.size)) }, { more = false; openSheet(Sheet(Sheet.Kind.LISTS, entry.game.id)) })
             }
+            if (shelf == Shelf.DROPPED) DropdownMenuItem({ Text(tr("Why you dropped it")) }, sheet(Sheet.Kind.DROP))
+            if (shelf == Shelf.BACKLOG || shelf == Shelf.WISHLIST) DropdownMenuItem({ Text(if (game.queued == null) tr("Add to Up next") else tr("Take out of Up next")) }, leave { model.queue(game.id, game.queued == null) })
+            val lists = game.listNames
+            DropdownMenuItem({ Text(if (lists.isEmpty()) tr("Lists") else tr("Lists, {1}", lists.size)) }, sheet(Sheet.Kind.LISTS))
+            DropdownMenuItem({ Text(tr("Your copy")) }, sheet(Sheet.Kind.COPY))
         }
     }
 }
 
+/** The hours beside how long it usually takes. A tap says how far in, in percent. */
 @Composable
-private fun RowScope.Round(icon: ImageVector, label: String, chosen: Boolean, does: String? = null, onClick: () -> Unit) {
+internal fun Along(entry: GameEntry, openSheet: (Sheet) -> Unit, modifier: Modifier = Modifier) {
+    val game = entry.game
     val c = Backlit.colors
-    Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(vertical = 4.dp)
-            .semantics { if (does != null) stateDescription = does },
-        Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
+    val part = game.progress?.let { it / 100f } ?: game.lengthHours?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes / 60f / it).coerceAtMost(1f) }
+    val played = entry.minutes.takeIf { it > 0 }?.let(::hours)
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Set progress"), role = Role.Button) { openSheet(Sheet(Sheet.Kind.PROGRESS, game.id)) }.heightIn(min = 48.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp).then(if (chosen) Modifier.clip(CircleShape).background(c.main) else Modifier.control(28.dp)), Alignment.Center) {
-            Icon(icon, null, Modifier.size(22.dp), if (chosen) c.onMain else c.ink)
-        }
-        Text(label, style = if (chosen) Backlit.meta.copy(fontWeight = Backlit.nav.fontWeight) else Backlit.meta, maxLines = 1)
+        if (part != null) Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.ink.copy(alpha = .24f))) { Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(RoundedCornerShape(2.dp)).background(c.ink)) }
+        Text(
+            if (game.progress != null) joinDetails(played, tr("{1}% through", game.progress)) else if (part != null) tr("{1} of {2}", played!!, hours(game.lengthHours!! * 60)) else played?.let { tr("{1} played", it) } ?: tr("Set progress"),
+            style = Backlit.nav, maxLines = 1,
+        )
     }
 }
 
@@ -180,32 +181,15 @@ internal fun iconOf(ownership: Ownership?): ImageVector = when (ownership) {
     Ownership.BORROWED -> Icons.Swap
 }
 
-/** How far in, on what, and whose copy. Each opens the sheet that changes it. */
+private fun copyOf(game: Game) = if (game.ownership == Ownership.SUBSCRIPTION && game.service != null && game.service != Service.OTHER) game.service.label else game.ownership?.label
+
+/** Words with a line under the open one. [count] is said after the name of a tab. */
 @Composable
-internal fun Facts(entry: GameEntry, openSheet: (Sheet) -> Unit, modifier: Modifier = Modifier) {
-    val game = entry.game
-    val copy = { openSheet(Sheet(Sheet.Kind.COPY, game.id)) }
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        // Nobody is part way through a game that waits, and one that is finished has said so above.
-        if (game.shelf != Shelf.FINISHED && (game.progress != null || game.shelf != Shelf.BACKLOG)) Fact(game.progress?.let { tr("{1}% through", it) } ?: tr("Set progress"), { openSheet(Sheet(Sheet.Kind.PROGRESS, game.id)) }) { Ring((game.progress ?: 0) / 100f, 24.dp, 4.dp) }
-        Fact(entry.platform.ifBlank { tr("Set platform") }, copy) { Icon(iconOf(entry.platform), null, Modifier.size(24.dp)) }
-        Fact(if (game.ownership == Ownership.DISC) tr("Disc") else if (game.ownership == Ownership.SUBSCRIPTION && game.service != null && game.service != Service.OTHER) game.service.label else game.ownership?.label ?: tr("Set copy"), copy) { Icon(iconOf(game.ownership), null, Modifier.size(24.dp)) }
-    }
+internal fun GameTabs(tabs: List<GameTab>, open: GameTab, choose: (GameTab) -> Unit, modifier: Modifier = Modifier, count: (GameTab) -> Int = { 0 }) {
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(20.dp)) { tabs.forEach { tab -> WordTab(joinWords(tab.label, count(tab).takeIf { it > 0 }?.toString()), tab == open) { choose(tab) } } }
 }
 
-@Composable
-private fun RowScope.Fact(label: String, open: () -> Unit, picture: @Composable () -> Unit) = Column(
-    Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp).acrylic().clickable(role = Role.Button, onClick = open).padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-    Arrangement.SpaceBetween,
-) {
-    Box(Modifier.size(24.dp), Alignment.CenterStart) { picture() }
-    Text(label, Modifier.padding(top = 4.dp), style = Backlit.nav, maxLines = 2)
-}
-
-@Composable
-internal fun GameTabs(tabs: List<GameTab>, open: GameTab, choose: (GameTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(8.dp)) { tabs.forEach { Chip(it == open, { choose(it) }, it.label, small = true, role = Role.Tab) } }
-}
+internal fun joinWords(first: String, second: String?) = if (second == null) first else "$first\u00A0$second"
 
 /** A part of the page with its title over it. */
 @Composable
@@ -297,14 +281,16 @@ private class Dial(val value: String, val part: Float, val source: String, val s
 
 /** Facts, one to a line. Lines with nothing to say are left out. */
 @Composable
-internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier) {
+internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier, openCopy: (() -> Unit)? = null) {
     val game = entry.game
     Lines(tr("Your copy"), listOf(
+        tr("Played on") to entry.platform.ifBlank { if (openCopy != null) tr("Set platform") else "" },
+        tr("Owned as") to (copyOf(game) ?: if (openCopy != null) tr("Set copy") else ""),
         tr("Edition") to game.edition, tr("Condition") to game.condition?.label.orEmpty(), tr("Lent to") to game.lentTo,
         tr("Paid") to game.paid?.let { paid -> joinDetails(money(paid), perHour(paid, entry.minutes)?.let { tr("{1} an hour", money(it)) }) }.orEmpty(),
         tr("Leaves") to game.leavesOn?.takeIf { game.ownership == Ownership.SUBSCRIPTION }?.let(::fullDay).orEmpty(),
         tr("Barcode") to game.barcode,
-    ), modifier)
+    ), modifier, openCopy)
     Lines(tr("Your verdict"), listOf(
         tr("Awards") to entry.awards.sortedWith(compareByDescending<Award> { it.year }.thenBy { it.kind }).joinToString(", ") { "${it.kind.label} ${it.year}" },
         tr("Dropped for") to game.dropReason?.takeIf { game.shelf == Shelf.DROPPED }?.label.orEmpty(),
@@ -318,13 +304,13 @@ internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Lines(title: String, all: List<Pair<String, String>>, modifier: Modifier) {
+private fun Lines(title: String, all: List<Pair<String, String>>, modifier: Modifier, change: (() -> Unit)? = null) {
     val lines = all.filter { it.second.isNotBlank() }
     if (lines.isEmpty()) return
     Part(title, modifier) {
-        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+        Column(if (change == null) Modifier.padding(horizontal = 20.dp) else Modifier.clickable(onClickLabel = tr("Change your copy"), role = Role.Button, onClick = change).padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp)) {
             lines.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Row(if (change == null) Modifier.fillMaxWidth().semantics(mergeDescendants = true) {} else Modifier.fillMaxWidth()) {
                     Muted(label, Modifier.width(112.dp))
                     Text(value, Modifier.weight(1f), style = Backlit.nav)
                 }

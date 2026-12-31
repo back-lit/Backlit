@@ -210,20 +210,16 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     }
     val away = otherDay?.takeIf { it != on && otherMinutes in 1 until minutes }?.let { it to otherMinutes }
 
-    SheetTitle(if (session == null) tr("Log session") else tr("Edit session"), joinDetails(entry.game.title, session?.source?.replaceFirstChar(Char::lowercase)))
-    MinutesField(minutes, false, LONGEST_SESSION.coerceAtLeast(session?.minutes ?: 0)) { minutes = it }
-    // Steam, Xbox and the phone have said how long it was.
-    if (session == null || session.source.isEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
-        listOf(30, 60, 90, 120, 180).forEach { Chip(minutes == it, { minutes = it }, exactly(it)) }
+    Column {
+        GameTitle(entry.game.title, listOf(28, 24, 20), maxLines = 2)
+        if (session != null) Muted(joinDetails(tr("Edit session"), session.source.replaceFirstChar(Char::lowercase)), Modifier.padding(top = 4.dp))
     }
+    TimeField(minutes, LONGEST_SESSION.coerceAtLeast(session?.minutes ?: 0)) { minutes = it }
     if (session?.since != null) Column {
         SectionTitle(tr("Which day was it?"))
-        Muted(tr("It could be any of these days. Tap the right one, or leave it open."), Modifier.padding(top = 2.dp, bottom = 4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (session.since..session.playedOn).toList().takeLast(7).forEach { d -> Chip(certain && on == d, { on = d; certain = true }, day(d), small = true, role = Role.RadioButton) }
-        }
+        Muted(tr("{1}. Leave it open if you don\u2019t know.", span(session)), Modifier.padding(top = 2.dp))
     }
-    DateField(tr("Played"), on, { on = it ?: today(); certain = true })
+    WeekField(on.takeIf { certain }, on, tr("Played")) { on = it; certain = true }
     if (session != null && session.minutes > 1) {
         val other = otherDay
         if (other == null) Pill(tr("Some of it was on another day"), { otherDay = (session.since ?: (on - 1)).takeIf { it != on } ?: (on - 1); otherMinutes = (minutes / 2).coerceAtLeast(1); certain = true })
@@ -232,18 +228,14 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
                 SectionTitle(tr("On the other day"), Modifier.weight(1f))
                 IconAction(Icons.Close, tr("Keep it on one day"), { otherDay = null })
             }
-            MinutesField(otherMinutes, true, minutes - 1) { otherMinutes = it }
-            DateField(tr("Other day"), other, { otherDay = it ?: (on - 1) })
+            TimeField(otherMinutes, minutes - 1, other = true) { otherMinutes = it }
+            WeekField(other, other, tr("Other day")) { otherDay = it }
             Muted(if (other == on) tr("Choose a day that is not the same as the one above") else if (away != null) tr("{1} stay on {2}", exactly(minutes - otherMinutes), day(on).midway()) else tr("Nothing would be left on the first day"), Modifier.padding(top = 8.dp))
         }
     }
     FeelField(feel) { feel = it }
-    OutlinedTextField(
-        note, { note = it }, Modifier.fillMaxWidth(), label = { Text(tr("Where you left off (optional)")) }, shape = RoundedCornerShape(14.dp),
-        textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), maxLines = 4,
-    )
-    MomentsField(model, photos) { photos = ArrayList(it) }
-    MainButton(if (session == null) tr("Save session") else tr("Save changes"), {
+    NoteField(model, note, { note = it }, photos) { photos = ArrayList(it) }
+    MainButton(tr("Save"), {
         val made = (session ?: Session(playthroughId = 0, playedOn = on, minutes = minutes))
             .copy(playedOn = on, minutes = minutes, note = note, photos = photos.joinToString("\n"), feel = feel, since = session?.since.takeIf { !certain })
         save(made, away)
@@ -252,36 +244,8 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete session"), color = Backlit.colors.ink) }
 }
 
-/** A length of time with a step down and a step up. [of] tells two of them apart for a screen reader. */
-@Composable
-private fun MinutesField(minutes: Int, other: Boolean, most: Int, change: (Int) -> Unit) {
-    var typing by rememberSaveable { mutableStateOf(false) }
-    if (typing) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
-        // Ninety minutes turn into an hour and a half on their own.
-        NumberField(tr("Hours"), minutes / 60, 2, Modifier.weight(1f).focusRequester(focus)) { change((it * 60 + minutes % 60).coerceIn(0, most.coerceAtLeast(1))) }
-        NumberField(tr("Minutes"), minutes % 60, 2, Modifier.weight(1f)) { change((minutes / 60 * 60 + it).coerceIn(0, most.coerceAtLeast(1))) }
-    } else Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    IconAction(Icons.Minus, if (other) tr("15 minutes less on the other day") else tr("15 minutes less"), { change((minutes - 15).coerceAtLeast(minOf(5, minutes))) })
-    Text(
-        exactly(minutes), Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = tr("Type the time")) { typing = true }.semantics { liveRegion = LiveRegionMode.Polite },
-        style = Backlit.numeral(if (other) 28 else 44), textAlign = TextAlign.Center,
-    )
-    IconAction(Icons.Add, if (other) tr("15 minutes more on the other day") else tr("15 minutes more"), { change((if (minutes < 15) 15 else minutes + 15).coerceAtMost(most.coerceAtLeast(1))) })
-    }
-}
-
 /** A game about to be finished, as far as its sheet was filled in. */
 data class FinishDraft(val on: Long?, val tenths: Int?, val review: String)
-
-/** One tap, and the same tap again takes it back. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FeelField(feel: Feel?, change: (Feel?) -> Unit) = Column {
-    SectionTitle(tr("How was it?"), Modifier.padding(bottom = 4.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Feel.entries.forEach { Chip(feel == it, { change(it.takeIf { feel != it }) }, it.label) } }
-}
 
 /** For time that Steam, Xbox or the phone counts: the user's words on a day, and nothing to count. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -307,11 +271,7 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
     }
     if ((played[on]?.minutes ?: 0) == 0) Muted(tr("Your time is added here once {1} has counted it", if (source == FROM_PHONE) tr("this phone") else who))
     FeelField(feelOf(on)) { feels = HashMap(feels).apply { put(on, it) } }
-    OutlinedTextField(
-        noteOf(on), { notes = HashMap(notes).apply { put(on, it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Where you left off")) }, shape = RoundedCornerShape(14.dp),
-        textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences), maxLines = 4,
-    )
-    MomentsField(model, photosOf(on)) { photos = HashMap(photos).apply { put(on, ArrayList(it)) } }
+    NoteField(model, noteOf(on), { notes = HashMap(notes).apply { put(on, it) } }, photosOf(on)) { photos = HashMap(photos).apply { put(on, ArrayList(it)) } }
     MainButton(tr("Save note"), { save((notes.keys + photos.keys + feels.keys).associateWith { Said(noteOf(it), photosOf(it), feelOf(it)) }) }, Modifier.fillMaxWidth(), enabled = notes.isNotEmpty() || photos.isNotEmpty() || feels.isNotEmpty())
     // Offered here once, where it is of use. Settings has it from then on.
     var offered by remember { mutableStateOf(asks && source != FROM_PHONE && !Reminder.allowed(context)) }
@@ -592,7 +552,7 @@ private fun TimeField(label: String, minutes: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun NumberField(label: String, value: Int, digits: Int, modifier: Modifier, onChange: (Int) -> Unit) {
+internal fun NumberField(label: String, value: Int, digits: Int, modifier: Modifier, onChange: (Int) -> Unit) {
     OutlinedTextField(
         if (value == 0) "" else "$value", { onChange(it.filter(Char::isDigit).take(digits).toIntOrNull() ?: 0) }, modifier,
         label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body,
@@ -611,24 +571,28 @@ internal fun DateField(label: String, value: Long?, onChange: (Long?) -> Unit, c
         Text(label, style = Backlit.secondary)
         Text(value?.let { day(it) } ?: tr("Not set"), style = Backlit.item)
     }
-    if (open) {
-        val picker = rememberDatePickerState(
-            initialSelectedDateMillis = (value ?: today()) * DAY,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = future || utcTimeMillis / DAY <= today()
-                override fun isSelectableYear(year: Int) = year <= LocalDate.now().year + if (future) 10 else 0
-            },
-        )
-        DatePickerDialog(
-            { open = false },
-            confirmButton = { TextButton({ onChange(picker.selectedDateMillis?.div(DAY) ?: value); open = false }) { Text(tr("Set date"), color = Backlit.colors.ink) } },
-            dismissButton = {
-                if (clearable && value != null) TextButton({ onChange(null); open = false }) { Text(tr("Clear"), color = Backlit.colors.ink) }
-                TextButton({ open = false }) { Text(tr("Cancel"), color = Backlit.colors.ink) }
-            },
-            colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet),
-        ) { DatePicker(picker, colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet)) }
-    }
+    if (open) DayPicker(value, { open = false }, clearable, future, onChange)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DayPicker(value: Long?, close: () -> Unit, clearable: Boolean = false, future: Boolean = false, onChange: (Long?) -> Unit) {
+    val picker = rememberDatePickerState(
+        initialSelectedDateMillis = (value ?: today()) * DAY,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = future || utcTimeMillis / DAY <= today()
+            override fun isSelectableYear(year: Int) = year <= LocalDate.now().year + if (future) 10 else 0
+        },
+    )
+    DatePickerDialog(
+        close,
+        confirmButton = { TextButton({ onChange(picker.selectedDateMillis?.div(DAY) ?: value); close() }) { Text(tr("Set date"), color = Backlit.colors.ink) } },
+        dismissButton = {
+            if (clearable && value != null) TextButton({ onChange(null); close() }) { Text(tr("Clear"), color = Backlit.colors.ink) }
+            TextButton(close) { Text(tr("Cancel"), color = Backlit.colors.ink) }
+        },
+        colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet),
+    ) { DatePicker(picker, colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet)) }
 }
 
 private fun isAhead(on: Long?) = on != null && on > today()

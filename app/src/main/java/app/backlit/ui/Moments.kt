@@ -42,9 +42,6 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** As many as one session holds. */
-private const val MOST = 8
-
 /** The user's own pictures in a row. Tapping one shows it whole. With [remove], each has a button that takes it out. */
 @Composable
 fun Moments(model: BacklitViewModel, files: List<String>, height: Dp, modifier: Modifier = Modifier, edge: Dp = 0.dp, remove: ((String) -> Unit)? = null) {
@@ -73,25 +70,4 @@ fun Moments(model: BacklitViewModel, files: List<String>, height: Dp, modifier: 
         }
     }
     if (open in urls.indices) Screenshots(urls, open, tr("Your picture")) { open = -1 }
-}
-
-/** The part of the session sheet that adds pictures. They are copied into the app, so the originals can go. */
-@Composable
-fun MomentsField(model: BacklitViewModel, files: List<String>, change: (List<String>) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    val now by rememberUpdatedState(files)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MOST)) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            busy = true
-            val fresh = model.importPhotos(uris.take(MOST - now.size))
-            change(now + fresh)
-            busy = false
-        }
-    }
-    if (files.isNotEmpty()) Moments(model, files, 120.dp) { gone -> change(files - gone) }
-    // Small, so that saving stays the one large button.
-    if (files.size < MOST) Pill(if (busy) tr("Adding pictures") else if (files.isEmpty()) tr("Add pictures") else tr("Add more pictures"), {
-        if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }, icon = Icons.Add)
 }

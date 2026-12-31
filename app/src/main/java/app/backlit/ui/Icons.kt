@@ -27,6 +27,8 @@ object Icons {
     val Back = icon("Back", "M14 6l-6 6 6 6M8 12h12")
     val More = icon("More", "M12 5.500v.01M12 12v.01M12 18.500v.01", 3f)
     val Previous = icon("Previous", "M14 6l-6 6 6 6")
+    val Photo = icon("Photo", "M6.500 5h11A2.500 2.500 0 0 1 20 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 16.500v-9A2.500 2.500 0 0 1 6.500 5zM4.500 17l4.500-4.500 3.500 3.500 2.500-2.500 4.500 4.500M14.500 9.500h.01")
+    val Shuffle = icon("Shuffle", "M4 7h3.500l8 10H20M4 17h3.500l2.500-3.200M13 10.200L15.500 7H20M17.500 4.500L20 7l-2.500 2.500M17.500 14.500L20 17l-2.500 2.500")
     val Next = icon("Next", "M10 6l6 6-6 6")
     val Down = icon("Down", "M7 10l5 5 5-5")
     val Search = icon("Search", "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20")
