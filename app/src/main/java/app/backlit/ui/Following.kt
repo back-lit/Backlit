@@ -199,6 +199,7 @@ internal fun PostCard(
 ) = PostFrame(model, people, post, post.did, open, underDay, comment, reviewOf(mine, post, open)) {
     if (post.kind == Kind.LIST) ListCard(model, mine, post)
     else if (post.kind == Kind.GOAL) GoalCard(post)
+    else if (post.kind == Kind.VOTE) { Text(post.title, Modifier.padding(bottom = 12.dp), style = Backlit.section); Ballot(model, people, mine, post, open, covers = true) }
     else {
         val own = mine.find(post.title)?.game
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
@@ -234,7 +235,8 @@ internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, tal
     val hearts = people.hearts(post.uri)
     val replies = people.replies(post.uri).size
     Row(Modifier.padding(top = 4.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-        Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }, bare) { HeartMark(liked) }
+        // A vote is what a like would be there.
+        if (post.kind != Kind.VOTE) Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }, bare) { HeartMark(liked) }
         Count(replies, tr("Comment"), trn(replies, "1 comment", "{n} comments"), talks, comment, bare) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
         if (!bare && post.kind == Kind.LIST && people.joined && post.by != people.known.me) people.saved(post.uri).let { saved -> Mark(if (saved) tr("Do not save this list") else tr("Save this list"), if (saved) tr("Saved") else tr("Not saved"), true, { model.social.save(post, !saved) }, { Icon(if (saved) Icons.SaveFull else Icons.Save, null, Modifier.size(22.dp)) }) { Text(if (saved) tr("Saved") else tr("Save"), style = Backlit.secondary, maxLines = 1) } }
     }
@@ -389,7 +391,8 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
         // What could not be sent comes back into the field.
         model.social.reply(post, words, answered) { arrived = true }.invokeOnCompletion { if (!arrived) { leaving = null; if (text.isBlank()) { text = words; toward = answered?.uri.orEmpty() } } }
     }
-    val game = post.kind != Kind.LIST && post.kind != Kind.GOAL
+    val game = post.ofGame
+    val vote = post.kind == Kind.VOTE
     val list = post.kind == Kind.LIST
     val lead = if (game) post.title to post.cover else post.games.firstOrNull()?.let { it.title to it.cover }
     val art = lead?.let { (title, cover) -> artOf(model, mine, title, cover, post) }
@@ -399,9 +402,9 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth().underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // A list has its own covers on top, and no picture that only stands for one of its games.
-                if (list && post.games.isNotEmpty()) Fan(post.games.take(4).map { artOf(model, mine, it.title, it.cover, post) to it.title }, Modifier.statusBarsPadding().padding(top = 72.dp))
-                ArtHead(art.takeIf { !list }, 216.dp, if (list && post.games.isNotEmpty()) 24.dp else 72.dp) {
-                    if (list) PageTitle(post.title)
+                if ((list || vote) && post.games.isNotEmpty()) Fan(post.games.take(4).map { artOf(model, mine, it.title, it.cover, post) to it.title }, Modifier.statusBarsPadding().padding(top = 72.dp))
+                ArtHead(art.takeIf { !list && !vote }, 216.dp, if ((list || vote) && post.games.isNotEmpty()) 24.dp else 72.dp) {
+                    if (list || vote) PageTitle(post.title)
                     if (game) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                         GameTitle(post.title, listOf(44, 36, 30, 24), Modifier.weight(1f))
                         post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(56), maxLines = 1) }
@@ -421,6 +424,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
                 if (game) Progress(post)
                 Words(post, whole = true, above = 16.dp)
+                if (vote) Ballot(model, people, mine, post, open, Modifier.padding(top = 16.dp), covers = true)
                 if (post.kind == Kind.GOAL) Column(Modifier.padding(top = 12.dp)) { GoalCard(post) }
                 if (game) Box(Modifier.padding(top = 8.dp)) { Standing(model, people, own, post, open) }
                 Marks(model, people, post, people.signedIn) { field.requestFocus(); keyboard?.show() }
@@ -536,7 +540,7 @@ internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Pe
         DropdownMenu(more, { more = false }) {
             val own = person.did == people.known.me
             if (own && post != null && review != null) DropdownMenuItem({ Text(tr("Edit your review")) }, { more = false; review() })
-            else if (own && post != null && !post.rating && post.kind != Kind.GOAL) DropdownMenuItem({ Text(tr("Edit post")) }, { more = false; editing = true }, enabled = people.signedIn)
+            else if (own && post != null && !post.rating && post.kind != Kind.GOAL && post.kind != Kind.VOTE) DropdownMenuItem({ Text(tr("Edit post")) }, { more = false; editing = true }, enabled = people.signedIn)
             (if (post != null) model.social.linkTo(post) else model.social.linkTo(person))?.let { link -> DropdownMenuItem({ Text(tr("Send a link")) }, { more = false; model.social.send(link) }) }
             if (own && post != null) DropdownMenuItem({ Text(if (post.bluesky != null) tr("Delete here and on Bluesky") else tr("Delete post")) }, { more = false; asking = true }, enabled = people.signedIn)
             if (person.handle.isNotEmpty() && post == null) DropdownMenuItem({ Text(if (own) tr("Edit name and picture on Bluesky") else tr("Open on Bluesky")) }, { more = false; uris.openUri("https://bsky.app/profile/${person.handle}") })

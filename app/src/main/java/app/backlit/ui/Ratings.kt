@@ -143,24 +143,41 @@ private fun Friends(people: SocialState, friends: List<Post>, open: (String) -> 
 
 /** What people wrote about it, the best liked first. */
 @Composable
-internal fun ReviewsPart(model: BacklitViewModel, people: SocialState, game: Game, open: (String) -> Unit, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(12.dp)) {
+internal fun ReviewsPart(model: BacklitViewModel, state: AppState, people: SocialState, game: Game, open: (String) -> Unit, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(12.dp)) {
     val total = people.reviewCount(game.title)
-    people.reviews(game.title).popular(people).take(5).forEach { ReviewCard(model, people, it, open) }
+    val alike = rememberAlike(state, people, people.reviews(game.title))
+    people.reviews(game.title).popular(people).closest(alike).take(5).forEach { ReviewCard(model, people, it, open, alike[it.by]) }
     if (total > 2) QuietButton(tr("All {1} reviews", total), { open("reviews/${Uri.encode(game.title)}") }, Modifier.fillMaxWidth())
 }
 
 private fun List<Post>.popular(people: SocialState) = sortedWith(compareByDescending<Post> { people.hearts(it.uri) }.thenByDescending { people.replies(it.uri).size }.thenByDescending { it.at })
 
+/** How alike the user and each of these reviewers score, in percent. Only those with enough games in common are in it. */
+@Composable
+internal fun rememberAlike(state: AppState, people: SocialState, reviews: List<Post>): Map<String, Int> {
+    val who = reviews.map { it.by }.toSet() - people.known.me
+    val mine = remember(state.entries) { state.entries.filter { it.game.tenths != null }.associate { core(it.game.title) to (it.game.id to it.game.tenths!!) } }
+    return remember(who, mine, people.tastes, people.known.posts) {
+        who.mapNotNull { did -> did?.let { common(people.tastes[it] ?: people.postsBy(it), mine) }?.takeIf { it.enough }?.let { did to it.agree } }.toMap()
+    }
+}
+
+/** From here on two people are taken to like the same things. */
+private const val ALIKE = 80
+
+/** Reviews by those who score like the user come first, and the rest stay as they are. */
+private fun List<Post>.closest(alike: Map<String, Int>) = sortedByDescending { alike[it.by]?.takeIf { much -> much >= ALIKE } ?: 0 }
+
 /** Somebody's review of the game whose page this is, so it does not name the game again. */
 @Composable
-internal fun ReviewCard(model: BacklitViewModel, people: SocialState, post: Post, open: (String) -> Unit) = Slab(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the review")) { open(postPage(post)) }, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)) {
+internal fun ReviewCard(model: BacklitViewModel, people: SocialState, post: Post, open: (String) -> Unit, alike: Int? = null) = Slab(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the review")) { open(postPage(post)) }, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)) {
     val by = people.person(post.by)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Face(by, 40)
             Column {
                 Text(if (post.by == people.known.me) tr("You") else by.short, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Muted(joinDetails(since(post.at), if (post.kind == Kind.FINISHED) (post.minutes?.let { tr("finished in {1}", hours(it)) } ?: tr("finished")) else if (post.kind == Kind.DROPPED) tr("dropped") else null))
+                Muted(joinDetails(alike?.let { tr("{1}% alike", it) }, since(post.at), if (post.kind == Kind.FINISHED) (post.minutes?.let { tr("finished in {1}", hours(it)) } ?: tr("finished")) else if (post.kind == Kind.DROPPED) tr("dropped") else null))
             }
         }
         post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(32)) }
@@ -169,7 +186,7 @@ internal fun ReviewCard(model: BacklitViewModel, people: SocialState, post: Post
     Marks(model, people, post, true) { open("${postPage(post)}?write=true") }
 }
 
-private enum class Order29(val english: String) { POPULAR(mark("Popular")), NEWEST(mark("Newest")), FOLLOWING(mark("Following")); val label get() = tr(english) }
+private enum class Order29(val english: String) { POPULAR(mark("For you")), NEWEST(mark("Newest")), FOLLOWING(mark("Following")); val label get() = tr(english) }
 private enum class Only(val english: String, val holds: (Post) -> Boolean) {
     ANY(mark("Any score"), { true }), HIGH(mark("9 and up"), { (it.tenths ?: 0) >= 90 }), LOW(mark("Under 6"), { (it.tenths ?: 100) < 60 });
 
@@ -178,7 +195,7 @@ private enum class Only(val english: String, val holds: (Post) -> Boolean) {
 
 /** Every review of one game. */
 @Composable
-fun ReviewsScreen(model: BacklitViewModel, title: String, open: (String) -> Unit, back: () -> Unit) {
+fun ReviewsScreen(model: BacklitViewModel, state: AppState, title: String, open: (String) -> Unit, back: () -> Unit) {
     val people by model.social.state.collectAsStateWithLifecycle()
     LaunchedEffect(title) { model.social.look(title) }
     var order by rememberSaveable { mutableStateOf(Order29.POPULAR) }
@@ -188,8 +205,9 @@ fun ReviewsScreen(model: BacklitViewModel, title: String, open: (String) -> Unit
     val talk = people.talks[markOf(title)]
     val all = people.reviews(title)
     val words = search?.trim().orEmpty()
+    val alike = rememberAlike(state, people, all)
     val shown = all.filter { only.holds(it) && (!finished || it.kind == Kind.FINISHED) && (order != Order29.FOLLOWING || people.follows(it.by)) && (words.length < 2 || !it.spoilers && it.words.contains(words, true) || people.person(it.by).short.contains(words, true)) }
-        .let { if (order == Order29.POPULAR) it.popular(people) else it.sortedByDescending(Post::at) }
+        .let { if (order == Order29.POPULAR) it.popular(people).closest(alike) else it.sortedByDescending(Post::at) }
     val wait = rememberWait()
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
@@ -206,7 +224,7 @@ fun ReviewsScreen(model: BacklitViewModel, title: String, open: (String) -> Unit
                     item { Chip(finished, { finished = !finished }, tr("Finished"), small = true) }
                 }
             }
-            items(shown, { it.uri }) { Box(Modifier.after(wait)) { ReviewCard(model, people, it, open) } }
+            items(shown, { it.uri }) { Box(Modifier.after(wait)) { ReviewCard(model, people, it, open, alike[it.by]) } }
             if (talk?.next != null) item(key = "more") {
                 LaunchedEffect(talk.next) { model.social.moreReviews(title) }
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.Center) { if (talk.busy) Waiting(tr("Loading more reviews"), wait, Modifier.fillMaxWidth().padding(top = 8.dp)) { FaintReviews(1) } else Pill(tr("Load more reviews"), { model.social.moreReviews(title) }) }

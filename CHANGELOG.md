@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.5
+
+Your library is on the web now. Sign in at back-lit.github.io/backlit to add games, rate and review them, log time and see your statistics on any device. If you were signed in there before, sign in once more.
+
+Can't decide? What to play next can ask people on Backlit to vote on games from your backlog. Reviews by people who score like you come first and say how alike you are.
+
+Backlit can tell you about replies and likes, once a day at most and without a sound. Turn it on under the bell. The background rests while your battery saver is on.
+
 ## 4.4
 
 Everyone puts what matters to you first. Within each day, posts about games in your library or on your wishlist move up, and so do reviews and posts by people your friends follow.

@@ -111,7 +111,7 @@ private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long,
             }
             if (seen.platforms.isNotEmpty()) Bars(tr("By platform"), seen.platforms.take(8).map { Triple(it.name, hours(it.minutes), it.minutes) })
             if (year == 0 && seen.years.size > 1) Years(seen.years) { year = it }
-            Subscriptions(model, state, year) { openGame(it, "stats") }
+            if (state.preferences.shows(Extra.PAID)) Subscriptions(model, state, year) { openGame(it, "stats") }
             if (year == 0 && seen.paid.isNotEmpty()) Money(model, seen) { openGame(it, "stats") }
             }
         }

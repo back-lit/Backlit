@@ -3,12 +3,13 @@ const ROOT = '%ROOT%', SCHEME = '%SCHEME%', SOURCE = '%SOURCE%', PLACES = %PLACE
 // Every public share points at this, which is how the index of links knows them all.
 const MARK = 'backlit:app', POST = 'app.bsky.feed.post'
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+)$/, KEY = /^[A-Za-z0-9._:~-]{1,512}$/, CID = /^[a-z0-9]{30,100}$/
-const DOES = { finished: 'finished', started: 'is playing', dropped: 'dropped', planned: 'wants to play', wished: 'wants to get', list: 'made a list', goal: 'reached a goal' }
+const DOES = { finished: 'finished', started: 'is playing', dropped: 'dropped', planned: 'wants to play', wished: 'wants to get', list: 'made a list', goal: 'reached a goal', vote: 'asks what to play next' }, ofGame = p => p.kind !== 'list' && p.kind !== 'goal' && p.kind !== 'vote'
 const SHELVES = { playing: 'Playing', want: 'Want to play', finished: 'Finished' }
 const FACES = %FACES%, TONES = ['4A5468', '5A4A60', '45594C', '5C5145', '5B5A43', '42566A', '654A4A']
 const FLAGS = ['!hide', '!takedown', '!warn', '!suspend', 'spam', 'impersonation', 'threat', 'intolerant', 'porn', 'sexual', 'nudity', 'graphic-media']
 const ICONS = {
   Home: 'M4 11l8-7 8 7v7.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500zM10 20v-6h4v6', Person: 'M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4.500 20c.700-4 3.700-6 7.500-6s6.800 2 7.500 6',
+  Library: 'M5 5h3.500v14H5zM11 5h3.500v14H11zM17 6l3-.700 1.500 12.700-3 .600', Chart: 'M5 19v-7M12 19V5M19 19v-10', Add: 'M12 5v14M5 12h14', Check: 'M5 12.500l4.500 4.500L19 7.500',
   Back: 'M14 6l-6 6 6 6M8 12h12', More: 'M12 5.500v.01M12 12v.01M12 18.500v.01', Search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20', Close: 'M6 6l12 12M18 6L6 18', Next: 'M10 6l6 6-6 6',
   Bell: 'M6 16h12l-1.500-2.500V10a4.500 4.500 0 0 0-9 0v3.500zM10.500 19h3', Share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', PersonAdd: 'M6 8.500a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0-7 0M3.500 19.500c.600-3.600 2.900-5.500 6-5.500s5.400 1.900 6 5.500M18.500 7.500v6M15.500 10.500h6',
   Heart: 'M12 19.500S4.500 15 4.500 9.500a4 4 0 0 1 7.500-1.900 4 4 0 0 1 7.500 1.900C19.500 15 12 19.500 12 19.500z', Talk: 'M6.500 5h11A2.500 2.500 0 0 1 20 7.500v6a2.500 2.500 0 0 1-2.500 2.500H11l-4 3.500V16h-.500A2.500 2.500 0 0 1 4 13.500v-6A2.500 2.500 0 0 1 6.500 5z',
@@ -99,7 +100,7 @@ const markOf = async title => 'backlit:game/' + hex((await sha(bytes(core(title)
 
 // What is known
 
-const S = { me: null, follows: new Set(), followers: new Set(), barred: new Set(), likes: new Map(), people: {}, icons: {}, intros: {}, pages: {}, theirs: {}, posts: new Map(), said: new Map(), hearts: new Map(), wall: null, leaf: new Map(), near: null, next: null, news: 0 }
+const S = { me: null, follows: new Set(), followers: new Set(), barred: new Set(), likes: new Map(), people: {}, icons: {}, intros: {}, pages: {}, theirs: {}, posts: new Map(), said: new Map(), hearts: new Map(), wall: null, leaf: new Map(), near: null, next: null, news: 0, scope: '', choices: new Map(), polls: new Map(), tastes: new Map() }
 const shelf = (name, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem('backlit.' + name)); if (value === null) localStorage.removeItem('backlit.' + name); else localStorage.setItem('backlit.' + name, JSON.stringify(value)) } catch (e) { return null } }
 const blocked = () => shelf('blocked') || []
 const hidden = did => S.barred.has(did) || blocked().includes(did)
@@ -113,9 +114,10 @@ const goalOf = g => { const year = num(g && g.year, 1950, 2100), target = num(g 
 const postOf = ({ uri, cid, value: v }) => {
   const [by, kind, key] = String(uri).slice(5).split('/')
   if (!String(uri).startsWith('at://') || !DID.test(by) || kind !== ROOT + '.share' || !isKey(key) || !v || !Object.hasOwn(DOES, v.kind)) return null
-  const thing = v[v.kind === 'list' ? 'list' : v.kind === 'goal' ? 'goal' : 'game'], made = timeOf(v), base = { uri, cid: cut(cid, 200), by, key, kind: v.kind, at: made }
+  const thing = v[['list', 'goal', 'vote'].includes(v.kind) ? v.kind : 'game'], made = timeOf(v), base = { uri, cid: cut(cid, 200), by, key, kind: v.kind, at: made }
   if (!thing || typeof thing !== 'object') return null
   if (v.kind === 'goal') { const g = goalOf(thing); return g && g.done >= g.target ? { ...base, ...g, title: g.done + ' of ' + g.target + ' games finished', games: listed(thing.games, 1), words: '' } : null }
+  if (v.kind === 'vote') { const games = listed(thing.games, 4); return games.length > 1 ? { ...base, title: 'What should I play next?', games, size: games.length, words: '' } : null }
   const title = cut(thing.name && v.kind === 'list' ? thing.name : thing.title, 200), games = v.kind === 'list' ? listed(thing.games, 100) : []
   return title ? {
     ...base, title, games, size: Math.max(games.length, num(thing.size, 0, 100000) || 0), steam: v.kind === 'list' ? null : num(thing.steam, 1, 1e9), studio: v.kind === 'list' ? '' : cut(thing.studio, 80), year: num(thing.year, 1950, 2100), score: num(v.score, 1, 100), before: num(v.before, 1, 100), minutes: num(v.minutes, 1, 6000000), platform: cut(v.platform, 40),
@@ -152,6 +154,7 @@ const hearts = uri => (S.hearts.get(uri) || 0) + (S.likes.has(uri) ? 1 : 0)
 const heard = new Map()
 /** Reads what others make of a share. */
 const listen = async (post, most, anew) => {
+  if (post.kind === 'vote' && (anew || !S.polls.has(post.uri))) tally(post.uri, 'like:subject.uri', 'choice', choiceIn, S.me, S.choices.get(post.uri)).then(v => { if (v) { S.polls.set(post.uri, v); drawVotes(post.uri) } })
   if (!anew && Date.now() - (heard.get(post.uri) || 0) < 600000) return
   heard.set(post.uri, Date.now())
   const [, l] = await Promise.all([countHearts(post.uri), links(post.uri, 'reply:subject.uri', most)])
@@ -221,7 +224,7 @@ const signIn = async typed => {
   await keep('pending', { who, key, state, secret, issuer: d.issuer, tokens: d.tokens, revoke: d.revoke })
   location.assign(d.page + '?' + new URLSearchParams({ client_id: PLACES.client, request_uri: pushed.request_uri }))
 }
-const sessionOf = (t, old) => typeof t.access_token === 'string' && typeof t.refresh_token === 'string' && /^dpop$/i.test(t.token_type) && String(t.scope).split(' ').includes('atproto') ? { ...old, access: t.access_token, refresh: t.refresh_token, until: Date.now() + (num(t.expires_in, 1, 1e8) || 300) * 1000 } : null
+const sessionOf = (t, old) => typeof t.access_token === 'string' && typeof t.refresh_token === 'string' && /^dpop$/i.test(t.token_type) && String(t.scope).split(' ').includes('atproto') ? { ...old, scope: String(t.scope), access: t.access_token, refresh: t.refresh_token, until: Date.now() + (num(t.expires_in, 1, 1e8) || 300) * 1000 } : null
 /** Turns what the browser came back with into a session. */
 const arrive = async q => {
   const p = await kept('pending')
@@ -245,19 +248,20 @@ const session = stale => locked(async () => {
   if (s.access !== stale && s.until > Date.now() + 60000) return s
   const r = await form(s.key, s.tokens, { grant_type: 'refresh_token', refresh_token: s.refresh, client_id: PLACES.client })
   const t = await r.clone().json().catch(none) || {}
-  if ((r.status === 400 || r.status === 401) && ['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied'].includes(t.error)) { await keep('session', null); gone(); throw new Fail(401, 'Ended') }
+  if ((r.status === 400 || r.status === 401) && ['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied'].includes(t.error)) { await keep('session', null); gone(); wrong({ code: 'Ended' }); throw new Fail(401, 'Ended') }
   await read(r); const fresh = t.sub === s.did && sessionOf(t, s); if (!fresh) throw new Fail(0, 'Refused')
   await keep('session', fresh); return fresh
 })
-const gone = () => { shelf('me', null); Object.assign(S, { me: null, follows: new Set(), followers: new Set(), barred: new Set(), likes: new Map(), near: null, news: 0 }); following = null; dock() }
+const gone = () => { shelf('me', null); keep('library', null).catch(none); for (const url of files.keys()) URL.revokeObjectURL(url); files.clear(); own.clear(); L = { who: null, rev: null, games: new Map(), extras: null, gone: {}, at: 0 }; Object.assign(S, { me: null, scope: '', choices: new Map(), follows: new Set(), followers: new Set(), barred: new Set(), likes: new Map(), near: null, news: 0 }); following = null; dock() }
 /** The visitor's own server, asked as them. */
-const call = async (name, body, headers) => {
-  const go = s => proven(s.key, 'POST', s.server + '/xrpc/' + name, s.access, { 'Content-Type': 'application/json', ...headers }, JSON.stringify(body))
+const signed = async (method, name, body, headers) => {
+  const go = s => proven(s.key, method, s.server + '/xrpc/' + name, s.access, { ...headers }, body)
   const first = await session(), r = await go(first)
-  if (r.status !== 401) return read(r)
+  if (r.status !== 401) return r
   const why = await r.clone().json().catch(none)
-  return ['invalid_token', 'ExpiredToken'].includes(why && why.error) ? read(await go(await session(first.access))) : read(r)
+  return ['invalid_token', 'ExpiredToken'].includes(why && why.error) ? go(await session(first.access)) : r
 }
+const call = async (name, body, headers) => read(await signed('POST', name, JSON.stringify(body), { 'Content-Type': 'application/json', ...headers })), fetchMine = async (name, q) => read(await signed('GET', name + '?' + new URLSearchParams(q)))
 const now = () => new Date().toISOString()
 const put = (kind, key, value) => call('com.atproto.repo.putRecord', { repo: S.me, collection: ROOT + '.' + kind, rkey: key, record: { $type: ROOT + '.' + kind, ...value } })
 const create = (kind, value) => call('com.atproto.repo.createRecord', { repo: S.me, collection: ROOT + '.' + kind, record: { $type: ROOT + '.' + kind, ...value } })
@@ -266,9 +270,9 @@ const erase = uri => { const [, collection, rkey] = uri.slice(5).split('/'); ret
 /** What the visitor follows, likes and blocked. */
 const settle = async who => {
   S.me = who
-  const mine = async (kind, pages) => (await records(who, kind, pages).catch(() => [])).map(r => ({ uri: r.uri, to: r.value.subject && r.value.subject.uri || r.value.subject }))
+  const mine = async (kind, pages) => (await records(who, kind, pages).catch(() => [])).map(r => ({ uri: r.uri, to: r.value.subject && r.value.subject.uri || r.value.subject, choice: choiceIn(r.value.choice) }))
   const [follows, likes, bars] = await Promise.all([mine('follow', 10), mine('like', 10), mine('app.bsky.graph.block', 10), meet([who])])
-  S.follows = new Set(follows.map(r => r.to).filter(d => DID.test(d) && d !== who)); S.likes = new Map(likes.filter(r => typeof r.to === 'string').map(r => [r.to, r.uri])); S.barred = new Set(bars.map(r => r.to).filter(d => DID.test(d)))
+  S.follows = new Set(follows.map(r => r.to).filter(d => DID.test(d) && d !== who)); S.likes = new Map(likes.filter(r => typeof r.to === 'string').map(r => [r.to, r.uri])); S.choices = new Map(likes.filter(r => r.choice !== null).map(r => [r.to, r.choice])); S.barred = new Set(bars.map(r => r.to).filter(d => DID.test(d)))
 }
 const leave = async () => { const s = await kept('session'); if (s && s.revoke) await form(s.key, s.revoke, { token: s.refresh, client_id: PLACES.client }).catch(none); await keep('session', null); gone(); go('./') }
 
@@ -283,6 +287,24 @@ const heart = async (uri, cid) => {
   if (had) S.likes.delete(uri); else S.likes.set(uri, mine)
   draw(uri)
   try { if (had) await erase(had); else await put('like', key, { subject: { uri, ...(cid ? { cid } : {}) }, createdAt: now() }) } catch (e) { if (had) S.likes.set(uri, had); else S.likes.delete(uri); draw(uri); wrong(e) }
+}
+const choiceIn = s => { const m = /^backlit:choice\/([0-3])$/.exec(s || ''); return m ? +m[1] : null }
+/** Votes for one of the games, for another one than before, or for none when it was the same again. A vote is a like that says which. */
+const vote = async (p, n) => {
+  const had = S.choices.get(p.uri), key = hex((await sha(bytes(p.uri))).slice(0, 12)), mine = 'at://' + S.me + '/' + ROOT + '.like/' + key, off = had === n, set = v => { if (v === undefined) { S.choices.delete(p.uri); S.likes.delete(p.uri) } else { S.choices.set(p.uri, v); S.likes.set(p.uri, mine) } drawVotes(p.uri) }
+  set(off ? undefined : n)
+  try { if (off) await erase(mine); else await put('like', key, { subject: { uri: p.uri, ...(p.cid ? { cid: p.cid } : {}) }, choice: 'backlit:choice/' + n, createdAt: now() }) } catch (e) { set(had); wrong(e) }
+}
+const drawVotes = uri => document.querySelectorAll('[data-vote]').forEach(e => { if (e.dataset.vote === uri) e.show() })
+/** The games of a vote. How many votes each has shows once the visitor has voted, so nobody is led by it. */
+const ballot = (p, covers) => {
+  const e = el('div', { class: 'ballot' + (covers ? ' with-covers' : ''), 'data-vote': p.uri, role: 'group', 'aria-label': p.title })
+  e.show = () => {
+    const mine = S.choices.get(p.uri), others = S.polls.get(p.uri) || {}, votes = p.games.map((g, i) => (others[i] || 0) + (i === mine ? 1 : 0)), total = votes.reduce((a, b) => a + b, 0), shown = p.by === S.me || mine !== undefined, held = e.contains(document.activeElement) ? [...e.children].indexOf(document.activeElement) : -1
+    e.replaceChildren(...p.games.map((g, i) => { const inside = [covers ? art(g.title, picture(p.by, g.cover)) : '', el('span', 'item', g.title), i === mine ? icon('Check') : '', shown && total ? el('span', { class: 'item count', 'aria-label': many(votes[i], 'vote', 'votes') }, String(votes[i])) : ''], b = p.by === S.me ? el('a', { href: toGame(g.title) }, ...inside) : el('button', { 'aria-pressed': String(i === mine), onclick: () => { if (!needs()) vote(p, i) } }, ...inside); b.style.setProperty('--full', (shown && total ? votes[i] / total * 100 : 0) + '%'); return b }), shown ? el('span', 'muted small', total ? many(total, 'vote', 'votes') : 'No votes yet') : '')
+    if (held >= 0) e.children[held].focus()
+  }
+  e.show(); return e
 }
 const follow = async (who, on) => { try { if (on) await put('follow', who, { subject: who, createdAt: now() }); else await erase('at://' + S.me + '/' + ROOT + '.follow/' + who); if (on) S.follows.add(who); else S.follows.delete(who); following = null } catch (e) { wrong(e) } }
 
@@ -304,6 +326,11 @@ const report = async (who, post, reply) => {
   if (said !== 'send') return
   try { await call('com.atproto.moderation.createReport', { reasonType: 'com.atproto.moderation.defs#' + why, reason: ['Shared in Backlit, a game tracker.', words.value.trim()].filter(Boolean).join(' '), subject: reply || post ? { $type: 'com.atproto.repo.strongRef', uri: (reply || post).uri, cid: (reply || post).cid } : { $type: 'com.atproto.admin.defs#repoRef', did: who } }, { 'atproto-proxy': PLACES.moderation }); toast('Sent to Bluesky\u2019s moderators') } catch (e) { wrong(e) }
 }
+const reword = async p => {
+  const text = el('textarea', { rows: 6, maxlength: 3000, 'aria-label': 'Text' }); text.value = p.words
+  if (await asking('Edit text', [text], () => true) !== true) return
+  if (await doing(async () => { const { value: { $type, ...v } } = await record(S.me, 'share', p.key); if (text.value.trim()) v.text = text.value.trim(); else { delete v.text; delete v.spoilers } await put('share', p.key, { ...v, editedAt: now() }); await fetchPost(S.me, p.key); delete S.theirs[S.me]; following = null; return true }, 'Saved')) render()
+}
 /** Everything else that can be done with a post or a person. */
 const menu = (who, post, after, reply) => {
   const p = person(who), own = who === S.me, block = on => { shelf('blocked', on ? [...blocked(), who] : blocked().filter(d => d !== who)); if (on && S.follows.has(who)) follow(who, false); toast(on ? p.name + ' is blocked in this browser' : p.name + ' is not blocked anymore'); after ? after() : render() }
@@ -314,7 +341,8 @@ const menu = (who, post, after, reply) => {
       if (!await sure('Delete this post?', 'Its likes and comments go too' + (post.bluesky ? ', and so does the post on Bluesky' : '') + '. This cannot be undone.', 'Delete')) return
       try { await erase(post.uri); if (post.bluesky) await erase(post.bluesky).catch(none); S.posts.delete(post.uri); delete S.theirs[who]; if (S.wall) S.wall = S.wall.filter(u => u !== post.uri); following = null; toast('Deleted'); after ? after() : render() } catch (e) { wrong(e) }
     }]] : []),
-    ...(own && !post ? [['Sign out', leave]] : []),
+    ...(own && post && ofGame(post) && !post.rating && mayKeep() ? [['Edit text', () => reword(post)]] : []),
+    ...(own && !post ? [['Edit profile', editProfile], ['Statistics', () => go('?show=statistics')], ['Sign out', leave]] : []),
     ...(!own && S.me ? [['Report', () => report(who, post, reply)]] : []),
     ...(!own ? [[blocked().includes(who) ? 'Unblock ' + p.name : 'Block ' + p.name, () => block(!blocked().includes(who))]] : []),
   ])
@@ -352,7 +380,7 @@ const draw = uri => document.querySelectorAll('[data-heart]').forEach(b => { if 
 /** With [bare] only the numbers stand there, and a screen reader hears the rest. */
 const marks = (p, bare) => {
   const n = talkOf(p.uri).length
-  return el('div', 'marks', heartFor(p.uri, p.cid, false, bare), el('a', { class: 'mark', href: toPost(p) + '#write', ...(bare ? { 'aria-label': n ? 'Comment, ' + many(n, 'comment', 'comments') : 'Comment' } : {}) }, icon('Talk'), el('span', '', bare ? n || '' : n ? many(n, 'comment', 'comments') : 'Comment')))
+  return el('div', 'marks', p.kind === 'vote' ? '' : heartFor(p.uri, p.cid, false, bare), el('a', { class: 'mark', href: toPost(p) + '#write', ...(bare ? { 'aria-label': n ? 'Comment, ' + many(n, 'comment', 'comments') : 'Comment' } : {}) }, icon('Talk'), el('span', '', bare ? n || '' : n ? many(n, 'comment', 'comments') : 'Comment')))
 }
 /** Where Steam keeps the wide picture of a game. Newer ones are elsewhere, and then what came with the post stands in. */
 const wide = p => p && p.steam ? ['library_hero.jpg', 'header.jpg'].map(f => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + p.steam + '/' + f) : []
@@ -370,22 +398,23 @@ const strip = (by, games, kind) => el('div', kind || 'four', games.map(g => el('
 const boxed = (title, all) => { const e = art(title, null), left = all.filter(Boolean); const next = () => { const src = left.shift(); if (src) e.append(el('img', { alt: '', src, loading: 'lazy', decoding: 'async', onload() { this.classList.add('on') }, onerror() { this.remove(); next() } })) }; next(); return e }
 /** One share in the feed: the game's box down its left side, with what was said beside it. [own] is one on the page of its game, where the art is there already. */
 const card = (p, own) => {
-  const list = p.kind === 'list', goal = p.kind === 'goal', several = list || goal, arted = !own && (!several || p.games.length), e = el('article', arted ? 'post' : 'pane card'), foot = el('div', 'foot'), box = arted ? el('div', 'body') : e
+  const list = p.kind === 'list', goal = p.kind === 'goal', vote = p.kind === 'vote', several = !ofGame(p), arted = !own && (!several || p.games.length), e = el('article', arted ? 'post' : 'pane card'), foot = el('div', 'foot'), box = arted ? el('div', 'body') : e
   const tell = () => { const first = talkOf(p.uri)[0]; foot.replaceChildren(el('div', 'line', marks(p, arted), p.by === S.me || arted ? round('More', 'More options', () => menu(p.by, p)) : null), ...(first && !arted ? [el('a', { class: 'first', href: toPost(p) }, face(first.by, 'little'), el('span', 'muted', el('b', '', first.by === S.me ? 'You' : person(first.by).name), ' ' + first.text))] : [])) }
   tell()
   if (arted) {
     const lead = several ? p.games.find(g => g.cover) || p.games[0] : p, src = picture(p.by, lead.cover)
     if (src) e.append(el('img', { class: 'tint', alt: '', src, loading: 'lazy', onerror() { this.remove() } }))
-    e.append(el('a', { class: list && p.games.length > 3 ? 'side of-four' : 'side', href: toPost(p), 'aria-label': 'Open the post about ' + p.title }, ...(list && p.games.length > 3 ? p.games.slice(0, 4).map(g => art(g.title, picture(p.by, g.cover))) : [boxed(lead.title, [!several && p.steam && 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + p.steam + '/library_600x900.jpg', src])])), box)
+    e.append(el('a', { class: (list || vote) && p.games.length > 3 ? 'side of-four' : vote ? p.games.length > 2 ? 'side of-three' : 'side of-two' : 'side', href: toPost(p), 'aria-label': 'Open the post about ' + p.title }, ...(vote || list && p.games.length > 3 ? p.games.slice(0, 4).map(g => art(g.title, picture(p.by, g.cover))) : [boxed(lead.title, [!several && p.steam && 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + p.steam + '/library_600x900.jpg', src])])), box)
   }
   const score = () => p.score && !own ? el('span', { class: 'figure', role: 'img', 'aria-label': points(p.score) + ' out of 10' }, points(p.score)) : null
   if (arted) {
     box.append(byline(p, didIt(p)), goal ? el('div', 'line', el('span', 'what', el('a', { class: 'name', href: toPost(p) }, p.title), el('span', 'muted small', 'Most liked: ' + p.games[0].title + (p.games[0].score ? ', ' + points(p.games[0].score) : '')))) : el('div', 'line', el('span', 'what', el('a', { class: 'name', href: toPost(p) }, p.title), el('span', 'muted small', list ? many(p.size, 'game', 'games') : p.studio ? 'by ' + p.studio.split(',')[0].trim() : '')), list ? null : score()))
+    if (vote) box.append(ballot(p))
     if (!several && !p.rating && facts(p)) box.append(el('p', 'muted small', facts(p)))
   } else {
     box.append(el('div', 'line', byline(p)))
     if (own) { if (p.score) box.append(blocks(p.score)); if (facts(p)) box.append(el('p', 'muted small', facts(p))) }
-    else box.append(el('a', { class: 'name', href: toPost(p) }, p.title))
+    else box.append(el('a', { class: 'name', href: toPost(p) }, p.title), vote ? ballot(p) : '')
   }
   const words = wordsOf(p); if (words) { if (words.tagName === 'P') words.classList.add('short'); box.append(words) }
   box.append(foot)
@@ -419,8 +448,8 @@ const bundled = posts => {
 /** The same as arranged in Records.kt: newer days first, and within a day posts about the visitor's games, with words, or by people close to them move up some hours. */
 const arranged = lines => {
   const games = S.near ? S.near.games : new Set(), close = d => S.follows.has(d) || !!S.near && S.near.people.has(d), out = [], groups = new Map()
-  const nudge = ([p, ...more]) => 36e5 * (p.by === S.me ? 11 : (close(p.by) ? 5 : 0) + ([p, ...more].some(x => x.kind !== 'list' && x.kind !== 'goal' && games.has(core(x.title))) ? 4 : 0) + (p.words ? 2 : 0))
-  const about = all => all.length === 1 && all[0].kind !== 'list' && all[0].kind !== 'goal' ? core(all[0].title) : null, alike = (a, b) => a[0].by === b[0].by || about(a) !== null && about(a) === about(b)
+  const nudge = ([p, ...more]) => 36e5 * (p.by === S.me ? 11 : (close(p.by) ? 5 : 0) + ([p, ...more].some(x => ofGame(x) && games.has(core(x.title))) ? 4 : 0) + (p.words ? 2 : 0))
+  const about = all => all.length === 1 && ofGame(all[0]) ? core(all[0].title) : null, alike = (a, b) => a[0].by === b[0].by || about(a) !== null && about(a) === about(b)
   for (const l of lines) { const at = new Date(l[0].at), key = String(S.leaf.get(l[0].uri) || 0).padStart(6, '0') + ' ' + String(1e8 - Math.floor((at - at.getTimezoneOffset() * 6e4) / 864e5)); groups.set(key, [...(groups.get(key) || []), l]) }
   for (const key of [...groups.keys()].sort()) {
     const left = groups.get(key).map(l => [l[0].at + nudge(l), l]).sort((a, b) => b[0] - a[0]).map(x => x[1])
@@ -431,11 +460,12 @@ const arranged = lines => {
   }
   return out
 }
-/** Whom the visitor's people follow, and the games the visitor shared something about. Their library itself stays in the app. */
+/** Whom the visitor's people follow, and the games the visitor shared something about or has in their library. */
 const closeBy = async () => {
   const me = S.me, of = [...S.follows].sort().join(); if (!me || S.near && S.near.me === me && S.near.of === of) return
-  const [theirs, own] = await Promise.all([Promise.all([...S.follows].filter(d => !hidden(d)).slice(0, 40).map(d => turn(() => records(d, 'follow')).catch(() => []))), postsBy(me, 100).catch(() => [])])
-  if (S.me === me) S.near = { me, of, people: new Set(theirs.flat().map(r => r.value.subject).filter(d => DID.test(d))), games: new Set(own.filter(p => p.kind !== 'list' && p.kind !== 'goal').map(p => core(p.title))) }
+  const [theirs, posts] = await Promise.all([Promise.all([...S.follows].filter(d => !hidden(d)).slice(0, 40).map(d => turn(() => records(d, 'follow')).catch(() => []))), postsBy(me, 100).catch(() => [])])
+  if (mayKeep()) await library().catch(none)
+  if (S.me === me) S.near = { me, of, people: new Set(theirs.flat().map(r => r.value.subject).filter(d => DID.test(d))), games: new Set([...posts.filter(ofGame), ...L.games.values()].map(p => core(p.title))) }
 }
 /** Every game of a list, in the order it was given. */
 const rows = p => el('ol', 'rows', p.games.map((g, i) => el('li', '', el('a', { href: toGame(g.title) }, el('span', 'muted', String(i + 1)), art(g.title, picture(p.by, g.cover)), el('span', '', el('span', 'item', g.title), g.year ? el('span', 'muted small', String(g.year)) : null), g.score ? el('span', { class: 'figure small-figure', role: 'img', 'aria-label': points(g.score) + ' out of 10' }, points(g.score)) : null))), p.size > p.games.length ? el('li', 'muted', 'And ' + many(p.size - p.games.length, 'more game', 'more games')) : null)
@@ -519,12 +549,13 @@ const views = {
     if (hidden(who)) return main.replaceChildren(empty('You blocked ' + person(who).name, '', el('button', { class: 'button quiet', onclick: () => menu(who) }, 'More options')))
     if (S.people[who] && S.people[who].flagged && who !== S.me && !S.follows.has(who) && !views.post.anyway) return main.replaceChildren(empty('Marked by Bluesky\u2019s moderators', 'It may show something you would rather not see.', el('button', { class: 'button quiet', onclick: () => { views.post.anyway = true; render() } }, 'Show it anyway')))
     document.title = p.title + ', shared from Backlit'
-    const list = p.kind === 'list', goal = p.kind === 'goal', rest = el('div', 'rest'), out = el('article', 'column page'), src = picture(who, p.cover)
+    const list = p.kind === 'list', goal = p.kind === 'goal', vote = p.kind === 'vote', rest = el('div', 'rest'), out = el('article', 'column page'), src = picture(who, p.cover)
     const does = el('div', 'does', round('Share', 'Send a link', () => send(linkTo(who, key))), round('More', 'More options', () => menu(who, p, () => go('./'))))
     if (list) out.append(does, fan(who, p.games.slice(0, 4)), el('h1', 'large', p.title), byline(p, null, many(p.size, 'game', 'games')))
+    else if (vote) out.append(does, fan(who, p.games), el('h1', 'large', p.title), byline(p))
     else if (goal) out.append(does, el('h1', 'large', p.title), byline(p))
     else out.append(banner([...wide(p), src]), does, el('div', 'over', el('h1', 'title', el('a', { href: toGame(p.title) }, p.title)), p.score ? el('p', { class: 'score', role: 'img', 'aria-label': points(p.score) + ' out of 10' }, points(p.score)) : null), p.studio ? el('p', 'facts', 'by ', el('b', '', p.studio)) : '', byline(p, null, facts(p)))
-    const talk = el('div', 'said-here'); rest.append(...[wordsOf(p), list ? rows(p) : null, talk].filter(Boolean)); out.append(rest); main.replaceChildren(out); fit()
+    const talk = el('div', 'said-here'); rest.append(...[wordsOf(p), list ? rows(p) : vote ? ballot(p, true) : null, talk].filter(Boolean)); out.append(rest); main.replaceChildren(out); fit()
     let to = null, shut = () => { }
     const field = el('textarea', { rows: 1, maxlength: 500, enterkeyhint: 'send', 'aria-label': 'Your comment', placeholder: 'Add comment...' }), sendIt = el('button', { class: 'round main', 'aria-label': 'Send comment', type: 'submit' }, icon('Send')), toward = el('p', { class: 'toward muted small', hidden: true })
     const aim = reply => { to = reply; toward.hidden = !reply; field.placeholder = reply ? 'Add reply...' : 'Add comment...'; toward.replaceChildren(...(reply ? ['Replying to ' + (reply.by === S.me ? 'yourself' : person(reply.by).name), el('button', { class: 'text', type: 'button', onclick: () => aim(null) }, 'Comment on the post instead')] : [])); if (reply) field.focus() }
@@ -548,7 +579,7 @@ const views = {
       if (!live()) return
       const all = talkOf(uri), there = talk.contains(S.me ? write : write.join)
       talk.querySelectorAll('.marks, .talk').forEach(x => x.remove())
-      talk.prepend(el('div', 'marks', heartFor(uri, p.cid), el('span', 'mark', icon('Talk'), many(all.length, 'comment', 'comments'))), ...(all.length ? [el('section', { class: 'talk', 'aria-label': 'Comments' }, all.map(said(fresh)))] : []))
+      talk.prepend(el('div', 'marks', vote ? '' : heartFor(uri, p.cid), el('span', 'mark', icon('Talk'), many(all.length, 'comment', 'comments'))), ...(all.length ? [el('section', { class: 'talk', 'aria-label': 'Comments' }, all.map(said(fresh)))] : []))
       if (!there) talk.append(S.me ? write : write.join)
     }
     say(); if (location.hash === '#write') { if (S.me) field.focus(); else talk.scrollIntoView({ block: 'center' }) }
@@ -566,35 +597,38 @@ const views = {
       had = S.theirs[who] = { posts, back, at: Date.now() }; if (!live()) return
     }
     const { posts, back } = had
-    const p = person(who), g = S.pages[who] || { favorites: [], shelves: [] }, scored = posts.filter(x => x.rating && x.score), best = g.favorites.length ? g.favorites.map(f => ({ ...f, href: toGame(f.title) })) : [...posts].filter(x => x.score && x.kind !== 'list').sort((a, b) => b.score - a.score).filter((x, i, all) => all.findIndex(y => core(y.title) === core(x.title)) === i).slice(0, 4).map(x => ({ ...x, href: toPost(x) }))
+    const p = person(who), g = S.pages[who] || { favorites: [], shelves: [] }, scored = posts.filter(x => x.rating && x.score), best = g.favorites.length ? g.favorites.map(f => ({ ...f, href: toGame(f.title) })) : [...posts].filter(x => x.score && ofGame(x)).sort((a, b) => b.score - a.score).filter((x, i, all) => all.findIndex(y => core(y.title) === core(x.title)) === i).slice(0, 4).map(x => ({ ...x, href: toPost(x) }))
     document.title = p.name + ' on Backlit'
     const joined = on => { const b = el('button', { class: 'button follow' + (on ? ' quiet' : ''), 'aria-pressed': String(on), onclick: async () => { if (needs()) return; b.disabled = true; await follow(who, !on); b.replaceWith(joined(S.follows.has(who))) } }, on ? 'Following' : 'Follow'); return b }
     const know = [p.handle && '@' + p.handle, back && (S.follows.has(who) ? 'You follow each other' : 'Follows you'), own && 'Follows ' + S.follows.size].filter(Boolean)
-    const intro = S.intros[who] || {}, top = [...posts].filter(x => x.kind !== 'list' && x.kind !== 'goal').sort((a, b) => (b.score || 0) - (a.score || 0))[0], out = el('div', 'column page')
+    const intro = S.intros[who] || {}, top = [...posts].filter(ofGame).sort((a, b) => (b.score || 0) - (a.score || 0))[0], out = el('div', 'column page')
     if (!hidden(who)) out.append(intro.banner ? banner([picture(who, intro.banner.cover)], intro.banner) : banner([...wide(top), picture(who, (best.find(x => x.cover) || top || {}).cover)]))
-    out.append(el('div', 'does', round('Share', 'Send a link', () => send(linkTo(who))), round('More', 'More options', () => menu(who))), el('div', 'person big', own ? el('button', { class: 'own', 'aria-label': 'Change your picture', onclick: pickIcon }, face(who, 'huge'), el('span', 'pen', icon('Edit'))) : face(who, 'huge'), el('div', '', el('h1', 'large', p.name), know.map(f => el('p', 'muted small', f)))))
+    out.append(el('div', 'does', round('Share', 'Send a link', () => send(linkTo(who))), round('More', 'More options', () => menu(who))), el('div', 'person big', own ? el('button', { class: 'own', 'aria-label': 'Edit profile', onclick: editProfile }, face(who, 'huge'), el('span', 'pen', icon('Edit'))) : face(who, 'huge'), el('div', '', el('h1', 'large', p.name), know.map(f => el('p', 'muted small', f)))))
     if (intro.bio && !hidden(who)) out.append(el('p', 'bio', intro.bio))
     if (hidden(who)) { out.append(empty('You blocked ' + p.name, '')); return main.replaceChildren(out) }
-    if (!own) out.append(joined(S.follows.has(who)))
+    if (!own) out.append(joined(S.follows.has(who))); else out.append(el('div', 'pair-of', el('button', { class: 'button quiet', onclick: editProfile }, 'Edit profile'), el('a', { class: 'button quiet', href: '?show=statistics' }, 'Statistics')))
     if (best.length) out.append(...(g.favorites.length ? [] : [el('h2', '', 'Highest scores')]), el('div', 'four', best.map(x => el('a', { href: x.href }, art(x.title, picture(who, x.cover), x.score, true)))))
     if (scored.length) out.append(el('div', 'pane', el('div', 'numbers', [[scored.length, scored.length === 1 ? 'rating' : 'ratings'], [posts.filter(x => x.words).length, posts.filter(x => x.words).length === 1 ? 'review' : 'reviews'], [points(Math.round(scored.reduce((n, x) => n + x.score, 0) / scored.length)), 'average score']].map(([n, label]) => el('p', '', el('b', '', String(n)), el('span', 'muted small', label)))), spreadOf(scored.map(x => [x.score, 1]))))
     if (S.me && !own) { const c = common(await postsOf(S.me), posts); if (!live()) return; if (c.pairs.length) out.append(el('a', { class: 'pane both', href: '?with=' + who }, el('span', '', el('span', 'item', 'You and ' + p.name), el('span', 'muted small', many(c.pairs.length, 'game', 'games') + ' in common')), c.pairs.length > 2 ? el('span', 'muted', c.agree + '% alike') : null, icon('Next'))) }
     if (g.goal) { const bar = el('span', { class: 'bar', 'aria-hidden': 'true' }); bar.style.setProperty('--full', Math.min(100, g.goal.done / g.goal.target * 100) + '%'); out.append(el('div', 'pane goal', el('p', '', el('b', '', g.goal.done + ' of ' + g.goal.target), ' games finished in ' + g.goal.year), bar)) }
     for (const s of g.shelves) if (s.games.length) out.append(el('h2', '', SHELVES[s.id], el('span', 'muted', ' ' + s.size)), strip(who, s.games.slice(0, 9), 'row'))
-    out.append(el('h2', '', 'Shared lately'), posts.length ? el('div', 'stack', cards(posts.slice(0, 40))) : empty('Nothing shared yet', own ? 'To share a game, open its menu in the app.' : ''))
-    if (own) out.append(el('p', 'muted small', 'Your library and friends-only posts show only in the app.'))
+    out.append(el('h2', '', 'Shared lately'), posts.length ? el('div', 'stack', cards(posts.slice(0, 40))) : empty('Nothing shared yet', own ? 'Open a game in your library and choose Share.' : ''))
+    if (own) out.append(el('p', 'muted small', 'Friends-only posts show only in the app.'))
     main.replaceChildren(out)
   },
 
   async game(q, live) {
-    const title = cut(q.get('game'), 200), mark = await markOf(title), known = [...S.posts.values()].filter(p => p.kind !== 'list' && p.kind !== 'goal' && core(p.title) === core(title)), into = el('div', 'rest', faint(1))
+    const title = cut(q.get('game'), 200), mark = await markOf(title), known = [...S.posts.values()].filter(p => ofGame(p) && core(p.title) === core(title)), into = el('div', 'rest', faint(1))
     document.title = title + ' on Backlit'
-    const paint = all => { const p = all.find(x => x.steam) || all.find(x => x.cover) || all[0], shot = all.find(x => x.cover), studio = (all.find(x => x.studio) || {}).studio; main.replaceChildren(el('article', 'column page', banner([...wide(p), shot && picture(shot.by, shot.cover)]), el('div', 'over', el('h1', 'title', p ? p.title : title), el('div', 'rated')), studio ? el('p', 'facts', 'by ', el('b', '', studio)) : '', into)); fit() }
+    // What is known of it here stands there at once, and the visitor's own part before what others say.
+    let mine = null, has = !S.me; const top = el('div'), had = await (S.me && mayKeep() ? library().then(() => mineOf(title, q.get('id')), none) : null); if (!live()) return; mine = had; has ||= !mayKeep()
+    top.append(mine ? ownPart(mine) : S.me && mayKeep() ? el('button', { class: 'button', onclick: () => { const p = [...S.posts.values()].filter(p => ofGame(p) && core(p.title) === core(title)).sort((a, b) => !!b.steam - !!a.steam)[0] || {}; addIt({ title: p.title || title, year: p.year, steam: p.steam, studio: p.studio, cover: steamArt(p.steam, 'library_600x900') }) } }, 'Add to your library') : '')
+    const paint = all => { const p = all.find(x => x.steam) || all.find(x => x.cover) || all[0], shot = all.find(x => x.cover), studio = (all.find(x => x.studio) || {}).studio; const by = mine && cut(mine.g.developer || mine.g.publisher, 80).split('|')[0] || studio; main.replaceChildren(el('article', 'column page', banner([...(mine ? wideOf(mine) : []), ...wide(p), shot && picture(shot.by, shot.cover)]), mine ? el('div', 'does', round('More', 'More options', () => ownMenu(mine))) : '', el('div', 'over', el('h1', 'title', mine ? mine.title : p ? p.title : title), el('div', 'rated')), by || mine ? el('p', 'facts', [by && 'by ' + by, mine && mine.g.year, mine && mine.genres.slice(0, 3).join(', ')].filter(Boolean).join(', ')) : '', top, into)); fit() }
     paint(known)
-    const [scores, l, about] = await Promise.all([tally(mark), links(mark, 'share:said', 40), links(mark, 'share:about', 12)])
+    const [scores, l, about] = await Promise.all([tally(mark, 'share:about', 'scored', scoreIn), links(mark, 'share:said', 40), links(mark, 'share:about', 12)])
     const find = l => Promise.all((l ? l.from : []).map(x => turn(() => fetchPost(x.did, x.rkey)).catch(none))).then(all => all.filter(p => p && core(p.title) === core(title))), [said, others] = await Promise.all([find(l), find(about)]); await meet([...said, ...others].map(p => p.by))
     if (!live()) return
-    const reviews = said.filter(p => p.rating && p.words && shows(p.by)).sort((a, b) => b.at - a.at); paint([...known, ...reviews, ...others].filter(p => shows(p.by)))
+    const reviews = said.filter(p => p.rating && p.words && shows(p.by)).sort((a, b) => b.at - a.at), like = await alikeTo(reviews.map(p => p.by)); if (!live()) return; reviews.sort((a, b) => (like[b.by] >= 80 ? like[b.by] : 0) - (like[a.by] >= 80 ? like[a.by] : 0)); if (S.me && !mine || !main.querySelector('.over')) paint([...known, ...reviews, ...others].filter(p => shows(p.by)))
     const count = scores ? Object.values(scores).reduce((a, b) => a + b, 0) : 0, parts = []
     // Fewer than five say more about who they are from than about the game.
     if (count >= 5) {
@@ -602,7 +636,7 @@ const views = {
       main.querySelector('.rated').append(el('p', { class: 'score', role: 'img', 'aria-label': points(mean) + ' out of 10 on average' }, points(mean)))
       parts.push(el('div', 'pane', el('p', 'muted small', many(count, 'rating', 'ratings')), spreadOf(Object.entries(scores).map(([s, c]) => [+s, c]))))
     } else parts.push(el('p', 'muted', count ? many(count, 'rating', 'ratings') + ' so far. The average shows from five.' : l || scores ? 'No ratings yet' : 'The ratings did not load. Try again in a moment.'))
-    parts.push(el('h2', '', 'Reviews'), reviews.length ? el('div', 'stack', reviews.map(p => card(p, true))) : el('p', 'muted', 'No reviews yet')); into.replaceChildren(...parts)
+    parts.push(el('h2', '', 'Reviews'), reviews.length ? el('div', 'stack', reviews.map(p => { const e = card(p, true); if (like[p.by] !== undefined) e.querySelector('.person > span + span > span + span')?.prepend(like[p.by] + '% alike, '); return e })) : el('p', 'muted', 'No reviews yet')); into.replaceChildren(...parts)
   },
 
   async you(q, live, anew) {
@@ -668,9 +702,9 @@ const views = {
     document.title = 'Activity on Backlit'
     const into = el('div', '', faint(4, 'low')); main.replaceChildren(el('div', 'column', el('h1', '', 'Activity'), into))
     const all = await happened(); if (!live()) return
-    const was = new Set(shelf('seen') || []), thing = p => p.kind === 'goal' ? 'your goal for ' + p.year : p.kind === 'list' ? 'your list ' + p.title : (p.rating ? 'your rating of ' : 'your post about ') + p.title
+    const was = new Set(shelf('seen') || []), thing = p => p.kind === 'vote' ? 'your question what to play next' : p.kind === 'goal' ? 'your goal for ' + p.year : p.kind === 'list' ? 'your list ' + p.title : (p.rating ? 'your rating of ' : 'your post about ') + p.title
     const names = who => { const n = who.map(d => person(d).name); return n.length === 1 ? n[0] : n.length === 2 ? n[0] + ' and ' + n[1] : n[0] + ' and ' + (n.length - 1) + ' others' }
-    into.replaceChildren(all.length ? el('div', 'pane happened', all.map(a => el('a', { href: a.what === 'follow' ? toPerson(a.by[0]) : toPost(a.post) }, face(a.by[0]), el('span', '', el('span', '', el('b', '', names(a.by)), ' ' + (a.what === 'like' ? 'liked ' + thing(a.post) : a.what === 'follow' ? 'follows you' : a.what === 'answer' ? 'replied to your comment' : 'commented on ' + thing(a.post))), a.text ? el('span', 'muted small quote', a.text) : null, a.at ? el('span', 'muted small', when(a.at)) : null), a.keys.some(k => !was.has(k)) ? el('i', { class: 'dot', role: 'img', 'aria-label': 'New' }) : null))) : empty('Nothing yet', 'Likes and comments on what you share, and people who follow you, are listed here.'))
+    into.replaceChildren(all.length ? el('div', 'pane happened', all.map(a => el('a', { href: a.what === 'follow' ? toPerson(a.by[0]) : toPost(a.post) }, face(a.by[0]), el('span', '', el('span', '', el('b', '', names(a.by)), ' ' + (a.what === 'like' && a.post.kind === 'vote' ? 'voted on what you play next' : a.what === 'like' ? 'liked ' + thing(a.post) : a.what === 'follow' ? 'follows you' : a.what === 'answer' ? 'replied to your comment' : 'commented on ' + thing(a.post))), a.text ? el('span', 'muted small quote', a.text) : null, a.at ? el('span', 'muted small', when(a.at)) : null), a.keys.some(k => !was.has(k)) ? el('i', { class: 'dot', role: 'img', 'aria-label': 'New' }) : null))) : empty('Nothing yet', 'Likes and comments on what you share, and people who follow you, are listed here.'))
     shelf('seen', all.flatMap(a => a.keys)); S.news = 0
   },
 }
@@ -678,22 +712,29 @@ const views = {
 const postsOf = async who => { let had = S.theirs[who]; if (!had || Date.now() - had.at > 120000) had = S.theirs[who] = { posts: await postsBy(who, 100), back: false, at: Date.now() }; return had.posts }
 /** The games two people both scored, the closest first, and what is left of the scale after the average distance between them. */
 const common = (mine, theirs) => {
-  const latest = all => { const out = new Map(); for (const p of [...all].sort((a, b) => b.at - a.at)) if (p.score && p.kind !== 'list' && p.kind !== 'goal' && !out.has(core(p.title))) out.set(core(p.title), p); return out }
+  const latest = all => { const out = new Map(); for (const p of [...all].sort((a, b) => b.at - a.at)) if (p.score && ofGame(p) && !out.has(core(p.title))) out.set(core(p.title), p); return out }
   const a = latest(mine), pairs = [...latest(theirs)].filter(([k]) => a.has(k)).map(([k, p]) => ({ post: p, mine: a.get(k).score, theirs: p.score, apart: Math.abs(a.get(k).score - p.score) })).sort((x, y) => x.apart - y.apart || y.theirs - x.theirs), mean = pairs.reduce((n, x) => n + x.apart, 0) / (pairs.length || 1)
   return { pairs, mean, agree: Math.max(0, Math.round(100 - mean)), mine: a }
+}
+/** How alike the visitor and each of these people score, in percent, where they have at least three games in common. */
+const alikeTo = async who => {
+  if (!S.me) return {}
+  const mine = [...(await postsOf(S.me).catch(() => [])), ...[...L.games.values()].filter(x => x.score).map(x => ({ title: x.title, score: x.score, kind: 'finished', at: x.at }))], out = {}
+  await Promise.all([...new Set(who)].filter(d => d !== S.me && !hidden(d)).slice(0, 20).map(d => turn(async () => { if (!S.tastes.has(d)) S.tastes.set(d, await postsBy(d, 100)); const c = common(mine, S.tastes.get(d)); if (c.pairs.length > 2) out[d] = c.agree }).catch(none))); return out
 }
 /** How often each score was given, as ten bars. */
 const spreadOf = scores => {
   const spread = Array(10).fill(0); for (const [s, c] of scores) spread[Math.min(10, Math.max(1, Math.floor(s / 10))) - 1] += c
   return el('div', { class: 'spread', role: 'img', 'aria-label': 'How often each score was given: ' + spread.map((n, i) => (i + 1) + ': ' + n).join(', ') }, spread.map((n, i) => { const bar = el('i'); bar.style.height = Math.max(3, n / Math.max(...spread) * 72) + 'px'; return el('span', '', bar, el('small', 'muted', String(i + 1))) }))
 }
-/** How many people gave each score. Null when the index is away. */
-const tally = async mark => {
-  const q = new URLSearchParams({ subject: mark, source: ROOT + '.share:about', pathToOther: 'scored', limit: 100 }), scoreIn = s => { const m = /^backlit:score\/(\d{1,3})$/.exec(s || ''); return m && num(+m[1], 1, 100) }
+const scoreIn = s => { const m = /^backlit:score\/(\d{1,3})$/.exec(s || ''); return m && num(+m[1], 1, 100) }
+/** How many people gave each score, or vote. Without [me], and without [mine] of them where only sums are to be had. Null when the index is away. */
+const tally = async (mark, source, path, scoreIn, me, mine) => {
+  const q = new URLSearchParams({ subject: mark, source: ROOT + '.' + source, pathToOther: path, limit: 100 })
   try {
     const some = await get(PLACES.links + '/xrpc/blue.microcosm.links.getManyToMany?' + q), out = {}
-    if (!some.cursor) { const last = {}; for (const r of some.items || []) { const s = scoreIn(r.otherSubject), l = r.linkRecord; if (s && l && (!last[l.did] || last[l.did][0] < l.rkey)) last[l.did] = [l.rkey, s] } for (const [, s] of Object.values(last)) out[s] = (out[s] || 0) + 1; return out }
-    for (const c of (await get(PLACES.links + '/xrpc/blue.microcosm.links.getManyToManyCounts?' + q)).counts_by_other_subject || []) { const s = scoreIn(c.subject); if (s) out[s] = num(c.distinct, 0, 1e7) || 0 } return out
+    if (!some.cursor) { const last = {}; for (const r of some.items || []) { const s = scoreIn(r.otherSubject), l = r.linkRecord; if (s !== null && l && l.did !== me && (!last[l.did] || last[l.did][0] < l.rkey)) last[l.did] = [l.rkey, s] } for (const [, s] of Object.values(last)) out[s] = (out[s] || 0) + 1; return out }
+    for (const c of (await get(PLACES.links + '/xrpc/blue.microcosm.links.getManyToManyCounts?' + q)).counts_by_other_subject || []) { const s = scoreIn(c.subject); if (s !== null) out[s] = Math.max(0, (num(c.distinct, 0, 1e7) || 0) - (s === mine ? 1 : 0)) } return out
   } catch (e) { return null }
 }
 /** What others did about something of the visitor's, from the index of links. */
@@ -719,15 +760,15 @@ const asked = () => {
   else if (q.has('person')) { if (DID.test(q.get('person'))) return [q.get('person') === S.me ? 'you' : 'person', q] }
   else if (q.has('with')) { if (DID.test(q.get('with')) && q.get('with') !== S.me) return ['with', q] }
   else if (q.has('game')) { if (cut(q.get('game'), 200)) return ['game', q] }
-  else if (['you', 'people', 'activity'].includes(q.get('show'))) return [q.get('show'), q]
+  else if (['you', 'people', 'activity', 'library', 'add', 'statistics'].includes(q.get('show'))) return [q.get('show'), q]
   return ['home', q]
 }
-const dock = () => { const [name] = asked(); document.body.classList.toggle('in', !!S.me); for (const a of $('dock').children) { const on = a.dataset.tab === name; if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') } $('dock').classList.toggle('second', name === 'you'); $('dock').classList.toggle('none', name !== 'you' && name !== 'home'); document.body.dataset.at = name }
+const dock = () => { const [name] = asked(), tab = ['home', 'library', 'you'].indexOf(name); document.body.classList.toggle('in', !!S.me); for (const a of $('dock').children) { const on = a.dataset.tab === name; if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') } if (tab >= 0) $('dock').style.setProperty('--at', tab); $('dock').classList.toggle('none', tab < 0); document.body.dataset.at = name }
 let depth = 0
 const render = async anew => {
   const mine = ++shown, live = () => mine === shown, [name, q] = asked()
   $('hello').hidden = true; if (name !== 'post') views.post.anyway = false
-  document.title = 'Backlit, a game log for Android'; dock(); header(name, q)
+  document.title = 'Backlit, a game log'; dock(); header(name, q)
   try { await views[name](q, live, anew) } catch (e) {
     if (!live()) return
     const lost = e.status === 400 || e.status === 404
@@ -744,10 +785,10 @@ const latest = async () => {
 }
 const header = (name, q) => {
   const open = $('open'), shared = name === 'post' || name === 'person'
-  $('back').hidden = !depth || name === 'home' || name === 'you'
+  $('back').hidden = !depth || name === 'home' || name === 'you' || name === 'library'
   open.hidden = !!S.me && !(android && shared) || name === 'you'
   if (android && shared) { const link = SCHEME + ':/open?' + (name === 'post' ? 'post=' + q.get('post') : 'person=' + q.get('person')); open.textContent = 'Open in app'; open.href = link; open.onclick = () => setTimeout(() => { if (document.visibilityState === 'visible') { toast('Backlit does not seem to be on this phone'); open.onclick = null; open.textContent = 'Get the app'; open.href = apk } }, 2000) }
-  else if (name !== 'home' && (android || innerWidth >= 820)) { open.textContent = innerWidth >= 820 ? 'Get Backlit for Android' : 'Get the app'; open.href = apk; open.onclick = null }
+  else if (name !== 'home' && name !== 'library' && (android || innerWidth >= 820)) { open.textContent = innerWidth >= 820 ? 'Get Backlit for Android' : 'Get the app'; open.href = apk; open.onclick = null }
   else { open.textContent = 'Sign in'; open.href = '?show=you'; open.onclick = null }
 }
 const go = href => {
@@ -761,7 +802,7 @@ document.addEventListener('click', e => {
   const h = a.getAttribute('href'); if (h === '#main') { e.preventDefault(); main.focus() } else if (h[0] === '?' || h === './') { e.preventDefault(); go(h) }
 })
 $('back').append(icon('Back')); $('back').onclick = () => history.back()
-for (const a of $('dock').children) a.prepend(icon(a.dataset.tab === 'home' ? 'Home' : 'Person'))
+for (const a of $('dock').children) a.prepend(icon({ home: 'Home', library: 'Library', you: 'Person' }[a.dataset.tab]))
 
 /** Covers on a wall that leans back, each column drifting down at its own pace. The style sheet stops it for whoever turned animations off. */
 const leaning = () => {
@@ -803,6 +844,7 @@ const aurora = () => {
   addEventListener('resize', () => paint(last / 1000 + 40)); day.addEventListener('change', () => paint(last / 1000 + 40)); paint(40); requestAnimationFrame(step)
 }
 
+%LIBRARY%
 const begin = async () => {
   history.scrollRestoration = 'manual'; depth = history.state && history.state.depth || 0
   const [name, q] = asked(), way = performance.getEntriesByType('navigation')[0]
@@ -814,7 +856,7 @@ const begin = async () => {
     main.replaceChildren(faint(3)); $('hello').hidden = true
     try {
       if (await arrive(q)) {
-        const who = shelf('me'); S.me = who
+        const who = shelf('me'); S.me = who; S.scope = (await kept('session')).scope
         // One record says that someone uses Backlit, so others can find them. What is there already stays as it is.
         if (await front(who) === false) put('profile', 'self', { createdAt: now() }).catch(none)
       }
@@ -823,7 +865,7 @@ const begin = async () => {
   }
   const me = framed ? null : shelf('me')
   if (me || asked()[0] !== 'home') { $('hello').hidden = true; if (!main.firstChild) main.replaceChildren(faint(3)) }
-  if (me) { const s = await kept('session'); if (s && s.did === me) S.me = me; else shelf('me', null) }
+  if (me) { const s = await kept('session'); if (s && s.did === me) { S.me = me; S.scope = s.scope || '' } else shelf('me', null) }
   aurora(); if (!S.me) latest().catch(none)
   const first = asked()[0]
   if (S.me) { const all = settle(S.me); if (first === 'home' && shelf('feed') !== 'following') { document.body.classList.add('in'); $('hello').hidden = true } await all }

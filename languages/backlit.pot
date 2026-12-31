@@ -868,6 +868,17 @@ msgid_plural "{1} in {n} games, most of it in {2}"
 msgstr[0] ""
 msgstr[1] ""
 
+#: Reminder.kt
+msgid "Replies and likes"
+msgstr ""
+
+#: Reminder.kt
+msgctxt "With: And {n} more"
+msgid "And 1 more"
+msgid_plural "And {n} more"
+msgstr[0] ""
+msgstr[1] ""
+
 #. {1} is it.game.title
 #: Shortcuts.kt
 msgid "Time {1}"
@@ -1465,6 +1476,14 @@ msgid "Your games just above and below a score you give"
 msgstr ""
 
 #: Settings.kt
+msgid "Subscription costs"
+msgstr ""
+
+#: Settings.kt
+msgid "What Game Pass or PS Plus cost you, against the hours you played"
+msgstr ""
+
+#: Settings.kt
 msgid "Large covers"
 msgstr ""
 
@@ -1558,6 +1577,14 @@ msgstr ""
 msgid "Goal"
 msgstr ""
 
+#: Records.kt
+msgid "asks what to play next"
+msgstr ""
+
+#: Records.kt
+msgid "Vote"
+msgstr ""
+
 #: Records.kt HomeFeed.kt
 msgid "Everyone"
 msgstr ""
@@ -1632,6 +1659,10 @@ msgstr ""
 #. {2} is goal.target
 #: Records.kt
 msgid "{1} of {2} games finished"
+msgstr ""
+
+#: Records.kt Votes.kt
+msgid "What should I play next?"
 msgstr ""
 
 #: Records.kt Following.kt Ratings.kt
@@ -1756,6 +1787,17 @@ msgstr[1] ""
 #. {1} is games.take(8).joinToString(", ") { it.game.title }
 #: SocialModel.kt
 msgid "Covers of {1}"
+msgstr ""
+
+#. {1} is it.dropLast(1).joinToString(", ")
+#. {2} is it.last()
+#: SocialModel.kt
+msgid "{1} or {2}"
+msgstr ""
+
+#. {1} is named
+#: SocialModel.kt
+msgid "What should I play next: {1}?"
 msgstr ""
 
 #: SocialModel.kt
@@ -1966,6 +2008,14 @@ msgid "Activity, {1} new"
 msgstr ""
 
 #: ActivityScreen.kt
+msgid "Tell me about replies and likes"
+msgstr ""
+
+#: ActivityScreen.kt
+msgid "Once a day at most, without a sound"
+msgstr ""
+
+#: ActivityScreen.kt
 msgid "Nothing yet"
 msgstr ""
 
@@ -2004,7 +2054,11 @@ msgstr ""
 msgid "{1} and {2} others"
 msgstr ""
 
-#. {1} is thing(one.post!!)
+#: ActivityScreen.kt
+msgid "voted on what you play next"
+msgstr ""
+
+#. {1} is thing(one.post)
 #: ActivityScreen.kt
 msgid "liked {1}"
 msgstr ""
@@ -2028,6 +2082,10 @@ msgid "follows you"
 msgid_plural "follow you"
 msgstr[0] ""
 msgstr[1] ""
+
+#: ActivityScreen.kt
+msgid "your question what to play next"
+msgstr ""
 
 #. {1} is post.year
 #: ActivityScreen.kt
@@ -4093,11 +4151,11 @@ msgstr ""
 msgid "On Steam"
 msgstr ""
 
-#: HomeScreens.kt
+#: HomeScreens.kt Votes.kt
 msgid "Selected"
 msgstr ""
 
-#: HomeScreens.kt
+#: HomeScreens.kt Votes.kt
 msgid "Not selected"
 msgstr ""
 
@@ -4812,7 +4870,8 @@ msgid "You and {1}"
 msgstr ""
 
 #. {1} is both.agree
-#: People.kt
+#. {1} is it
+#: People.kt Ratings.kt
 msgid "{1}% alike"
 msgstr ""
 
@@ -5116,6 +5175,14 @@ msgstr ""
 
 #: PickForMeScreen.kt
 msgid "Put games in your own order"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "Ask others"
+msgstr ""
+
+#: PickForMeScreen.kt
+msgid "Let people on Backlit vote"
 msgstr ""
 
 #: PickScreen.kt
@@ -5574,7 +5641,7 @@ msgid "Open the review"
 msgstr ""
 
 #: Ratings.kt
-msgid "Popular"
+msgid "For you"
 msgstr ""
 
 #: Ratings.kt
@@ -6086,7 +6153,7 @@ msgid "file backup spreadsheet csv excel sheets goodreads move new phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "notifications remind ask sales steam after play note monthly recap"
+msgid "notifications remind replies likes ask sales steam after play note monthly recap"
 msgstr ""
 
 #. {1} is saved.hidden.size
@@ -7616,6 +7683,25 @@ msgstr ""
 msgid "No description found. Check your connection if you expected one"
 msgstr ""
 
+#: Votes.kt
+msgctxt "With: {n} votes"
+msgid "1 vote"
+msgid_plural "{n} votes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Votes.kt
+msgid "Your vote"
+msgstr ""
+
+#: Votes.kt
+msgid "No votes yet"
+msgstr ""
+
+#: Votes.kt
+msgid "Choose two to four games"
+msgstr ""
+
 #: WidgetForm.kt
 msgid "Which game?"
 msgstr ""
@@ -7814,9 +7900,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Nobody can fill Everyone by themselves anymore. Of someone you don't follow you see up to three posts a day, and a text they repeat shows only once. Games rated in one go count as one post."
+msgid "Your library is on the web now. Sign in at back-lit.github.io/backlit to add games, rate and review them, log time and see your statistics on any device. If you were signed in there before, sign in once more."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Following still shows everything, and so does each profile."
+msgid "Can't decide? What to play next can ask people on Backlit to vote on games from your backlog. Reviews by people who score like you come first and say how alike you are."
+msgstr ""
+
+#: CHANGELOG.md
+msgid "Backlit can tell you about replies and likes, once a day at most and without a sound. Turn it on under the bell. The background rests while your battery saver is on."
 msgstr ""

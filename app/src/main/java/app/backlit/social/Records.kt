@@ -20,10 +20,14 @@ enum class Kind(val id: String, val englishDid: String, val englishAlone: String
     FINISHED("finished", mark("finished"), mark("Finished")), STARTED("started", mark("is playing"), mark("Playing")), DROPPED("dropped", mark("dropped"), mark("Dropped")),
     PLANNED("planned", mark("wants to play"), mark("In the backlog")), WISHED("wished", mark("wants to get"), mark("On the wishlist")), LIST("list", mark("made a list"), mark("List")),
     /** As many games finished in a year as someone set out to. */
-    GOAL("goal", mark("reached a goal"), mark("Goal"));
+    GOAL("goal", mark("reached a goal"), mark("Goal")),
+    /** Two to four games, and whoever sees it says which one to play. */
+    VOTE("vote", mark("asks what to play next"), mark("Vote"));
 
     val did get() = tr(englishDid)
     val alone get() = tr(englishAlone)
+    /** Whether a share of this kind is about one game. */
+    val ofGame get() = this != LIST && this != GOAL && this != VOTE
 }
 
 /** Who sees a score and the review with it. */
@@ -80,10 +84,11 @@ data class Post(
     }
     val about: String get() = app.backlit.data.core(title)
     /** Whether it is about one game. */
-    val ofGame get() = kind != Kind.LIST && kind != Kind.GOAL
+    val ofGame get() = kind.ofGame
 }
 
-@Serializable data class Like(val uri: String, val by: String, val subject: String)
+/** [choice] is which of the games of a vote it is for, counted from 0. */
+@Serializable data class Like(val uri: String, val by: String, val subject: String, val choice: Int? = null)
 @Serializable data class Reply(
     val uri: String, val by: String, val subject: String, val text: String, val at: Long, val friends: Boolean = false, val cid: String = "",
     /** The comment this one answers. [subject] is the share either way, so versions that know no answers still show it. */
@@ -114,9 +119,15 @@ fun markOf(title: String): String = "backlit:game/" + sha256(app.backlit.data.co
 private const val SCORE = "backlit:score/"
 internal fun scoreIn(mark: String): Int? = mark.takeIf { it.startsWith(SCORE) }?.removePrefix(SCORE)?.toIntOrNull()?.takeIf { it in 1..100 }
 
+/** A vote is a like that says which game it is for. It points at the choice the way a rating points at its score, and is counted the same way. */
+private const val CHOICE = "backlit:choice/"
+internal const val MOST_CHOICES = 4
+internal fun choiceIn(mark: String): Int? = mark.takeIf { it.startsWith(CHOICE) }?.removePrefix(CHOICE)?.toIntOrNull()?.takeIf { it in 0 until MOST_CHOICES }
+internal fun choiceOf(choice: Int) = "$CHOICE$choice"
+
 internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean, before: Int? = null): JsonObject = buildJsonObject {
     put("\$type", type)
-    if (marked) { put("app", MARK); if (draft.kind != Kind.LIST && draft.kind != Kind.GOAL) put("about", markOf(draft.title)) }
+    if (marked) { put("app", MARK); if (draft.kind.ofGame) put("about", markOf(draft.title)) }
     if (draft.rating) {
         put("rating", true)
         if (marked) { draft.tenths?.let { put("scored", "$SCORE$it") }; if (draft.words.isNotBlank()) put("said", markOf(draft.title)) }
@@ -128,6 +139,8 @@ internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: Li
     }) else if (draft.kind == Kind.GOAL) put("goal", buildJsonObject {
         put("year", draft.year); put("target", draft.size); put("done", draft.done)
         put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
+    }) else if (draft.kind == Kind.VOTE) put("vote", buildJsonObject {
+        put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, null, covers.getOrNull(i))) } })
     }) else put("game", buildJsonObject {
         put("title", draft.title); draft.year?.let { put("year", it) }
         draft.steam?.let { put("steam", it) }; draft.igdb?.let { put("igdb", it) }; draft.rawg?.let { put("rawg", it) }
@@ -157,12 +170,13 @@ private inline fun <T> reading(block: () -> T?): T? = try { block() } catch (e: 
 
 private fun postIn(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? {
     val kind = Kind.entries.find { it.id == value.text("kind") } ?: return null
-    val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; else -> "game" }].obj() ?: return null
+    val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; Kind.VOTE -> "vote"; else -> "game" }].obj() ?: return null
     val games = listed(about, "games", MOST_LISTED)
     if (kind == Kind.GOAL) {
         val goal = goalOf(about)?.takeIf { it.done >= it.target } ?: return null
         return Post(uri, cid, by, timeOf(value, now), kind, tr("{1} of {2} games finished", goal.done, goal.target), goal.year, friends = friends, games = games.take(1), size = goal.target, done = goal.done)
     }
+    if (kind == Kind.VOTE) return if (games.size < 2) null else Post(uri, cid, by, timeOf(value, now), kind, tr("What should I play next?"), friends = friends, games = games.take(MOST_CHOICES), size = games.size.coerceAtMost(MOST_CHOICES), bluesky = value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") })
     val title = tidy(about.text(if (kind == Kind.LIST) "name" else "title"), 200).ifEmpty { return null }
     return Post(
         uri, cid, by, timeOf(value, now), kind, title, about.year(), about.number("steam"), about.number("igdb"), about.number("rawg"), value.points(),
@@ -331,7 +345,7 @@ fun arranged(lines: List<Bundle>, to: Leaning, cuts: List<Long> = emptyList(), d
     return out
 }
 
-internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it) } }
+internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it, value.text("choice")?.let(::choiceIn)) } }
 
 internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? = reading { replyIn(uri, by, value, friends, now, cid) }
 

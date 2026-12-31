@@ -70,7 +70,7 @@ fun PersonScreen(model: BacklitViewModel, state: AppState, did: String, open: (S
     val own = did == people.known.me
     val posts = people.postsBy(did)
     val mine = rememberMine(state)
-    val games = remember(posts) { posts.filter { it.kind != Kind.LIST && it.kind != Kind.GOAL }.sortedByDescending { it.rating }.distinctBy { it.about } }
+    val games = remember(posts) { posts.filter { it.ofGame }.sortedByDescending { it.rating }.distinctBy { it.about } }
     val scored = games.filter { it.tenths != null }
     val shown = people.known.pages[did]
     val best = if (shown != null && shown.favorites.isNotEmpty()) emptyList() else scored.sortedByDescending { it.tenths }.take(4)

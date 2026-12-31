@@ -196,6 +196,13 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
         open("recap/$year/${month.toInt()}")
     }
 
+    val activityRequest by model.activityRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(activityRequest) {
+        if (!activityRequest) return@LaunchedEffect
+        model.activityRequest.value = false
+        open("activity")
+    }
+
     val findRequest by model.findRequest.collectAsStateWithLifecycle()
     LaunchedEffect(findRequest) {
         val title = findRequest ?: return@LaunchedEffect
@@ -224,7 +231,8 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     val scores = remember(state.seen, state.preferences.hidden) { if (state.preferences.shows(Extra.NEARBY)) Scores(state.seen, model.covers) else null }
     val seen = remember { LastLight() }
     val covered = remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { if (moving()) clock.run() }
+    val saving = rememberSaving()
+    LaunchedEffect(saving) { if (moving() && !saving) clock.run() }
     LightOf(lead?.let { model.covers.art(it.game) }) { CompositionLocalProvider(LocalScores provides scores, LocalLastLight provides seen, LocalRoomClock provides clock, LocalCovered provides covered) { Box(Modifier.fillMaxSize().touches(seen, clock).nestedScroll(clock)) {
         // Pages that bring a room of their own hide this one, so it is not drawn as well.
         if (covered.intValue == 0) CompositionLocalProvider(LocalCovered provides null) { Glow() }
@@ -307,7 +315,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
                     composable("person/{did}/{what}") { stack -> PersonShares(model, stack.arguments?.getString("did").orEmpty(), stack.arguments?.getString("what").orEmpty(), open, back) }
                     composable("lists") { ListsScreen(model, open, back) }
-                    composable("reviews/{title}") { stack -> ReviewsScreen(model, stack.arguments?.getString("title").orEmpty(), open, back) }
+                    composable("reviews/{title}") { stack -> ReviewsScreen(model, state, stack.arguments?.getString("title").orEmpty(), open, back) }
                     composable("post/{uri}?write={write}", listOf(navArgument("write") { defaultValue = "false" })) { stack -> PostScreen(model, state, stack.arguments?.getString("uri").orEmpty(), stack.arguments?.getString("write") == "true", open, back) }
                     composable("pick") { PickForMeScreen(model, state, openGame, openSheet = { sheet = it }, open = open, back = back) }
                     composable("series") { AllSeriesScreen(model, state, { open("series/${Uri.encode(it)}") }, back) }

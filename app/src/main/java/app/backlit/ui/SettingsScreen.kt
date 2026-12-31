@@ -165,7 +165,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
     val backup = if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) }
     val files = if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) }
-    val alerts = Setting(tr("Alerts"), null, tr("notifications remind ask sales steam after play note monthly recap")) { Alerts(model, state) }
+    val alerts = Setting(tr("Alerts"), null, tr("notifications remind replies likes ask sales steam after play note monthly recap")) { Alerts(model, state) }
     val shown = Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) }
     // Only where Android sends them to the browser.
     val links = if (phone.links) null else Setting(tr("Open links in Backlit"), tr("Off"), tr("browser web page post share link default"), {
@@ -243,7 +243,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
                 }
             }
             Look(model, state)
-            val alarms = remember(saved) { if (!Reminder.allowed(context)) 0 else listOf(saved.askAfter, saved.sales, saved.monthly).count { it } }
+            val alarms = remember(saved) { if (!Reminder.allowed(context)) 0 else listOf(saved.askAfter, saved.sales, saved.monthly, saved.replies && people.signedIn).count { it } }
             val trouble = linked.any { it.detail == tr("Needs a look") }
             val tiles = listOfNotNull(
                 Door(Icons.Link, SettingsPart.CONNECTIONS.title, if (trouble) tr("Needs a look") else if (linked.isEmpty()) tr("Steam, Xbox and more") else linked.joinToString(", ") { it.title }, page(SettingsPart.CONNECTIONS)),
@@ -329,6 +329,7 @@ private fun Alerts(model: BacklitViewModel, state: AppState) = Slab(Modifier.fil
     var allowed by remember { mutableStateOf(Reminder.allowed(context)) }
     SwitchRow(tr("Ask how it was after I play"), state.preferences.askAfter && allowed, { on -> if (!on) model.setAskAfter(false) else ask { yes -> allowed = yes; if (yes) model.setAskAfter(true) else model.tellBlocked() } }, under = tr("For games that Steam or Xbox counts"))
     SalesRow(model, state)
+    if (model.social.state.collectAsStateWithLifecycle().value.signedIn) RepliesRow(model, state)
     SwitchRow(tr("Recap of the last month"), state.preferences.monthly && allowed, { on -> if (!on) model.setMonthly(false) else ask { yes -> allowed = yes; if (yes) model.setMonthly(true) else model.tellBlocked() } }, under = tr("On the 1st, if you played something"))
 }
 

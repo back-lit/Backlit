@@ -1,6 +1,7 @@
 package app.backlit
 
 import android.util.Base64
+import app.backlit.social.choiceOf
 import app.backlit.social.Client
 import app.backlit.social.Known
 import app.backlit.social.MARK
@@ -138,7 +139,11 @@ class FakeNet(private val app: TestApp) {
     })
 
     fun say(by: String, uri: String, text: String, minutesAgo: Int, to: String? = null) = put(by, client.reply, "r%06d".format(99999 - minutesAgo), buildJsonObject { to?.let { put("parent", buildJsonObject { put("uri", it); put("cid", "bafy") }) }; put("subject", buildJsonObject { put("uri", uri); put("cid", "bafy") }); put("text", text); put("createdAt", Instant.now().minusSeconds(minutesAgo * 60L).toString()) })
-    fun like(by: String, uri: String) = put(by, client.like, "l${next++}", buildJsonObject { put("subject", buildJsonObject { put("uri", uri); put("cid", "bafy") }); put("createdAt", Instant.now().toString()) })
+    /** Asks which game to play next. */
+    fun ask(by: String, hoursAgo: Int, vararg games: Pair<String, String?>) = share(by, "x", hoursAgo, "vote", games = games.toList()).also { uri ->
+        records[by]!!.computeIfPresent(client.share + "/" + uri.substringAfterLast("/")) { _, had -> JsonObject(had - "list" + ("vote" to had["list"]!!)) }
+    }
+    fun like(by: String, uri: String, choice: Int? = null) = put(by, client.like, "l${next++}", buildJsonObject { put("subject", buildJsonObject { put("uri", uri); put("cid", "bafy") }); choice?.let { put("choice", choiceOf(it)) }; put("createdAt", Instant.now().toString()) })
     private fun blob(name: String) = buildJsonObject { put("\$type", "blob"); put("ref", buildJsonObject { put("\$link", "bafkrei" + name.replace("-", "2").padEnd(40, '7')) }); put("mimeType", "image/jpeg"); put("size", 100) }
 
     /** Puts the app in the state it has after joining. */
@@ -175,7 +180,7 @@ class FakeNet(private val app: TestApp) {
             "com.atproto.sync.listReposByCollection" -> buildJsonObject { put("repos", buildJsonArray { records.filter { "${client.profile}/self" in it.value }.keys.forEach { add(buildJsonObject { put("did", it) }) } }) }
             "blue.microcosm.links.getManyToMany", "blue.microcosm.links.getManyToManyCounts" -> {
                 val (kind, field) = arg("source").split(":"); val to = arg("pathToOther"); require(!to.startsWith("."))
-                val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && (value[field] as? JsonPrimitive)?.content == arg("subject") }.mapNotNull { (key, value) -> (value[to] as? JsonPrimitive)?.let { Triple(did, key.substringAfter("/"), it.content) } } }
+                val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && (if ("." in field) (value[field.substringBefore(".")] as? JsonObject)?.get(field.substringAfter(".")) else value[field]).let { it as? JsonPrimitive }?.content == arg("subject") }.mapNotNull { (key, value) -> (value[to] as? JsonPrimitive)?.let { Triple(did, key.substringAfter("/"), it.content) } } }
                 if (path.endsWith("Counts")) buildJsonObject { put("counts_by_other_subject", buildJsonArray { hits.groupBy { it.third }.toSortedMap().forEach { (score, all) -> add(buildJsonObject { put("subject", score); put("total", all.size); put("distinct", all.distinctBy { it.first }.size) }) } }); put("cursor", JsonNull) }
                 else buildJsonObject { put("items", buildJsonArray { hits.drop(arg("cursor").ifEmpty { "0" }.toInt()).take(arg("limit").toInt()).forEach { (did, key, score) -> add(buildJsonObject { put("linkRecord", buildJsonObject { put("did", did); put("collection", kind); put("rkey", key) }); put("otherSubject", score) }) } }); (arg("cursor").ifEmpty { "0" }.toInt() + arg("limit").toInt()).let { on -> if (hits.size > on) put("cursor", "$on") else put("cursor", JsonNull) } }
             }

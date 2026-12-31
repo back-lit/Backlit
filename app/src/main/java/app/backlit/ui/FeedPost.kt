@@ -84,7 +84,7 @@ private fun boxOf(model: BacklitViewModel, own: Boolean, art: GameArt, steam: Lo
 
 /** What someone did. The game stands below it by name. */
 private fun didIt(post: Post): String = when {
-    post.kind == Kind.LIST || post.kind == Kind.GOAL -> post.did
+    !post.ofGame -> post.did
     post.rating && post.before != null && post.tenths != null && post.before != post.tenths -> tr("changed the score from {1}", score(post.before))
     post.rating && post.tenths != null -> tr("rated")
     post.rating -> tr("reviewed")
@@ -98,7 +98,8 @@ private fun didIt(post: Post): String = when {
 /** One post in the feed: the game's box fills its left side from top to bottom, and what was said stands beside it. */
 @Composable
 internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit) {
-    val many = post.kind == Kind.LIST || post.kind == Kind.GOAL
+    val many = !post.ofGame
+    val vote = post.kind == Kind.VOTE
     val lead = post.games.firstOrNull().takeIf { many }
     if (many && lead == null) return PostCard(model, people, mine, post, open)
     val list = post.kind == Kind.LIST
@@ -107,23 +108,24 @@ internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGam
     Boxed(
         model, people, post, didIt(post), art, open, review = reviewOf(mine, post, open),
         side = {
-            if (list && post.games.size > 3) Four(post.games.map { artOf(model, mine, it.title, it.cover, post) to it.title }, it)
+            if (vote || list && post.games.size > 3) Four(post.games.map { artOf(model, mine, it.title, it.cover, post) to it.title }, it)
             else boxOf(model, many || own != null, art, post.steam)?.let { box -> Cover(box, lead?.title ?: post.title, 0.dp, it) }
         },
         // What to do with the game itself stands on its box.
         act = { at ->
             if (list) { if (people.joined) people.saved(post.uri).let { saved -> RoundAction(if (saved) Icons.SaveFull else Icons.Save, if (saved) tr("Do not save this list") else tr("Save this list"), { model.social.save(post, !saved) }, at, onArt = true) } }
-            else if (!many && own == null) RoundAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } }, at, onArt = true)
+            else if (!vote && !many && own == null) RoundAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } }, at, onArt = true)
         },
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(post.title, style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 // The first studio of several is enough here. The post's own page has them all.
-                (if (list) gameCount(post.size) else if (many) tr("Most liked: {1}", joinDetails(lead!!.title, lead.tenths?.let(::score))) else post.studio.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
+                (if (vote) null else if (list) gameCount(post.size) else if (many) tr("Most liked: {1}", joinDetails(lead!!.title, lead.tenths?.let(::score))) else post.studio.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
             }
             if (!list) post.tenths?.let { Scored(it, 40) }
         }
+        if (vote) Ballot(model, people, mine, post, open, Modifier.padding(top = 12.dp))
         if (post.progress != null) Progress(post)
         else if (!list) joinDetails(post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp), Backlit.meta) }
         Words(post, above = 8.dp)
@@ -152,10 +154,10 @@ private const val RATED = 4
 @Composable
 private fun Scored(tenths: Int, size: Int) = Text(score(tenths), Modifier.semantics { contentDescription = tr("{1} out of 10", score(tenths)) }, style = Backlit.numeral(size), maxLines = 1)
 
-/** The first four of several games. Of three, the last lies across. */
+/** The first four of several games. Of three, the last lies across, and two stand one above the other. */
 @Composable
 private fun Four(games: List<Pair<GameArt, String>>, modifier: Modifier) = Column(modifier) {
-    games.take(4).chunked(2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { (art, title) -> Cover(art, title, 0.dp, Modifier.weight(1f).fillMaxHeight()) } } }
+    games.take(4).chunked(if (games.size == 2) 1 else 2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { (art, title) -> Cover(art, title, 0.dp, Modifier.weight(1f).fillMaxHeight()) } } }
 }
 
 /** The shape of every post on Home: [side] fills the left, and the person, what they did and what others make of it stand beside it. [act] goes on the pictures. */

@@ -43,10 +43,16 @@ enum class Extra(val english: String, val englishAbout: String) {
     QUIET(mark("Quiet games"), mark("Asks about a game you have not played for a month")),
     MEMORIES(mark("On this day"), mark("What you played around this day in other years")),
     SECOND(mark("Second thoughts"), mark("Old scores to look at again")),
-    NEARBY(mark("Nearby scores"), mark("Your games just above and below a score you give")),;
+    NEARBY(mark("Nearby scores"), mark("Your games just above and below a score you give")),
+    PAID(mark("Subscription costs"), mark("What Game Pass or PS Plus cost you, against the hours you played")),;
 
     val label get() = tr(english)
     val about get() = tr(englishAbout)
+
+    companion object {
+        /** What someone new does not see until they turn it on in the settings. */
+        val LATER = setOf(CHECKLIST, PARTS, CHALLENGES, AWARDS, QUIET, SECOND, NEARBY, PAID)
+    }
 }
 
 /** How the library shows its games. */
@@ -113,6 +119,9 @@ data class Preferences(
     /** The same for keeping the library in their account, for someone who signed in before that was there. */
     val keepAsked: Boolean = false,
     /** Says on the first of a month that the recap of the last one is ready. */
+    /** Whether the daily look for what others did ends in a notification. [repliesTold] is when it last did. */
+    val replies: Boolean = true,
+    val repliesTold: Long = 0,
     val monthly: Boolean = true,
     /** The month told about last, such as "2026-11". */
     val monthTold: String = "",
@@ -215,6 +224,11 @@ class Settings(private val context: Context) {
     private val xboxTrouble = stringPreferencesKey("xbox_trouble")
     private val backupAsked = booleanPreferencesKey("backup_asked")
     private val keepAsked = booleanPreferencesKey("keep_asked")
+    /** Set for someone who started with fewer extras. It only counts until they choose themselves, and stays on this phone, so it changes nothing on another. */
+    private val plain = booleanPreferencesKey("plain")
+    private fun hiddenIn(p: androidx.datastore.preferences.core.Preferences): Set<String> = p[hidden] ?: if (p[plain] == true) Extra.LATER.map { it.name }.toSet() else emptySet()
+    private val replies = booleanPreferencesKey("replies")
+    private val repliesTold = longPreferencesKey("replies_told")
     private val monthly = booleanPreferencesKey("monthly")
     private val tab = stringPreferencesKey("tab")
     private val monthTold = stringPreferencesKey("month_told")
@@ -261,7 +275,9 @@ class Settings(private val context: Context) {
             backupFile = p[backupFile].orEmpty(),
             fileBackedUpAt = p[fileBackedUpAt] ?: 0,
             fileFailed = p[fileFailed] ?: false,
-            hidden = p[hidden].orEmpty().mapNotNullTo(mutableSetOf()) { name -> Extra.entries.find { it.name == name } },
+            hidden = hiddenIn(p).mapNotNullTo(mutableSetOf()) { name -> Extra.entries.find { it.name == name } },
+            replies = p[replies] ?: true,
+            repliesTold = p[repliesTold] ?: 0,
             steamTrouble = SteamProblem.entries.find { it.name == p[steamTrouble] },
             xboxTrouble = LinkProblem.entries.find { it.name == p[xboxTrouble] },
             backupAsked = p[backupAsked] ?: false,
@@ -315,6 +331,15 @@ class Settings(private val context: Context) {
     suspend fun setWelcomed(value: Boolean) {
         context.store.edit { it[welcomed] = value }
     }
+
+    /** The first run is over. Someone [new] starts with fewer extras. */
+    suspend fun greet(new: Boolean) { context.store.edit { if (new && it[welcomed] != true && it[plain] == null) it[plain] = true; it[welcomed] = true } }
+    internal suspend fun asNew() { context.store.edit { it.remove(plain); it.remove(hidden); it[welcomed] = false } }
+    /** A library from before was found, in an account or a backup, so everything stays as it was there. */
+    suspend fun knownBefore() { context.store.edit { it[plain] = false } }
+
+    suspend fun setReplies(value: Boolean) { context.store.edit { it[replies] = value } }
+    suspend fun setRepliesTold(value: Long) { context.store.edit { it[repliesTold] = value } }
 
     suspend fun setFace(value: String) {
         context.store.edit { it[face] = value }
@@ -415,7 +440,7 @@ class Settings(private val context: Context) {
     }
 
     suspend fun setShown(extra: Extra, shown: Boolean) {
-        context.store.edit { it[hidden] = it[hidden].orEmpty().let { now -> if (shown) now - extra.name else now + extra.name } }
+        context.store.edit { it[hidden] = hiddenIn(it).let { now -> if (shown) now - extra.name else now + extra.name } }
     }
 
     /** Null after a good read. Being offline says nothing about the service, so it changes nothing. */

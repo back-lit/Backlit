@@ -267,6 +267,7 @@ class Vault(
             val there = HashMap<String, String>()
             if (rev.isNotEmpty()) list(client.game, false) { some -> some.forEach { there[it.key] = it.cid } }
             if (there.isNotEmpty()) found = true
+            if (there.isNotEmpty() && index.games.isEmpty()) settings.knownBefore()
             // What is gone without a word goes there again. Nothing here is ever deleted for that.
             index.games.filter { (key, held) -> held.cid.isNotEmpty() && key !in there }.forEach { (key, held) -> keepLast(did, key, null); held(key, if (held.gone) null else Held(held.id)) }
             val changed = there.filter { (key, cid) -> index.games[key]?.cid != cid }.keys

@@ -197,6 +197,8 @@ The feed starts under its two choices. No game of your own stands above it. In E
 
 Everyone goes by day, newest day first. Within a day a post moves up by 5 hours when it is by someone you follow or someone they follow, by 4 when it is about a game in your library or on your wishlist, and by 2 when it says something. The same person or game never comes twice in a row while the day has another post to put between. The next page always goes below what was there, and nothing moves until the feed is read again. Following is newest first.
 
+A vote is a row for each game, 48 dp high in a post and with its cover on the post's page. How many votes each has fills the row and stands at its end, but only once you have voted, so nobody is led by it.
+
 ## Profile banner
 264 dp of the favorite game's art from the top edge, fading out before the name. 72 dp of it stay free above the name. Four covers in a row below. No banner without a favorite or a score.
 
@@ -207,7 +209,7 @@ Replies stand 36 dp in from the comment they belong to. The heart of a comment i
 A light glyph on one of eight quiet grounds: rust, plum, teal, navy, moss, wine, ochre and slate. A second layer is the same light at 55 percent, and details are cut out to the ground. No outlines, no gradients. The name of a picture never changes, because it is what others' phones read.
 
 ## On the web
-The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its box at the left, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
+The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its box at the left, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. The library is 760 px wide, with the game being played on the stage above the covers. Your score is the ten blocks, and they are the slider. What is your own on a game's page stands above what others say. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
 
 ## The mark
 A B with a four-pointed star cut out of its waist and a ring around it, always in one colour. The app icon has it in white on slate, with the aurora blue at the top right and violet at the bottom left. Themed icons, notifications and the head of the web page use the shape alone.

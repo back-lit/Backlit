@@ -14,11 +14,9 @@ scope = ("atproto " + " ".join(f"repo:{root}.{kind}" for kind in ("profile", "sh
          + f" space:{root}.friends?authority=*&collection={root}.share&collection={root}.like&collection={root}.reply&manage=create&manage=update&manage=delete"
          + f" space:{root}.library?collection={root}.game&collection={root}.extras&manage=create&manage=update&manage=delete")
 
-# The web app has no library, so all it may touch is what it needs: follows, likes, comments, the picture, and taking back what was shared.
-# It cannot post to Bluesky, and it does not reach what is for friends only.
+# The web app may do what the app may, except for what is for friends only: it does not show that, so it cannot reach it.
 web = home + "/web-client-metadata.json"
-web_scope = ("atproto " + " ".join(f"repo:{root}.{kind}" for kind in ("profile", "follow", "like", "reply")) + f" repo:{root}.share?action=delete"
-             + " repo:app.bsky.feed.post?action=delete rpc:com.atproto.moderation.createReport?aud=*")
+web_scope = " ".join(part for part in scope.split(" ") if not part.startswith(f"space:{root}.friends"))
 
 # The fingerprint of the key that signs the app. Not a secret: it is in every copy of the app.
 SIGNED = "BF:5B:04:AE:B8:65:0D:4A:7B:07:03:BA:E6:1E:85:12:29:18:A6:E2:7A:6C:70:CB:16:0C:14:EB:A4:99:04:C2"
@@ -46,7 +44,7 @@ places = {
 parts = pathlib.Path(__file__).parent / "page"
 # Where the source is, and the releases the page offers for download.
 source = "https://github.com/back-lit/Backlit"
-script = (parts / "script.js").read_text().replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
+script = (parts / "script.js").read_text().replace("%LIBRARY%", (parts / "library.js").read_text()).replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
 allowed = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 words = {"%ALLOWED%": allowed, "%SOURCE%": source, "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
 text = (parts / "index.html").read_text()
@@ -54,7 +52,7 @@ for name, value in words.items(): text = text.replace(name, value)
 (out / "index.html").write_text(text)
 for file in (*parts.glob("*.woff2"), parts / "icon.png"): shutil.copy(file, out)
 (out / "app.webmanifest").write_text(json.dumps({
-    "name": "Backlit", "short_name": "Backlit", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#090a0c", "theme_color": "#090a0c",
+    "name": "Backlit", "short_name": "Backlit", "start_url": "./", "scope": "./", "description": "Rate the games you play, keep a private log of them, and see what friends play.", "display": "standalone", "background_color": "#090a0c", "theme_color": "#090a0c",
     "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
 }, indent=2) + "\n")
 # Lets Android open links in the app at once, without the page in between. It only counts at the very top of a web address.

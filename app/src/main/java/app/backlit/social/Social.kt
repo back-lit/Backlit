@@ -66,6 +66,8 @@ data class Known(
     val gone: Set<String> = emptySet(),
     /** How many hearts others counted, including people the user does not know. */
     val hearts: Map<String, Int> = emptyMap(),
+    /** What others chose in each vote that was looked at: how many are for which of its games. */
+    val polls: Map<String, Map<Int, Int>> = emptyMap(),
     /** The state of each person's records when they were last read. */
     val marks: Map<String, String> = emptyMap(),
     val readAt: Long = 0,
@@ -141,7 +143,7 @@ internal fun Known.trimmed(now: Long): Known {
     val all = there + said.map { it.uri }
     val hands = likes.filter { it.by == me || it.subject in all }
     val near = follows + others + followers + blocked + muted + shares.keys + said.map { it.by } + hands.map { it.by } + saved.map { it.by } + listOfNotNull(me)
-    return copy(posts = shares, replies = said, likes = hands, hearts = hearts.filterKeys { it in all }, people = people.filter { (did, p) -> did in near || p.askedAt > now - 7 * 24 * 60 * 60_000L },
+    return copy(posts = shares, replies = said, likes = hands, hearts = hearts.filterKeys { it in all }, polls = polls.filterKeys { it in all }, people = people.filter { (did, p) -> did in near || p.askedAt > now - 7 * 24 * 60 * 60_000L },
         icons = icons.filterKeys { it in near }, pages = pages.filterKeys { it in near }, fronts = fronts.filterKeys { it in near }, marks = marks.filterKeys { it.removePrefix("some ") in near })
 }
 
@@ -179,6 +181,8 @@ data class SocialState(
     /** The reviews of the games looked at, by their mark. */
     val talks: Map<String, Talk> = emptyMap(),
     val best: Best? = null,
+    /** What people who reviewed something gave to other games, to see whose taste is like the user's. */
+    val tastes: Map<String, List<Post>> = emptyMap(),
     private val sorted: Sorted = Sorted(),
 ) {
     /** True for good once someone joined, until they leave. */
@@ -211,6 +215,14 @@ data class SocialState(
     fun likes(uri: String) = known.likes.filter { it.subject == uri && !known.hidden(it.by) }.distinctBy { it.by }
     fun hearts(uri: String) = maxOf(likes(uri).size, known.hearts[uri] ?: 0)
     fun liked(uri: String) = known.likes.any { it.subject == uri && it.by == known.me }
+    /** Which game of a vote the user chose. */
+    fun choice(uri: String): Int? = known.likes.find { it.subject == uri && it.by == known.me }?.choice
+    /** How many votes each game of a vote has. */
+    fun votes(post: Post): List<Int> {
+        val others = known.polls[post.uri] ?: known.likes.filter { it.subject == post.uri && it.by != known.me && it.choice != null && !known.hidden(it.by) }.distinctBy { it.by }.groupingBy { it.choice!! }.eachCount()
+        val own = choice(post.uri)
+        return post.games.indices.map { (others[it] ?: 0) + if (it == own) 1 else 0 }
+    }
     /** The user's own rating of a game as others see it, or null when it is only on this phone. */
     fun rated(title: String): Post? = known.me?.let { me -> core(title).let { it -> known.posts[me].orEmpty().find { p -> p.rating && p.about == it } } }
     fun seen(title: String): Seen = rated(title).let { if (it == null) Seen.PHONE else if (it.friends) Seen.FRIENDS else Seen.EVERYONE }
@@ -925,6 +937,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 val lost = if (links == null || links.more != null) emptySet() else links.from.map { (did, key) -> uri(did, client.reply, key) }.toSet().let { there ->
                     known.replies.filter { it.subject == post.uri && it.by != known.me && it.by !in known.follows && it.uri !in there && it.at < at - 10 * 60_000 }.map { it.uri }.toSet()
                 }
+                if (post.kind == Kind.VOTE) limit.withPermit { book.votes(post.uri, client.like, known.me, live.value.choice(post.uri)) }?.let { votes -> change { it.copy(polls = it.polls + (post.uri to votes)) } }
                 // The index is some seconds behind, so the user's own heart counts as it stands here.
                 change { it.copy(hearts = it.hearts + (post.uri to likes.total - likes.from.count { (did, _) -> did == it.me } + it.likes.count { l -> l.subject == post.uri && l.by == it.me }), replies = (said + it.replies).distinctBy { r -> r.uri }.filter { r -> r.uri !in lost },
                     // Who liked something of the user's own is worth knowing by name.
@@ -1259,7 +1272,19 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             set(Talk((if (further) had!!.uris else emptyList()).plus(found.map { it.uri }).distinct(), links.total, links.more, true, now()))
             meet(found.map { it.by })
             hear(found.filter { now() - (heardAt[it.uri] ?: 0) > 10 * 60_000 })
+            taste(found.map { it.by })
         } catch (e: IOException) { } finally { live.value.talks[mark]?.let { set(it.copy(busy = false)) } }
+    }
+
+    /** Reads the scores of a few people, once while the app is open. Those of the people followed are here already. */
+    private suspend fun taste(who: List<String>) = coroutineScope {
+        val asked = who.distinct().filter { it != known.me && it !in known.follows && it !in live.value.tastes && !known.hidden(it) }.take((TASTED - live.value.tastes.size).coerceIn(0, 20))
+        asked.map { did -> async { limit.withPermit { try {
+            val at = now()
+            val rated = list(did, client.share, 100).records.mapNotNull { postOf(uri(did, client.share, it.key), it.cid, did, it.value, false, at) }.filter { it.ofGame && it.tenths != null }
+            live.update { it.copy(tastes = it.tastes + (did to rated)) }
+        } catch (e: IOException) { /* Their review stands there all the same. */ } } } }.awaitAll()
+        Unit
     }
 
     /** Which of the games people here talk about have the best ratings. */
@@ -1300,7 +1325,10 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     suspend fun like(post: Post, on: Boolean) = heart(post.uri, post.cid, post.friends, on)
     suspend fun like(reply: Reply, on: Boolean) = heart(reply.uri, reply.cid, reply.friends, on)
 
-    private suspend fun heart(subject: String, cid: String, friends: Boolean, on: Boolean) {
+    /** Votes for a game, for another one than before, or with null for none any more. */
+    suspend fun vote(post: Post, choice: Int?) = heart(post.uri, post.cid, post.friends, choice != null, choice)
+
+    private suspend fun heart(subject: String, cid: String, friends: Boolean, on: Boolean, choice: Int? = null) {
         val me = known.me ?: return
         // What is between friends stays in the room it is in.
         val owner = if (friends) subject.split("/")[1] else me
@@ -1309,10 +1337,10 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val uri = if (friends) "${room(owner)}/$me/${client.like}/$key" else uri(me, client.like, key)
         fun set(all: List<Like>) = change { k -> k.copy(likes = k.likes.filter { !(it.subject == subject && it.by == me) } + all, hearts = k.hearts[subject]?.let { n -> k.hearts + (subject to (n + all.size - k.likes.count { it.subject == subject && it.by == me }).coerceAtLeast(0)) } ?: k.hearts) }
         touch(uri)
-        set(if (on) listOf(Like(uri, me, subject)) else emptyList())
+        set(if (on) listOf(Like(uri, me, subject, choice)) else emptyList())
         try {
             doing {
-                if (on) buildJsonObject { put("\$type", client.like); put("subject", pointer(subject, cid)); put("createdAt", stamp()) }.let { if (friends) inOwnRoom(client.like, key, it, owner) else put(client.like, key, it) }
+                if (on) buildJsonObject { put("\$type", client.like); put("subject", pointer(subject, cid)); choice?.let { put("choice", choiceOf(it)) }; put("createdAt", stamp()) }.let { if (friends) inOwnRoom(client.like, key, it, owner) else put(client.like, key, it) }
                 else delete(uri)
                 touch(uri)
             }
@@ -1380,6 +1408,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         /** How many games of a shelf come with their picture. */
         const val PICTURED = 9
         const val CANDIDATES = 12
+        /** Of how many people the scores are read while the app is open. */
+        const val TASTED = 60
         const val KEYS = "234567abcdefghijklmnopqrstuvwxyz"
     }
 }

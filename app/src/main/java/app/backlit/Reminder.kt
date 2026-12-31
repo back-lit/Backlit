@@ -1,6 +1,10 @@
 package app.backlit
 
 import app.backlit.data.Recap
+import app.backlit.social.Happening
+import app.backlit.social.What
+import app.backlit.ui.didWhat
+import app.backlit.ui.namesOf
 import app.backlit.ui.hours
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -101,12 +105,35 @@ class Reminder : BroadcastReceiver() {
             )
         }
 
+        /** Says once a day that others answered, liked, voted or followed. Nothing the user has looked at already, and nothing twice. */
+        suspend fun replies(app: BacklitApp, now: Long = System.currentTimeMillis()) = turn.withLock {
+            val saved = app.settings.values.first()
+            if (!saved.replies || !app.social.state.value.signedIn || !allowed(app)) return@withLock
+            app.social.refresh()
+            val people = app.social.state.value
+            val fresh = people.activity.filter { it.found > maxOf(people.known.lookedAt, saved.repliesTold) }
+            if (fresh.isEmpty()) return@withLock
+            app.settings.setRepliesTold(now)
+            val open = Inside.own(app, Intent(app, MainActivity::class.java)).setAction("activity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(MainActivity.ACTIVITY, true)
+            fun line(one: Happening) = "${namesOf(one.by.map { people.person(it).short })} ${didWhat(one)}"
+            // A comment says more than a like.
+            val first = fresh.firstOrNull { it.reply != null && it.what != What.LIKED_COMMENT } ?: fresh.first()
+            show(
+                app, REPLIES, REPLIES, tr("Replies and likes"), 0, line(first), if (fresh.size > 1) trn(fresh.size - 1, "And 1 more", "And {n} more") else first.reply?.text?.takeIf { first.what != What.LIKED_COMMENT }.orEmpty(),
+                PendingIntent.getActivity(app, 5, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), quiet = true,
+            )
+        }
+
+        /** Whoever looked at it needs no notification of it any more. */
+        fun told(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(REPLIES, 0)
+        private const val REPLIES = "replies"
+
         private fun morning(day: Long) = LocalDate.ofEpochDay(day).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
         /** [tag] keeps two kinds of news about one game apart. */
-        private fun show(context: Context, tag: String, channel: String, channelName: String, id: Long, title: String, text: String, opens: PendingIntent = opens(context, id)) {
+        private fun show(context: Context, tag: String, channel: String, channelName: String, id: Long, title: String, text: String, opens: PendingIntent = opens(context, id), quiet: Boolean = false) {
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel(channel, channelName, if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT))
             manager.notify(tag, id.toInt(), Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title)
                 .setContentText(text).setAutoCancel(true).setContentIntent(opens).build())
         }

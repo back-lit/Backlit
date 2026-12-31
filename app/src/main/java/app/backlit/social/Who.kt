@@ -103,17 +103,22 @@ class AddressBook(private val hosts: Hosts) {
     } catch (e: IOException) { null }
 
     /** Every rating of a game: how many people gave each score. Null when the index is away. Up to five hundred are counted by person, so nobody counts twice. */
-    suspend fun scores(game: String, collection: String): Map<Int, Int>? = try {
-        val asked = listOf("subject" to game, "source" to "$collection:about", "pathToOther" to "scored", "limit" to "100")
+    suspend fun scores(game: String, collection: String): Map<Int, Int>? = tally(game, "$collection:about", "scored", ::scoreIn)
+
+    /** How many of the others voted for each game of a vote. [me] is left out, and so is their own vote, [mine], where only sums are to be had. */
+    suspend fun votes(post: String, collection: String, me: String?, mine: Int?): Map<Int, Int>? = tally(post, "$collection:subject.uri", "choice", ::choiceIn, me, mine)
+
+    private suspend fun tally(subject: String, source: String, path: String, read: (String) -> Int?, me: String? = null, mine: Int? = null): Map<Int, Int>? = try {
+        val asked = listOf("subject" to subject, "source" to source, "pathToOther" to path, "limit" to "100")
         val some = mutableListOf<kotlinx.serialization.json.JsonObject>()
         var on: String? = null
         for (page in 0 until 5) { val json = ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToMany?" + query(asked + listOfNotNull(on?.let { "cursor" to it }))).orThrow().json; some += json.all("items"); on = json.text("cursor"); if (on == null) break }
         if (on == null) some
-            .mapNotNull { r -> val by = r["linkRecord"].obj(); by?.text("did")?.let { did -> scoreIn(r.text("otherSubject").orEmpty())?.let { Triple(did, by.text("rkey").orEmpty(), it) } } }
+            .mapNotNull { r -> val by = r["linkRecord"].obj(); by?.text("did")?.takeIf { it != me }?.let { did -> read(r.text("otherSubject").orEmpty())?.let { Triple(did, by.text("rkey").orEmpty(), it) } } }
             // Keys go up with time, so the last word of each person counts.
             .groupBy { it.first }.values.map { all -> all.maxBy { it.second }.third }.groupingBy { it }.eachCount()
         else ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToManyCounts?" + query(asked)).orThrow().json.all("counts_by_other_subject")
-            .mapNotNull { c -> scoreIn(c.text("subject").orEmpty())?.let { s -> s to (c.number("distinct") ?: 0).coerceIn(0, 10_000_000).toInt() } }.toMap()
+            .mapNotNull { c -> read(c.text("subject").orEmpty())?.let { s -> s to ((c.number("distinct") ?: 0) - if (s == mine) 1 else 0).coerceIn(0, 10_000_000).toInt() } }.toMap()
     } catch (e: IOException) { null }
 
     private fun personOf(it: kotlinx.serialization.json.JsonObject, now: Long): Person? {

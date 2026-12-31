@@ -703,6 +703,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** A title to search for, until the search is open. */
     val findRequest = MutableStateFlow<String?>(null)
 
+    /** Whether what others did is to be shown, as a notification was tapped. */
+    val activityRequest = MutableStateFlow(false)
+
     /** A month whose recap a notification is about, such as "2026-11", until it is open. */
     val recapRequest = MutableStateFlow<String?>(null)
 
@@ -728,8 +731,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             library.entries.map { all -> all.filter { it.game.remind }.map { it.game.id to it.game.releasedOn }.toSet() }.distinctUntilChanged().collect { Reminder.run(graph) }
         }
         run {
-            combine(library.entries, settings.values, graph.social.state.map { it.keeps }.distinctUntilChanged()) { all, saved, keeps ->
-                keeps || saved.steamConnected || saved.xboxConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
+            combine(library.entries, settings.values, graph.social.state.map { it.keeps to it.signedIn }.distinctUntilChanged()) { all, saved, (keeps, joined) ->
+                keeps || joined && saved.replies || saved.steamConnected || saved.xboxConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
             }.distinctUntilChanged().collect { DailyJob.schedule(graph, it) }
         }
         run { settings.values.map { it.updates && updates }.distinctUntilChanged().collect { UpdateJob.schedule(graph, it) } }
@@ -835,7 +838,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         val ids = library.all().mapNotNull { e -> e.game.steamAppId?.let { it to e.game.id } }.toMap()
         fun placed(pick: Picked) = pick.copy(gameId = pick.gameId ?: ids[pick.appId])
         library.addPicked(finished.map(::placed), playing.map(::placed), notPlaying.mapNotNull { placed(it).gameId }.toSet())
-        settings.setWelcomed(true)
+        settings.greet(new = true)
         graph.lookups.boxes()
         graph.sync.details()
         graph.lookups.covers()
@@ -979,6 +982,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
     }
 
+    fun setReplies(on: Boolean) = run { settings.setReplies(on) }
     fun setMonthly(on: Boolean) = run { settings.setMonthly(on) }
 
     fun setIgdb(id: String, secret: String) = run {
@@ -1071,7 +1075,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun setOrder(order: String) = run { settings.setOrder(order) }
     /** Someone who has held or pushed a game aside needs no hint about it. */
     fun handled() { if (state.value?.preferences?.handled == false) run { settings.setHandled() } }
-    fun welcome() = run { settings.setWelcomed(true) }
+    fun welcome() = run { settings.greet(library.all().isEmpty()) }
     fun setMoves(on: Boolean) = run { settings.setMoves(on) }
 
     /** Null when the key works. */
@@ -1141,7 +1145,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun import(from: Uri, then: () -> Unit = {}) = run {
         val count = withContext(Dispatchers.IO) {
             try {
-                graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }
+                graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }?.also { settings.knownBefore() }
             } catch (e: IOException) {
                 null
             } catch (e: android.database.SQLException) {

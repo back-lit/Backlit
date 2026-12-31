@@ -31,11 +31,11 @@ Sign in with Bluesky from the Profile tab to share games, reviews and lists, fol
 - **Friends only:** only people you follow who also follow you back.
 - **Backlit and Bluesky:** also makes a regular Bluesky post.
 
-You can save the lists other people share, and mute a person or a game to keep their posts off Home.
+You can also ask people which of your backlog games to play next. You can save the lists other people share, and mute a person or a game to keep their posts off Home.
 
 A game's average shows once five people have rated it. Anyone can make several accounts, so take averages with a grain of salt.
 
-The [web app](https://back-lit.github.io/backlit/) has the feed, profiles and reviews. Your library stays in the Android app.
+The [web app](https://back-lit.github.io/backlit/) has your library too once you sign in: add games, rate and review them, log time, and see your statistics. It can't sync Steam or Xbox, count time on your phone, scan barcodes, send notifications or show friends-only posts. Those need the Android app.
 
 ## Your data
 Without an account, your library is only on your phone. If you sign in with Bluesky, it is also kept in your Bluesky account and comes back when you sign in on another phone. Other people and other apps can't see it, but whoever runs your Bluesky server technically could. What you share is a separate post.

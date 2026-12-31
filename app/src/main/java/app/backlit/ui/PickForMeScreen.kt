@@ -85,6 +85,8 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
     val backlog = remember(state.seen) { state.seen.filter { it.game.shelf == Shelf.BACKLOG } }
     val pick = picks.getOrNull(if (picks.isEmpty()) 0 else at % picks.size)
     val queue = remember(state.entries) { state.entries.upNext() }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) SheetFrame({ asking = false }) { leave -> AskForm(model, people, remember { (listOfNotNull(pick?.entry) + queue + picks.map { it.entry } + backlog).filter { it.game.shelf == Shelf.BACKLOG }.distinctBy { it.game.id }.take(60) }, leave) }
     val art = pick?.let { model.covers.art(it.entry.game) }
     val scroll = rememberScrollState()
 
@@ -124,6 +126,7 @@ fun PickForMeScreen(model: BacklitViewModel, state: AppState, openGame: (Long, S
                         if (paces.isNotEmpty()) item { Choice(pace?.let { tr("{1} pace", it.label) } ?: tr("Any pace"), listOf(tr("Any pace") to (pace == null)) + paces.map { it.label to (it == pace) }, pace != null) { label -> pace = paces.find { it.label == label }; at = 0 } }
                     } }
                     OpenRow(tr("Up next"), queue.size.takeIf { it > 0 }?.toString(), { open("queue") }, Modifier.padding(top = 8.dp), queue.take(3).joinToString(", ") { it.game.title }.ifEmpty { tr("Put games in your own order") }, 0.dp)
+                    if (people.signedIn && backlog.size >= 2) OpenRow(tr("Ask others"), null, { asking = true }, under = tr("Let people on Backlit vote"), edge = 0.dp)
                     Lane.entries.forEach { lane ->
                         val games = picks.filter { lane.fits(it.entry.game.lengthHours) }
                         if (games.isNotEmpty()) {

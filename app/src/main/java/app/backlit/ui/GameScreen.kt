@@ -191,7 +191,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                             if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, remember(shown, state.preferences) { shown.gap(state.preferences) }, openSheet, inner)
                             else Muted(if (state.preferences.countedBy(shown) != null) tr("Nothing logged yet. Your play time is added on its own.") else tr("Nothing logged yet"), inner.padding(horizontal = 20.dp), Backlit.body)
                         }
-                        GameTab.REVIEWS -> ReviewsPart(model, people, game, open, inner.padding(horizontal = 20.dp))
+                        GameTab.REVIEWS -> ReviewsPart(model, state, people, game, open, inner.padding(horizontal = 20.dp))
                         GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
                         GameTab.ACHIEVEMENTS -> Achievements(live, service ?: "Steam", { tries++ }, inner.padding(horizontal = 20.dp))
                     }

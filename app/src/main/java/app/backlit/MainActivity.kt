@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.backlit.ui.Backlit
 import app.backlit.ui.BacklitTheme
 import app.backlit.ui.Moving
+import app.backlit.ui.rememberSaving
 import app.backlit.ui.Root
 import androidx.compose.runtime.remember
 import app.backlit.ui.RoomClock
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
         intent.getLongExtra(LOG, 0).takeIf { it > 0 }?.let { model.logRequest.value = it }
         intent.getLongExtra(OPEN, 0).takeIf { it > 0 }?.let { model.openRequest.value = it }
         intent.getStringExtra(RECAP)?.let { model.recapRequest.value = it }
+        if (intent.getBooleanExtra(ACTIVITY, false)) model.activityRequest.value = true
         intent.getStringExtra(FIND)?.let { model.findRequest.value = it }
         intent.getLongExtra(TIME, 0).takeIf { it > 0 }?.let { model.startTimer(it) }
     }
@@ -59,6 +61,9 @@ class MainActivity : ComponentActivity() {
 
         /** Carries a month whose recap to open, such as "2026-11". */
         const val RECAP = "app.backlit.RECAP"
+
+        /** Opens what others did. */
+        const val ACTIVITY = "app.backlit.ACTIVITY"
 
         /** Carries a title to search for, from a page shared with Backlit. */
         const val FIND = "app.backlit.FIND"
@@ -82,7 +87,7 @@ class MainActivity : ComponentActivity() {
                         enableEdgeToEdge(bars, bars)
                     }
                     val clock = remember { RoomClock() }
-                    Moving(ready.preferences.moves, clock) {
+                    Moving(ready.preferences.moves && !rememberSaving(), clock) {
                         Root(model, ready, clock)
                     }
                 }

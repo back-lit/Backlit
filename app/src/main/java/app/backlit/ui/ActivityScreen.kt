@@ -58,6 +58,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.BacklitViewModel
+import app.backlit.Reminder
+import androidx.compose.ui.platform.LocalContext
 import app.backlit.social.Happening
 import app.backlit.social.Kind
 import app.backlit.social.Post
@@ -71,6 +73,15 @@ internal fun Bell(fresh: Int, open: () -> Unit) = Box {
     if (fresh > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = 10.dp).size(12.dp).clip(CircleShape).background(Backlit.colors.ground).padding(2.dp).clip(CircleShape).background(Backlit.colors.rose))
 }
 
+/** Whether a notification tells of all this. */
+@Composable
+internal fun RepliesRow(model: BacklitViewModel, state: AppState, modifier: Modifier = Modifier) {
+    val ask = rememberAskToNotify()
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(Reminder.allowed(context)) }
+    SwitchRow(tr("Tell me about replies and likes"), state.preferences.replies && allowed, { on -> if (!on) model.setReplies(false) else ask { yes -> allowed = yes; if (yes) model.setReplies(true) else model.tellBlocked() } }, modifier, under = tr("Once a day at most, without a sound"))
+}
+
 /** What others did with what the user shared, the latest first. Looking at it is all it takes to have seen it. */
 @Composable
 internal fun ActivityScreen(model: BacklitViewModel, state: AppState, open: (String) -> Unit, back: () -> Unit) {
@@ -80,6 +91,8 @@ internal fun ActivityScreen(model: BacklitViewModel, state: AppState, open: (Str
     val before = rememberSaveable { people.known.lookedAt }
     LaunchedEffect(people.fresh) { if (people.fresh > 0) model.social.looked() }
     val (fresh, seen) = remember(people.activity, before) { people.activity.partition { it.found > before } }
+    val context = LocalContext.current
+    val offered = remember { !Reminder.allowed(context) } || !state.preferences.replies
     val week = remember { System.currentTimeMillis() - 7 * 86_400_000L }
     val (lately, earlier) = remember(seen) { seen.partition { it.at > week } }
     // The latest comment that is new can be answered here.
@@ -92,6 +105,8 @@ internal fun ActivityScreen(model: BacklitViewModel, state: AppState, open: (Str
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item { PageTitle(tr("Activity"), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) }
                 if (people.activity.isEmpty()) item { Box(Modifier.padding(horizontal = 12.dp)) { Empty(tr("Nothing yet"), tr("Likes, comments and new followers show up here.")) } }
+                // Offered here once there is something to be told about, and gone as soon as it is on.
+                if (people.activity.isNotEmpty() && offered) item(key = "tell") { RepliesRow(model, state, Modifier.padding(horizontal = 12.dp)) }
                 items(fresh, key = { it.key }) { one -> Line(model, people, mine, one, true) { open(page(one)) } }
                 if (lately.isNotEmpty()) item(key = "week") { SectionTitle(tr("This week"), Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp)) }
                 items(lately, key = { it.key }) { one -> Line(model, people, mine, one, false) { open(page(one)) } }
@@ -159,11 +174,11 @@ private fun Line(model: BacklitViewModel, people: SocialState, mine: OwnGames, o
 internal fun namesOf(names: List<String>) = when (names.size) { 1 -> names[0]; 2 -> tr("{1} and {2}", names[0], names[1]); else -> tr("{1} and {2} others", names[0], names.size - 1) }
 
 internal fun didWhat(one: Happening): String = when (one.what) {
-    What.LIKED_POST -> tr("liked {1}", thing(one.post!!))
+    What.LIKED_POST -> if (one.post!!.kind == Kind.VOTE) tr("voted on what you play next") else tr("liked {1}", thing(one.post))
     What.LIKED_COMMENT -> tr("liked your comment")
     What.COMMENTED -> tr("commented on {1}", thing(one.post!!))
     What.ANSWERED -> tr("replied to your comment")
     What.FOLLOWED -> trn(one.by.size, "follows you", "follow you")
 }
 
-private fun thing(post: Post) = if (post.kind == Kind.GOAL) tr("your goal for {1}", post.year) else if (post.kind == Kind.LIST) tr("your list {1}", post.title) else if (post.rating) tr("your rating of {1}", post.title) else tr("your post about {1}", post.title)
+private fun thing(post: Post) = if (post.kind == Kind.VOTE) tr("your question what to play next") else if (post.kind == Kind.GOAL) tr("your goal for {1}", post.year) else if (post.kind == Kind.LIST) tr("your list {1}", post.title) else if (post.rating) tr("your rating of {1}", post.title) else tr("your post about {1}", post.title)

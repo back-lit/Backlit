@@ -25,6 +25,7 @@ import android.net.Uri
 import app.backlit.BacklitApp
 import app.backlit.BuildConfig
 import app.backlit.Message
+import app.backlit.Reminder
 import app.backlit.data.GameArt
 import app.backlit.data.GameEntry
 import app.backlit.data.Shelf
@@ -148,10 +149,11 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     fun save(list: Post, on: Boolean) = doing { social.save(list, on) }
     fun report(person: Person, reason: Reason, words: String, post: Post?) = doing { social.report(person.did, reason, words, post); say(Message(tr("Sent to Bluesky\u2019s moderators"))) }
     fun like(post: Post, on: Boolean) = doing { social.like(post, on) }
+    fun vote(post: Post, choice: Int?) = doing { social.vote(post, choice) }
     fun like(reply: Reply, on: Boolean) = doing { social.like(reply, on) }
     fun reply(post: Post, text: String, to: Reply?, then: () -> Unit) = doing { social.reply(post, text, to); then() }
     fun edit(post: Post, words: String, spoilers: Boolean, then: () -> Unit) = doing { social.edit(post, words, spoilers); then(); say(Message(tr("Post changed"))) }
-    fun looked() = scope.launch { social.looked() }
+    fun looked() = scope.launch { Reminder.told(graph); social.looked() }
 
     /** Fetches a share that is not on this phone. False when there is none, which the user has been told by then. */
     suspend fun find(uri: String): Boolean = try { (social.find(uri) != null).also { if (!it) say(Message(tr("This post is not there any more"))) } } catch (e: SocialException) { say(Message(wordsFor(e.trouble))); false }
@@ -406,6 +408,21 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         }
     }
 
+    /** Asks which of these games to play next. */
+    fun ask(games: List<GameEntry>, audience: Audience, then: () -> Unit) {
+        if (sharingNow.value) return
+        sharingNow.value = true
+        doing {
+            try {
+                val some = games.take(MOST_CHOICES)
+                val named = some.map { it.game.title }.let { tr("{1} or {2}", it.dropLast(1).joinToString(", "), it.last()) }
+                social.share(Draft(Kind.VOTE, "", games = some.map { Listed(it.game.title, it.game.year) to jpeg(graph.covers.art(it.game), 240, 360, 80) }, size = some.size), audience, fitting(tr("What should I play next: {1}?", named)))
+                then()
+                say(Message(sharedWith(audience)))
+            } finally { sharingNow.value = false }
+        }
+    }
+
     private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> tr("Shared with your friends"); Audience.BACKLIT -> tr("Shared on Backlit"); Audience.BLUESKY -> tr("Shared on Backlit and Bluesky") }
 
     /** The best cover there is, cut to this size. Left [whole], it only gets small enough to still fill it. */
@@ -493,7 +510,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
         /** The text of a post on Bluesky, where nobody can fold spoilers away, so they stay out. */
         fun wordsFor(draft: Draft): String {
-            val lead = when (draft.kind) { Kind.STARTED -> tr("Playing"); Kind.FINISHED -> tr("Finished"); Kind.DROPPED -> tr("Dropped"); Kind.PLANNED -> tr("Next up:"); Kind.WISHED -> tr("On my wishlist:"); Kind.LIST, Kind.GOAL -> "" }
+            val lead = when (draft.kind) { Kind.STARTED -> tr("Playing"); Kind.FINISHED -> tr("Finished"); Kind.DROPPED -> tr("Dropped"); Kind.PLANNED -> tr("Next up:"); Kind.WISHED -> tr("On my wishlist:"); Kind.LIST, Kind.GOAL, Kind.VOTE -> "" }
             val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " " + tr("on {1}", it) }.orEmpty()
             val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", " + tr("{1} so far", hours(it)) else " " + if (draft.kind == Kind.FINISHED) tr("in {1}", hours(it)) else tr("after {1}", hours(it)) }.orEmpty()
             val points = draft.tenths?.let { ", " + tr("{1} out of 10", score(it)) }.orEmpty()
