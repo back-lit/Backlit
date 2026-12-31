@@ -37,9 +37,9 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
     @Test fun `with an account there is no backup to think of, and without one there is`() {
         joined {
             until("saved") { copy.safe }; assertEquals(all().size, net.games().size)
-            find("backup"); waitFor("In your account"); ui.onAllNodesWithText("Export and import").assertCountEquals(0); ui.onAllNodesWithText("Backup").assertCountEquals(0)
-            ui.onNodeWithText("Your library").performClick(); waitFor("Other people can\u2019t see it"); shoot("vault-settings")
-            runBlocking { app.social.leave(false) }; until("offline") { !copy.on }; waitFor("Export and import"); waitFor("Backup"); ui.onAllNodesWithText("Your library").assertCountEquals(0)
+            find("backup"); waitFor("Bluesky account"); ui.onAllNodesWithText("Export and import").assertCountEquals(0); ui.onAllNodesWithText("Backup").assertCountEquals(0)
+            waitFor("Sign out"); ui.onAllNodesWithText("Keep it in my account").assertCountEquals(0); shoot("vault-settings")
+            runBlocking { app.social.leave(false) }; until("offline") { !copy.on }; waitFor("Export and import"); waitFor("Backup")
         }
     }
 
@@ -56,7 +56,7 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
         start {
             ui.atHome(); waitFor("Keep your library in your account"); shoot("vault-ask"); assertTrue(net.asked.none { net.client.library in java.net.URLDecoder.decode(it, "UTF-8") })
             ui.onNodeWithText("Not now").press(ui); until("asked") { ui.onAllNodesWithText("Keep your library in your account").fetchSemanticsNodes().isEmpty() }
-            find("new phone"); waitFor("Only on this phone"); ui.onNodeWithText("Your library").performClick(); waitFor("Keep it in"); shoot("vault-later"); waitFor("Export and import")
+            find("new phone"); waitFor("Bluesky account"); ui.onNode(hasText("Bluesky account") and hasClickAction()).press(ui); waitFor("Keep it in my account"); shoot("vault-later"); waitFor("Export and import")
         }
     }
 

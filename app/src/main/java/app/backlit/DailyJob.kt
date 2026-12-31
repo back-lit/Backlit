@@ -35,7 +35,6 @@ class DailyJob : JobService() {
                     // Offline or refused. The next read catches up, and Settings shows the problem when opened.
                 }
                 try { app.sync.xbox() } catch (e: LinkException) { /* The same. */ }
-                try { app.sync.retro() } catch (e: LinkException) { /* The same. */ }
                 app.vault.sync()
                 app.autoBackup.runIfDue()
                 Reminder.month(app)

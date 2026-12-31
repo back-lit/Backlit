@@ -52,8 +52,8 @@ class New25Test {
     private val library = Library(app.database, { day })
 
     @Before fun start() = runBlocking<Unit> {
-        app.storesUrl = server.url; app.rawgUrl = server.url; app.steamUrl = server.url; app.linksUrl = server.url; app.dealsUrl = server.url
-        app.settings.setRawgKey(""); app.settings.setGridKey(""); app.settings.setIgdb("", ""); app.settings.setDealKey("")
+        app.storesUrl = server.url; app.rawgUrl = server.url; app.steamUrl = server.url; app.linksUrl = server.url
+        app.settings.setRawgKey(""); app.settings.setGridKey(""); app.settings.setIgdb("", "")
         app.settings.disconnectSteam(); app.settings.setXbox("", "")
         library.deleteAll()
     }
@@ -113,24 +113,12 @@ class New25Test {
         assertTrue("A private one is empty", app.steam.wishlist("7656").isEmpty())
     }
 
-    @Test fun `with a key the lowest price of all shops counts, and without one Steam's`() = runBlocking {
+    @Test fun `the price of a wish comes from Steam`() = runBlocking {
         val id = library.add(Game(title = "Hades", shelf = Shelf.WISHLIST, priceId = 1145360))
         server.routes["appdetails"] = """{"1145360":{"success":true,"data":{"price_overview":{"currency":"USD","initial":2499,"final":2499}}}}"""
         app.sync.prices(pause = 0)
         assertEquals(listOf<Any?>(2499, "", null), library.entry(id)!!.game.run { listOf(price, shop, shopLink) })
         assertTrue(server.all.none { "lookup" in it })
-
-        app.settings.setDealKey("k"); library.forgetPrices()
-        server.routes["/games/lookup"] = """{"found":true,"game":{"id":"abc"}}"""
-        server.routes["/games/prices"] = """[{"id":"abc","deals":[
-            {"shop":{"id":61,"name":"Steam"},"price":{"amount":24.99,"amountInt":2499,"currency":"USD"},"regular":{"amount":24.99,"amountInt":2499,"currency":"USD"},"url":"https://a/1"},
-            {"shop":{"id":35,"name":"GOG"},"price":{"amount":9.99,"amountInt":999,"currency":"USD"},"regular":{"amount":24.99,"amountInt":2499,"currency":"USD"},"url":"https://a/2"}]}]"""
-        app.sync.prices(pause = 0)
-        assertEquals(listOf<Any?>(999, 2499, "GOG", "https://a/2"), library.entry(id)!!.game.run { listOf(price, fullPrice, shop, shopLink) })
-        // The other shops stay silent one day, and Steam still answers.
-        library.forgetPrices(); server.routes["/games/prices"] = "not json"
-        app.sync.prices(pause = 0)
-        assertEquals(listOf<Any?>(2499, ""), library.entry(id)!!.game.run { listOf(price, shop) })
     }
 
     // Xbox

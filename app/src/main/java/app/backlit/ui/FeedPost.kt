@@ -68,28 +68,28 @@ internal fun ArtCard(art: GameArt, scenes: List<Any>?, modifier: Modifier = Modi
     }
 }
 
-/** The wide pictures of the game a post is about. For one the user does not have, Steam is asked where its picture is. */
+/** The box art of the game a post is about. For one the user does not have, Steam is asked for it. Null while it is. */
 @Composable
-internal fun scenesOf(model: BacklitViewModel, own: Boolean, art: GameArt, steam: Long?): List<Any>? {
-    if (own || steam == null) return art.scenes
-    val told by produceState(model.wideKnown(steam), steam) { if (value == null) value = model.wide(steam) }
-    return remember(told, art) { told?.let { listOf(it).filter(String::isNotEmpty) + art.scenes } }
+private fun boxOf(model: BacklitViewModel, own: Boolean, art: GameArt, steam: Long?): GameArt? {
+    if (own || steam == null) return art
+    val told by produceState(model.boxKnown(steam), steam) { if (value == null) value = model.box(steam) }
+    return remember(told, art) { told?.let { box -> if (box.isEmpty()) art else art.copy(covers = listOf(box) + art.covers) } }
 }
 
-/** What someone did, with the game in it. The feed has no other line that names the game. */
-internal fun didWith(post: Post): String = when {
+/** What someone did. The game stands below it by name. */
+private fun didIt(post: Post): String = when {
     post.kind == Kind.LIST || post.kind == Kind.GOAL -> post.did
-    post.rating && post.before != null && post.tenths != null && post.before != post.tenths -> tr("changed the score of {1} from {2}", post.title, score(post.before))
-    post.rating && post.tenths != null -> tr("rated {1}", post.title)
-    post.rating -> tr("reviewed {1}", post.title)
-    post.kind == Kind.FINISHED -> tr("finished {1}", post.title)
-    post.kind == Kind.STARTED -> tr("is playing {1}", post.title)
-    post.kind == Kind.DROPPED -> tr("dropped {1}", post.title)
-    post.kind == Kind.WISHED -> tr("wants to get {1}", post.title)
-    else -> tr("wants to play {1}", post.title)
+    post.rating && post.before != null && post.tenths != null && post.before != post.tenths -> tr("changed the score from {1}", score(post.before))
+    post.rating && post.tenths != null -> tr("rated")
+    post.rating -> tr("reviewed")
+    post.kind == Kind.FINISHED -> tr("finished")
+    post.kind == Kind.STARTED -> tr("is playing")
+    post.kind == Kind.DROPPED -> tr("dropped")
+    post.kind == Kind.WISHED -> tr("wants to get")
+    else -> tr("wants to play")
 }
 
-/** One post in the feed: the game's own art, with what was said about it on its foot. */
+/** One post in the feed: the game's box fills its left side from top to bottom, and what was said stands beside it. */
 @Composable
 internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit) {
     if (post.kind == Kind.GOAL || post.kind == Kind.LIST && post.games.isEmpty()) return PostCard(model, people, mine, post, open)
@@ -100,35 +100,52 @@ internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGam
     val own = if (list) null else mine.find(post.title)?.game
     val go = { open("post/${Uri.encode(post.uri)}") }
     val art = artOf(model, mine, lead?.title ?: post.title, if (list) lead?.cover else post.cover, post)
-    ArtCard(
-        art, scenesOf(model, list || own != null, art, post.steam),
-        Modifier.outset(12.dp).clip(RoundedCornerShape(CARD)).clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Face(by, 40)
-                Column {
-                    Text(named(by.short, didWith(post)), style = Backlit.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Muted(joinDetails(since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
+    val hues = rememberHues(art)
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(CARD)).background(Shade).clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go)) {
+        val wide = (maxWidth * .38f).coerceAtMost(160.dp)
+        if (hues != null) Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(hues.first), Color(hues.second)))).background(Shade.copy(alpha = .72f)))
+        // As tall as the words beside it, and never less than the whole box.
+        Box(Modifier.matchParentSize()) {
+            val side = Modifier.width(wide).fillMaxHeight()
+            if (list && post.games.size > 3) Column(side) {
+                post.games.take(4).chunked(2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { Cover(artOf(model, mine, it.title, it.cover, post), it.title, 0.dp, Modifier.weight(1f).fillMaxHeight()) } } }
+            } else boxOf(model, list || own != null, art, post.steam)?.let { Cover(it, post.title, 0.dp, side) }
+        }
+        OnArt { Column(Modifier.fillMaxWidth().padding(start = wide).heightIn(min = wide * 1.5f).padding(start = 16.dp, end = 12.dp, top = 12.dp), Arrangement.SpaceBetween) {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", by.short)) { open("person/${post.by}") }.heightIn(min = 48.dp),
+                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                ) {
+                    Face(by, 32)
+                    Column {
+                        Text(named(by.short, didIt(post)), style = Backlit.secondary.copy(color = Backlit.colors.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Muted(joinDetails(since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
+                    }
                 }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(post.title, style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        // The first studio of several is enough here. The post's own page has them all.
+                        (if (list) gameCount(post.size) else post.studio?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
+                    }
+                    if (!list) post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(40), maxLines = 1) }
+                }
+                if (post.progress != null) Progress(post)
+                else if (!list) joinDetails(post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp), Backlit.meta) }
+                Words(post, above = 8.dp)
             }
-            if (!list) post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(44), maxLines = 1) }
-        }
-        if (list) { Text(post.title, Modifier.padding(top = 12.dp), style = Backlit.currentTitle, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(gameCount(post.size), Modifier.padding(top = 4.dp)) }
-        else {
-            joinDetails(post.studio?.takeIf { it.isNotBlank() }?.let { tr("by {1}", it) }, post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating && post.progress == null }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp)) }
-            if (post.progress != null) Progress(post)
-        }
-        Words(post)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Marks(model, people, post, true) { open("post/${Uri.encode(post.uri)}?write=true") } }
-            // A game the user has says so on the post's own page.
-            if (!list && own == null && post.by != people.known.me) IconAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } })
-            Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, reviewOf(mine, post, open)) {} }
-        }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Marks(model, people, post, true, bare = true) { open("post/${Uri.encode(post.uri)}?write=true") } }
+                Box(Modifier.offset(x = 8.dp)) { PersonMenu(model, people, by, post, reviewOf(mine, post, open)) {} }
+            }
+        } }
+        // What to do with the game itself stands on its box.
+        if (post.by != people.known.me) Box(Modifier.matchParentSize()) { Box(Modifier.width(wide).align(Alignment.BottomStart).padding(8.dp)) {
+            val at = Modifier.align(Alignment.BottomEnd)
+            if (list) { if (people.joined) people.saved(post.uri).let { saved -> RoundAction(if (saved) Icons.SaveFull else Icons.Save, if (saved) tr("Do not save this list") else tr("Save this list"), { model.social.save(post, !saved) }, at, onArt = true) } }
+            else if (own == null) RoundAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } }, at, onArt = true)
+        } }
     }
 }
 

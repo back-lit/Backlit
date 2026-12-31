@@ -122,7 +122,7 @@ const postOf = ({ uri, cid, value: v }) => {
 }
 const did = p => { const rated = p.score && 'rated it ' + points(p.score); return p.kind === 'goal' ? 'reached a goal for ' + p.year : p.rating && p.score && p.before && p.before !== p.score ? 'changed the score from ' + points(p.before) + ' to ' + points(p.score) : p.rating ? rated || 'reviewed' : rated && p.kind !== 'list' ? DOES[p.kind] + ' and ' + rated : DOES[p.kind] }
 /** The same with the game in it. The feed has no other line that names it. */
-const didWith = p => p.kind === 'list' || p.kind === 'goal' ? did(p) : p.rating && p.score && p.before && p.before !== p.score ? 'changed the score of ' + p.title + ' from ' + points(p.before) : (p.rating ? p.score ? 'rated' : 'reviewed' : DOES[p.kind]) + ' ' + p.title
+const didIt = p => p.kind === 'goal' ? did(p) : p.kind === 'list' ? 'made a list' : p.rating && p.score && p.before && p.before !== p.score ? 'changed the score from ' + points(p.before) : p.rating ? p.score ? 'rated' : 'reviewed' : DOES[p.kind]
 const keepPost = p => { if (p) S.posts.set(p.uri, p); return p }
 const fetchPost = async (by, key) => keepPost(postOf(await record(by, 'share', key)))
 const postsBy = async (who, most) => (await records(who, 'share', 1, most)).map(postOf).filter(Boolean).map(keepPost).sort((a, b) => b.at - a.at)
@@ -341,15 +341,16 @@ const byline = (p, words, more) => el('a', { class: 'person', href: toPerson(p.b
 const facts = p => [p.platform, p.minutes && time(p.minutes), p.progress && p.progress + '% through'].filter(Boolean).join(', ')
 const wordsOf = p => !p.words ? null : p.spoilers ? el('button', { class: 'button quiet', onclick() { this.replaceWith(el('p', 'words', p.words)) } }, 'Show the review, it has spoilers') : el('p', 'words', p.words)
 /** A heart that fills with a ring and sparks around it, once, when it is pressed. */
-const heartFor = (uri, cid, small) => {
+const heartFor = (uri, cid, small, bare) => {
   const b = el('button', { class: 'mark like' + (small ? ' small' : ''), 'data-heart': uri, onclick: () => { if (needs()) return; if (!S.likes.has(uri) && !calm.matches) { b.classList.remove('burst'); void b.offsetWidth; b.classList.add('burst') } heart(uri, cid) } }, el('span', 'beat', icon('Heart'), el('i'), ...Array.from({ length: 7 }, (_, i) => { const s = el('u'); s.style.setProperty('--at', i * 360 / 7 + 'deg'); return s })), el('span', 'count'))
-  drawHeart(b); return b
+  b.bare = bare; drawHeart(b); return b
 }
-const drawHeart = b => { const uri = b.dataset.heart, on = S.likes.has(uri), n = hearts(uri); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.lastChild.textContent = n ? many(n, 'like', 'likes') : 'Like' }
+const drawHeart = b => { const uri = b.dataset.heart, on = S.likes.has(uri), n = hearts(uri); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.lastChild.textContent = b.bare ? n || '' : n ? many(n, 'like', 'likes') : 'Like'; if (b.bare) b.setAttribute('aria-label', n ? 'Like, ' + many(n, 'like', 'likes') : 'Like') }
 const draw = uri => document.querySelectorAll('[data-heart]').forEach(b => { if (b.dataset.heart === uri) drawHeart(b) })
-const marks = p => {
+/** With [bare] only the numbers stand there, and a screen reader hears the rest. */
+const marks = (p, bare) => {
   const n = talkOf(p.uri).length
-  return el('div', 'marks', heartFor(p.uri, p.cid), el('a', { class: 'mark', href: toPost(p) + '#write' }, icon('Talk'), el('span', '', n ? many(n, 'comment', 'comments') : 'Comment')))
+  return el('div', 'marks', heartFor(p.uri, p.cid, false, bare), el('a', { class: 'mark', href: toPost(p) + '#write', ...(bare ? { 'aria-label': n ? 'Comment, ' + many(n, 'comment', 'comments') : 'Comment' } : {}) }, icon('Talk'), el('span', '', bare ? n || '' : n ? many(n, 'comment', 'comments') : 'Comment')))
 }
 /** Where Steam keeps the wide picture of a game. Newer ones are elsewhere, and then what came with the post stands in. */
 const wide = p => p && p.steam ? ['library_hero.jpg', 'header.jpg'].map(f => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + p.steam + '/' + f) : []
@@ -363,20 +364,27 @@ const scene = (all, place) => {
 const banner = (all, place) => { const s = scene(all, place); s.classList.add('banner'); return s }
 const fan = (by, games) => el('div', { class: 'fan', 'aria-hidden': 'true' }, games.map((g, i, all) => { const off = i - (all.length - 1) / 2, a = art(g.title, picture(by, g.cover)); a.style.transform = `translate(${72 * off}px, ${6 * off * off}px) rotate(${off * 6}deg)`; return a }))
 const strip = (by, games, kind) => el('div', kind || 'four', games.map(g => el('a', { href: toGame(g.title) }, art(g.title, picture(by, g.cover), g.score, true))))
-/** One share in the feed: the game's wide art, with what was said about it on its foot. [own] is one on the page of its game, where the art is there already. */
+/** The box of a game, from Steam or else from the post. */
+const boxed = (title, all) => { const e = art(title, null), left = all.filter(Boolean); const next = () => { const src = left.shift(); if (src) e.append(el('img', { alt: '', src, loading: 'lazy', decoding: 'async', onload() { this.classList.add('on') }, onerror() { this.remove(); next() } })) }; next(); return e }
+/** One share in the feed: the game's box down its left side, with what was said beside it. [own] is one on the page of its game, where the art is there already. */
 const card = (p, own) => {
   const list = p.kind === 'list', arted = !own && p.kind !== 'goal' && (!list || p.games.length), e = el('article', arted ? 'post' : 'pane card'), foot = el('div', 'foot'), box = arted ? el('div', 'body') : e
-  const tell = () => { const first = talkOf(p.uri)[0]; foot.replaceChildren(el('div', 'line', marks(p), p.by === S.me || arted ? round('More', 'More options', () => menu(p.by, p)) : null), ...(first && !arted ? [el('a', { class: 'first', href: toPost(p) }, face(first.by, 'little'), el('span', 'muted', el('b', '', first.by === S.me ? 'You' : person(first.by).name), ' ' + first.text))] : [])) }
+  const tell = () => { const first = talkOf(p.uri)[0]; foot.replaceChildren(el('div', 'line', marks(p, arted), p.by === S.me || arted ? round('More', 'More options', () => menu(p.by, p)) : null), ...(first && !arted ? [el('a', { class: 'first', href: toPost(p) }, face(first.by, 'little'), el('span', 'muted', el('b', '', first.by === S.me ? 'You' : person(first.by).name), ' ' + first.text))] : [])) }
   tell()
   if (arted) {
     const lead = list ? p.games.find(g => g.cover) || p.games[0] : p, src = picture(p.by, lead.cover)
     if (src) e.append(el('img', { class: 'tint', alt: '', src, loading: 'lazy', onerror() { this.remove() } }))
-    e.append(el('a', { href: toPost(p), 'aria-label': 'Open the post about ' + p.title }, scene([...wide(p), src])), box)
+    e.append(el('a', { class: list && p.games.length > 3 ? 'side of-four' : 'side', href: toPost(p), 'aria-label': 'Open the post about ' + p.title }, ...(list && p.games.length > 3 ? p.games.slice(0, 4).map(g => art(g.title, picture(p.by, g.cover))) : [boxed(lead.title, [!list && p.steam && 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + p.steam + '/library_600x900.jpg', src])])), box)
   }
-  box.append(el('div', 'line', byline(p, own ? null : didWith(p)), p.score && !own ? el('span', { class: 'figure', role: 'img', 'aria-label': points(p.score) + ' out of 10' }, points(p.score)) : null))
-  if (list || p.kind === 'goal') box.append(el('a', { class: 'name', href: toPost(p) }, p.title), list ? el('p', 'muted small', many(p.size, 'game', 'games')) : '')
-  else if (own) { if (p.score) box.append(blocks(p.score)); if (facts(p)) box.append(el('p', 'muted small', facts(p))) }
-  else { const more = [p.studio && 'by ' + p.studio, !p.rating && facts(p)].filter(Boolean).join(', '); if (more) box.append(el('p', 'muted small', more)) }
+  const score = () => p.score && !own ? el('span', { class: 'figure', role: 'img', 'aria-label': points(p.score) + ' out of 10' }, points(p.score)) : null
+  if (arted) {
+    box.append(byline(p, didIt(p)), el('div', 'line', el('span', 'what', el('a', { class: 'name', href: toPost(p) }, p.title), el('span', 'muted small', list ? many(p.size, 'game', 'games') : p.studio ? 'by ' + p.studio.split(',')[0].trim() : '')), list ? null : score()))
+    if (!list && !p.rating && facts(p)) box.append(el('p', 'muted small', facts(p)))
+  } else {
+    box.append(el('div', 'line', byline(p)))
+    if (own) { if (p.score) box.append(blocks(p.score)); if (facts(p)) box.append(el('p', 'muted small', facts(p))) }
+    else box.append(el('a', { class: 'name', href: toPost(p) }, p.title))
+  }
   const words = wordsOf(p); if (words) { if (words.tagName === 'P') words.classList.add('short'); box.append(words) }
   box.append(foot)
   e.onclick = x => { if (!x.target.closest('a, button') && !String(getSelection())) go(toPost(p)) }

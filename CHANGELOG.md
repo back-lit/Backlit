@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.1
+
+Posts on Home show the game's box down their left side. Who made the game stands under its title now, apart from the person's own words. Rate and review is redrawn too, with the art above and the ten blocks right below your score.
+
+Settings are tiles now, and each one opens a short page of its own. The row for a library that is safe in your account is gone.
+
+RetroAchievements and IsThereAnyDeal are gone, with the keys you had for them. The games you added stay, and sales come from Steam.
+
 ## 4.0
 
 Home shows one post at a time across the screen, on the game's own wide art. A shared list opens as a page of its own, and Activity lets you answer the newest comment right there.

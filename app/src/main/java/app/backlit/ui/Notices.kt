@@ -63,7 +63,7 @@ fun reasonFor(what: Stopped): String {
         "PRIVATE" -> tr("Your game details on Steam are private")
         else -> since?.let { tr("No answer since {1}", fullDay(it)) } ?: tr("No answer yet")
     }
-    return if (what.service == "RetroAchievements") why else tr("{1}. Missed play time is added later.", why)
+    return tr("{1}. Missed play time is added later.", why)
 }
 
 @Composable

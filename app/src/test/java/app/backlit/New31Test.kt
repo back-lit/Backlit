@@ -49,19 +49,18 @@ class New31Test : Renders(Look.DARK) {
 
     @Test fun `settings offer to open links here only where the browser takes them`() {
         val row = "Open links in Backlit"
-        open { ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); ui.onAllNodesWithText(row).assertCountEquals(0) }
+        open { ui.onNodeWithContentDescription("Settings").performClick(); ui.part("About"); ui.onAllNodesWithText(row).assertCountEquals(0) }
         app.phone.linked = false
         open {
-            ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle()
+            ui.onNodeWithContentDescription("Settings").performClick(); ui.part("About"); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle()
             val sent = generateSequence { org.robolectric.Shadows.shadowOf(app).nextStartedActivity }.first { it.action == android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS }
             assertEquals("package:" + app.packageName, sent.dataString)
         }
     }
 
-    @Test fun `settings show what is linked and keep the rest one tap away`() = open(before = { meanwhile { app.settings.setRetro("robin", "key") } }) {
-        ui.atHome(); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Add a connection")
-        waitFor("RetroAchievements"); ui.onAllNodesWithText("Xbox").assertCountEquals(0); shoot("settings-short")
-        ui.onNodeWithText("Add a connection").press(ui); waitFor("Xbox"); shoot("settings-connections")
+    @Test fun `settings show what is linked and keep the rest one tap away`() = open(before = { meanwhile { app.settings.connectSteam("key", "7656") } }) {
+        ui.atHome(); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Connections"); waitFor("Needs a look"); ui.onAllNodesWithText("Xbox").assertCountEquals(0); shoot("settings-short")
+        ui.part("Connections"); waitFor("Steam"); waitFor("Xbox"); shoot("settings-connections")
     }
 
     @Test fun `a game that has a score shows it in one line, and Change opens the slider`() = open {

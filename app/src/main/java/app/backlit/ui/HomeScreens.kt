@@ -173,7 +173,7 @@ internal fun NoticeOf(model: BacklitViewModel, notice: Notice, open: (String) ->
         Pill(tr("No thanks"), model::dropCrash, does = tr("Delete the report"))
     }
     is Notice.Silent -> NoticeCard(tr("{1} stopped syncing", notice.what.service), reasonFor(notice.what), modifier) {
-        Pill(tr("Fix it"), { open("connect/" + when (notice.what.service) { "Steam" -> Connection.STEAM; "Xbox" -> Connection.XBOX; else -> Connection.RETRO }.name) }, does = tr("Open the {1} settings", notice.what.service))
+        Pill(tr("Fix it"), { open("connect/" + (if (notice.what.service == "Xbox") Connection.XBOX else Connection.STEAM).name) }, does = tr("Open the {1} settings", notice.what.service))
     }
     is Notice.NewVersion -> NoticeCard(tr("Backlit {1} is ready", notice.version), if (notice.failed) tr(FAILED) else tr("Backlit closes for a moment to install it."), modifier) {
         Pill(tr("Install"), model::installUpdate, does = tr("Install Backlit {1}", notice.version))
@@ -588,7 +588,7 @@ private fun Awaited(model: BacklitViewModel, state: AppState, open: (String) -> 
 @Composable
 internal fun SalesRow(model: BacklitViewModel, state: AppState, modifier: Modifier = Modifier) {
     val ask = rememberAskToNotify()
-    SwitchRow(tr("Tell me about sales"), state.preferences.sales, { on -> if (!on) model.setSales(false) else ask { allowed -> if (allowed) model.setSales(true) else model.tellBlocked() } }, modifier, under = if (state.preferences.dealKey.isEmpty()) tr("On Steam") else tr("On Steam and other PC stores"))
+    SwitchRow(tr("Tell me about sales"), state.preferences.sales, { on -> if (!on) model.setSales(false) else ask { allowed -> if (allowed) model.setSales(true) else model.tellBlocked() } }, modifier, under = tr("On Steam"))
 }
 
 /** Reaches [by] past the margin of the page on both sides. */

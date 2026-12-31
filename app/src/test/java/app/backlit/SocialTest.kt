@@ -28,7 +28,7 @@ abstract class SocialScreens(look: Look) : Renders(look) {
     protected fun tab(name: String) = ui.onNode(hasContentDescription(name) and isSelectable()).performClick()
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
     protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
-    protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished Celeste"); block() }
+    protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished"); block() }
     protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.cover(title).performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
     protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
@@ -60,13 +60,13 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     /** Asked for by the owner: posts read like Goodreads, on the profile as well as in the feed. */
     @Test fun `a post says who did what, names the studio, and can be liked, commented on and deleted where it stands`() = joined {
         val up = { ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)) }
-        toFeed(); waitFor("Mira finished Celeste"); up().performScrollToNode(hasText("Jonas is playing Balatro")); ui.onAllNodes(hasText("by LocalThunk", substring = true)).onFirst().assertExists()
+        toFeed(); waitFor("Mira finished"); up().performScrollToNode(hasText("Jonas is playing")); ui.onAllNodes(hasText("by LocalThunk", substring = true)).onFirst().assertExists()
         assertEquals("rated it 8.4", Post("u", "c", "me", 0, Kind.FINISHED, "Celeste", tenths = 84, rating = true).did); assertEquals("reviewed", Post("u", "c", "me", 0, Kind.FINISHED, "Celeste", words = "Good", rating = true).did)
         assertEquals("wants to play", Post("u", "c", "me", 0, Kind.PLANNED, "Celeste").did)
         // One tap puts someone's game in the backlog, and from then on the button leads there.
         val before = meanwhile { app.library.all() }.map { it.game.title }; val new = "Citizen Sleeper"; assertTrue(new !in before)
         net.share(net.did("Mira"), new, 0, "started", platform = "PC", studio = "Jump Over the Age"); renew(); ui.waitForIdle()
-        up().performScrollToNode(hasText("Mira is playing $new")); waitFor("by Jump Over the Age"); ui.onAllNodesWithContentDescription("Add $new to your backlog").onFirst().press(ui)
+        up().performScrollToNode(hasText(new)); waitFor("by Jump Over the Age"); ui.onAllNodesWithContentDescription("Add $new to your backlog").onFirst().press(ui)
         ui.waitUntil(8_000) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.title == new && it.game.shelf == Shelf.BACKLOG } }
         // What the user shares carries the studio along.
         kotlinx.coroutines.runBlocking { app.social.share(SocialModel.draftOf(meanwhile { app.library.all() }.first { it.game.title == "Celeste" }.let { it.copy(game = it.game.copy(publisher = "Maddy Makes Games")) }, true, false, false), Audience.BACKLIT) }
@@ -117,7 +117,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     }
 
     @Test fun account() = joined {
-        ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.onNode(hasText("Bluesky account")).press(ui); waitFor("Delete what I shared"); shoot("social-settings")
+        ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.part("@robin.bsky.social"); waitFor("Delete what I shared"); shoot("social-settings")
     }
 
     @Test fun ended() = joined(ended = true) { toFeed(); waitFor("Your Bluesky sign-in has ended"); shoot("social-ended") }
@@ -226,7 +226,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         ui.waitUntil(5_000) { net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } }; waitFor("On my list now"); ui.waitUntil(5_000) { ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }; ui.onAllNodesWithText("On my list now").assertCountEquals(1); shoot("social-commented")
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); waitFor("Delete your comment?"); shoot("social-delete-comment"); ui.onNodeWithText("Cancel").performClick(); ui.waitForIdle(); assertTrue(net.records[net.me]!!.any { it.key.startsWith(net.client.reply) })
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(5_000) { net.records[net.me]!!.none { it.key.startsWith(net.client.reply) } }
-        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished Celeste"); tab("Home"); waitFor("Find people")
+        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished"); tab("Home"); waitFor("Find people")
         ui.onNodeWithContentDescription("Find people").performScrollTo().performClick(); waitFor("Follow Ada")
         ui.onNodeWithContentDescription("Follow Ada").performScrollTo().performClick()
         ui.waitUntil(5_000) { net.records[net.me]!!.containsKey("${net.client.follow}/${net.did("Ada")}") }
@@ -436,22 +436,22 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `someone blocked is gone, and can come back`() = following {
-        ui.onAllNodes(hasText("Mira finished Celeste")).onFirst().performClick(); waitFor("You and Mira"); ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Report").performClick()
+        ui.onAllNodes(hasText("Mira finished")).onFirst().performClick(); waitFor("You and Mira"); ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Report").performClick()
         waitFor("Report Mira"); ui.onNodeWithText("Spam").performClick(); shoot("social-report"); ui.onNodeWithText("Send report").performClick(); ui.waitUntil(5_000) { net.sent.any { "reasonSpam" in it.second } }
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Report Mira").fetchSemanticsNodes().isEmpty() }
         ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Block Mira").performClick(); waitFor("Mira is blocked")
-        ui.waitUntil(5_000) { net.members.isEmpty() }; ui.onAllNodesWithText("Mira finished Celeste").assertCountEquals(0)
+        ui.waitUntil(5_000) { net.members.isEmpty() }; ui.onAllNodesWithText("Mira finished").assertCountEquals(0)
         assertEquals(setOf(net.did("Mira")), app.social.state.value.known.blocked)
     }
 
     @Test fun `everything shared can be taken back, and the tab goes with it`() = joined {
-        net.share(net.me, "Old one", 5); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.onNode(hasText("Bluesky account")).press(ui); waitFor("Delete what I shared")
-        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("Add a connection")
+        net.share(net.me, "Old one", 5); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.part("@robin.bsky.social"); waitFor("Delete what I shared")
+        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("Connections")
         assertTrue("${net.records[net.me]!!.keys}", net.records[net.me]!!.isEmpty()); assertFalse(app.social.state.value.joined)
         ui.onNodeWithContentDescription("Back").performScrollTo().performClick(); ui.atHome(); ui.onAllNodesWithText("Following").assertCountEquals(0)
     }
 
-    @Test fun `without a connection what was read stays`() = following { net.refuse = "xrpc" to 503; ui.onAllNodesWithContentDescription("Like").onFirst().press(ui); waitFor("Bluesky did not answer"); ui.onAllNodesWithContentDescription("Take back your like").assertCountEquals(0); waitFor("Mira finished Celeste") }
+    @Test fun `without a connection what was read stays`() = following { net.refuse = "xrpc" to 503; ui.onAllNodesWithContentDescription("Like").onFirst().press(ui); waitFor("Bluesky did not answer"); ui.onAllNodesWithContentDescription("Take back your like").assertCountEquals(0); waitFor("Mira finished") }
 
     @Test fun `what a trial build kept does not follow into one with a name of its own`() = open(before = { net.neighbourhood(); net.joined(names = "io.github.someone.backlit") }) { ui.atHome(); ui.onAllNodesWithText("Following").assertCountEquals(0); assertFalse(app.social.state.value.joined) }
 
@@ -500,7 +500,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `a chosen picture is seen by others and stays on the phone without an account`() {
         joined {
-            toFeed(); waitFor("Mira finished Celeste"); val state = app.social.state.value
+            toFeed(); waitFor("Mira finished"); val state = app.social.state.value
             assertEquals("fox", state.person(net.did("Mira")).icon); assertNotNull(Faces.of("fox")); assertNull("One from a later version is a letter here", Faces.of("from-a-later-version"))
             tab("Profile"); ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).performClick(); waitFor("Only in Backlit"); shoot("profile-edit")
             ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Owl")); ui.onNodeWithContentDescription("Owl").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
@@ -536,7 +536,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `a score changed while the last one is on its way is not lost`() = joined {
         val celeste = idOf("Celeste")
-        gameOf("Celeste"); ui.onNode(clicks("Edit your review")).press(ui); waitFor("Counts in the average"); ui.onNodeWithText("Save").performClick(); until("rated") { own().size == 1 }
+        gameOf("Celeste"); ui.onNode(clicks("Edit your review")).press(ui); waitFor("Save"); ui.onNodeWithText("Save").performClick(); until("rated") { own().size == 1 }
         net.slow = 2_000; val before = net.arriving
         runBlocking { app.library.rate(celeste, 60) }; until("under way") { net.arriving > before }
         runBlocking { app.library.rate(celeste, 65) }; until("the second one") { own().values.single().said("score") == "65" }
@@ -548,7 +548,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         runBlocking { app.library.rate(hades, 77) }; repeat(20) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)) }
         assertTrue("Nothing goes out before the user chose", own().isEmpty())
 
-        gameOf("Celeste"); ui.onNode(clicks("Edit your review")).press(ui); waitFor("Counts in the average"); ui.onNodeWithText("Spoilers").performScrollTo().performClick(); ui.onNodeWithText("Save").performClick()
+        gameOf("Celeste"); ui.onNode(clicks("Edit your review")).press(ui); waitFor("Save"); ui.onNodeWithText("Spoilers").performScrollTo().performClick(); ui.onNodeWithText("Save").performClick()
         until("rated") { own().size == 1 }
         val (key, first) = own().entries.single()
         assertEquals(listOf("true", markOf("Celeste"), "backlit:score/85", markOf("Celeste"), "true"), listOf("rating", "about", "scored", "said", "spoilers").map { first.said(it) })

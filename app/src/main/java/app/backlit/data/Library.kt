@@ -382,7 +382,7 @@ class Library(
         dao.update(if (into != null && done) game else game.copy(shelf = Shelf.PLAYING, touchedAt = maxOf(game.touchedAt, at), upNext = null, dropReason = null, mode = game.status.takeIf { it != Mode.PAUSED }))
     }
 
-    // Xbox and RetroAchievements
+    // Xbox
 
     /** Adds games from Xbox, or joins them to a game already here by the same title. */
     suspend fun addFromXbox(games: List<XboxGame>) = db.withTransaction {
@@ -440,36 +440,10 @@ class Library(
         added
     }
 
-    /** Adds games from RetroAchievements with how much of each is done. The site keeps no hours. */
-    suspend fun addFromRetro(games: List<RetroGame>) = db.withTransaction {
-        val entries = dao.all()
-        val known = entries.mapNotNull { it.game.retroId }.toSet()
-        games.filter { it.id !in known }.forEach { retro ->
-            val same = entries.find { plain(it.game.title) == plain(retro.title) && it.game.retroId == null && (it.platform.isBlank() || plain(it.platform) == plain(retro.console)) }
-            if (same != null) return@forEach dao.update(same.game.copy(retroId = retro.id, retroDone = retro.done, retroTotal = retro.total))
-            val recent = retro.lastPlayed > now() - 14 * DAY_MILLIS
-            val id = dao.insert(
-                Game(
-                    title = retro.title, platforms = retro.console, ownedOn = retro.console, coverUrl = retro.picture, retroId = retro.id, retroDone = retro.done, retroTotal = retro.total,
-                    shelf = if (recent) Shelf.PLAYING else Shelf.BACKLOG, touchedAt = retro.lastPlayed,
-                ),
-            )
-            if (recent) dao.insert(Playthrough(gameId = id, platform = retro.console))
-        }
-    }
-
     /** Games linked to Xbox whose hours may have changed since [since]: those played later, and those never read. */
     suspend fun wantingXbox(games: List<XboxGame>, since: Long): List<String> {
         val linked = dao.games().filter { it.xboxId != null }.associateBy { it.xboxId }
         return games.filter { g -> linked[g.id]?.let { it.xboxMinutes == UNREAD || g.lastPlayed >= since } == true }.map { it.id }
-    }
-
-    suspend fun syncRetro(games: List<RetroGame>) = db.withTransaction {
-        val byId = games.associateBy { it.id }
-        dao.games().forEach { game ->
-            val retro = byId[game.retroId ?: return@forEach] ?: return@forEach
-            if (retro.done != game.retroDone || retro.total != game.retroTotal) dao.update(game.copy(retroDone = retro.done, retroTotal = retro.total))
-        }
     }
 
     // Spreadsheets

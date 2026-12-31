@@ -44,7 +44,6 @@ import app.backlit.data.Preferences
 import app.backlit.data.RawgException
 import app.backlit.data.RawgProblem
 import app.backlit.data.Releases
-import app.backlit.data.RetroGame
 import app.backlit.data.Session
 import app.backlit.data.Shelf
 import app.backlit.data.SmartList
@@ -268,8 +267,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     // Descriptions, screenshots and covers
 
-    fun wideKnown(id: Long) = graph.lookups.wideKnown(id)
-    suspend fun wide(id: Long) = graph.lookups.wide(id)
+    fun boxKnown(id: Long) = graph.lookups.boxKnown(id)
+    suspend fun box(id: Long) = graph.lookups.box(id)
     val lookingUp = graph.lookups.busy.asStateFlow()
     val lookupTrouble = graph.lookups.trouble.asStateFlow()
 
@@ -579,13 +578,11 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if (on) { graph.sync.prices(); Reminder.news(graph) }
     }
 
-    // Xbox and RetroAchievements
+    // Xbox
 
     private val xboxNow = MutableStateFlow(LinkState<XboxGame>())
     val xbox = xboxNow.asStateFlow()
 
-    private val retroNow = MutableStateFlow(LinkState<RetroGame>())
-    val retro = retroNow.asStateFlow()
 
     fun connectXbox(key: String) = run {
         xboxNow.value = LinkState(busy = true)
@@ -622,39 +619,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         var undo: suspend () -> Unit = {}
         val without = graph.sync.addFromXbox(picked) { add -> undo = imported(games(picked.size), tr("Added from Xbox"), add).second }
         outbox.send(Message(if (without == 0) tr("{1} added", games(picked.size)) else tr("{1} added. Hours for {2} come with the next sync", games(picked.size), without), undo))
-        graph.sync.details()
-        graph.lookups.fillAll()
-    }
-
-    fun connectRetro(name: String, key: String) = run {
-        retroNow.value = LinkState(busy = true)
-        try {
-            graph.retro.recent(name, key)
-            settings.setRetro(name, key)
-            retro()
-        } catch (e: LinkException) {
-            retroNow.value = LinkState(problem = e.problem)
-        }
-    }
-
-    fun syncRetro() = run { retro() }
-
-    fun loadRetro() { if (retroNow.value.games == null && !retroNow.value.busy) syncRetro() }
-
-    fun disconnectRetro() = run { settings.setRetro("", ""); retroNow.value = LinkState() }
-
-    private suspend fun retro() {
-        retroNow.value = retroNow.value.copy(busy = true, problem = null)
-        try {
-            retroNow.value = LinkState(games = graph.sync.retro())
-        } catch (e: LinkException) {
-            retroNow.value = retroNow.value.copy(busy = false, problem = e.problem)
-        }
-    }
-
-    fun addFromRetro(picked: List<RetroGame>) = run {
-        val (_, undo) = imported(games(picked.size), tr("Added from RetroAchievements")) { library.addFromRetro(picked) }
-        outbox.send(Message(tr("{1} added", games(picked.size)), undo))
         graph.sync.details()
         graph.lookups.fillAll()
     }
@@ -765,7 +729,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         }
         run {
             combine(library.entries, settings.values, graph.social.state.map { it.keeps }.distinctUntilChanged()) { all, saved, keeps ->
-                keeps || saved.steamConnected || saved.xboxConnected || saved.retroConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
+                keeps || saved.steamConnected || saved.xboxConnected || saved.backupFolder.isNotEmpty() || saved.backupFile.isNotEmpty() || all.any { it.game.phonePackage != null || saved.monthly && it.minutes > 0 || it.game.shelf == Shelf.WISHLIST || it.game.leavesOn != null }
             }.distinctUntilChanged().collect { DailyJob.schedule(graph, it) }
         }
         run { settings.values.map { it.updates && updates }.distinctUntilChanged().collect { UpdateJob.schedule(graph, it) } }
@@ -824,7 +788,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
                     launch { val gained = graph.sync.phone(); if (gained > 0) outbox.send(Message(tr("Play time added for {1} on this phone", games(gained)))) }
                     if (saved.steamConnected) launch { sync(quiet = true) }
                     if (saved.xboxConnected) launch { xbox(quiet = true) }
-                    if (saved.retroConnected) launch { retro() }
                 } }
             } finally { pullingNow.value = false }
             graph.sync.releases(); graph.sync.prices()
@@ -849,7 +812,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         val saved = settings.values.first()
         if (saved.steamConnected && System.currentTimeMillis() - saved.steamSyncedAt > SYNC_EVERY) sync(quiet = true)
         if (saved.xboxConnected && System.currentTimeMillis() - saved.xboxSyncedAt > SYNC_EVERY) xbox(quiet = true)
-        if (saved.retroConnected && System.currentTimeMillis() - saved.retroSyncedAt > SYNC_EVERY) retro()
         graph.autoBackup.runIfDue()
         graph.lookups.boxes()
         graph.sync.details()
@@ -1015,21 +977,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         null
     } catch (e: IOException) {
         if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
-    }
-
-    /** Null when the key works. */
-    suspend fun checkDealKey(key: String): RawgProblem? = try {
-        graph.deals.check(key)
-        null
-    } catch (e: IOException) {
-        if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
-    }
-
-    /** With another set of shops every price is worth a new look. */
-    fun setDealKey(key: String) = run {
-        settings.setDealKey(key)
-        library.forgetPrices()
-        graph.sync.prices()
     }
 
     fun setMonthly(on: Boolean) = run { settings.setMonthly(on) }

@@ -395,10 +395,6 @@ msgid "{1} added. Hours for {2} come with the next sync"
 msgstr ""
 
 #: BacklitViewModel.kt
-msgid "Added from RetroAchievements"
-msgstr ""
-
-#: BacklitViewModel.kt
 msgid "Release day changed"
 msgstr ""
 
@@ -1236,7 +1232,7 @@ msgstr ""
 msgid "Switch"
 msgstr ""
 
-#: Model.kt
+#: Model.kt Settings.kt
 msgid "Phone"
 msgstr ""
 
@@ -1397,10 +1393,6 @@ msgid "Light"
 msgstr ""
 
 #: Settings.kt
-msgid "Follow phone"
-msgstr ""
-
-#: Settings.kt
 msgid "Checklists"
 msgstr ""
 
@@ -1526,19 +1518,19 @@ msgstr ""
 msgid "Checklist"
 msgstr ""
 
-#: Records.kt ProfileScreen.kt Ratings.kt YearScreen.kt
+#: Records.kt FeedPost.kt ProfileScreen.kt Ratings.kt
 msgid "finished"
 msgstr ""
 
-#: Records.kt
+#: Records.kt FeedPost.kt
 msgid "is playing"
 msgstr ""
 
-#: Records.kt Ratings.kt
+#: Records.kt FeedPost.kt Ratings.kt
 msgid "dropped"
 msgstr ""
 
-#: Records.kt
+#: Records.kt FeedPost.kt
 msgid "wants to play"
 msgstr ""
 
@@ -1546,7 +1538,7 @@ msgstr ""
 msgid "In the backlog"
 msgstr ""
 
-#: Records.kt
+#: Records.kt FeedPost.kt
 msgid "wants to get"
 msgstr ""
 
@@ -1622,7 +1614,7 @@ msgstr ""
 msgid "changed the score from {1} to {2}"
 msgstr ""
 
-#: Records.kt
+#: Records.kt FeedPost.kt
 msgid "reviewed"
 msgstr ""
 
@@ -2170,10 +2162,6 @@ msgid "From Xbox"
 msgstr ""
 
 #: AddScreen.kt
-msgid "From RetroAchievements"
-msgstr ""
-
-#: AddScreen.kt
 msgid "From this phone"
 msgstr ""
 
@@ -2466,7 +2454,7 @@ msgstr ""
 msgid "Beaten"
 msgstr ""
 
-#: Checklist.kt FinishMoment.kt GoalsScreen.kt ReviewScreen.kt
+#: Checklist.kt FinishMoment.kt GoalsScreen.kt SortScreen.kt
 msgid "Done"
 msgstr ""
 
@@ -2612,47 +2600,13 @@ msgstr ""
 msgid "Your picture"
 msgstr ""
 
-#. {1} is post.title
-#. {2} is score(post.before)
+#. {1} is score(post.before)
 #: FeedPost.kt
-msgid "changed the score of {1} from {2}"
+msgid "changed the score from {1}"
 msgstr ""
 
-#. {1} is post.title
-#. {1} is score(it)
-#: FeedPost.kt Matching.kt
-msgid "rated {1}"
-msgstr ""
-
-#. {1} is post.title
 #: FeedPost.kt
-msgid "reviewed {1}"
-msgstr ""
-
-#. {1} is post.title
-#. {1} is fullDay(it)
-#: FeedPost.kt ShareScreen.kt
-msgid "finished {1}"
-msgstr ""
-
-#. {1} is post.title
-#: FeedPost.kt
-msgid "is playing {1}"
-msgstr ""
-
-#. {1} is post.title
-#: FeedPost.kt
-msgid "dropped {1}"
-msgstr ""
-
-#. {1} is post.title
-#: FeedPost.kt
-msgid "wants to get {1}"
-msgstr ""
-
-#. {1} is post.title
-#: FeedPost.kt
-msgid "wants to play {1}"
+msgid "rated"
 msgstr ""
 
 #: FeedPost.kt Following.kt
@@ -2680,6 +2634,14 @@ msgstr ""
 #. {1} is "\u0000"
 #: FeedPost.kt Following.kt
 msgid "by {1}"
+msgstr ""
+
+#: FeedPost.kt Following.kt
+msgid "Do not save this list"
+msgstr ""
+
+#: FeedPost.kt Following.kt
+msgid "Save this list"
 msgstr ""
 
 #. {1} is post.title
@@ -2937,14 +2899,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: Following.kt
-msgid "Do not save this list"
-msgstr ""
-
-#: Following.kt
-msgid "Save this list"
-msgstr ""
-
-#: Following.kt
 msgid "Not saved"
 msgstr ""
 
@@ -3138,7 +3092,7 @@ msgstr ""
 msgid "Hidden until someone taps it"
 msgstr ""
 
-#: Following.kt SettingsScreen.kt
+#: Following.kt
 msgid "Saving"
 msgstr ""
 
@@ -3232,7 +3186,7 @@ msgstr ""
 msgid "Out since {1}"
 msgstr ""
 
-#: GamePage.kt
+#: GamePage.kt SettingsScreen.kt
 msgid "About"
 msgstr ""
 
@@ -3404,18 +3358,6 @@ msgstr ""
 
 #: GamePage.kt
 msgid "Dropped for"
-msgstr ""
-
-#: GamePage.kt
-msgid "Retro"
-msgstr ""
-
-#. {1} is game.retroDone ?: 0
-#. {2} is it
-#. {1} is it.done
-#. {2} is it.total
-#: GamePage.kt LinkScreens.kt
-msgid "{1} of {2} achievements"
 msgstr ""
 
 #: GamePage.kt
@@ -4139,10 +4081,6 @@ msgid "On Steam"
 msgstr ""
 
 #: HomeScreens.kt
-msgid "On Steam and other PC stores"
-msgstr ""
-
-#: HomeScreens.kt
 msgid "Selected"
 msgstr ""
 
@@ -4195,14 +4133,6 @@ msgstr ""
 msgid "OpenXBL is limiting requests. Try again in an hour"
 msgstr ""
 
-#: LinkScreens.kt
-msgid "RetroAchievements did not accept that name and key"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "RetroAchievements is limiting questions. Try again in a few minutes"
-msgstr ""
-
 #: LinkScreens.kt SteamScreen.kt
 msgid "Not synced yet."
 msgstr ""
@@ -4235,7 +4165,6 @@ msgid "Syncs about once an hour. {1}"
 msgstr ""
 
 #. {1} is explainXbox(LinkProblem.KEY_REFUSED)
-#. {1} is explainRetro(LinkProblem.KEY_REFUSED)
 #: LinkScreens.kt
 msgid "{1}, or get a new one."
 msgstr ""
@@ -4260,31 +4189,6 @@ msgstr ""
 msgid "Connect Xbox"
 msgstr ""
 
-#. {1} is synced(saved.retroSyncedAt)
-#: LinkScreens.kt
-msgid "Syncs once a day. {1}"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Adds the retro games you played lately and your achievements, without hours. The key is free and stays on this phone."
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Open your RetroAchievements settings"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "User name"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Web API key"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Connect RetroAchievements"
-msgstr ""
-
 #. {1} is day(dayOf(it.lastPlayed)).midway()
 #: LinkScreens.kt
 msgid "Last played {1}"
@@ -4300,18 +4204,6 @@ msgstr ""
 
 #: LinkScreens.kt
 msgid "Every game on your Xbox account is already in your library"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Add retro games"
-msgstr ""
-
-#: LinkScreens.kt
-msgid "Every retro game you played lately is already in your library"
-msgstr ""
-
-#: LinkScreens.kt PickScreen.kt
-msgid "Games from the last two weeks go to Playing, the rest to Backlog."
 msgstr ""
 
 #: LinkScreens.kt
@@ -4588,6 +4480,11 @@ msgstr ""
 msgid "Two games"
 msgstr ""
 
+#. {1} is score(it)
+#: Matching.kt
+msgid "rated {1}"
+msgstr ""
+
 #: Matching.kt
 msgid "Combine into one"
 msgstr ""
@@ -4745,6 +4642,14 @@ msgstr ""
 msgid "Enter an amount such as {1}"
 msgstr ""
 
+#: Nearby.kt
+msgid "Just below"
+msgstr ""
+
+#: Nearby.kt
+msgid "Just above"
+msgstr ""
+
 #. {1} is same[0].game.title
 #. {1} is review.year - 1
 #: Nearby.kt YearScreen.kt
@@ -4767,14 +4672,6 @@ msgstr ""
 
 #: Nearby.kt
 msgid "Between these two"
-msgstr ""
-
-#: Nearby.kt
-msgid "Just below"
-msgstr ""
-
-#: Nearby.kt
-msgid "Just above"
 msgstr ""
 
 #: NoteSearch.kt
@@ -5216,6 +5113,10 @@ msgstr ""
 #. {1} is it.midway()
 #: PickScreen.kt ReviewScreen.kt
 msgid "last played {1}"
+msgstr ""
+
+#: PickScreen.kt
+msgid "Games from the last two weeks go to Playing, the rest to Backlog."
 msgstr ""
 
 #: PickScreen.kt
@@ -5834,7 +5735,7 @@ msgstr[1] ""
 msgid "Best of {1}"
 msgstr ""
 
-#: RecapScreen.kt ReviewScreen.kt ShareScreen.kt
+#: RecapScreen.kt ShareScreen.kt
 msgid "out of 10"
 msgstr ""
 
@@ -5929,10 +5830,6 @@ msgstr ""
 msgid "Who sees it"
 msgstr ""
 
-#: ReviewScreen.kt
-msgid "You can also keep it to friends or this phone."
-msgstr ""
-
 #: Root.kt
 msgid "Home"
 msgstr ""
@@ -6007,7 +5904,7 @@ msgstr ""
 msgid "For every game in it"
 msgstr ""
 
-#: SeriesScreen.kt SettingsScreen.kt
+#: SeriesScreen.kt
 msgid "More"
 msgstr ""
 
@@ -6077,11 +5974,35 @@ msgid "Box art"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Sales in other stores"
+msgid "bluesky friends social share people account sign in sign out profile feed blocked muted unmute"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "bluesky friends social share people account sign in sign out profile feed blocked muted unmute"
+msgid "Bluesky account"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Connections"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Alerts"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "What to show"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Recent changes"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Backup"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Delete games"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6121,10 +6042,6 @@ msgid "account sync hours import openxbl disconnect"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "account achievements import disconnect"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "mobile android usage access play time"
 msgstr ""
 
@@ -6141,10 +6058,6 @@ msgid "steamgriddb key covers pictures"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "isthereanydeal itad key prices cheap discount shops wishlist"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "Updates"
 msgstr ""
 
@@ -6158,31 +6071,7 @@ msgid "version new release install download automatic github"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Bluesky account"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Your library"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Only on this phone"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Waiting"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "In your account"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "backup sync cloud bluesky private copy new phone export import"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Backup"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6194,15 +6083,15 @@ msgid "google drive folder save"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Alerts"
+msgid "Export and import"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "file backup spreadsheet csv excel sheets goodreads move new phone"
 msgstr ""
 
 #: SettingsScreen.kt
 msgid "notifications remind ask sales steam after play note monthly recap"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "What to show"
 msgstr ""
 
 #. {1} is saved.hidden.size
@@ -6227,10 +6116,6 @@ msgid "Language"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Recent changes"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "None"
 msgstr ""
 
@@ -6239,19 +6124,7 @@ msgid "undo history sync take back restore"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Export and import"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "file backup spreadsheet csv excel sheets goodreads move new phone"
-msgstr ""
-
-#: SettingsScreen.kt
 msgid "duplicates twice merge combine missing covers finish dates platforms unknown days"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Delete games"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6271,7 +6144,7 @@ msgid "Credits and privacy"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "about rawg igdb isthereanydeal licence data tracking"
+msgid "about rawg igdb licence data tracking"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6300,11 +6173,31 @@ msgid "No setting matches \"{1}\""
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Add a connection"
+msgid "Steam, Xbox and more"
+msgstr ""
+
+#. {1} is alarms
+#: SettingsScreen.kt
+msgid "{1} on"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam, Xbox and more"
+msgid "Nothing to do"
+msgstr ""
+
+#. {1} is untidy
+#: SettingsScreen.kt
+msgid "{1} to look at"
+msgstr ""
+
+#. {1} is ago(it.at)
+#: SettingsScreen.kt
+msgid "Last one {1}"
+msgstr ""
+
+#. {1} is BuildConfig.VERSION_NAME
+#: SettingsScreen.kt
+msgid "Version {1}"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6415,20 +6308,15 @@ msgid "Choose a file"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Keep it in your Bluesky account and it comes back when you sign in. Other people can’t see it."
+msgid "Your library is only on this phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Some changes are not in your account yet. They are sent as soon as it answers."
+msgid "Keep it in your account and it comes back when you sign in. Other people can’t see it."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Other people can’t see it. It comes back when you sign in, on any phone."
-msgstr ""
-
-#. {1} is people.me?.at.orEmpty()
-#: SettingsScreen.kt
-msgid "Keep it in {1}"
+msgid "Keep it in my account"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6475,15 +6363,15 @@ msgid "What leaves this phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
+msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
+msgid "Steam and OpenXBL are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under Updates. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."
+msgid "GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under About. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6499,11 +6387,7 @@ msgid "Visit rawg.io"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam and IsThereAnyDeal."
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Visit isthereanydeal.com"
+msgid "Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6651,18 +6535,6 @@ msgstr ""
 msgid "Covers are on their way"
 msgstr ""
 
-#: SettingsScreen.kt
-msgid "With a free key, your wishlist shows the lowest price across PC stores, and you hear about their sales too."
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Get a key at isthereanydeal.com"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Prices are on their way"
-msgstr ""
-
 #. {1} is service
 #: SettingsScreen.kt
 msgid "{1} key"
@@ -6735,6 +6607,11 @@ msgstr ""
 
 #: ShareScreen.kt
 msgid "Include the review"
+msgstr ""
+
+#. {1} is fullDay(it)
+#: ShareScreen.kt
+msgid "finished {1}"
 msgstr ""
 
 #: Sheets.kt
@@ -7936,13 +7813,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Home shows one post at a time across the screen, on the game's own wide art. A shared list opens as a page of its own, and Activity lets you answer the newest comment right there."
+msgid "Posts on Home show the game's box down their left side. Who made the game stands under its title now, apart from the person's own words. Rate and review is redrawn too, with the art above and the ten blocks right below your score."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "A finished game gets a page with what it took and the ten blocks to rate it. A person's page shows how alike you two rate, and where you differ most. The wishlist starts with the largest sale."
+msgid "Settings are tiles now, and each one opens a short page of its own. The row for a library that is safe in your account is gone."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Backlit has a new icon, and one look: slate with the aurora, dark or light. The aurora runs behind every page, picture and bar. Times to beat that cannot be true are left out."
+msgid "RetroAchievements and IsThereAnyDeal are gone, with the keys you had for them. The games you added stay, and sales come from Steam."
 msgstr ""

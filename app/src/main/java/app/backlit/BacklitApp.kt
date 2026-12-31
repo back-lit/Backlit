@@ -7,7 +7,6 @@ import app.backlit.social.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import app.backlit.data.Deals
 import app.backlit.data.Search
 import android.app.Activity
 import android.app.Application
@@ -31,7 +30,6 @@ import app.backlit.data.MadeArtFetcher
 import app.backlit.data.MadeArtKeyer
 import app.backlit.data.Phone
 import app.backlit.data.Rawg
-import app.backlit.data.Retro
 import app.backlit.data.Settings
 import app.backlit.data.Steam
 import app.backlit.data.SteamStore
@@ -68,9 +66,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     open val gridDb by lazy { GridDb() }
     open val igdb by lazy { Igdb() }
     open val xbox by lazy { Xbox() }
-    open val retro by lazy { Retro() }
     open val barcodes by lazy { Barcodes() }
-    open val deals by lazy { Deals() }
     /** Asks nobody anything until the user has joined. */
     open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
 
@@ -135,7 +131,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook) }
     val search by lazy { Search(settings, rawg, igdb, steamStore, appStore) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore) }
-    val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, retro, steamStore, deals) }
+    val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, steamStore) }
 
     private companion object { /** How many games are asked about at a time on a connection that is paid for by use. */ const val COUNTED = 40 }
 }

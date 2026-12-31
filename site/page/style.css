@@ -118,11 +118,25 @@ main { flex: 1; padding-bottom: 48px }
 .scene img.on { opacity: 1 }
 .scene:not(.tall) { -webkit-mask: linear-gradient(#000 62%, transparent); mask: linear-gradient(#000 62%, transparent) }
 .scene.tall img { width: auto; aspect-ratio: 2 / 3; margin: 0 auto; display: block; border-radius: 12px; height: calc(100% - 20px); position: relative; top: 16px }
-.post .scene.bare { aspect-ratio: auto; height: 12px }
-.post .body { padding: 4px 16px 0 }
-.post .line { min-height: 48px }
+.post { display: grid; grid-template-columns: min(38%, 160px) minmax(0, 1fr) }
+.post::before { content: ''; grid-area: 1 / 1; aspect-ratio: 2 / 3; align-self: start }
+.side { grid-area: 1 / 1 / 2 / 2; position: absolute; inset: 0; display: grid }
+.side.of-four { grid-template: 1fr 1fr / 1fr 1fr }
+.side .art { aspect-ratio: auto; border-radius: 0; min-height: 0 }
+.post .body { grid-area: 1 / 2; display: flex; flex-direction: column; min-width: 0; padding: 12px 12px 0 16px }
+.post .foot { margin-top: auto }
+.post .button.quiet { margin-top: 12px; font-size: 14px; line-height: 18px }
+.post .person { gap: 8px; font-size: 14px; line-height: 18px }
+.post .face { width: 32px; height: 32px; font-size: 14px }
+.post .line { min-height: 0; margin-top: 4px }
+.post .foot .line { min-height: 48px; margin: 0 }
+.post .mark { min-width: 48px; padding: 0 10px }
+.post .marks { gap: 4px; margin-left: -10px }
+.post .what { flex: 1; min-width: 0 }
+.post .what > * { display: block }
 .post p.small { margin-top: 4px }
-.post .name { font-size: 20px; line-height: 28px; margin-top: 8px }
+.post .name { font-size: 17px; line-height: 24px; font-weight: 600; margin-top: 0; text-decoration: none }
+.post .figure { font-size: 40px; line-height: 44px }
 .figure { flex: none; font-size: 44px; line-height: 48px; font-weight: 300; letter-spacing: -.02em }
 .small-figure { font-size: 26px; line-height: 32px }
 .first { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; min-height: 32px; text-decoration: none; font-size: 14px; line-height: 20px }
@@ -353,7 +367,7 @@ body.in footer { display: none }
   body.in:is([data-at=home], [data-at=you]) header { display: none }
   body.in:is([data-at=home], [data-at=you]) main { padding-top: 12px }
 }
-@media (max-width: 359px) { .said.under { margin-left: 20px } .tabs { gap: 12px } #dock { grid-template-columns: 120px 120px } #dock::before { width: 120px } }
+@media (max-width: 359px) { .fan { zoom: .86 } .said.under { margin-left: 20px } .tabs { gap: 12px } #dock { grid-template-columns: 120px 120px } #dock::before { width: 120px } }
 @media (min-width: 820px) {
   header { min-height: 88px }
   header, main, footer, #hello { padding-left: 32px; padding-right: 32px }

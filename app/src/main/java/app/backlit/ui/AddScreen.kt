@@ -97,7 +97,7 @@ private val GameSaver = Saver<Game?, String>(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit, openSteam: () -> Unit, openWishes: () -> Unit, openPhone: () -> Unit, openXbox: () -> Unit, openRetro: () -> Unit, openGame: (Long) -> Unit, open: (String) -> Unit, back: () -> Unit) {
+fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit, openSteam: () -> Unit, openWishes: () -> Unit, openPhone: () -> Unit, openXbox: () -> Unit, openGame: (Long) -> Unit, open: (String) -> Unit, back: () -> Unit) {
     val query by model.query.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
     var byHand by rememberSaveable { mutableStateOf(false) }
@@ -184,7 +184,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }
         }
-        if (query.isEmpty() && !WindowInsets.isImeVisible) Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From RetroAchievements") to openRetro, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
+        if (query.isEmpty() && !WindowInsets.isImeVisible) Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
         SearchField(
             query, { model.query.value = it; if (it.isBlank()) barcode = "" }, tr("Search any game"), Modifier.widthIn(max = 600.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(),
             end = { IconAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true }) },

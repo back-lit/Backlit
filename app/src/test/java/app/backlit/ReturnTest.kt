@@ -134,7 +134,7 @@ class ReturnTest : SocialRenders(Look.DARK) {
         meanwhile { app.library.entry(twin)!!.game.let { app.library.update(it.copy(title = "Celeste Classic")) } }; quiet(); assertTrue(own().values.any { "\"title\":\"Celeste\"" in it.toString() })
     }
 
-    @Test fun `the tour offers no backup that would take the place of a library`() = open { ui.atHome(); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); ui.more(); ui.onNode(hasText("Take the tour again")).press(ui); waitFor("Bring your games in"); waitFor("Games on this phone"); ui.onAllNodesWithText("A Backlit backup").assertCountEquals(0) }
+    @Test fun `the tour offers no backup that would take the place of a library`() = open { ui.atHome(); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); ui.part("About"); ui.onNode(hasText("Take the tour again")).press(ui); waitFor("Bring your games in"); waitFor("Games on this phone"); ui.onAllNodesWithText("A Backlit backup").assertCountEquals(0) }
 
     @Test fun `posts that cannot be read are skipped`() = joined {
         val mira = net.did("Mira"); fun odd(key: String, more: JsonObjectBuilder.() -> Unit) = net.put(mira, net.client.share, key, buildJsonObject { put("kind", "finished"); put("app", MARK); put("game", buildJsonObject { put("title", "Odd $key") }); more() })

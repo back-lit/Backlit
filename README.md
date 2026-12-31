@@ -7,7 +7,7 @@ No account needed. You can sign in with Bluesky if you want to share ratings and
 ## Install
 Download the APK from [Releases](https://github.com/back-lit/Backlit/releases) or from [the Backlit page](https://back-lit.github.io/backlit/), then open it on your phone. It needs Android 8 or newer.
 
-From version 3.3 on, Backlit updates itself. It checks GitHub once a day and when you refresh Home, and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under Updates.
+From version 3.3 on, Backlit updates itself. It checks GitHub once a day and when you refresh Home, and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under About.
 
 ## Connect your services
 All of these are optional, and you set them up in Settings. Your keys stay on your phone.
@@ -16,11 +16,9 @@ All of these are optional, and you set them up in Settings. Your keys stay on yo
 |---|---|---|
 | Steam | Your games, hours and achievements | A [Steam key](https://steamcommunity.com/dev/apikey), and Game details set to Public |
 | Xbox | Your games, hours and achievements | An [xbl.io](https://xbl.io) key |
-| RetroAchievements | Your retro achievements | Your username and [Web API key](https://retroachievements.org/settings) |
 | RAWG | Console-only games, release dates, other players' scores | A [RAWG key](https://rawg.io/apidocs) |
 | SteamGridDB | More box art | A [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) |
 | IGDB | Time to beat and series | A [Twitch client ID and secret](https://dev.twitch.tv/console/apps), with two-factor login on |
-| IsThereAnyDeal | Sale prices from other PC stores | An [IsThereAnyDeal key](https://isthereanydeal.com/apps/my/) |
 
 Searching for Steam and mobile games works without a key. Backlit can also count the time you spend in games on your phone.
 

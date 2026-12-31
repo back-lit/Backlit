@@ -43,7 +43,6 @@ private fun explain(problem: LinkProblem, service: String, limit: String) = when
 }
 
 private fun explainXbox(problem: LinkProblem) = explain(problem, "OpenXBL", tr("OpenXBL is limiting requests. Try again in an hour"))
-private fun explainRetro(problem: LinkProblem) = if (problem == LinkProblem.SERVER) tr("RetroAchievements did not accept that name and key") else explain(problem, "RetroAchievements", tr("RetroAchievements is limiting questions. Try again in a few minutes"))
 
 private fun synced(at: Long) = if (at == 0L) tr("Not synced yet.") else tr("Last synced: {1}.", day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
 
@@ -88,25 +87,6 @@ fun XboxSettings(model: BacklitViewModel, saved: Preferences, add: () -> Unit) {
     }
 }
 
-@Composable
-fun RetroSettings(model: BacklitViewModel, saved: Preferences, add: () -> Unit) {
-    val retro by model.retro.collectAsStateWithLifecycle()
-    val again = saved.retroConnected && saved.retroTrouble == LinkProblem.KEY_REFUSED
-    if (saved.retroConnected && !again) Linked(tr("Syncs once a day. {1}", synced(saved.retroSyncedAt)), retro.busy, retro.problem?.let(::explainRetro), model::syncRetro, add, model::disconnectRetro)
-    else Slab(Modifier.fillMaxWidth()) {
-        var name by rememberSaveable { mutableStateOf(saved.retroName) }
-        var key by rememberSaveable { mutableStateOf("") }
-        if (again) Muted(tr("{1}, or get a new one.", explainRetro(LinkProblem.KEY_REFUSED)))
-        else Muted(tr("Adds the retro games you played lately and your achievements, without hours. The key is free and stays on this phone."))
-        TextLink(tr("Open your RetroAchievements settings"), "https://retroachievements.org/settings")
-        KeyField(tr("User name"), name, false) { name = it }
-        KeyField(tr("Web API key"), key, true) { key = it }
-        retro.problem?.let { Say(explainRetro(it)) }
-        QuietButton(if (retro.busy) tr("Connecting") else tr("Connect RetroAchievements"), { model.connectRetro(name, key) }, Modifier.fillMaxWidth(), !retro.busy && key.isNotEmpty() && name.isNotEmpty())
-        if (again) Leave(model::disconnectRetro)
-    }
-}
-
 private fun dayOf(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 @Composable
@@ -122,22 +102,6 @@ fun XboxScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
         tr("Add from Xbox"), items, tr("Every game on your Xbox account is already in your library"), back,
         add = { keys -> model.addFromXbox(xbox.games.orEmpty().filter { it.id in keys }) },
         problem = xbox.problem?.let { problem -> { Say(explainXbox(problem)); MainButton(tr("Try again"), model::syncXbox, Modifier.fillMaxWidth()) } },
-    )
-}
-
-@Composable
-fun RetroScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
-    val retro by model.retro.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { model.loadRetro() }
-    val items = remember(retro.games, state.entries) {
-        val here = state.entries.mapNotNull { it.game.retroId }.toSet()
-        retro.games?.filter { it.id !in here }?.map { PickItem("${it.id}", it.title, joinDetails(it.console, if (it.total > 0) tr("{1} of {2} achievements", it.done, it.total) else null), it.picture, it.done > 0) }
-    }
-    PickScreen(
-        tr("Add retro games"), items, tr("Every retro game you played lately is already in your library"), back,
-        add = { keys -> model.addFromRetro(retro.games.orEmpty().filter { "${it.id}" in keys }) },
-        problem = retro.problem?.let { problem -> { Say(explainRetro(problem)); MainButton(tr("Try again"), model::syncRetro, Modifier.fillMaxWidth()) } },
-        note = tr("Games from the last two weeks go to Playing, the rest to Backlog."),
     )
 }
 

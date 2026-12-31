@@ -5,7 +5,6 @@ import app.backlit.social.Hosts
 import app.backlit.social.Social
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import app.backlit.data.Deals
 import app.backlit.data.Ownership
 import coil3.toUri
 import app.backlit.data.Igdb
@@ -31,7 +30,6 @@ import app.backlit.data.Steam
 import app.backlit.data.SteamStore
 import app.backlit.data.UseEvent
 import app.backlit.data.Barcodes
-import app.backlit.data.Retro
 import app.backlit.data.Xbox
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -63,9 +61,6 @@ class TestApp : BacklitApp() {
     override val igdb by lazy { Igdb(igdbUrl, "$igdbUrl/token") }
     var linksUrl = "http://localhost:1"
     override val xbox by lazy { Xbox(linksUrl) }
-    override val retro by lazy { Retro(linksUrl) }
-    var dealsUrl = "http://localhost:1"
-    override val deals by lazy { Deals(dealsUrl) }
     override val barcodes by lazy { Barcodes(linksUrl) }
     override val phone = FakePhone(this)
     /** Off, as in every build that is not a release. UpdatesTest puts one here that asks a stand-in for GitHub. */

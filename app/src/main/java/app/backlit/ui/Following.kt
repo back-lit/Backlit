@@ -181,7 +181,7 @@ internal fun PostFrame(
             Box(Modifier.offset(x = 12.dp)) { PersonMenu(model, people, by, post, review) {} }
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = content)
-        Marks(model, people, post, true, comment)
+        Marks(model, people, post, true, comment = comment)
         people.replies(post.uri).firstOrNull()?.let { first ->
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the comments"), onClick = go), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(people.person(first.by), 32)
@@ -229,14 +229,14 @@ internal fun reviewOf(mine: OwnGames, post: Post, open: (String) -> Unit): (() -
 
 /** The heart and the comments of a share. */
 @Composable
-internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, talks: Boolean, comment: () -> Unit) {
+internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, talks: Boolean, bare: Boolean = false, comment: () -> Unit) {
     val liked = people.liked(post.uri)
     val hearts = people.hearts(post.uri)
     val replies = people.replies(post.uri).size
     Row(Modifier.padding(top = 4.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
-        Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }) { HeartMark(liked) }
-        Count(replies, tr("Comment"), trn(replies, "1 comment", "{n} comments"), talks, comment) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
-        if (post.kind == Kind.LIST && people.joined && post.by != people.known.me) people.saved(post.uri).let { saved -> Mark(if (saved) tr("Do not save this list") else tr("Save this list"), if (saved) tr("Saved") else tr("Not saved"), true, { model.social.save(post, !saved) }, { Icon(if (saved) Icons.SaveFull else Icons.Save, null, Modifier.size(22.dp)) }) { Text(if (saved) tr("Saved") else tr("Save"), style = Backlit.secondary, maxLines = 1) } }
+        Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }, bare) { HeartMark(liked) }
+        Count(replies, tr("Comment"), trn(replies, "1 comment", "{n} comments"), talks, comment, bare) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
+        if (!bare && post.kind == Kind.LIST && people.joined && post.by != people.known.me) people.saved(post.uri).let { saved -> Mark(if (saved) tr("Do not save this list") else tr("Save this list"), if (saved) tr("Saved") else tr("Not saved"), true, { model.social.save(post, !saved) }, { Icon(if (saved) Icons.SaveFull else Icons.Save, null, Modifier.size(22.dp)) }) { Text(if (saved) tr("Saved") else tr("Save"), style = Backlit.secondary, maxLines = 1) } }
     }
 }
 

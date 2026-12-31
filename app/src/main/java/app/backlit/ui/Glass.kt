@@ -1,7 +1,5 @@
 package app.backlit.ui
 
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.BlendMode
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -10,7 +8,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -72,21 +69,13 @@ half4 main(float2 p) {
  * and on Android 13 and newer it bends at the rim. Older phones get the frost, and the oldest a smooth enlargement.
  *
  * [pane] is in pixels of this box. Text belongs inside it, on [Smoke.glass], where [ReadableTint] has capped the picture.
- * With [height], the picture ends there and fades into the aurora, which goes on under the pane.
  */
 @Composable
-fun GlassScene(pictures: List<Any>, pane: Rect, corner: Dp, modifier: Modifier = Modifier, height: Dp? = null, alignment: Alignment = Alignment.Center) {
+fun GlassScene(pictures: List<Any>, pane: Rect, corner: Dp, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center) {
     val c = Backlit.colors
     val showing = rememberShowing(pictures)
     @Composable fun Layer(size: Int, readable: Boolean, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().clipToBounds()) {
-        if (height == null) Picture(showing, Modifier.fillMaxSize().background(c.ground).drifts(), size, readable, alignment)
-        else {
-            Glow()
-            Box(Modifier.fillMaxWidth().height(height).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                drawContent()
-                drawRect(Brush.verticalGradient(.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-            }.clipToBounds()) { Picture(showing, Modifier.fillMaxSize().drifts(), size, readable) }
-        }
+        Picture(showing, Modifier.fillMaxSize().background(c.ground).drifts(), size, readable, alignment)
     }
     Box(modifier.clearAndSetSemantics {}) {
         Layer(1080, readable = false)

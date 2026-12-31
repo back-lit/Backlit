@@ -57,7 +57,7 @@ abstract class Renders(private val look: Look) {
             app.settings.setWelcomed(welcomed)
             app.settings.setTab("")
             app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
-            app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
+            app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setBackupFile("")
             app.settings.setBackupAsked()
             Extra.entries.forEach { app.settings.setShown(it, true) }
             if (full) app.library.replaceAll(app.sampleLibrary())
@@ -166,14 +166,14 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun settings() = open {
         ui.atHome()
-        ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Add a connection"); shoot("settings")
+        ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Connections"); shoot("settings")
         fun only(words: String, shows: String, name: String) {
             ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(words); waitFor(shows); shoot(name)
         }
         ui.seek("key"); waitFor("Box art"); shoot("settings-find")
         only("no such thing", "No setting matches", "settings-none")
         only("steamgriddb", "Save", "settings-covers"); only("twitch", "Client secret", "settings-times"); only("privacy", "Visit rawg.io", "settings-about"); only("alerts", "Ask how it was", "settings-alerts")
-        ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Add a connection")
+        ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Connections")
     }
 
     private fun show(view: LibraryView) {
@@ -289,7 +289,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         open(full = false) {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            waitFor("Connected"); ui.onNodeWithText("Steam").press(ui); waitFor("Sync now"); shoot("settings-steam")
+            ui.part("Connections"); waitFor("Connected"); ui.onNodeWithText("Steam").press(ui); waitFor("Sync now"); shoot("settings-steam")
             ui.onNodeWithText("Add games").press(ui)
             waitFor("Disco"); ui.onNodeWithText("Pick played").performClick()
             shoot("steam")
@@ -417,12 +417,13 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         )
         open(full = false) {
             ui.atHome()
-            ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Games on this phone")
+            ui.onNodeWithContentDescription("Settings").performClick(); ui.part("Connections"); waitFor("Games on this phone")
             ui.onNodeWithText("Games on this phone").press(ui); waitFor("Pick the games to count"); shoot("settings-phone")
             ui.onNodeWithText("Add games").press(ui)
             waitFor("Monument"); ui.onNodeWithText("Pick played").performClick(); shoot("phone")
             ui.onNodeWithText("Add 2 games").performClick()
             waitFor("2 games added")
+            ui.onNodeWithContentDescription("Back").press(ui); ui.waitForIdle()
             ui.onNodeWithContentDescription("Back").press(ui)
             ui.atHome(); shoot("playing-phone")
         }
@@ -430,8 +431,8 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     @Test fun deleting() = open {
         ui.atHome()
-        ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); shoot("settings-more"); waitFor("Delete games")
-        ui.onNodeWithText("Delete games").press(ui); waitFor("Delete entire library"); shoot("settings-data")
+        ui.onNodeWithContentDescription("Settings").performClick(); ui.part("About"); waitFor("Take the tour again"); shoot("settings-more"); ui.onNodeWithContentDescription("Back").press(ui)
+        ui.part("Delete games"); waitFor("Delete entire library"); shoot("settings-data")
         ui.onNodeWithText("Delete entire library").press(ui); waitFor("all 6 games"); shoot("delete-all")
     }
 
@@ -440,7 +441,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui)
-        waitFor("Done"); shoot("review")
+        waitFor("Save"); shoot("review")
     }
 
     @Test fun reviewEmpty() {
@@ -542,7 +543,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.atHome(); shoot("icon-playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("icon-library")
         ui.cover("Celeste").performClick(); waitFor("More options"); shoot("icon-game")
-        ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Done"); shoot("icon-review")
+        ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Save"); shoot("icon-review")
     }
 
     private fun icon(name: String, cutOut: Boolean): Bitmap {

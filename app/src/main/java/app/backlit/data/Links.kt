@@ -164,30 +164,6 @@ class Xbox(private val baseUrl: String = "https://xbl.io/api/v2") {
     }
 }
 
-data class RetroGame(val id: Long, val title: String, val console: String, val picture: String?, val done: Int, val total: Int, val lastPlayed: Long) {
-    val lastPlayedOn: Long? get() = dayOf(lastPlayed)
-}
-
-/** Old games played in an emulator, from the user's RetroAchievements account. It knows progress, not hours. */
-class Retro(private val baseUrl: String = "https://retroachievements.org") {
-    @Serializable private data class Recent(
-        @SerialName("GameID") val id: Long = 0, @SerialName("ConsoleName") val console: String = "", @SerialName("Title") val title: String = "",
-        @SerialName("ImageBoxArt") val box: String = "", @SerialName("ImageIcon") val icon: String = "", @SerialName("LastPlayed") val last: String = "",
-        @SerialName("NumPossibleAchievements") val total: Int = 0, @SerialName("NumAchieved") val done: Int = 0,
-        @SerialName("AchievementsTotal") val totalNow: Int = 0,
-    )
-
-    /** The fifty games played last. */
-    suspend fun recent(name: String, key: String): List<RetroGame> =
-        link("$baseUrl/API/API_GetUserRecentlyPlayedGames.php?u=${name.trim().encoded()}&y=${key.trim().encoded()}&c=50&o=0").read<List<Recent>>()
-            .filter { it.id > 0 && it.title.isNotBlank() }
-            .map { RetroGame(it.id, it.title.trim(), it.console, it.box.ifEmpty { it.icon }.takeIf { p -> p.startsWith("/") }?.let { p -> "https://media.retroachievements.org$p" }, it.done, maxOf(it.total, it.totalNow), millis(it.last)) }
-
-    private fun millis(time: String) = try { LocalDateTime.parse(time, STAMP).toInstant(ZoneOffset.UTC).toEpochMilli() } catch (e: DateTimeParseException) { 0 }
-
-    private companion object { val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss") }
-}
-
 /** Finds which product a barcode belongs to. The free service answers about a hundred questions a day. */
 class Barcodes(private val baseUrl: String = "https://api.upcitemdb.com") {
     @Serializable private data class Found(val items: List<Item> = emptyList())

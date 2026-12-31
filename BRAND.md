@@ -47,7 +47,7 @@ Hanken Grotesk 300, 400 and 600, and Anton for game titles in capitals. Both are
 | Playing title | 36, down to 24 | Anton |
 | Card and cover title | 20 and 16 | Anton |
 | Year total | 88 | Hanken 300 |
-| Review score | 64 | Hanken 300 |
+| Review score | 80 | Hanken 300 |
 | Ratings and stats | 44 | Hanken 300 |
 | Hours on the playing pane | 36 | Hanken 300 |
 | Screen title | 28 | Hanken 400 |
@@ -59,7 +59,7 @@ A title takes the largest size that fits without cutting a word. Capitals are fo
 
 ## Shape and space
 - 4 dp grid. Gutter 20 dp on every page. Titles, text and the edges of cards share it.
-- Corners: playing card and review pane 36, calendar and chart 32, pane inside the card 28, buttons 26, panes 24, covers 18, screenshots 12, rating blocks 8.
+- Corners: playing card 36, calendar and chart 32, pane inside the card 28, buttons 26, panes 24, covers 18, screenshots 12, rating blocks 8.
 - Buttons are 52 dp high, chips 44 dp and tags 36 dp in a 48 dp target, the bar 60 dp.
 - The open tab shows its name on white, or on black in the light theme. The others show only an icon and say their name to a screen reader. The add button is a circle of its own beside the bar.
 
@@ -123,7 +123,7 @@ Since 3.1 it slides 56 dp down and fades once a scroll has gone 60 px down, and 
 The same liquid glass as the tab bar, 8 dp above it, 56 dp high, and as wide as the page allows up to 480 dp. Search, then shelves and lists that scroll, then the filter button with an 8 dp accent dot while a filter is on. It fades with the library as the pages move. While searching it is only a text field, and the tab bar makes room for the keyboard.
 
 ## Rows that fold
-Settings are one page of rows, 56 dp high, with their state in muted text and an arrow that turns by half. What is inside stands on the same pane, never on a second one.
+Settings are the account, the theme and two columns of tiles, three on a tablet. A tile has its icon at 24 dp, its name and how it stands. Each opens a short page. A tile left over lies across the foot. Inside a page and in the search, rows are 56 dp high and fold with an arrow that turns by half.
 
 ## How it was
 One bar for each evening, 4 dp wide and 4 dp apart: 20 dp high and lit for great, 12 dp for fine, 4 dp for a slog. The count stands beside it in words.
@@ -174,8 +174,13 @@ The rating blocks again, one for each game in order of release: lit when finishe
 ## Nearby scores
 Under the rating blocks, one line of meta text and two cells side by side, lower on the left and higher on the right as on the scale. Covers are 36 by 48 dp. The line and both cells keep their height, so nothing below moves while a finger does.
 
+## Rate and review
+The game's art at the top, running out into the page over the title. No pane. Below it the score at 80 with minus and plus on glass, the ten blocks, the games just below and above, then the words. Who sees it and Save share one row at the foot, 56 dp high. Back also keeps what was written.
+
 ## Following
-A post reads like a sentence and is one card, the same in the feed, on a person's page and on the profile. At the top a face of 40 dp, "Mira finished and rated it 9.2" with the name in 600, and the day and time in meta. Then the cover at 96 dp, the title, "by" and the studio, ten small blocks for a score, and the reader's own shelf as a pill. Then the words, then Like and Comment by name, which turn into "3 likes" and "2 comments". A post of your own has a cross in its corner. There is never a card inside the card. A given heart is rose, `#FF8296` on dark and `#B4233F` on light, the one colour no cover changes. 32 dp between shares. Faces without a picture are a letter on one of seven quiet tones.
+On Home the game's box fills the left side of a post from top to bottom, 38 percent of its width and at most 160 dp. A post is never lower than the whole box. Beside it: the face at 32 with "Mira rated" and the time, then the title with the first studio under it and the score at 40, then the words, then heart and comment with their numbers only. A list has four boxes there. The plus that adds the game, or saves the list, stands on the box. The card has the game's own colors.
+
+Everywhere else: A post reads like a sentence and is one card, the same on a person's page and on the profile. At the top a face of 40 dp, "Mira finished and rated it 9.2" with the name in 600, and the day and time in meta. Then the cover at 96 dp, the title, "by" and the studio, ten small blocks for a score, and the reader's own shelf as a pill. Then the words, then Like and Comment by name, which turn into "3 likes" and "2 comments". A post of your own has a cross in its corner. There is never a card inside the card. A given heart is rose, `#FF8296` on dark and `#B4233F` on light, the one colour no cover changes. 32 dp between shares. Faces without a picture are a letter on one of seven quiet tones.
 
 The two bars of a comparison are ink for you and grey for them, always with the number.
 
@@ -200,7 +205,7 @@ Replies stand 36 dp in from the comment they belong to. The heart of a comment i
 A light glyph on one of eight quiet grounds: rust, plum, teal, navy, moss, wine, ochre and slate. A second layer is the same light at 55 percent, and details are cut out to the ground. No outlines, no gradients. The name of a picture never changes, because it is what others' phones read.
 
 ## On the web
-The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its wide art above the words, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
+The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its box at the left, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
 
 ## The mark
 A B with a four-pointed star cut out of its waist and a ring around it, always in one colour. The app icon has it in white on slate, with the aurora blue at the top right and violet at the bottom left. Themed icons, notifications and the head of the web page use the shape alone.

@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import app.backlit.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,9 @@ class Scores(val entries: List<GameEntry>, val covers: Covers)
 
 val LocalScores = staticCompositionLocalOf<Scores?> { null }
 
-/** The games just below and just above [tenths], on the side of the scale they are on. Changes under the finger. */
+/** The games just below and just above [tenths], on the side of the scale they are on. Changes under the finger. With [below] the line about them comes after them, and only when it adds something. */
 @Composable
-internal fun Nearby(gameId: Long, tenths: Int?, modifier: Modifier = Modifier) {
+internal fun Nearby(gameId: Long, tenths: Int?, modifier: Modifier = Modifier, below: Boolean = false) {
     val scores = LocalScores.current ?: return
     // Two scores say little about a third.
     val enough = remember(scores.entries, gameId) { scores.entries.count { it.game.id != gameId && it.game.tenths != null } >= 3 }
@@ -37,6 +39,11 @@ internal fun Nearby(gameId: Long, tenths: Int?, modifier: Modifier = Modifier) {
     val near = remember(scores.entries, gameId, tenths) { neighboursOf(scores.entries, gameId, tenths) }
     val same = near.same
     Column(modifier.fillMaxWidth()) {
+        val both = @Composable { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            Neighbour(scores.covers, near.below, tr("Just below"), Modifier.weight(1f))
+            Neighbour(scores.covers, near.above, tr("Just above"), Modifier.weight(1f))
+        } }
+        if (below) { both(); Spacer(Modifier.height(4.dp)) }
         // One line in every case, so nothing below it moves while the finger does.
         Muted(
             when {
@@ -44,13 +51,11 @@ internal fun Nearby(gameId: Long, tenths: Int?, modifier: Modifier = Modifier) {
                 same.size > 1 -> tr("Level with {1} and {2} more", same[0].game.title, same.size - 1)
                 near.above == null -> tr("Above everything you have rated")
                 near.below == null -> tr("Below everything you have rated")
+                below -> ""
                 else -> tr("Between these two")
             }, style = Backlit.meta, maxLines = 1,
         )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-            Neighbour(scores.covers, near.below, tr("Just below"), Modifier.weight(1f))
-            Neighbour(scores.covers, near.above, tr("Just above"), Modifier.weight(1f))
-        }
+        if (!below) { Spacer(Modifier.height(8.dp)); both() }
     }
 }
 
@@ -62,6 +67,6 @@ private fun Neighbour(covers: Covers, entry: GameEntry?, where: String, modifier
     Cover(covers.art(entry.game), entry.game.title, 8.dp, Modifier.size(36.dp, 48.dp).clearAndSetSemantics {}, small = true)
     Column(Modifier.weight(1f)) {
         Text(entry.game.title, style = Backlit.nav, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Muted("$where, ${score(entry.game.tenths!!)}", style = Backlit.meta, maxLines = 1)
+        Muted("$where, ${score(entry.game.tenths!!)}", style = Backlit.meta, maxLines = 2)
     }
 }

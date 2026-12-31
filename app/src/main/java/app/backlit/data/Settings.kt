@@ -3,6 +3,7 @@ package app.backlit.data
 import app.backlit.mark
 import app.backlit.tr
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -22,7 +23,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.Json
 
-enum class ThemeChoice(val english: String) { DARK(mark("Dark")), LIGHT(mark("Light")), PHONE(mark("Follow phone")); val label get() = tr(english) }
+enum class ThemeChoice(val english: String) { DARK(mark("Dark")), LIGHT(mark("Light")), PHONE(mark("Phone")); val label get() = tr(english) }
 
 /** Time being kept on a game. [at] is when it last started, or 0 while it is paused, and [spent] what came before that. [began] is when it started first. All in milliseconds. */
 data class Running(val gameId: Long, val at: Long, val spent: Long, val began: Long = 0) {
@@ -99,9 +100,6 @@ data class Preferences(
     val xboxKey: String = "",
     val xboxPlayer: String = "",
     val xboxSyncedAt: Long = 0,
-    val retroName: String = "",
-    val retroKey: String = "",
-    val retroSyncedAt: Long = 0,
     /** One file, in Google Drive or elsewhere, that is written over every week. */
     val backupFile: String = "",
     val fileBackedUpAt: Long = 0,
@@ -110,7 +108,6 @@ data class Preferences(
     /** Why the last read failed, or null when it did not. A phone without a connection is no reason. */
     val steamTrouble: SteamProblem? = null,
     val xboxTrouble: LinkProblem? = null,
-    val retroTrouble: LinkProblem? = null,
     /** The user has been asked once whether to keep a backup. */
     val backupAsked: Boolean = false,
     /** The same for keeping the library in their account, for someone who signed in before that was there. */
@@ -119,8 +116,6 @@ data class Preferences(
     val monthly: Boolean = true,
     /** The month told about last, such as "2026-11". */
     val monthTold: String = "",
-    /** A free key for IsThereAnyDeal, which knows the prices of other shops. */
-    val dealKey: String = "",
     /** The game a widget shows, by the widget's number. One that is not here follows the current game. */
     val widgets: Map<Int, Long> = emptyMap(),
     /** Backlit installs newer versions of itself. */
@@ -137,14 +132,12 @@ data class Preferences(
     fun stopped(now: Long = System.currentTimeMillis()): List<Stopped> = listOfNotNull(
         steamTrouble?.takeIf { steamConnected && (it.lasts || silent(steamSyncedAt, now)) }?.let { Stopped("Steam", it.name, steamSyncedAt) },
         xboxTrouble?.takeIf { xboxConnected && (it == LinkProblem.KEY_REFUSED || silent(xboxSyncedAt, now)) }?.let { Stopped("Xbox", it.name, xboxSyncedAt) },
-        retroTrouble?.takeIf { retroConnected && (it == LinkProblem.KEY_REFUSED || silent(retroSyncedAt, now)) }?.let { Stopped("RetroAchievements", it.name, retroSyncedAt) },
     )
 
     private fun silent(at: Long, now: Long) = at > 0 && now - at > SILENT
 
     fun shows(extra: Extra) = extra !in hidden
     val xboxConnected get() = xboxKey.isNotEmpty()
-    val retroConnected get() = retroName.isNotEmpty() && retroKey.isNotEmpty()
     val igdbReady get() = igdbId.isNotEmpty() && igdbSecret.isNotEmpty()
     val steamConnected get() = steamKey.isNotEmpty() && steamId.isNotEmpty()
 
@@ -169,7 +162,15 @@ data class Stopped(val service: String, val why: String, val since: Long)
 /** After three days without a good read, even a passing problem is worth a word. */
 private const val SILENT = 3 * 86_400_000L
 
-private val Context.store by preferencesDataStore("settings")
+/** Keys of services Backlit no longer uses do not stay on the phone. */
+private object Gone : DataMigration<androidx.datastore.preferences.core.Preferences> {
+    private val names = setOf("retro_name", "retro_key", "retro_synced_at", "retro_trouble", "deal_key")
+    override suspend fun shouldMigrate(currentData: androidx.datastore.preferences.core.Preferences) = currentData.asMap().keys.any { it.name in names }
+    override suspend fun migrate(currentData: androidx.datastore.preferences.core.Preferences) = currentData.toMutablePreferences().apply { asMap().keys.filter { it.name in names }.forEach { remove(it) } }.toPreferences()
+    override suspend fun cleanUp() = Unit
+}
+
+private val Context.store by preferencesDataStore("settings", produceMigrations = { listOf(Gone) })
 
 class Settings(private val context: Context) {
     private val rawgKey = stringPreferencesKey("rawg_key")
@@ -206,22 +207,17 @@ class Settings(private val context: Context) {
     private val xboxKey = stringPreferencesKey("xbox_key")
     private val xboxPlayer = stringPreferencesKey("xbox_player")
     private val xboxSyncedAt = longPreferencesKey("xbox_synced_at")
-    private val retroName = stringPreferencesKey("retro_name")
-    private val retroKey = stringPreferencesKey("retro_key")
-    private val retroSyncedAt = longPreferencesKey("retro_synced_at")
     private val backupFile = stringPreferencesKey("backup_file")
     private val fileBackedUpAt = longPreferencesKey("file_backed_up_at")
     private val fileFailed = booleanPreferencesKey("file_failed")
     private val hidden = stringSetPreferencesKey("hidden")
     private val steamTrouble = stringPreferencesKey("steam_trouble")
     private val xboxTrouble = stringPreferencesKey("xbox_trouble")
-    private val retroTrouble = stringPreferencesKey("retro_trouble")
     private val backupAsked = booleanPreferencesKey("backup_asked")
     private val keepAsked = booleanPreferencesKey("keep_asked")
     private val monthly = booleanPreferencesKey("monthly")
     private val tab = stringPreferencesKey("tab")
     private val monthTold = stringPreferencesKey("month_told")
-    private val dealKey = stringPreferencesKey("deal_key")
     private val widgets = stringSetPreferencesKey("widgets")
     private val updates = booleanPreferencesKey("updates")
     private val updateCheckedAt = longPreferencesKey("update_checked_at")
@@ -262,21 +258,16 @@ class Settings(private val context: Context) {
             xboxKey = p[xboxKey].orEmpty(),
             xboxPlayer = p[xboxPlayer].orEmpty(),
             xboxSyncedAt = p[xboxSyncedAt] ?: 0,
-            retroName = p[retroName].orEmpty(),
-            retroKey = p[retroKey].orEmpty(),
-            retroSyncedAt = p[retroSyncedAt] ?: 0,
             backupFile = p[backupFile].orEmpty(),
             fileBackedUpAt = p[fileBackedUpAt] ?: 0,
             fileFailed = p[fileFailed] ?: false,
             hidden = p[hidden].orEmpty().mapNotNullTo(mutableSetOf()) { name -> Extra.entries.find { it.name == name } },
             steamTrouble = SteamProblem.entries.find { it.name == p[steamTrouble] },
             xboxTrouble = LinkProblem.entries.find { it.name == p[xboxTrouble] },
-            retroTrouble = LinkProblem.entries.find { it.name == p[retroTrouble] },
             backupAsked = p[backupAsked] ?: false,
             keepAsked = p[keepAsked] ?: false,
             monthly = p[monthly] ?: true,
             monthTold = p[monthTold].orEmpty(),
-            dealKey = p[dealKey].orEmpty(),
             widgets = p[widgets].orEmpty().mapNotNull { line -> line.split(":").let { (it[0].toIntOrNull() ?: return@mapNotNull null) to (it.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null) } }.toMap(),
             updates = p[updates] ?: true,
             updateCheckedAt = p[updateCheckedAt] ?: 0,
@@ -414,14 +405,6 @@ class Settings(private val context: Context) {
         context.store.edit { it[xboxSyncedAt] = value }
     }
 
-    suspend fun setRetro(name: String, key: String) {
-        context.store.edit { it[retroName] = name.trim(); it[retroKey] = key.trim(); it.remove(retroSyncedAt); it.remove(retroTrouble) }
-    }
-
-    suspend fun setRetroSyncedAt(value: Long) {
-        context.store.edit { it[retroSyncedAt] = value }
-    }
-
     /** An empty address stops writing to the file. */
     suspend fun setBackupFile(uri: String) {
         context.store.edit { it[backupFile] = uri; it.remove(fileBackedUpAt); it.remove(fileFailed) }
@@ -438,7 +421,6 @@ class Settings(private val context: Context) {
     /** Null after a good read. Being offline says nothing about the service, so it changes nothing. */
     suspend fun setSteamTrouble(problem: SteamProblem?) { if (problem != SteamProblem.OFFLINE) trouble(steamTrouble, problem?.name) }
     suspend fun setXboxTrouble(problem: LinkProblem?) { if (problem != LinkProblem.OFFLINE) trouble(xboxTrouble, problem?.name) }
-    suspend fun setRetroTrouble(problem: LinkProblem?) { if (problem != LinkProblem.OFFLINE) trouble(retroTrouble, problem?.name) }
 
     private suspend fun trouble(key: androidx.datastore.preferences.core.Preferences.Key<String>, name: String?) {
         context.store.edit { if (name == null) it.remove(key) else it[key] = name }
@@ -457,7 +439,6 @@ class Settings(private val context: Context) {
     }
 
     suspend fun setMonthTold(month: String) = set(monthTold, month)
-    suspend fun setDealKey(value: String) = set(dealKey, value.trim())
 
     suspend fun setUpdates(value: Boolean) { context.store.edit { it[updates] = value } }
     suspend fun setUpdateCheckedAt(value: Long) { context.store.edit { it[updateCheckedAt] = value } }

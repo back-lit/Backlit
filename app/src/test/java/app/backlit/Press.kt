@@ -92,10 +92,11 @@ fun ComposeTestRule.seek(words: String) {
     onNode(hasSetTextAction()).performTextReplacement(words); waitForIdle()
 }
 
-/** Folds out the settings few people need. On a tablet they stand open. */
-fun ComposeTestRule.more() {
-    waitUntil(8_000) { waitForIdle(); onAllNodes((hasText("More") or hasText("Take the tour again")) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-    if (onAllNodes(hasText("More") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) onNode(hasText("More") and hasClickAction()).press(this); waitForIdle()
+/** Opens a part of the settings from its tile. */
+fun ComposeTestRule.part(name: String) {
+    val tile = hasText(name) and hasClickAction()
+    waitUntil(8_000) { waitForIdle(); onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
+    onNode(tile).press(this); waitForIdle()
 }
 
 /** Something whose tap is announced as [label]. */

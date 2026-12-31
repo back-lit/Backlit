@@ -211,16 +211,6 @@ class ShelvesTest {
         assertEquals(2, library.all().size)
     }
 
-    @Test fun `RetroAchievements adds progress to a game that is here on the same system`() = runBlocking {
-        val id = library.add(Game(title = "Chrono Trigger", shelf = Shelf.FINISHED), "SNES")
-        val retro = RetroGame(319, "Chrono Trigger", "SNES", null, 40, 77, 5)
-        library.addFromRetro(listOf(retro, retro.copy(id = 5, title = "Metroid", console = "NES")))
-        assertEquals(2, library.all().size)
-        assertEquals(40, entry(id).game.retroDone)
-        library.syncRetro(listOf(retro.copy(done = 41)))
-        assertEquals(41, entry(id).game.retroDone)
-    }
-
     @Test fun `a sale is told once, and again only when it is better or new`() = runBlocking {
         val id = game("Outer Wilds", Shelf.WISHLIST)
         library.fillPrice(id, 753640, StorePrice(2499, 2499, "USD"))

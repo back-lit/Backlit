@@ -254,7 +254,7 @@ fun Pill(
 
 /** Two or three views of the same thing, side by side in one piece of glass. */
 @Composable
-fun Segments(labels: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier, tight: Boolean = labels.size > 3) {
+fun Segments(labels: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier, tight: Boolean = labels.size > 3, icons: List<ImageVector> = emptyList()) {
     val c = Backlit.colors
     Row(modifier.fillMaxWidth().control(28.dp).padding(4.dp).selectableGroup()) {
         labels.forEachIndexed { i, label ->
@@ -263,7 +263,14 @@ fun Segments(labels: List<String>, chosen: Int, choose: (Int) -> Unit, modifier:
                 Modifier.weight(if (labels.size > 3) label.length + 3f else 1f).clip(RoundedCornerShape(24.dp)).then(if (i == chosen) Modifier.background(c.main) else Modifier)
                     .selectable(i == chosen, role = Role.Tab) { choose(i) }.heightIn(min = 48.dp).padding(horizontal = if (tight) 4.dp else 12.dp),
                 Alignment.Center,
-            ) { Text(label, color = if (i == chosen) c.onMain else c.ink, style = Backlit.nav, textAlign = TextAlign.Center) }
+            ) {
+                val ink = if (i == chosen) c.onMain else c.ink
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Large text needs the room for itself.
+                    if (LocalDensity.current.fontScale < 1.2f) icons.getOrNull(i)?.let { Icon(it, null, Modifier.size(18.dp), ink) }
+                    Text(label, color = ink, style = Backlit.nav, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }

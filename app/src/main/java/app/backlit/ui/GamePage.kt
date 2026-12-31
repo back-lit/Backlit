@@ -294,7 +294,6 @@ internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier, openC
     Lines(tr("Your verdict"), listOf(
         tr("Awards") to entry.awards.sortedWith(compareByDescending<Award> { it.year }.thenBy { it.kind }).joinToString(", ") { "${it.kind.label} ${it.year}" },
         tr("Dropped for") to game.dropReason?.takeIf { game.shelf == Shelf.DROPPED }?.label.orEmpty(),
-        tr("Retro") to game.retroTotal?.takeIf { it > 0 }?.let { tr("{1} of {2} achievements", game.retroDone ?: 0, it) }.orEmpty(),
     ), modifier)
     Lines(tr("Details"), listOf(
         tr("Released") to (game.releasedOn?.let(::fullDay) ?: game.year?.toString().orEmpty()),

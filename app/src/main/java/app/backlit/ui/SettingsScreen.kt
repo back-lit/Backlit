@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.compositeOver
@@ -99,21 +104,25 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.launch
 
 /** What the app can read from, each with a page of its own. */
-enum class Connection(val english: String) { STEAM("Steam"), XBOX("Xbox"), RETRO("RetroAchievements"), PHONE(mark("Games on this phone")), SEARCH(mark("Game search")), TIMES(mark("Time to beat")), COVERS(mark("Box art")), DEALS(mark("Sales in other stores")); val title get() = tr(english) }
+enum class Connection(val english: String) { STEAM("Steam"), XBOX("Xbox"), PHONE(mark("Games on this phone")), SEARCH(mark("Game search")), TIMES(mark("Time to beat")), COVERS(mark("Box art")); val title get() = tr(english) }
 
 /** One row of the settings: what is on it, and what someone may type to find it. */
 private class Setting(val title: String, val detail: String?, val words: String, val leads: (() -> Unit)? = null, val body: @Composable ColumnScope.() -> Unit = {})
 
 private val FOLLOW_WORDS = mark("bluesky friends social share people account sign in sign out profile feed blocked muted unmute")
 
-/** Everything on one page. Rows fold out in place, and typing leaves only what fits. */
+/** What a tile of the settings opens. */
+enum class SettingsPart(val english: String) { ACCOUNT(mark("Bluesky account")), CONNECTIONS(mark("Connections")), ALERTS(mark("Alerts")), SHOW(mark("What to show")), CHANGES(mark("Recent changes")), BACKUP(mark("Backup")), ABOUT(mark("About")), DELETE(mark("Delete games")); val title get() = tr(english) }
+
+private class Door(val icon: ImageVector, val title: String, val detail: String, val open: () -> Unit)
+
+/** A tile for each part, with how it stands. Typing looks through all of them at once. [part] is the one whose own page this is. */
 @Composable
-fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> Unit, back: () -> Unit) {
+fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> Unit, back: () -> Unit, part: SettingsPart? = null) {
     val saved = state.preferences
     val phone by model.phone.collectAsStateWithLifecycle()
     val steam by model.steam.collectAsStateWithLifecycle()
     val xbox by model.xbox.collectAsStateWithLifecycle()
-    val retro by model.retro.collectAsStateWithLifecycle()
     val people by model.social.state.collectAsStateWithLifecycle()
     val copy by model.vault.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -131,105 +140,145 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
         when (to) {
             Connection.STEAM -> if (!saved.steamConnected) tr("Off") else if (steam.problem != null || "Steam" in stopped) tr("Needs a look") else tr("Connected")
             Connection.XBOX -> if (!saved.xboxConnected) tr("Off") else if (xbox.problem != null || "Xbox" in stopped) tr("Needs a look") else tr("Connected")
-            Connection.RETRO -> if (!saved.retroConnected) tr("Off") else if (retro.problem != null || "RetroAchievements" in stopped) tr("Needs a look") else tr("Connected")
             Connection.PHONE -> if (!phone.allowed) tr("Off") else if (counted == 0) tr("On") else trn(counted, "1 game", "{n} games")
             Connection.SEARCH -> if (saved.rawgKey.isEmpty() && !saved.igdbReady) tr("Stores only") else tr("Ready")
             Connection.TIMES -> if (saved.igdbReady) tr("Ready") else tr("No key")
             Connection.COVERS -> if (saved.gridKey.isEmpty()) tr("No key") else tr("Ready")
-            Connection.DEALS -> if (saved.dealKey.isEmpty()) tr("No key") else tr("Ready")
         },
         when (to) {
             Connection.STEAM -> tr("account sync hours import disconnect")
             Connection.XBOX -> tr("account sync hours import openxbl disconnect")
-            Connection.RETRO -> tr("account achievements import disconnect")
             Connection.PHONE -> tr("mobile android usage access play time")
             Connection.SEARCH -> tr("rawg key database")
             Connection.TIMES -> tr("igdb twitch key hours length")
             Connection.COVERS -> tr("steamgriddb key covers pictures")
-            Connection.DEALS -> tr("isthereanydeal itad key prices cheap discount shops wishlist")
         },
     ) { Connect(model, state, to, open) }
 
     // Only what is set up has a row of its own. The rest waits behind one.
     val (linked, others) = Connection.entries.map(::connection).partition { it.detail !in setOf(tr("Off"), tr("No key"), tr("Stores only")) }
-    var adding by rememberSaveable { mutableStateOf(false) }
     val updates = if (model.updates) Setting(tr("Updates"), update.ready?.let { tr("{1} is ready", it) } ?: BuildConfig.VERSION_NAME, tr("version new release install download automatic github")) { Updates(model, saved, update) } else null
-    val first = listOfNotNull(
-        updates?.takeIf { update.ready != null },
-        if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS)) { SocialSettings(model, people, open) } else null,
-    ) + linked
-    val second = listOfNotNull(
-        if (people.signedIn && (copy.on || copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Setting(
-                tr("Your library"), if (!people.keeps || copy.stranger || copy.declined) tr("Only on this phone") else if (copy.waiting) tr("Waiting") else if (copy.safe) tr("In your account") else tr("Saving"), tr("backup sync cloud bluesky private copy new phone export import"),
-            ) { Account(model, people, copy) } else null,
-        // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
-        if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) },
-        Setting(tr("Alerts"), null, tr("notifications remind ask sales steam after play note monthly recap")) { Alerts(model, state) },
-    )
-    val rest = listOfNotNull(
-        Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) },
-        // Only where Android sends them to the browser.
-        if (phone.links) null else Setting(tr("Open links in Backlit"), tr("Off"), tr("browser web page post share link default"), {
+    val account = if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS) + " " + tr("backup sync cloud bluesky private copy new phone export import")) {
+            if (people.signedIn && (copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Account(model, people, copy)
+            SocialSettings(model, people, open)
+        } else null
+    // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
+    val backup = if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) }
+    val files = if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) }
+    val alerts = Setting(tr("Alerts"), null, tr("notifications remind ask sales steam after play note monthly recap")) { Alerts(model, state) }
+    val shown = Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) }
+    // Only where Android sends them to the browser.
+    val links = if (phone.links) null else Setting(tr("Open links in Backlit"), tr("Off"), tr("browser web page post share link default"), {
                 try { context.startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:${context.packageName}"))) } catch (e: ActivityNotFoundException) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-            }),
-        if (Build.VERSION.SDK_INT < 33 || !Language.several) null else Setting(tr("Language"), Language.locale.getDisplayLanguage(Language.locale).replaceFirstChar(Char::titlecase), "language translation", {
+            })
+    val language = if (Build.VERSION.SDK_INT < 33 || !Language.several) null else Setting(tr("Language"), Language.locale.getDisplayLanguage(Language.locale).replaceFirstChar(Char::titlecase), "language translation", {
                 context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${context.packageName}")))
-            }),
-        Setting(tr("Recent changes"), if (changes.isEmpty()) tr("None") else null, tr("undo history sync take back restore")) { Changes(model, changes) },
-        if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) },
-        Setting(tr("Tidy up"), if (untidy > 0) "$untidy" else null, tr("duplicates twice merge combine missing covers finish dates platforms unknown days"), { open("tidy") }).takeIf { state.entries.isNotEmpty() },
-        Setting(tr("Delete games"), null, tr("remove backlog library everything clear")) { Removing(model, state) },
-        updates?.takeIf { update.ready == null },
-        Setting(tr("Take the tour again"), null, tr("help welcome start introduction"), { open("tour") }),
-        Setting(tr("Credits and privacy"), null, tr("about rawg igdb isthereanydeal licence data tracking")) { Credits() },
-    )
-    val typed = find.trim().lowercase()
-    fun Setting.fits() = typed.isEmpty() || typed in "$title $words".lowercase()
+            })
+    val recent = Setting(tr("Recent changes"), if (changes.isEmpty()) tr("None") else null, tr("undo history sync take back restore")) { Changes(model, changes) }
+    val tidy = Setting(tr("Tidy up"), if (untidy > 0) "$untidy" else null, tr("duplicates twice merge combine missing covers finish dates platforms unknown days"), { open("tidy") }).takeIf { state.entries.isNotEmpty() }
+    val removing = Setting(tr("Delete games"), null, tr("remove backlog library everything clear")) { Removing(model, state) }
+    val tour = Setting(tr("Take the tour again"), null, tr("help welcome start introduction"), { open("tour") })
+    val credits = Setting(tr("Credits and privacy"), null, tr("about rawg igdb licence data tracking")) { Credits() }
     val tilts = tr("Move with the phone")
-    val left = (first + others + second + rest).filter { it.fits() }
-    // With only one row left, there is nothing else to tap.
-    val only = left.singleOrNull()?.takeIf { typed.isNotEmpty() }
-    val focus = remember { FocusRequester() }
     fun fold(name: String) { folded = ArrayList(if (name in folded) folded - name else folded + name) }
-
-    val rows = @Composable { some: List<Setting> ->
-        some.forEach { one ->
+    val rows = @Composable { some: List<Setting>, only: Setting? ->
+        some.forEachIndexed { i, one ->
             key(one.title) {
-                Line()
+                if (i > 0) Line()
                 if (one.leads != null) OpenRow(one.title, one.detail, one.leads)
                 else FoldRow(one.title, one.detail, one === only || one.title in folded, { fold(one.title) }, one.body)
             }
         }
     }
-    val tiltRow = @Composable { Line(); SwitchRow(tilts, saved.moves, { model.setMoves(it) }, Modifier.padding(horizontal = 20.dp), under = tr("The background follows how you hold it")) }
+    val tiltRow = @Composable { inset: Dp -> SwitchRow(tilts, saved.moves, { model.setMoves(it) }, Modifier.padding(horizontal = inset), under = tr("The background follows how you hold it")) }
 
-    SettingsPage(tr("Settings"), back, wide = true, { RoundAction(if (searching) Icons.Close else Icons.Search, if (searching) tr("Close search") else tr("Search settings"), { searching = !searching; find = "" }) }) {
+    if (part != null) {
+        // Signing out from here leaves nothing to show.
+        if (part == SettingsPart.ACCOUNT) LaunchedEffect(people.joined) { if (!people.joined) back() }
+        return SettingsPage(part.title, back) {
+            when (part) {
+                SettingsPart.ACCOUNT -> account?.body?.invoke(this)
+                SettingsPart.CONNECTIONS -> Column(Modifier.outset(20.dp)) { rows(linked + others, null) }
+                SettingsPart.ALERTS -> alerts.body(this)
+                SettingsPart.SHOW -> { shown.body(this); Slab(Modifier.fillMaxWidth()) { tiltRow(0.dp) } }
+                SettingsPart.CHANGES -> recent.body(this)
+                SettingsPart.BACKUP -> { backup?.body?.invoke(this); files?.body?.invoke(this) }
+                SettingsPart.DELETE -> removing.body(this)
+                SettingsPart.ABOUT -> {
+                    updates?.body?.invoke(this)
+                    Column(Modifier.outset(20.dp)) { rows(listOfNotNull(links, language, tour, credits), null) }
+                }
+            }
+        }
+    }
+
+    fun page(to: SettingsPart) = { open("settings/${to.name}") }
+    val typed = find.trim().lowercase()
+    fun Setting.fits() = typed.isEmpty() || typed in "$title $words".lowercase()
+    val left = (listOfNotNull(account) + linked + others + listOfNotNull(updates, backup, files, alerts, shown, links, language, recent, tidy, removing, tour, credits)).filter { it.fits() }
+    // With only one row left, there is nothing else to tap.
+    val only = left.singleOrNull()?.takeIf { typed.isNotEmpty() }
+    val focus = remember { FocusRequester() }
+
+    SettingsPage(tr("Settings"), back, wide = true, action = { RoundAction(if (searching) Icons.Close else Icons.Search, if (searching) tr("Close search") else tr("Search settings"), { searching = !searching; find = "" }) }) {
         if (searching) {
             LaunchedEffect(Unit) { focus.requestFocus() }
             SearchField(find, { find = it }, tr("Search settings"), Modifier.fillMaxWidth().focusRequester(focus))
         }
         if (typed.isNotEmpty()) Column(Modifier.outset(20.dp)) {
-            rows(left)
+            rows(left, only)
             val look = typed in tr("theme look dark light follow phone").lowercase()
             val tilt = typed in "$tilts ${tr("tilt background")}".lowercase()
             if (look) Look(model, state, Modifier.padding(horizontal = 20.dp))
-            if (tilt) tiltRow()
+            if (tilt) tiltRow(20.dp)
             if (left.isEmpty() && !look && !tilt) Muted(tr("No setting matches \"{1}\"", find.trim()), Modifier.padding(horizontal = 24.dp), Backlit.body)
         } else {
-            val main = @Composable { Column {
-                Look(model, state)
-                Column(Modifier.padding(top = 20.dp).outset(20.dp)) {
-                    rows(first)
-                    if (others.isNotEmpty()) { Line(); FoldRow(tr("Add a connection"), if (linked.isEmpty()) tr("Steam, Xbox and more") else null, adding, { adding = !adding }) { rows(others) } }
-                    rows(second)
-                    tiltRow()
-                    if (!twoPanes) { Line(); FoldRow(tr("More"), null, tr("More") in folded, { fold(tr("More")) }) { rows(rest) } }
+            if (account != null) people.me?.let { me ->
+                Slab(Modifier.fillMaxWidth(), PaddingValues(16.dp), page(SettingsPart.ACCOUNT)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Face(me, 48)
+                        Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item); Muted(if (people.signedIn) me.at else tr("Needs a look")) }
+                        Icon(Icons.Next, null, Modifier.size(20.dp), Backlit.colors.muted)
+                    }
                 }
-            } }
-            // On a tablet there is room for all of it.
-            if (twoPanes) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(48.dp)) { Box(Modifier.weight(1f)) { main() }; Column(Modifier.weight(1f)) { Column(Modifier.outset(20.dp)) { rows(rest) } } }
-            else main()
+            }
+            Look(model, state)
+            val alarms = remember(saved) { if (!Reminder.allowed(context)) 0 else listOf(saved.askAfter, saved.sales, saved.monthly).count { it } }
+            val trouble = linked.any { it.detail == tr("Needs a look") }
+            val tiles = listOfNotNull(
+                Door(Icons.Link, SettingsPart.CONNECTIONS.title, if (trouble) tr("Needs a look") else if (linked.isEmpty()) tr("Steam, Xbox and more") else linked.joinToString(", ") { it.title }, page(SettingsPart.CONNECTIONS)),
+                Door(Icons.Bell, SettingsPart.ALERTS.title, if (alarms == 0) tr("Off") else tr("{1} on", alarms), page(SettingsPart.ALERTS)),
+                Door(Icons.Eye, SettingsPart.SHOW.title, shown.detail.orEmpty(), page(SettingsPart.SHOW)),
+                tidy?.let { Door(Icons.Tidy, it.title, if (untidy == 0) tr("Nothing to do") else tr("{1} to look at", untidy), it.leads!!) },
+                Door(Icons.Undo, SettingsPart.CHANGES.title, changes.firstOrNull()?.let { tr("Last one {1}", ago(it.at)) } ?: tr("None"), page(SettingsPart.CHANGES)),
+                backup?.let { Door(Icons.File, SettingsPart.BACKUP.title, it.detail.orEmpty(), page(SettingsPart.BACKUP)) },
+                Door(Icons.Info, SettingsPart.ABOUT.title, update.ready?.let { tr("{1} is ready", it) } ?: tr("Version {1}", BuildConfig.VERSION_NAME), page(SettingsPart.ABOUT)),
+                if (state.entries.isEmpty()) null else Door(Icons.Trash, SettingsPart.DELETE.title, "", page(SettingsPart.DELETE)),
+            )
+            Tiles(tiles, if (twoPanes) 3 else 2)
         }
+    }
+}
+
+/** Tiles of one height in each row. One that is left over lies across the page. */
+@Composable
+private fun Tiles(tiles: List<Door>, across: Int) = tiles.chunked(across).forEach { some ->
+    if (some.size == 1) Slab(Modifier.fillMaxWidth(), PaddingValues(16.dp), some[0].open) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Icon(some[0].icon, null, Modifier.size(24.dp)); Text(some[0].title, Modifier.weight(1f), style = Backlit.item)
+            if (some[0].detail.isNotEmpty()) Muted(some[0].detail)
+            Icon(Icons.Next, null, Modifier.size(20.dp), Backlit.colors.muted)
+        }
+    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+        some.forEach { one ->
+            Slab(Modifier.weight(1f).fillMaxHeight(), PaddingValues(16.dp), one.open) {
+                Icon(one.icon, null, Modifier.size(24.dp))
+                Spacer(Modifier.height(20.dp))
+                Text(one.title, style = Backlit.item)
+                if (one.detail.isNotEmpty()) Muted(one.detail, maxLines = 2)
+            }
+        }
+        repeat(across - some.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -258,12 +307,10 @@ private fun Connect(model: BacklitViewModel, state: AppState, to: Connection, op
     when (to) {
         Connection.STEAM -> SteamSettings(model, state.preferences) { open("steam") }
         Connection.XBOX -> XboxSettings(model, state.preferences) { open("xbox") }
-        Connection.RETRO -> RetroSettings(model, state.preferences) { open("retro") }
         Connection.PHONE -> PhoneSettings(model, state) { open("phone") }
         Connection.SEARCH -> GameSearch(model, state.preferences.rawgKey)
         Connection.TIMES -> TimeToBeat(model, state.preferences)
         Connection.COVERS -> BoxArt(model, state.preferences.gridKey)
-        Connection.DEALS -> OtherStores(model, state.preferences.dealKey)
     }
 }
 
@@ -332,7 +379,7 @@ private fun ago(at: Long): String {
 /** Dark, light, or whichever the phone is in. */
 @Composable
 private fun Look(model: BacklitViewModel, state: AppState, modifier: Modifier = Modifier) =
-    Segments(ThemeChoice.entries.map { it.label }, state.preferences.theme.ordinal, { model.setTheme(ThemeChoice.entries[it]) }, modifier.padding(top = 4.dp))
+    Segments(ThemeChoice.entries.map { it.label }, state.preferences.theme.ordinal, { model.setTheme(ThemeChoice.entries[it]) }, modifier, icons = listOf(Icons.Moon, Icons.Sun, Icons.Phone))
 
 /** Phones disagree on what kind of file a CSV is. */
 internal val TABLES = arrayOf("text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream")
@@ -370,16 +417,12 @@ private fun Files(model: BacklitViewModel, state: AppState) {
     )
 }
 
-/** Where the library is besides this phone. */
+/** Only while the library is not in the account. Once it is, there is nothing to do here. */
 @Composable
 private fun Account(model: BacklitViewModel, people: SocialState, copy: Copy) = Slab(Modifier.fillMaxWidth()) {
-    val out = copy.stranger || copy.declined
-    Muted(
-        if (!people.keeps || out) tr("Keep it in your Bluesky account and it comes back when you sign in. Other people can\u2019t see it.")
-        else if (copy.waiting) tr("Some changes are not in your account yet. They are sent as soon as it answers.")
-        else tr("Other people can\u2019t see it. It comes back when you sign in, on any phone."),
-    )
-    if (!people.keeps || out) MainButton(if (people.joining) tr("Opening Bluesky") else tr("Keep it in {1}", people.me?.at.orEmpty()), { if (out) model.addToAccount() else model.keepLibrary() }, Modifier.fillMaxWidth().padding(top = 16.dp), !people.joining)
+    SectionTitle(tr("Your library is only on this phone"))
+    Muted(tr("Keep it in your account and it comes back when you sign in. Other people can\u2019t see it."), Modifier.padding(top = 2.dp, bottom = 16.dp))
+    QuietButton(if (people.joining) tr("Opening Bluesky") else tr("Keep it in my account"), { if (copy.stranger || copy.declined) model.addToAccount() else model.keepLibrary() }, Modifier.fillMaxWidth(), !people.joining)
 }
 
 /** The backlog can be brought back from Recent changes, so it goes without a question. The whole library cannot. */
@@ -409,9 +452,9 @@ private fun Credits() {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("What leaves this phone"))
         Muted(
-            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB, IGDB or IsThereAnyDeal, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
-                tr("Steam, OpenXBL and RetroAchievements are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
-                tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under Updates. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
+            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
+                tr("Steam and OpenXBL are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
+                tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under About. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
             Modifier.padding(top = 6.dp),
         )
     }
@@ -419,8 +462,7 @@ private fun Credits() {
         SectionTitle(tr("Credits"))
         Muted(tr("Game search comes from Steam, the App Store and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG."), Modifier.padding(top = 6.dp))
         TextLink(tr("Visit rawg.io"), "https://rawg.io")
-        Muted(tr("Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam and IsThereAnyDeal."))
-        TextLink(tr("Visit isthereanydeal.com"), "https://isthereanydeal.com")
+        Muted(tr("Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam."))
         TextLink(tr("Visit igdb.com"), "https://www.igdb.com")
         Muted(tr("Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."), Modifier.padding(bottom = 12.dp))
     }
@@ -532,12 +574,6 @@ private fun BoxArt(model: BacklitViewModel, saved: String) = KeySlab(
     tr("A free key replaces missing and wide covers, and adds more under Change cover. Covers you chose stay."),
     tr("Get a key in your SteamGridDB preferences"), "https://www.steamgriddb.com/profile/preferences/api", "SteamGridDB", tr("Covers are on their way"),
     saved, model::checkGridKey, model::setGridKey,
-)
-
-@Composable
-private fun OtherStores(model: BacklitViewModel, saved: String) = KeySlab(
-    tr("With a free key, your wishlist shows the lowest price across PC stores, and you hear about their sales too."),
-    tr("Get a key at isthereanydeal.com"), "https://isthereanydeal.com/apps/my/", "IsThereAnyDeal", tr("Prices are on their way"), saved, model::checkDealKey, model::setDealKey,
 )
 
 @Composable

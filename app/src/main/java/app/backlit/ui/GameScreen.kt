@@ -488,8 +488,9 @@ fun RatingField(tenths: Int?, onChange: (Int?) -> Unit, gameId: Long) {
 
 /** A tenth down or up, on both sides of [score] or together after it. */
 @Composable
-fun ScoreSteps(tenths: Int, onChange: (Int?) -> Unit, score: @Composable () -> Unit = {}) {
-    val said = Modifier.semantics { stateDescription = tr("{1} out of 10", score(tenths)) }
+/** With [round] each stands on a piece of glass of its own. */
+fun ScoreSteps(tenths: Int, onChange: (Int?) -> Unit, round: Boolean = false, score: @Composable () -> Unit = {}) {
+    val said = (if (round) Modifier.control(24.dp) else Modifier).semantics { stateDescription = tr("{1} out of 10", score(tenths)) }
     IconAction(Icons.Minus, tr("A tenth lower"), { onChange(tenths - 1) }, said, enabled = tenths > 1)
     score()
     IconAction(Icons.Add, tr("A tenth higher"), { onChange(tenths + 1) }, said, enabled = tenths < 100)

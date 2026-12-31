@@ -53,7 +53,7 @@ class FlowTest {
         app.settings.setWelcomed(true)
         app.settings.setTab("")
         app.settings.setView(LibraryView.SMALL); app.settings.setOrder(""); app.settings.setBanner(null)
-        app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setBackupFile("")
+        app.settings.setTimer(null); app.settings.setSales(false); app.settings.setXbox("", ""); app.settings.setBackupFile("")
         Extra.entries.forEach { app.settings.setShown(it, true) }
     }
 
@@ -151,7 +151,7 @@ class FlowTest {
             ui.onNode(hasSetTextAction()).performTextInput("Look up.")
             scenario.recreate()
             waitFor("Look up.")
-            tap("Done")
+            tap("Save")
             waitFor("Review saved")
             assertEquals("Look up.", only().game.review)
             tap("Undo")
@@ -380,7 +380,7 @@ class FlowTest {
             waitFor("Finish 13 games in"); waitFor("of 13")
 
             ui.onNodeWithContentDescription("Settings").performClick()
-            ui.more(); ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
+            ui.part("Delete games")
             waitFor("Delete entire library")
             ui.onNode(hasText("Delete entire library")).press(ui)
             waitFor("all 6 games")
@@ -409,8 +409,8 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            waitFor("Follow phone")
-            ui.onNode(hasText("Follow phone") and hasClickAction()).press(ui); until { saved().theme == ThemeChoice.PHONE }
+            waitFor("Phone")
+            ui.onNode(hasText("Phone") and hasClickAction()).press(ui); until { saved().theme == ThemeChoice.PHONE }
             ui.onNode(hasText("Dark") and hasClickAction()).press(ui); until { saved().theme == ThemeChoice.DARK }
             listOf("Slate", "Graphite", "Lava lamp", "Lit by the game", "Colors and movement").forEach { ui.onNodeWithText(it).assertDoesNotExist() }
         }
@@ -470,13 +470,13 @@ class FlowTest {
             ui.onNodeWithContentDescription("Home").performClick()
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            ui.more(); ui.onNode(hasText("Delete games") and hasClickAction()).press(ui)
+            ui.part("Delete games")
             waitFor("Remove 2 backlog games")
             ui.onNode(hasText("Remove 2 backlog games")).press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); all().none { it.game.shelf == Shelf.BACKLOG } }
             assertEquals(4, all().size)
             // Long after the message is gone, the list of changes still has it.
-            ui.onNode(hasText("Recent changes") and hasClickAction()).press(ui)
+            back(); ui.part("Recent changes")
             waitFor("All its games deleted")
             ui.onAllNodes(hasText("Undo") and hasClickAction()).onFirst().press(ui)
             ui.waitUntil(5_000) { ui.waitForIdle(); all().size == 6 }
@@ -637,7 +637,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
-            ui.more()
+            ui.part("About")
             ui.onNode(hasText("Take the tour again")).press(ui)
             waitFor("3 games found")
             ui.onNode(hasText("Put the rest of them in your backlog")).assertIsDisplayed()
@@ -926,7 +926,7 @@ class FlowTest {
         }
     }
 
-    @Test fun `connect Xbox and RetroAchievements, and add what they know`() {
+    @Test fun `connect Xbox, and add what it knows`() {
         val server = FakeRawg()
         app.linksUrl = server.url
         server.routes["/player/titleHistory"] = """{"xuid":"99","titles":[{"titleId":"1","name":"Halo Infinite","type":"Game","titleHistory":{"lastTimePlayed":"2026-05-01T20:00:00Z"}}]}"""
@@ -936,11 +936,7 @@ class FlowTest {
             type("OpenXBL key", "key"); ui.onNode(hasText("Connect Xbox")).press(ui); waitFor("Sync now")
             tap("Add games"); tap("Halo Infinite"); tap("Add 1 game")
             until { meanwhile { app.library.all() }.singleOrNull()?.minutes == 754 }
-            waitFor("Sync now"); tap("Disconnect"); waitFor("Connect Xbox"); back()
-            server.body = """[{"GameID":319,"ConsoleID":3,"ConsoleName":"SNES","Title":"Chrono Trigger","ImageIcon":"/Images/1.png","ImageBoxArt":"/Images/2.png","LastPlayed":"2023-10-27 00:30:04","NumPossibleAchievements":77,"NumAchieved":23}]"""
-            tap("Import"); tap("From RetroAchievements"); waitFor("Web API key"); type("User name", "me"); type("Web API key", "key"); ui.onNode(hasText("Connect RetroAchievements")).press(ui); waitFor("Sync now")
-            tap("Add games"); waitFor("23 of 77"); tap("Chrono Trigger"); tap("Add 1 game")
-            until { game("Chrono Trigger").game.retroDone == 23 }
+            waitFor("Sync now"); tap("Disconnect"); waitFor("Connect Xbox")
         }
         server.stop()
     }
@@ -985,10 +981,10 @@ class FlowTest {
         }
         val before = meanwhile { app.library.entry(id) }!!
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.toPlaying(); waitFor("Find the owl"); ui.onNodeWithContentDescription("Settings").performClick(); ui.more(); waitFor("Everything"); ui.onNode(hasText("What to show") and hasClickAction()).press(ui); waitFor("deletes nothing")
+            ui.toPlaying(); waitFor("Find the owl"); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Everything"); ui.part("What to show"); waitFor("deletes nothing")
             Extra.entries.forEach { ui.onNode(hasText(it.label) and isToggleable()).press(ui) }
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
-            waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
+            back(); waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("More appears here")
             ui.onAllNodes(hasText("under 10 hours", substring = true)).assertCountEquals(0)

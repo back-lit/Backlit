@@ -33,7 +33,7 @@ class LinksTest {
 
     @After fun stop() = runBlocking {
         server.stop()
-        app.settings.setTimer(null); app.settings.setXbox("", ""); app.settings.setRetro("", ""); app.settings.setSales(false); app.settings.setBackupFile("")
+        app.settings.setTimer(null); app.settings.setXbox("", ""); app.settings.setSales(false); app.settings.setBackupFile("")
     }
 
     private fun problem(block: suspend () -> Unit): LinkProblem? = try { runBlocking { block() }; null } catch (e: LinkException) { e.problem }
@@ -73,15 +73,6 @@ class LinksTest {
         assertEquals(745, app.library.all().single().minutes)
         assertFalse("only the user's own games are asked about", server.bodies.any { "\"7\"" in it })
         assertTrue(saved().xboxSyncedAt > 0)
-    }
-
-    @Test fun `RetroAchievements lists what was played lately`() = runBlocking {
-        server.body = """[{"GameID":319,"ConsoleID":3,"ConsoleName":"SNES","Title":"Chrono Trigger","ImageIcon":"/Images/1.png","ImageBoxArt":"/Images/2.png","LastPlayed":"2023-10-27 00:30:04","NumPossibleAchievements":77,"NumAchieved":23}]"""
-        val game = Retro(server.url).recent("me too", "key").single()
-        assertEquals(RetroGame(319, "Chrono Trigger", "SNES", "https://media.retroachievements.org/Images/2.png", 23, 77, 1698366604000), game)
-        assertTrue("u=me+too&y=key" in server.asked)
-        server.body = """{"message":"Unauthenticated."}"""
-        assertEquals(LinkProblem.SERVER, problem { Retro(server.url).recent("a", "b") })
     }
 
     @Test fun `Steam's price is read, and a game without one is not an error`() = runBlocking {

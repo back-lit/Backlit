@@ -95,9 +95,12 @@ fun FaintPeople(count: Int = 4) = Column {
 @Composable
 fun FaintPosts(count: Int = 2) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     repeat(count) {
-        Column(Modifier.fillMaxWidth().acrylic().padding(16.dp), Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Faint(Modifier.size(40.dp), 20.dp); FaintLines(.5f, .24f, Modifier.weight(1f), high = 10.dp) }
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) { Faint(Modifier.size(96.dp, 144.dp), 12.dp); FaintLines(.8f, .5f, Modifier.weight(1f).padding(top = 4.dp), high = 12.dp) }
+        Row(Modifier.outset(12.dp).fillMaxWidth().acrylic(), Arrangement.spacedBy(16.dp)) {
+            Faint(Modifier.size(142.dp, 213.dp), 0.dp)
+            Column(Modifier.weight(1f).padding(top = 20.dp, end = 16.dp), Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Faint(Modifier.size(32.dp), 16.dp); FaintLines(.7f, .4f, Modifier.weight(1f), high = 10.dp) }
+                FaintLines(.8f, .5f, Modifier.fillMaxWidth(), high = 12.dp)
+            }
         }
     }
 }

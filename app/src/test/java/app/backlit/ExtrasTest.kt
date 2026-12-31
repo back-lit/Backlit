@@ -363,9 +363,8 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun changes24() = open(before = ::evenings) {
-        ui.atHome(); desc("Settings").performClick(); ui.more(); waitFor("Recent changes")
-        ui.onNode(hasText("Recent changes") and hasClickAction()).press(ui); waitFor("Rated 9.5"); ui.onNode(hasText("Backup") and hasClickAction()).performScrollTo(); shoot("u-changes")
-        ui.onNode(hasText("Alerts") and hasClickAction()).press(ui); waitFor("Ask how it was"); shoot("u-alerts")
+        ui.atHome(); desc("Settings").performClick(); ui.part("Recent changes"); waitFor("Rated 9.5"); shoot("u-changes"); back()
+        ui.part("Alerts"); waitFor("Ask how it was"); shoot("u-alerts")
     }
 
     @Test fun find24() = open(before = ::tidy) {
@@ -481,8 +480,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun shops25() = open(before = ::tidy) {
-        ui.atHome(); desc("Settings").performClick(); waitFor("Add a connection"); ui.onNodeWithText("Add a connection").press(ui); waitFor("Sales in other stores"); ui.onNode(hasText("Sales in other stores") and hasClickAction()).press(ui); waitFor("IsThereAnyDeal"); shoot("v-shops")
-        ui.onNode(hasText("Alerts") and hasClickAction()).press(ui); waitFor("Recap of the last month"); shoot("v-alerts")
+        ui.atHome(); desc("Settings").performClick(); ui.part("Alerts"); waitFor("Recap of the last month"); shoot("v-alerts")
     }
 
     @Test fun widget25() {
@@ -512,9 +510,9 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun links() = open {
-        ui.atHome(); desc("Settings").performClick(); waitFor("Add a connection"); shoot("n-settings")
-        fun fold(row: String, shows: String, name: String) { ui.onNode(hasText(row) and hasClickAction()).press(ui); waitFor(shows); shoot(name); ui.onNode(hasText(row) and hasClickAction()).press(ui) }
-        ui.more(); fold("What to show", "deletes nothing", "n-shown"); ui.onNodeWithText("Add a connection").press(ui); waitFor("RetroAchievements"); fold("Xbox", "OpenXBL key", "n-xbox"); fold("RetroAchievements", "Web API key", "n-retro"); fold("Export and import", "Spreadsheet", "n-data"); fold("Backup", "Google Drive", "n-backup")
+        ui.atHome(); desc("Settings").performClick(); waitFor("Connections"); shoot("n-settings")
+        fun fold(row: String, shows: String, name: String) { ui.part(row); waitFor(shows); shoot(name); back() }
+        fold("What to show", "deletes nothing", "n-shown"); fold("Backup", "Spreadsheet", "n-backup"); ui.part("Connections"); waitFor("Xbox"); ui.onNode(hasText("Xbox") and hasClickAction()).press(ui); waitFor("OpenXBL key"); shoot("n-xbox"); back()
         back(); ui.atHome()
         desc("Add a game").performClick(); waitFor("Scan a barcode"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
         Espresso.pressBack(); ui.waitForIdle(); desc("Scan a barcode").performClick(); waitFor("Take a photo"); shoot("n-barcode")

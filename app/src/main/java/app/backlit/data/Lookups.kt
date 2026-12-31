@@ -399,24 +399,24 @@ class Lookups(
         }
     }
 
-    private val wides = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    private val boxArt = java.util.concurrent.ConcurrentHashMap<Long, String>()
     private val asking = mutableSetOf<Long>()
-    private val widening = Mutex()
+    private val fetching = Mutex()
 
-    /** The wide picture of a game someone else posted about, if it was asked for before. Empty when Steam has none. */
-    fun wideKnown(id: Long): String? = wides[id]
+    /** The box art of a game someone else posted about, if it was asked for before. Empty when Steam has none. */
+    fun boxKnown(id: Long): String? = boxArt[id]
 
     /** Asks Steam for it. The posts that come into view together are asked for together, and each only once. */
-    suspend fun wide(id: Long): String {
+    suspend fun box(id: Long): String {
         synchronized(asking) { asking += id }
         delay(40)
-        return widening.withLock {
-            wides[id]?.let { return@withLock it }
-            val some = synchronized(asking) { asking.toList().also { asking.clear() } }.filter { !wides.containsKey(it) }.take(50)
+        return fetching.withLock {
+            boxArt[id]?.let { return@withLock it }
+            val some = synchronized(asking) { asking.toList().also { asking.clear() } }.filter { !boxArt.containsKey(it) }.take(50)
             try {
                 val found = steamWeb.art((some + id).distinct())
-                (some + id).forEach { wides[it] = found[it]?.hero.orEmpty() }
-                wides[id].orEmpty()
+                (some + id).forEach { boxArt[it] = found[it]?.box.orEmpty() }
+                boxArt[id].orEmpty()
             } catch (e: IOException) {
                 "" // Without a connection the picture that came with the post stands in, and it is asked again next time.
             }

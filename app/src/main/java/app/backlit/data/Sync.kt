@@ -16,7 +16,7 @@ class XboxRead(val games: List<XboxGame>, val updated: Int, val touched: Set<Lon
 class SteamRead(val owned: List<SteamGame>, val updated: Int, val playing: Long? = null, val sure: Boolean = true)
 
 /** Everything that brings play time in by itself. The screen and the daily job share it, so reads never overlap. */
-class Sync(private val library: Library, private val settings: Settings, private val steam: Steam, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val retro: Retro, private val store: SteamStore, private val deals: Deals) {
+class Sync(private val library: Library, private val settings: Settings, private val steam: Steam, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val store: SteamStore) {
     private val turn = Mutex()
     private val asking = Mutex()
 
@@ -102,51 +102,19 @@ class Sync(private val library: Library, private val settings: Settings, private
         games.count { it.id !in minutes }
     }
 
-    /** The games played lately on RetroAchievements, or null when it is not connected. */
-    suspend fun retro(): List<RetroGame>? = try {
-        readRetro().also { settings.setRetroTrouble(null) }
-    } catch (e: LinkException) {
-        settings.setRetroTrouble(e.problem)
-        throw e
-    }
-
-    private suspend fun readRetro(): List<RetroGame>? = turn.withLock {
-        val saved = settings.values.first()
-        if (!saved.retroConnected) return null
-        val games = retro.recent(saved.retroName, saved.retroKey)
-        library.syncRetro(games)
-        settings.setRetroSyncedAt(System.currentTimeMillis())
-        games
-    }
-
-    /** Reads what the wishlist costs once a day, on Steam and, with a key for it, in the other shops too. */
+    /** Reads what the wishlist costs on Steam once a day. */
     suspend fun prices(now: Long = System.currentTimeMillis(), pause: Long = 1_500) = asking.withLock {
         try {
             val country = Locale.getDefault().country.ifEmpty { "US" }
             val games = library.wantingPrices(now - 20 * 3_600_000L)
-            val elsewhere = elsewhere(games, country)
             for (game in games) {
-                val best = elsewhere[game.id]
                 val id = game.storeId ?: game.priceId ?: if (game.matched) null else store.find(game.title)
-                library.fillPrice(game.id, id, best ?: id?.let { store.price(it, country) })
+                library.fillPrice(game.id, id, id?.let { store.price(it, country) })
                 delay(pause)
             }
             settings.setPricesReadAt(now)
         } catch (e: IOException) {
             // Another day.
-        }
-    }
-
-    /** The lowest price of each game over all shops. Empty without a key, and when it did not answer, so Steam's own price stands in. */
-    private suspend fun elsewhere(games: List<Game>, country: String): Map<Long, StorePrice> {
-        val key = settings.values.first().dealKey
-        if (key.isBlank() || games.isEmpty()) return emptyMap()
-        return try {
-            val ids = games.mapNotNull { game -> deals.find(game.storeId ?: game.priceId, game.title, key)?.let { game.id to it } }.toMap()
-            val best = if (ids.isEmpty()) emptyMap() else deals.best(ids.values.distinct(), country, key)
-            ids.mapNotNull { (id, there) -> best[there]?.let { id to it } }.toMap()
-        } catch (e: IOException) {
-            emptyMap()
         }
     }
 

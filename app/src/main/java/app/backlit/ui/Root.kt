@@ -283,7 +283,6 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             openSteam = { if (state.preferences.steamConnected) open("steam") else connect(Connection.STEAM) },
                             openWishes = { if (state.preferences.steamConnected) open("wishes") else connect(Connection.STEAM) },
                             openXbox = { if (state.preferences.xboxConnected) open("xbox") else connect(Connection.XBOX) },
-                            openRetro = { if (state.preferences.retroConnected) open("retro") else connect(Connection.RETRO) },
                             openPhone = { if (model.phone.value.allowed) open("phone") else connect(Connection.PHONE) },
                             openGame = { id -> nav.navigate("game/$id?from=add") { popUpTo("home") } },
                             open = open,
@@ -291,6 +290,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                         )
                     }
                     composable("settings") { SettingsScreen(model, state, open, back) }
+                    composable("settings/{part}") { stack -> SettingsScreen(model, state, open, back, SettingsPart.valueOf(stack.arguments?.getString("part") ?: SettingsPart.ABOUT.name)) }
                     composable("connect/{to}") { stack ->
                         ConnectScreen(model, state, Connection.valueOf(stack.arguments?.getString("to") ?: Connection.STEAM.name), open, back)
                     }
@@ -343,7 +343,6 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                         RecapScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
                     }
                     composable("xbox") { XboxScreen(model, state, back) }
-                    composable("retro") { RetroScreen(model, state, back) }
                     composable("wishes") { WishesScreen(model, state, back) }
                     composable("steam") { SteamScreen(model, state, back = back) }
                 }
