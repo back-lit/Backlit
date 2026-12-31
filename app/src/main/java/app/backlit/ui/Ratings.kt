@@ -220,24 +220,6 @@ fun ReviewsScreen(model: BacklitViewModel, title: String, open: (String) -> Unit
 
 // The feed
 
-/** Ratings given in one go, as one row of covers. Each opens its own page, and the heart is for the newest. */
-@Composable
-internal fun RatedCard(model: BacklitViewModel, people: SocialState, mine: OwnGames, posts: List<Post>, open: (String) -> Unit) = PostFrame(model, people, posts.first(), trn(posts.size, "rated 1 game", "rated {n} games"), open) {
-    val across = coversAcross()
-    posts.chunked(across).forEachIndexed { i, row ->
-        Row(Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 8.dp), Arrangement.spacedBy(8.dp)) {
-            row.forEach { post ->
-                Cover(
-                    artOf(model, mine, post.title, post.cover, post), post.title, 16.dp,
-                    Modifier.weight(1f).aspectRatio(2 / 3f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { open(postPage(post)) }.semantics { text = AnnotatedString(tr("{1}, {2} out of 10", post.title, score(post.tenths!!))) },
-                    titled = true, badge = score(post.tenths!!),
-                )
-            }
-            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
 /** How far someone is, against the usual length when it is known. */
 @Composable
 internal fun Progress(post: Post) {

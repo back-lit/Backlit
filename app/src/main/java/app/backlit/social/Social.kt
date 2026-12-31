@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -238,7 +239,11 @@ class Suggestions(val fromBluesky: List<Person>, val followedBy: Pair<Person, Li
  * Shares between people who use Backlit. Everyone's shares are on their own Bluesky server, and this reads and writes them there.
  * Nothing here runs or asks anyone anything before the user has joined.
  */
-class Social(context: Context, private val hosts: Hosts, val client: Client, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
+class Social(context: Context, private val hosts: Hosts, val client: Client, private val scope: CoroutineScope,
+    /** How long small changes wait for more of them before all that was read is written down again. */
+    private val pause: Long = 2_000,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private val folder = File(context.filesDir, "social")
     /** One file for each person who has signed in here. */
     private val accounts = File(context.filesDir, "accounts")
@@ -249,7 +254,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private val limit = Semaphore(6)
 
     @Volatile private var session: Session? = read("session.json")
-    private val live = MutableStateFlow((read<Known>("known.json")?.takeIf { it.names == client.root } ?: Known().also { session = null }).let { SocialState(it, session != null, keeps(session)) })
+    /** The user's choices are written before the rest, so where the two differ, they are right. */
+    private val live = MutableStateFlow((read<Known>("known.json")?.takeIf { it.names == client.root }?.let { k -> k.me?.let(::choicesOf)?.let { k.with(it) } ?: k } ?: Known().also { session = null }).let { SocialState(it, session != null, keeps(session)) })
     val state = live.asStateFlow()
     private val known get() = live.value.known
     private fun keeps(session: Session?) = session != null && client.library in session.scope
@@ -259,12 +265,14 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private inline fun <reified T> read(name: String): T? = try { File(folder, name).takeIf { it.exists() }?.readText()?.let { lenient.decodeFromString<T>(it) } } catch (e: Exception) { null }
 
     /** Written beside the old one first, so a phone that dies in between still has one of them. */
-    @Synchronized private fun write(name: String, text: String?) {
+    @Synchronized private fun write(name: String, text: String?): Boolean {
         val file = File(folder.apply { mkdirs() }, name)
-        if (text == null) { file.delete(); return }
+        if (text == null) { file.delete(); return true }
         val fresh = File(folder, "$name.new")
-        fresh.writeText(text)
+        // On a full phone the app goes on with what it has in mind, and the file before this one stays.
+        try { fresh.writeText(text) } catch (e: IOException) { fresh.delete(); return false }
         if (!fresh.renameTo(file)) { file.delete(); fresh.renameTo(file) }
+        return true
     }
 
     private fun keep(value: Session?) {
@@ -274,14 +282,29 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     private fun change(block: (Known) -> Known) = live.update { it.copy(known = block(it.known)) }
-    private suspend fun store() = change { it.noted(now()) }.let { withContext(Dispatchers.IO) { val all = known; write("known.json", lenient.encodeToString(all)); all.choices?.let(::write) } }
+    /** The user's own choices are a small file, so they are written at once. */
+    private suspend fun store() = change { it.noted(now()) }.let { withContext(Dispatchers.IO) { val all = known; all.choices?.let(::write); unsaved = false; if (!write("known.json", lenient.encodeToString(all))) unsaved = true } }
+
+    /** For small changes, as all that was read can be megabytes. Several in a row are written once. */
+    private suspend fun storeSoon() {
+        if (pause == 0L) return store()
+        change { it.noted(now()) }
+        unsaved = true
+        withContext(Dispatchers.IO) { known.choices?.let(::write) }
+        synchronized(this) { if (waiting?.isActive != true) waiting = scope.launch { delay(pause); if (unsaved) store() } }
+    }
+    @Volatile private var unsaved = false
+    private var waiting: Job? = null
+
+    /** The app is out of sight, and Android may end it any moment. */
+    fun left() { if (unsaved) scope.launch { store() } }
 
     private fun fileOf(did: String) = sha256(did.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     @Volatile private var written: Choices? = null
     @Synchronized private fun write(choices: Choices) {
         if (choices == written) return
         val fresh = File(accounts.apply { mkdirs() }, "${fileOf(choices.me)}.new")
-        fresh.writeText(lenient.encodeToString(choices))
+        try { fresh.writeText(lenient.encodeToString(choices)) } catch (e: IOException) { fresh.delete(); return }
         if (fresh.renameTo(File(accounts, "${fileOf(choices.me)}.json"))) written = choices
     }
     private fun choicesOf(did: String): Choices? = try { File(accounts, "${fileOf(did)}.json").takeIf { it.exists() }?.let { lenient.decodeFromString<Choices>(it.readText()) }?.takeIf { it.me == did } } catch (e: Exception) { null }
@@ -315,7 +338,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** Runs something the user asked for, and says what went wrong in words the screens know. */
-    private suspend fun <T> doing(block: suspend () -> T): T = try { block().also { store() } } catch (e: AtpException) {
+    private suspend fun <T> doing(block: suspend () -> T): T = try { block().also { storeSoon() } } catch (e: AtpException) {
         throw SocialException(if (e.code == Account.ENDED) Trouble.ENDED else if (e.status == 429) Trouble.BUSY else if (e.status >= 500) Trouble.OFFLINE else Trouble.REFUSED, e)
     } catch (e: IOException) { throw SocialException(Trouble.OFFLINE, e) }
 
@@ -469,6 +492,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         session?.let { signIn.end(it) }
         keep(null)
         withContext(Dispatchers.IO) { if (erase) mine?.let { File(accounts, "${fileOf(it.me)}.json").delete(); written = null } else mine?.let(::write) }
+        synchronized(this) { waiting?.cancel(); unsaved = false }
         change { Known() }
         live.update { it.copy(trouble = null, joinProblem = null) }
         withContext(Dispatchers.IO) { folder.deleteRecursively(); pictures.listFiles()?.forEach { it.deleteRecursively() } }
@@ -824,7 +848,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         try {
             val came = page(on)
             try { meet() } catch (e: IOException) { }
-            store()
+            storeSoon()
             live.update { it.copy(stuck = !came) }
         } finally { live.update { it.copy(further = false) }; turning.unlock() }
     }
@@ -862,7 +886,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** Which of the two feeds is shown. The larger one is read once it is wanted. */
-    suspend fun setEveryone(on: Boolean) { change { it.copy(everyone = on) }; store(); if (on && known.others.isEmpty()) refresh(force = true) }
+    suspend fun setEveryone(on: Boolean) { change { it.copy(everyone = on) }; storeSoon(); if (on && known.others.isEmpty()) refresh(force = true) }
 
     /** A friend whose server has no such room, or who has not let the user in yet, simply has nothing there. */
     private suspend fun roomOf(did: String) { try { readRoom(did).let { heard -> change { it.withRoom(did, heard) } } } catch (e: AtpException) { if (e.code == "SpaceNotFound") change { it.withRoom(did, Heard(now())) } } catch (e: IOException) { } }
@@ -986,7 +1010,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** The user has seen what is new. */
-    suspend fun looked() { change { it.copy(lookedAt = now()) }; store() }
+    suspend fun looked() { change { it.copy(lookedAt = now()) }; storeSoon() }
 
     private fun shelf(did: String) = File(pictures, fileOf(did)).apply { mkdirs() }
 
@@ -1067,9 +1091,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     suspend fun unblock(did: String) { change { it.copy(blocked = it.blocked - did) }; store() }
 
     /** Nobody but this phone learns of these three. */
-    suspend fun mute(did: String, on: Boolean) { change { it.copy(muted = if (on) it.muted + did else it.muted - did) }; store() }
-    suspend fun muteGame(title: String, on: Boolean) { change { it.copy(mutedGames = if (on) it.mutedGames + (core(title) to title) else it.mutedGames - core(title)) }; store() }
-    suspend fun save(list: Post, on: Boolean) { change { it.copy(saved = listOfNotNull(list.takeIf { on }) + it.saved.filter { l -> l.uri != list.uri }) }; store() }
+    suspend fun mute(did: String, on: Boolean) { change { it.copy(muted = if (on) it.muted + did else it.muted - did) }; storeSoon() }
+    suspend fun muteGame(title: String, on: Boolean) { change { it.copy(mutedGames = if (on) it.mutedGames + (core(title) to title) else it.mutedGames - core(title)) }; storeSoon() }
+    suspend fun save(list: Post, on: Boolean) { change { it.copy(saved = listOfNotNull(list.takeIf { on }) + it.saved.filter { l -> l.uri != list.uri }) }; storeSoon() }
 
     fun setAudience(audience: Audience) = change { it.copy(audience = audience) }
 
@@ -1138,7 +1162,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** Remembers who sees new scores from now on. */
-    suspend fun setRates(to: Seen) { change { it.copy(rates = to) }; store() }
+    suspend fun setRates(to: Seen) { change { it.copy(rates = to) }; storeSoon() }
 
     /** Whether the user's own shares were read, so that a rating finds the one before it. */
     private suspend fun knowMine(me: String) { if (me !in known.marks) readPerson(me, always = true)?.let { read -> change { it.with(me, read) } } }
@@ -1184,7 +1208,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     fun paid(id: Long) = change { it.copy(owed = it.owed - id, due = it.due - id) }
 
     /** What the posts of someone who came back can tell the library was offered, or there was nothing. */
-    suspend fun returned() { change { it.copy(returning = false) }; store() }
+    suspend fun returned() { change { it.copy(returning = false) }; storeSoon() }
 
     /** Counts the ratings of a game, unless that was done a moment ago. */
     suspend fun count(title: String): Tally? {
@@ -1224,7 +1248,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val asked = rated.sortedWith(compareByDescending<List<Post>> { all -> all.distinctBy { it.by }.size }.thenByDescending { all -> all.map { it.tenths!! }.average() }).take(CANDIDATES)
         val found = coroutineScope { asked.map { all -> async { limit.withPermit { count(all.first().title) }?.takeIf { it.enough }?.let { (all.find { p -> p.cover != null } ?: all.first()) to it } } }.awaitAll() }.filterNotNull()
         live.update { it.copy(best = Best(found.sortedWith(compareByDescending<Pair<Post, Tally>> { it.second.average }.thenByDescending { it.second.count }).take(9), now())) }
-        store()
+        storeSoon()
     }
 
     /** Says that the year's goal is reached. Once a year, and never again when the user deletes it. */

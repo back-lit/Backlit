@@ -82,7 +82,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
         warm()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { if (shown++ == 0) { looked.set(0); UpdateJob.back(this@BacklitApp) } }
-            override fun onActivityStopped(activity: Activity) { if (--shown == 0) left = SystemClock.elapsedRealtime(); if (shown == 0 && following) vault.left(); if (shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
+            override fun onActivityStopped(activity: Activity) { if (--shown == 0) left = SystemClock.elapsedRealtime(); if (shown == 0 && following) { vault.left(); social.left() }; if (shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityResumed(activity: Activity) {}
             override fun onActivityPaused(activity: Activity) {}
@@ -128,7 +128,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
 
     /** One change to the timer at a time, whether from the app, the lock screen or a widget. */
     val timing = Mutex()
-    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook) }
+    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json")) }
     val search by lazy { Search(settings, rawg, igdb, steamStore, appStore) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore) }
     val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, steamStore) }

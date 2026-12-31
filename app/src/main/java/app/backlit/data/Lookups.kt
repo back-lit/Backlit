@@ -1,9 +1,15 @@
 package app.backlit.data
 
 import app.backlit.tr
+import android.os.SystemClock
+import java.io.File
 import java.io.IOException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -68,6 +74,8 @@ class Lookups(
     private val saveIcon: suspend (String) -> String?,
     /** Whether another game may be asked about that nobody is waiting for. */
     private val may: () -> Boolean = { true },
+    /** Where the box art of games in the feed is written down. */
+    private val boxFile: File? = null,
 ) {
     /** Games asked about since the app started. A failure is tried again next time, not on every visit. */
     private val asked = mutableSetOf<Long>()
@@ -399,28 +407,54 @@ class Lookups(
         }
     }
 
-    private val boxArt = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    @Serializable private class Box(val url: String, val at: Long)
+    private val boxArt = java.util.concurrent.ConcurrentHashMap<Long, Box>()
+    private var boxesRead = false
+    /** When Steam was last asked in vain. The others that wait must not each find that out for themselves. */
+    @Volatile private var boxesFailed = -SILENCE
     private val asking = mutableSetOf<Long>()
     private val fetching = Mutex()
+    private companion object { const val SILENCE = 60_000L }
 
     /** The box art of a game someone else posted about, if it was asked for before. Empty when Steam has none. */
-    fun boxKnown(id: Long): String? = boxArt[id]
+    fun boxKnown(id: Long): String? = boxArt[id]?.url
 
     /** Asks Steam for it. The posts that come into view together are asked for together, and each only once. */
     suspend fun box(id: Long): String {
         synchronized(asking) { asking += id }
         delay(40)
         return fetching.withLock {
-            boxArt[id]?.let { return@withLock it }
+            readBoxes()
+            boxArt[id]?.let { return@withLock it.url }
+            if (SystemClock.elapsedRealtime() - boxesFailed < SILENCE) return@withLock ""
             val some = synchronized(asking) { asking.toList().also { asking.clear() } }.filter { !boxArt.containsKey(it) }.take(50)
             try {
                 val found = steamWeb.art((some + id).distinct())
-                (some + id).forEach { boxArt[it] = found[it]?.box.orEmpty() }
-                boxArt[id].orEmpty()
+                val at = System.currentTimeMillis()
+                (some + id).forEach { boxArt[it] = Box(found[it]?.box.orEmpty(), at) }
+                keepBoxes()
+                boxArt[id]?.url.orEmpty()
             } catch (e: IOException) {
-                "" // Without a connection the picture that came with the post stands in, and it is asked again next time.
+                boxesFailed = SystemClock.elapsedRealtime()
+                "" // Without a connection the picture that came with the post stands in, and it is asked again later.
             }
         }
+    }
+
+    /** What an earlier start asked. An address holds for a month, and "Steam has none" for a week. */
+    private suspend fun readBoxes() {
+        if (boxesRead) return
+        boxesRead = true
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            try { boxFile?.takeIf { it.exists() }?.let { lenient.decodeFromString<Map<Long, Box>>(it.readText()) }.orEmpty().forEach { (id, box) -> if (now - box.at in 0..(if (box.url.isEmpty()) 7 else 30) * 86_400_000L) boxArt.putIfAbsent(id, box) } }
+            catch (e: IOException) { } catch (e: IllegalArgumentException) { /* Cut off. It fills again. */ }
+        }
+    }
+
+    private suspend fun keepBoxes() = withContext(Dispatchers.IO) {
+        val all = boxArt.entries.sortedByDescending { it.value.at }.take(1_000).associate { it.key to it.value }
+        try { boxFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ }
     }
 
     /** Swaps wide or missing pictures for box art. Stops at the first problem and carries on another day. */
@@ -430,7 +464,7 @@ class Lookups(
         try {
             for (game in library.wantingCovers()) {
                 if (!may()) return@withLock
-                library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url)
+                try { library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url) } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(250)
             }
         } catch (e: IOException) {

@@ -286,8 +286,9 @@ private fun JsonObject.year() = number("year")?.takeIf { it in 1950..2100 }?.toI
 internal fun picture(value: JsonElement?): String? = value.obj()?.get("ref").obj()?.text("\$link")?.takeIf { CID.matches(it) }
 private val CID = Regex("""[a-z0-9]{30,100}""")
 
-/** Nobody is from the future, so nobody can hold the top of the list. */
-private fun timeOf(value: JsonObject, now: Long): Long = try { value.text("createdAt")?.let { Instant.parse(it).toEpochMilli() } ?: 0 } catch (e: DateTimeException) { 0 } catch (e: ArithmeticException) { 0 }.coerceIn(0, now)
+/** Nobody is from the future. A clock that is a little ahead is forgiven, and anything further goes to the end, or it would be the newest at every look. */
+private fun timeOf(value: JsonObject, now: Long): Long = try { value.text("createdAt")?.let { Instant.parse(it).toEpochMilli() } ?: 0 } catch (e: DateTimeException) { 0 } catch (e: ArithmeticException) { 0 }
+    .let { if (it > now + 86_400_000L) 0 else it.coerceIn(0, now) }
 
 /** Shortens to what fits in a Bluesky post, counting as Bluesky does: what looks like one character is one. */
 fun fitting(text: String, most: Int = 300): String {

@@ -129,7 +129,7 @@ class Vault(
 
     fun add() = scope.launch { change { owner = it.did; it.copy(declined = false) }; sync() }
     fun decline() = scope.launch { change { it.copy(declined = true) }; live.update { it.copy(stranger = false, declined = true) } }
-    private suspend fun change(block: (Index) -> Index) { val did = social.state.value.known.me ?: return; turn.withLock { withContext(Dispatchers.IO) { save(block(load(did))) } } }
+    private suspend fun change(block: (Index) -> Index) { val did = social.state.value.known.me ?: return; turn.withLock { withContext(Dispatchers.IO) { try { save(block(load(did))) } catch (e: IOException) { /* A full phone asks again another time. */ } } } }
 
     // The work
 

@@ -146,7 +146,7 @@ class Igdb(private val baseUrl: String = "https://api.igdb.com/v4", private val 
             pass = null
             post(what, question, id, token(id, secret)).let { status = it.first; body = it.second }
         }
-        if (status != 200) throw LookupException(refused = status == 401 || status == 403)
+        if (status != 200) throw LookupException(refused = status == 401 || status == 403, busy = status == 429 || status >= 500)
         return parse(body)
     }
 

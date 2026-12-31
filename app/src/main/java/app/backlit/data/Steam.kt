@@ -166,7 +166,7 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com") {
         val ask = "key=${key.trim().encoded()}&appid=$appId&l=english"
         val (status, body) = withContext(Dispatchers.IO) { http("$baseUrl/ISteamUserStats/GetPlayerAchievements/v1/?$ask&steamid=${steamId.encoded()}") }
         if (status == 400) return emptyList()
-        if (status != 200) throw LookupException(refused = status == 401 || status == 403)
+        if (status != 200) throw LookupException(refused = status == 401 || status == 403, busy = status == 429 || status >= 500)
         val mine = parse<Mine>(body).stats.achievements
         if (mine.isEmpty()) return emptyList()
         // Pictures and rarity are extras. The list stands without them.

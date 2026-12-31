@@ -256,9 +256,10 @@ class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val updater = (application as BacklitApp).updater
         scope.launch {
-            if (params.jobId == DAILY) updater.check()
-            updater.installQuietly()
-            jobFinished(params, false)
+            try {
+                if (params.jobId == DAILY) DailyJob.step { updater.check() }
+                DailyJob.step { updater.installQuietly() }
+            } finally { jobFinished(params, false) }
         }
         return true
     }

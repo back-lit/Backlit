@@ -66,7 +66,7 @@ class New34Test : SocialRenders(Look.DARK) {
         ui.waitUntil(5_000) { state.everyone.none { it.by == mira } && state.following.none { it.by == mira } }; assertTrue(state.follows(mira)); assertTrue("The page still has them", state.postsBy(mira).isNotEmpty()); assertTrue(state.friendsOn("Celeste").any { it.by == mira })
         assertTrue("Nobody is told", net.sent.none { "mute" in it.second.lowercase() })
         ui.onNodeWithText("Undo").performClick(); ui.waitUntil(5_000) { state.everyone.any { it.by == mira } }
-        runBlocking { app.social.mute(mira, true) }; assertTrue("Kept", "muted" in java.io.File(app.filesDir, "social/known.json").readText())
+        runBlocking { app.social.mute(mira, true) }; ui.waitUntil("Kept", 8_000) { "\"muted\":[\"" in java.io.File(app.filesDir, "social/known.json").readText() }
         ui.onAllNodesWithContentDescription("Settings").onFirst().press(ui); ui.waitForIdle(); ui.seek("mute"); waitFor("Muted")
         shoot("muted"); ui.onNode(clicks("Unmute Mira")).performClick(); ui.waitUntil(5_000) { state.known.muted.isEmpty() }
     }

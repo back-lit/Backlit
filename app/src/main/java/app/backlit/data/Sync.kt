@@ -108,8 +108,11 @@ class Sync(private val library: Library, private val settings: Settings, private
             val country = Locale.getDefault().country.ifEmpty { "US" }
             val games = library.wantingPrices(now - 20 * 3_600_000L)
             for (game in games) {
-                val id = game.storeId ?: game.priceId ?: if (game.matched) null else store.find(game.title)
-                library.fillPrice(game.id, id, id?.let { store.price(it, country) })
+                // One game the shop has no usable answer for must not keep the rest from theirs.
+                try {
+                    val id = game.storeId ?: game.priceId ?: if (game.matched) null else store.find(game.title)
+                    library.fillPrice(game.id, id, id?.let { store.price(it, country) })
+                } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(pause)
             }
             settings.setPricesReadAt(now)
@@ -137,11 +140,13 @@ class Sync(private val library: Library, private val settings: Settings, private
         val saved = settings.values.first()
         if (saved.rawgKey.isBlank() || now - saved.datesReadAt < 20 * 3_600_000L) return@withLock
         try {
-            for (game in library.unreleased()) {
-                library.moveRelease(game.id, rawg.released(game.rawgId ?: continue, saved.rawgKey))
+            val games = library.unreleased()
+            var read = games.isEmpty()
+            for (game in games) {
+                try { library.moveRelease(game.id, rawg.released(game.rawgId ?: continue, saved.rawgKey)); read = true } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(250)
             }
-            settings.setDatesReadAt(now)
+            if (read) settings.setDatesReadAt(now)
         } catch (e: IOException) {
             // Another day.
         }

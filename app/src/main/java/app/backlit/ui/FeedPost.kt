@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.backlit.data.MadeArt
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -68,12 +69,17 @@ internal fun ArtCard(art: GameArt, scenes: List<Any>?, modifier: Modifier = Modi
     }
 }
 
-/** The box art of the game a post is about. For one the user does not have, Steam is asked for it. Null while it is. */
+/**
+ * The box art of the game a post is about. For one the user does not have, Steam is asked for it. When that takes longer than a moment, the
+ * picture that came with the post stands in until it is there. Null before either.
+ */
 @Composable
 private fun boxOf(model: BacklitViewModel, own: Boolean, art: GameArt, steam: Long?): GameArt? {
     if (own || steam == null) return art
     val told by produceState(model.boxKnown(steam), steam) { if (value == null) value = model.box(steam) }
-    return remember(told, art) { told?.let { box -> if (box.isEmpty()) art else art.copy(covers = listOf(box) + art.covers) } }
+    val waited by produceState(false, steam) { delay(500); value = true }
+    val box = told
+    return remember(box, waited, art) { if (box == null) art.takeIf { waited } else if (box.isEmpty()) art else art.copy(covers = listOf(box) + art.covers) }
 }
 
 /** What someone did. The game stands below it by name. */
@@ -92,25 +98,80 @@ private fun didIt(post: Post): String = when {
 /** One post in the feed: the game's box fills its left side from top to bottom, and what was said stands beside it. */
 @Composable
 internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGames, post: Post, open: (String) -> Unit) {
-    if (post.kind == Kind.GOAL || post.kind == Kind.LIST && post.games.isEmpty()) return PostCard(model, people, mine, post, open)
+    val many = post.kind == Kind.LIST || post.kind == Kind.GOAL
+    val lead = post.games.firstOrNull().takeIf { many }
+    if (many && lead == null) return PostCard(model, people, mine, post, open)
+    val list = post.kind == Kind.LIST
+    val own = if (many) null else mine.find(post.title)?.game
+    val art = artOf(model, mine, lead?.title ?: post.title, if (many) lead?.cover else post.cover, post)
+    Boxed(
+        model, people, post, didIt(post), art, open, review = reviewOf(mine, post, open),
+        side = {
+            if (list && post.games.size > 3) Four(post.games.map { artOf(model, mine, it.title, it.cover, post) to it.title }, it)
+            else boxOf(model, many || own != null, art, post.steam)?.let { box -> Cover(box, lead?.title ?: post.title, 0.dp, it) }
+        },
+        // What to do with the game itself stands on its box.
+        act = { at ->
+            if (list) { if (people.joined) people.saved(post.uri).let { saved -> RoundAction(if (saved) Icons.SaveFull else Icons.Save, if (saved) tr("Do not save this list") else tr("Save this list"), { model.social.save(post, !saved) }, at, onArt = true) } }
+            else if (!many && own == null) RoundAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } }, at, onArt = true)
+        },
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(post.title, style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                // The first studio of several is enough here. The post's own page has them all.
+                (if (list) gameCount(post.size) else if (many) tr("Most liked: {1}", joinDetails(lead!!.title, lead.tenths?.let(::score))) else post.studio?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
+            }
+            if (!list) post.tenths?.let { Scored(it, 40) }
+        }
+        if (post.progress != null) Progress(post)
+        else if (!list) joinDetails(post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp), Backlit.meta) }
+        Words(post, above = 8.dp)
+    }
+}
+
+/** Ratings given in one go, as one post. Each title opens its own, and the heart is for the newest. */
+@Composable
+internal fun RatedPost(model: BacklitViewModel, people: SocialState, mine: OwnGames, posts: List<Post>, open: (String) -> Unit) {
+    val first = posts.first()
+    var all by rememberSaveable(first.uri) { mutableStateOf(false) }
+    Boxed(model, people, first, trn(posts.size, "rated 1 game", "rated {n} games"), artOf(model, mine, first.title, first.cover, first), open, side = { Four(posts.map { artOf(model, mine, it.title, it.cover, it) to it.title }, it) }) {
+        (if (all || posts.size <= RATED + 1) posts else posts.take(RATED)).forEach { post ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the post")) { open(postPage(post)) }.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(post.title, Modifier.weight(1f), style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Scored(post.tenths!!, 24)
+            }
+        }
+        if (!all && posts.size > RATED + 1) Pill(trn(posts.size - RATED, "And 1 more game", "And {n} more games"), { all = true }, Modifier.padding(top = 4.dp))
+    }
+}
+
+/** How many of the games rated in one go are named before the rest is asked for. */
+private const val RATED = 4
+
+@Composable
+private fun Scored(tenths: Int, size: Int) = Text(score(tenths), Modifier.semantics { contentDescription = tr("{1} out of 10", score(tenths)) }, style = Backlit.numeral(size), maxLines = 1)
+
+/** The first four of several games. Of three, the last lies across. */
+@Composable
+private fun Four(games: List<Pair<GameArt, String>>, modifier: Modifier) = Column(modifier) {
+    games.take(4).chunked(2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { (art, title) -> Cover(art, title, 0.dp, Modifier.weight(1f).fillMaxHeight()) } } }
+}
+
+/** The shape of every post on Home: [side] fills the left, and the person, what they did and what others make of it stand beside it. [act] goes on the pictures. */
+@Composable
+private fun Boxed(
+    model: BacklitViewModel, people: SocialState, post: Post, did: String, art: GameArt, open: (String) -> Unit, review: (() -> Unit)? = null,
+    side: @Composable (Modifier) -> Unit, act: (@Composable (Modifier) -> Unit)? = null, words: @Composable ColumnScope.() -> Unit,
+) {
     LaunchedEffect(post.uri) { delay(600); model.social.notice(post) }
     val by = people.person(post.by)
-    val list = post.kind == Kind.LIST
-    val lead = post.games.firstOrNull().takeIf { list }
-    val own = if (list) null else mine.find(post.title)?.game
-    val go = { open("post/${Uri.encode(post.uri)}") }
-    val art = artOf(model, mine, lead?.title ?: post.title, if (list) lead?.cover else post.cover, post)
     val hues = rememberHues(art)
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(CARD)).background(Shade).clickable(onClickLabel = tr("Open the post"), role = Role.Button, onClick = go)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(CARD)).background(Shade).clickable(onClickLabel = tr("Open the post"), role = Role.Button) { open("post/${Uri.encode(post.uri)}") }) {
         val wide = (maxWidth * .38f).coerceAtMost(160.dp)
         if (hues != null) Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(hues.first), Color(hues.second)))).background(Shade.copy(alpha = .72f)))
         // As tall as the words beside it, and never less than the whole box.
-        Box(Modifier.matchParentSize()) {
-            val side = Modifier.width(wide).fillMaxHeight()
-            if (list && post.games.size > 3) Column(side) {
-                post.games.take(4).chunked(2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { Cover(artOf(model, mine, it.title, it.cover, post), it.title, 0.dp, Modifier.weight(1f).fillMaxHeight()) } } }
-            } else boxOf(model, list || own != null, art, post.steam)?.let { Cover(it, post.title, 0.dp, side) }
-        }
+        Box(Modifier.matchParentSize()) { side(Modifier.width(wide).fillMaxHeight()) }
         OnArt { Column(Modifier.fillMaxWidth().padding(start = wide).heightIn(min = wide * 1.5f).padding(start = 16.dp, end = 12.dp, top = 12.dp), Arrangement.SpaceBetween) {
             Column {
                 Row(
@@ -119,33 +180,18 @@ internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGam
                 ) {
                     Face(by, 32)
                     Column {
-                        Text(named(by.short, didIt(post)), style = Backlit.secondary.copy(color = Backlit.colors.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(named(by.short, did), style = Backlit.secondary.copy(color = Backlit.colors.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Muted(joinDetails(since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(post.title, style = Backlit.section, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        // The first studio of several is enough here. The post's own page has them all.
-                        (if (list) gameCount(post.size) else post.studio?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { tr("by {1}", it) })?.let { Muted(it, style = Backlit.meta, maxLines = 2) }
-                    }
-                    if (!list) post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(40), maxLines = 1) }
-                }
-                if (post.progress != null) Progress(post)
-                else if (!list) joinDetails(post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp), Backlit.meta) }
-                Words(post, above = 8.dp)
+                words()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Marks(model, people, post, true, bare = true) { open("post/${Uri.encode(post.uri)}?write=true") } }
-                Box(Modifier.offset(x = 8.dp)) { PersonMenu(model, people, by, post, reviewOf(mine, post, open)) {} }
+                Box(Modifier.offset(x = 8.dp)) { PersonMenu(model, people, by, post, review) {} }
             }
         } }
-        // What to do with the game itself stands on its box.
-        if (post.by != people.known.me) Box(Modifier.matchParentSize()) { Box(Modifier.width(wide).align(Alignment.BottomStart).padding(8.dp)) {
-            val at = Modifier.align(Alignment.BottomEnd)
-            if (list) { if (people.joined) people.saved(post.uri).let { saved -> RoundAction(if (saved) Icons.SaveFull else Icons.Save, if (saved) tr("Do not save this list") else tr("Save this list"), { model.social.save(post, !saved) }, at, onArt = true) } }
-            else if (own == null) RoundAction(Icons.Add, tr("Add {1} to your backlog", post.title), { model.add(wanted(post), "", 0) { } }, at, onArt = true)
-        } }
+        if (act != null && post.by != people.known.me) Box(Modifier.matchParentSize()) { Box(Modifier.width(wide).align(Alignment.BottomStart).padding(8.dp)) { act(Modifier.align(Alignment.BottomEnd)) } }
     }
 }
 

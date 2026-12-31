@@ -6,8 +6,8 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import app.backlit.data.LinkException
-import app.backlit.data.SteamException
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,29 +25,25 @@ class DailyJob : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         val app = application as BacklitApp
         scope.launch {
-            app.quiet.withLock {
-                app.sync.phone()
+            try { app.quiet.withLock {
+                step { app.sync.phone() }
                 // The hours on this phone are read either way. Everything else waits for a connection.
-                if (!app.online) { app.autoBackup.runIfDue(); Reminder.month(app); Reminder.run(app); HomeWidget.refresh(app); return@withLock }
-                try {
-                    app.sync.steam()
-                } catch (e: SteamException) {
-                    // Offline or refused. The next read catches up, and Settings shows the problem when opened.
-                }
-                try { app.sync.xbox() } catch (e: LinkException) { /* The same. */ }
-                app.vault.sync()
-                app.autoBackup.runIfDue()
-                Reminder.month(app)
-                app.sync.releases()
-                Reminder.run(app)
-                HomeWidget.refresh(app)
+                if (!app.online) { step { app.autoBackup.runIfDue() }; step { Reminder.month(app) }; step { Reminder.run(app) }; step { HomeWidget.refresh(app) }; return@withLock }
+                // Offline or refused, the next read catches up, and Settings shows the problem when opened.
+                step { app.sync.steam() }
+                step { app.sync.xbox() }
+                step { app.vault.sync() }
+                step { app.autoBackup.runIfDue() }
+                step { Reminder.month(app) }
+                step { app.sync.releases() }
+                step { Reminder.run(app) }
+                step { HomeWidget.refresh(app) }
                 // These can take minutes, and Android may stop the job in the middle.
-                app.sync.prices()
-                Reminder.news(app)
+                step { app.sync.prices() }
+                step { Reminder.news(app) }
                 app.daily = true
-                try { app.lookups.gather() } finally { app.daily = false }
-            }
-            jobFinished(params, false)
+                try { step { app.lookups.gather() } } finally { app.daily = false }
+            } } finally { jobFinished(params, false) }
         }
         return true
     }
@@ -57,6 +53,9 @@ class DailyJob : JobService() {
     override fun onDestroy() = scope.cancel()
 
     companion object {
+        /** One part that fails leaves the ones after it standing. */
+        internal suspend fun step(block: suspend () -> Unit) { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Backlit", "Part of the daily job failed: ${e.javaClass.name}") } }
+
         private const val ID = 1
 
         fun schedule(context: Context, needed: Boolean) {

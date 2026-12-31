@@ -43,7 +43,11 @@ data class About(
 enum class Source(val english: String) { STEAM("Steam"), APPLE(mark("the App Store")), RAWG("RAWG"), IGDB("IGDB"); val label get() = tr(english) }
 
 /** The service answered, but not with something usable. Being offline is a plain IOException. */
-open class LookupException(val refused: Boolean) : IOException(if (refused) "Key refused" else "No usable answer")
+/** [busy] when the service itself has had enough or is down. Otherwise it only has no usable answer to this one question. */
+open class LookupException(val refused: Boolean, val busy: Boolean = false) : IOException(if (refused) "Key refused" else "No usable answer") {
+    /** Whether the next question can still be answered. */
+    val onlyThis get() = !refused && !busy
+}
 
 private const val LONGEST = 4_000
 private const val MOST_SCREENSHOTS = 10
@@ -51,7 +55,7 @@ private const val MOST_SCREENSHOTS = 10
 /** Reads one JSON answer. Throws IOException for anything else, so callers can try again another time. */
 internal suspend fun lookup(url: String, headers: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
     val (status, body) = http(url, headers)
-    if (status != 200) throw LookupException(refused = status == 401 || status == 403)
+    if (status != 200) throw LookupException(refused = status == 401 || status == 403, busy = status == 429 || status >= 500)
     body
 }
 
@@ -286,7 +290,7 @@ class GridDb(private val baseUrl: String = "https://www.steamgriddb.com/api/v2")
     private suspend inline fun <reified T> ask(path: String, key: String): List<T> {
         val (status, body) = withContext(Dispatchers.IO) { http(baseUrl + path, mapOf("Authorization" to "Bearer ${key.trim()}")) }
         if (status == 404) return emptyList() // Known to Steam but not here.
-        if (status != 200) throw LookupException(refused = status == 401 || status == 403)
+        if (status != 200) throw LookupException(refused = status == 401 || status == 403, busy = status == 429 || status >= 500)
         return parse<Reply<T>>(body).data
     }
 }
