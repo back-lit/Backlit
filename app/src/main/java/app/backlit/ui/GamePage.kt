@@ -201,7 +201,7 @@ internal fun Part(title: String, modifier: Modifier = Modifier, content: @Compos
 internal data class Mark(val label: String, val minutes: Int)
 
 /** The lengths known for a game, shortest first. */
-internal fun marksOf(game: Game): List<Mark> = listOf(tr("Story") to game.toStory, tr("With extras") to game.toExtras, tr("Everything") to game.toAll)
+internal fun marksOf(game: Game): List<Mark> = listOf(tr("Story"), tr("With extras"), tr("Everything")).zip(game.times)
     .mapNotNull { (label, minutes) -> minutes?.let { Mark(label, it) } }.sortedBy { it.minutes }
     .ifEmpty { listOfNotNull(game.typicalHours?.let { Mark(if (game.lengthSet) tr("Your estimate") else tr("Usually"), it * 60) }) }
 
@@ -211,7 +211,7 @@ internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier) {
     val game = entry.game
     val marks = marksOf(game)
     if (marks.isEmpty()) return
-    val fromIgdb = game.toStory != null || game.toExtras != null || game.toAll != null
+    val fromIgdb = game.times.any { it != null }
     Part(tr("How long to beat"), modifier) {
         Slab(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), padding = PaddingValues(20.dp)) {
             val longest = marks.last().minutes

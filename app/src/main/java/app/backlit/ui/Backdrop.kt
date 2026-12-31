@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,19 +68,32 @@ fun Glow(modifier: Modifier = Modifier, below: (() -> Float)? = null) {
  * What scrolls away under a bar fades out by itself, so the aurora goes on behind the bar. [reach] is how far down the bar comes,
  * in pixels, and [much] how far the page has gone under it, from 0 to 1.
  */
-internal fun Modifier.fadesTop(reach: Float, much: () -> Float) = graphicsLayer {
-    compositingStrategy = if (much() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-}.drawWithContent {
-    drawContent()
+internal fun Modifier.fadesTop(reach: Float, much: () -> Float) = drawWithContent {
     val gone = much()
-    if (gone > 0f) drawRect(Brush.verticalGradient(0f to left(1 - gone), .6f to left(1 - gone * .8f), 1f to left(1f), endY = reach), size = Size(size.width, reach), blendMode = BlendMode.DstIn)
+    if (gone <= 0f) drawContent() else apart {
+        drawContent()
+        drawRect(Brush.verticalGradient(0f to left(1 - gone), .6f to left(1 - gone * .8f), 1f to left(1f), endY = reach), size = Size(size.width, reach), blendMode = BlendMode.DstIn)
+    }
 }
 
 /** The same at the foot of a page, over [reach] pixels. [stays] is how much is still seen halfway down and at the very end. */
-internal fun Modifier.fadesFoot(stays: Pair<Float, Float>, reach: DrawScope.() -> Float) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
+internal fun Modifier.fadesFoot(stays: Pair<Float, Float>, reach: DrawScope.() -> Float) = drawWithContent {
     val top = (size.height - reach()).coerceAtLeast(0f)
-    drawRect(Brush.verticalGradient(0f to left(1f), .55f to left(stays.first), 1f to left(stays.second), startY = top, endY = size.height), Offset(0f, top), Size(size.width, size.height - top), blendMode = BlendMode.DstIn)
+    apart {
+        drawContent()
+        drawRect(Brush.verticalGradient(0f to left(1f), .55f to left(stays.first), 1f to left(stays.second), startY = top, endY = size.height), Offset(0f, top), Size(size.width, size.height - top), blendMode = BlendMode.DstIn)
+    }
+}
+
+/**
+ * Draws on a sheet of its own, so that something can be taken away again before it lands on the page. A page gets one this way and not as
+ * a layer that is kept: parts of it that are such layers themselves went missing in it when a tab was opened again.
+ */
+internal inline fun ContentDrawScope.apart(draw: () -> Unit) {
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+    draw()
+    canvas.restore()
 }
 
 private fun left(much: Float) = Color.Black.copy(alpha = much)

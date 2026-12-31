@@ -200,7 +200,7 @@ Replies stand 36 dp in from the comment they belong to. The heart of a comment i
 A light glyph on one of eight quiet grounds: rust, plum, teal, navy, moss, wine, ochre and slate. A second layer is the same light at 55 percent, and details are cut out to the ground. No outlines, no gradients. The name of a picture never changes, because it is what others' phones read.
 
 ## On the web
-The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post puts its cover beside the words. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
+The web app takes its colours, letters, corners and words from here. Its bar is the same glass without the lens. From 820 px on it stands at the left as a rail with names, the feed is 600 px wide, and a post has its wide art above the words, as in the app. A post, a game and a person's page begin with a banner that fades into the aurora. The start page and the sign-in page have the leaning wall of covers. Over a picture the name and the button at the top stand on the glass of the bar. The aurora is drawn at 84 or 144 points across and stretched. It rests with reduced motion, in a hidden tab, and after two minutes without a touch.
 
 ## Icons
 Outlined, 1.75 stroke, rounded ends, in the text colour. Never emoji, never decorative.

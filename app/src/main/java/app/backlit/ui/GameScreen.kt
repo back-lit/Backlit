@@ -514,10 +514,13 @@ private fun GameMenu(model: BacklitViewModel, entry: GameEntry, openSheet: (Shee
 }
 
 /** Nothing is left of a page under its bar, whose height is [bar], once [much] is 1. */
-private fun Modifier.goneUnder(bar: Int, much: () -> Float) = graphicsLayer { compositingStrategy = if (much() > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
-    drawContent()
-    val left = Color.Black.copy(alpha = 1 - much())
-    if (much() > 0f) drawRect(Brush.verticalGradient(0f to left, .85f to left, 1f to Color.Black, endY = bar.toFloat()), size = Size(size.width, bar.toFloat()), blendMode = BlendMode.DstIn)
+private fun Modifier.goneUnder(bar: Int, much: () -> Float) = drawWithContent {
+    val gone = much()
+    if (gone <= 0f) drawContent() else apart {
+        val left = Color.Black.copy(alpha = 1 - gone)
+        drawContent()
+        drawRect(Brush.verticalGradient(0f to left, .85f to left, 1f to Color.Black, endY = bar.toFloat()), size = Size(size.width, bar.toFloat()), blendMode = BlendMode.DstIn)
+    }
 }
 
 /** Text that has gone [under] the tabs, in pixels, is gone, and fades out just before. Only the edge has a layer, as the page can be taller than one may be. */

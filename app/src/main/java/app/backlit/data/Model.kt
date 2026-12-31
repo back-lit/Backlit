@@ -197,7 +197,9 @@ data class Game(
     /** How long it usually takes: the user's own word, then IGDB's, then the average RAWG's players report. */
     /** Where [price] is asked. Steam unless another shop was cheaper. */
     val shopName: String get() = shop.ifEmpty { "Steam" }
-    val lengthHours: Int? get() = if (lengthSet) typicalHours else (toExtras ?: toStory ?: toAll)?.let { ((it + 30) / 60).coerceAtLeast(1) } ?: typicalHours
+    /** IGDB's times in minutes, for the story, with extras and for everything, without those that cannot be. */
+    val times: List<Int?> get() = believable(listOf(toStory, toExtras, toAll))
+    val lengthHours: Int? get() = if (lengthSet) typicalHours else times.let { (story, extras, all) -> extras ?: story ?: all }?.let { ((it + 30) / 60).coerceAtLeast(1) } ?: typicalHours
     /** Its number in the Steam store, also for a game that is only described by Steam. */
     val storeId: Long? get() = if (matched) priceId else steamAppId ?: aboutLink?.takeIf { aboutSource == Source.STEAM }?.substringAfterLast("/")?.toLongOrNull()
     val lengthName: String? get() = when (lengthHours) {
@@ -502,4 +504,18 @@ data class GameEntry(
     /** One-based position, oldest first. */
     fun ordinalOf(playthroughId: Long): Int =
         playthroughs.map { it.playthrough.id }.sorted().indexOf(playthroughId) + 1
+}
+
+/**
+ * Leaves out the times that cannot be true. IGDB's are averages of what a few people typed in, so one wrong entry can make thousands of hours.
+ * What stays rises from the first to the last, each at most ten times the one before (forty while it is under 100 hours), and none is over
+ * 1000 hours. As many stay as can. Between two that rule each other out the shorter is believed, as the mistakes are nearly always too long.
+ */
+internal fun believable(times: List<Int?>): List<Int?> {
+    fun fits(kept: List<Int>) = kept.all { it in 1..60_000 } && kept.zipWithNext().all { (a, b) -> b >= a && (b <= a * 10L || b <= 6_000 && b <= a * 40L) }
+    val known = times.indices.filter { times[it] != null }
+    val best = (0 until (1 shl known.size)).map { pick -> known.filterIndexed { i, _ -> pick shr i and 1 == 1 } }
+        .filter { kept -> fits(kept.map { times[it]!! }) }
+        .maxWith(compareBy<List<Int>> { it.size }.thenByDescending { kept -> kept.sumOf { times[it]!!.toLong() } })
+    return times.mapIndexed { i, time -> time.takeIf { i in best } }
 }

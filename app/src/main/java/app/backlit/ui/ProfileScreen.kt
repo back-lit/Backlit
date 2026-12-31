@@ -383,10 +383,12 @@ private fun ListRow(model: BacklitViewModel, name: String, games: List<GameEntry
 }
 
 /** What scrolls under the bar above fades out first. */
-private fun Modifier.softTop() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
+private fun Modifier.softTop() = drawWithContent {
     val soft = 12.dp.toPx()
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, soft), size = Size(size.width, soft), blendMode = BlendMode.DstIn)
+    apart {
+        drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, soft), size = Size(size.width, soft), blendMode = BlendMode.DstIn)
+    }
 }
 
 /** A month at a time, lit by the hours played. A tap on a day leads to it. */

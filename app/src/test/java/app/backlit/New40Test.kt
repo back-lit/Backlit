@@ -40,6 +40,25 @@ abstract class Renders40(look: Look) : SocialScreens(look) {
 }
 
 class Dark40Test : Renders40(Look.DARK) {
+    @Test fun `a time to beat that cannot be true is left out`() {
+        fun hours(vararg all: Int?) = believable(all.map { it?.times(60) }).map { it?.div(60) }
+        assertEquals("Baldur's Gate 3", listOf(126, 132, null), hours(126, 132, 5225))
+        assertEquals("nothing wrong", listOf(8, 14, 30), hours(8, 14, 30)); assertEquals("a game with very much to do", listOf(17, 130, 520), hours(17, 130, 520)); assertEquals("a short one with a long hunt", listOf(3, null, 90), hours(3, null, 90))
+        assertEquals("a story longer than everything", listOf(null, 12, 20), hours(900, 12, 20)); assertEquals("the middle one", listOf(10, null, 25), hours(10, 700, 25)); assertEquals("alone", listOf(null, null, null), hours(null, null, 5225)); assertEquals(listOf(40, null, null), hours(40, null, 3000))
+        val gate = Game(title = "Baldur's Gate 3", toStory = 126 * 60, toExtras = 132 * 60, toAll = 5225 * 60)
+        assertEquals("games already looked up too", listOf(7560, 7920), marksOf(gate).map { it.minutes }); assertEquals(132, gate.lengthHours); assertEquals(5, gate.copy(toStory = null, toExtras = null, typicalHours = 5).lengthHours)
+    }
+
+    @Test fun `a tab that is opened again looks as it did before`() = joined {
+        fun seen(name: String) = android.graphics.BitmapFactory.decodeFile(java.io.File("build/screens/dark/$name.png").absolutePath)!!
+        tab("Profile"); waitFor("@robin.bsky.social"); shoot("tab-once"); tab("Library"); waitFor("Find in your library"); tab("Profile"); waitFor("@robin.bsky.social"); shoot("tab-again")
+        val (once, again) = seen("tab-once") to seen("tab-again")
+        // Without the foot, where the bar's own light may still be on its way.
+        val spots = (0 until once.width step 6).flatMap { x -> (0 until once.height * 4 / 5 step 6).map { y -> x to y } }
+        val off = spots.count { (x, y) -> val a = once.getPixel(x, y); val b = again.getPixel(x, y); listOf(0, 8, 16).any { Math.abs((a shr it and 255) - (b shr it and 255)) > 24 } }
+        assertTrue("$off of ${spots.size} spots differ", off < spots.size / 50)
+    }
+
     @Test fun `the wishlist starts with the largest sale and tells what waits from what is coming`() {
         val today = LocalDate.of(2027, 3, 1)
         fun wish(title: String, price: Int? = null, full: Int? = price, on: Long? = null, year: Int? = null) = GameEntry(Game(title = title, shelf = Shelf.WISHLIST, price = price, fullPrice = full, releasedOn = on, year = year), emptyList())

@@ -479,7 +479,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         private fun shelfOf(kind: Kind) = when (kind) { Kind.STARTED -> Shelf.PLAYING; Kind.FINISHED -> Shelf.FINISHED; Kind.WISHED -> Shelf.WISHLIST; Kind.DROPPED -> Shelf.DROPPED; else -> Shelf.BACKLOG }
 
         /** What the user said, or else what the hours and the usual length come to. */
-        private fun progressOf(entry: GameEntry): Int? = if (entry.game.shelf != Shelf.PLAYING) null else entry.game.progress?.takeIf { it in 1..100 } ?: entry.game.toStory?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes * 100 / it).coerceIn(1, 99) }
+        private fun progressOf(entry: GameEntry): Int? = if (entry.game.shelf != Shelf.PLAYING) null else entry.game.progress?.takeIf { it in 1..100 } ?: entry.game.times.first()?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes * 100 / it).coerceIn(1, 99) }
 
         /** What others see of the library. A score is only on it when that is public. */
         fun pageFor(entries: List<GameEntry>, target: Int, year: Int, publicScore: (String) -> Int?): PublicPage {
