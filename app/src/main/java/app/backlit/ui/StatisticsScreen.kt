@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -73,6 +75,8 @@ internal fun partsOf(state: AppState): List<StatPart> {
 fun StatisticsPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, ranked: () -> Unit) {
     val all = remember(state.entries, state.preferences.hidden) { partsOf(state) }
     var chosen by rememberSaveable { mutableStateOf(StatPart.YEAR) }
+    val asked by model.period.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) { if (asked != null) chosen = StatPart.YEAR }
     val part = chosen.takeIf { it in all } ?: StatPart.YEAR
     val parts = @Composable { if (all.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(8.dp)) { all.forEach { Chip(it == part, { chosen = it }, it.label, small = true, role = Role.Tab) } } }
     when (part) {

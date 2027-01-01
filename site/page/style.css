@@ -334,6 +334,8 @@ select option { background: var(--solid); color: var(--ink) }
 .picked .art { width: 168px }
 .picked h3 { margin: 8px 0 0; font-size: 20px; line-height: 28px; font-weight: 500 }
 .picked .answers { width: 100% }
+.picked { margin-top: 16px }
+.picked + .wide { margin-top: 12px }
 .preview .scene { border-radius: 16px; aspect-ratio: 5 / 2; -webkit-mask: none; mask: none }
 .ranked { margin-top: 12px }
 h1 + .chips { margin-top: 12px }

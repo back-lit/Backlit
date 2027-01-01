@@ -3,6 +3,7 @@ package app.backlit.ui
 import app.backlit.mark
 import app.backlit.tr
 import app.backlit.trn
+import app.backlit.data.OwnList
 import app.backlit.data.Untidy
 import app.backlit.data.rankOrder
 import java.time.LocalDate
@@ -94,20 +95,19 @@ private val byTitle = compareBy<GameEntry, String>(String.CASE_INSENSITIVE_ORDER
 /** What the library shows. The bar at the bottom sets it, and the page above follows. */
 @Stable
 internal class Finder(
-    shelf: MutableState<Shelf?>, device: MutableState<Device?>, list: MutableState<String?>, automatic: MutableState<String?>, smart: MutableState<Long?>,
-    find: MutableState<String>, finding: MutableState<Boolean>, open: MutableState<Boolean>, shaping: MutableState<Long?>,
+    shelf: MutableState<Shelf?>, device: MutableState<Device?>, list: MutableState<String?>, automatic: MutableState<String?>,
+    find: MutableState<String>, finding: MutableState<Boolean>, open: MutableState<Boolean>, shaping: MutableState<String?>,
 ) {
     var shelf by shelf
     var device by device
     var list by list
     var automatic by automatic
-    var smart by smart
     var find by find
     /** Whether the bar is a text field right now. */
     var finding by finding
     /** Whether the sheet with the rest of the filters is open. */
     var open by open
-    /** The smart list being made or changed. 0 is a new one. */
+    /** The list being made or changed. An empty name is a new one. */
     var shaping by shaping
     /** Whether the bar has made way for the games. Scrolling on moves it away and scrolling back brings it again. */
     var away by mutableStateOf(false)
@@ -128,10 +128,10 @@ internal class Finder(
     /** What can be chosen from, and how many each choice would leave, follows the shelf. */
     fun here(state: AppState) = state.seen.filter { (shelf == null || it.game.shelf == shelf) && (device == null || device in it.devices) }
 
-    /** A list with rules of its own is read over the whole library. */
-    fun pick(list: SmartList) { choose(smart = list.id.takeIf { smart != it }); shelf = null; device = null }
-    fun all() { list = null; automatic = null; smart = null; device = null }
-    fun choose(list: String? = null, automatic: String? = null, smart: Long? = null) { this.list = list; this.automatic = automatic; this.smart = smart }
+    /** A list begins with all of its games. A shelf chosen after it narrows it down. */
+    fun pick(list: OwnList) { choose(list = list.name.takeIf { this.list != it }); shelf = null; device = null }
+    fun all() { list = null; automatic = null; device = null }
+    fun choose(list: String? = null, automatic: String? = null) { this.list = list; this.automatic = automatic }
 }
 
 /** In pixels: a few millimetres on any phone. */
@@ -143,12 +143,11 @@ internal fun rememberFinder(): Finder {
     val device = rememberSaveable { mutableStateOf<Device?>(null) }
     val list = rememberSaveable { mutableStateOf<String?>(null) }
     val automatic = rememberSaveable { mutableStateOf<String?>(null) }
-    val smart = rememberSaveable { mutableStateOf<Long?>(null) }
     val find = rememberSaveable { mutableStateOf("") }
     val finding = rememberSaveable { mutableStateOf(false) }
     val open = rememberSaveable { mutableStateOf(false) }
-    val shaping = rememberSaveable { mutableStateOf<Long?>(null) }
-    return remember { Finder(shelf, device, list, automatic, smart, find, finding, open, shaping) }
+    val shaping = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember { Finder(shelf, device, list, automatic, find, finding, open, shaping) }
 }
 
 /** Search, shelves and the user's own lists in one row, where the thumb is. [modifier] brings the glass. */
@@ -187,22 +186,18 @@ internal fun WordTab(label: String, on: Boolean, role: Role = Role.Tab, choose: 
 /** Every shelf and list that has something in it, and the way to all the other filters. */
 @Composable
 private fun RowScope.Shelves(state: AppState, finder: Finder, gap: Dp = 8.dp, one: @Composable (Boolean, () -> Unit, String, Int) -> Unit) {
-    val here = remember(state.seen, finder.shelf, finder.device) { finder.here(state) }
-    val lists = remember(here) { allLists(here) }
+    val counts = remember(state.lists) { state.lists.associate { l -> l.name to state.seen.count(l::has) } }
     // The chosen shelf comes fully into view, with a bit of the one before it.
     val row = rememberLazyListState()
     val peek = with(LocalDensity.current) { 56.dp.roundToPx() }
     LaunchedEffect(finder.shelf) { row.animateScrollToItem(finder.shelf?.let { it.ordinal + 1 } ?: 0, if (finder.shelf == null) 0 else -peek) }
     LazyRow(Modifier.weight(1f).keepsSwipe().softEdges { row.canScrollBackward to row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-        item { one(finder.shelf == null && finder.smart == null, { finder.shelf = null; finder.smart = null }, tr("All"), state.seen.size) }
+        item { one(finder.shelf == null && finder.list == null, { finder.shelf = null; finder.list = null }, tr("All"), state.seen.size) }
         items(Shelf.entries) { s ->
-            one(finder.shelf == s, { finder.shelf = if (finder.shelf == s) null else s; finder.smart = null }, s.label, state.seen.count { it.game.shelf == s })
+            one(finder.shelf == s, { finder.shelf = if (finder.shelf == s) null else s }, s.label, state.seen.count { it.game.shelf == s })
         }
-        if (lists.isNotEmpty() || state.smartLists.isNotEmpty()) item { Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 28.dp).background(Backlit.colors.line)) }
-        items(state.smartLists, key = { "smart-${it.id}" }) { l ->
-            one(finder.smart == l.id, { finder.pick(l) }, l.name, state.seen.count(l::has))
-        }
-        items(lists) { l -> one(finder.list == l, { finder.choose(list = l.takeIf { finder.list != it }) }, l, here.count { l in it.game.listNames }) }
+        if (state.lists.isNotEmpty()) item { Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 28.dp).background(Backlit.colors.line)) }
+        items(state.lists, key = { "list-${it.name}" }) { l -> one(finder.list == l.name, { finder.pick(l) }, l.name, counts[l.name] ?: 0) }
     }
     val narrowed = finder.automatic != null || finder.device != null
     Box {
@@ -211,18 +206,18 @@ private fun RowScope.Shelves(state: AppState, finder: Finder, gap: Dp = 8.dp, on
     }
 }
 
-/** The two sheets the library can open: everything that sorts and filters, and the rules of a smart list. */
+/** The two sheets the library can open: everything that sorts and filters, and a list of the user's own. */
 @Composable
 internal fun FinderSheets(model: BacklitViewModel, state: AppState, finder: Finder, go: (String) -> Unit) {
     val here = finder.here(state)
     val shaping = finder.shaping
     if (shaping != null) {
-        val draft = state.smartLists.find { it.id == shaping } ?: draft(finder, here)
-        SheetFrame({ finder.shaping = null }) { leave -> SmartForm(draft, state.seen, { model.save(it); leave() }, if (draft.id == 0L) null else ({ model.delete(draft); leave() })) }
+        val rules = state.lists.find { it.name == shaping }?.rules ?: draft(finder, here)
+        SheetFrame({ finder.shaping = null }) { leave -> ListForm(rules, shaping.ifEmpty { null }, state.seen, { model.save(it, shaping.ifEmpty { it.name }); if (finder.list == shaping) finder.list = it.name.trim(); leave() }, if (shaping.isEmpty()) null else ({ finder.list = null; model.deleteList(shaping); leave() })) }
     } else if (finder.open) SheetFrame({ finder.open = false }) { leave -> FinderForm(model, state, finder, here, { finder.open = false; go(it) }, leave) }
 }
 
-/** The rules of a smart list that shows what the filters show now. */
+/** The rules of a list that shows what the filters show now. */
 private fun draft(finder: Finder, here: List<GameEntry>): SmartList {
     val automatic = finder.automatic
     return SmartList(
@@ -243,10 +238,8 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         Part(tr("Sort by")) { Order.entries.forEach { Chip(Order.of(state.preferences.order) == it, { model.setOrder(it.name); leave() }, it.label, small = true, role = Role.RadioButton) } }
         Part(tr("Show as")) { LibraryView.entries.forEach { Chip(state.preferences.view == it, { model.setView(it); leave() }, it.label, small = true, role = Role.RadioButton) } }
     }
-    val own = remember(here) { allLists(here) }
-    if (own.isNotEmpty() || state.smartLists.isNotEmpty()) Part(tr("Your lists")) {
-        state.smartLists.forEach { l -> Chip(finder.smart == l.id, { finder.pick(l); leave() }, l.name, count = state.seen.count(l::has), small = true) }
-        own.forEach { l -> Chip(finder.list == l, { finder.choose(list = l.takeIf { finder.list != it }); leave() }, l, count = here.count { l in it.game.listNames }, small = true) }
+    if (state.lists.isNotEmpty()) Part(tr("Your lists")) {
+        state.lists.forEach { l -> Chip(finder.list == l.name, { finder.pick(l); leave() }, l.name, count = state.seen.count(l::has), small = true) }
     }
     // Only worth the room once there is something to tell apart.
     val devices = Device.entries.filter { d -> state.seen.any { d in it.devices } }
@@ -259,8 +252,8 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
     Column(Modifier.fillMaxWidth().acrylic()) {
         if (series > 0) { OpenRow(tr("Series"), trn(series, "1 series", "{n} series"), { go("series") }); Line() }
         val kept = finder.automatic?.let { name -> joinDetails(tr(name), finder.shelf?.label?.within()) }
-        if (kept != null && state.smartLists.none { it.name == kept }) { OpenRow(tr("Keep this filter as a list"), null, { model.save(draft(finder, here).copy(name = kept)); leave() }, under = kept); Line() }
-        OpenRow(tr("New smart list"), null, { finder.open = false; finder.shaping = 0 }, under = tr("Such as not played, under 10 hours, on Switch"))
+        if (kept != null && state.lists.none { it.name == kept }) { OpenRow(tr("Keep this filter as a list"), null, { model.save(draft(finder, here).copy(name = kept)); leave() }, under = kept); Line() }
+        OpenRow(tr("New list"), null, { finder.open = false; finder.shaping = "" })
         Line()
         OpenRow(tr("Select several games"), null, { leave(); model.choose(emptySet()) })
         if (untidy > 0) { Line(); OpenRow(tr("Tidy up"), "$untidy", { go("tidy") }, under = tr("Missing covers, platforms and dates")) }

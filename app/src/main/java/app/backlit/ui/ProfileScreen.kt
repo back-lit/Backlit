@@ -4,6 +4,7 @@ import app.backlit.within
 import app.backlit.dates
 import app.backlit.Language
 import app.backlit.tr
+import app.backlit.data.SmartList
 import app.backlit.data.rankOrder
 import androidx.compose.foundation.layout.offset
 import app.backlit.mark
@@ -24,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
@@ -177,7 +176,7 @@ fun ProfileScreen(
     openSettings: () -> Unit,
     open: (String) -> Unit,
     /** Shows the library narrowed to one list: a plain one by its name, or a smart one by its number. */
-    showList: (String?, Long?) -> Unit,
+    showList: (String) -> Unit,
     /** How much of this page is on the screen, from 0 to 1. */
     there: () -> Float = { 1f },
 ) {
@@ -192,7 +191,7 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val mine = rememberMine(state)
     var chosen by rememberSaveable { mutableStateOf(Side.DIARY) }
-    val sided = state.entries.isNotEmpty() || days.isNotEmpty() || people.saved.isNotEmpty() || state.smartLists.isNotEmpty()
+    val sided = state.entries.isNotEmpty() || days.isNotEmpty() || people.saved.isNotEmpty() || state.lists.isNotEmpty()
     val side = if (sided) chosen else Side.DIARY
     val wide = twoPanes && (worked == null || days.isNotEmpty() || people.joined)
     val missing by remember(model) { model.social.missing }.collectAsStateWithLifecycle(Missing())
@@ -207,6 +206,8 @@ fun ProfileScreen(
     // A note that was found leads to its day.
     val wanted by model.dayRequest.collectAsStateWithLifecycle()
     LaunchedEffect(wanted, items) { wanted?.let { chosen = Side.DIARY; goTo(it, slowly = false); model.dayRequest.value = null } }
+    val period by model.period.collectAsStateWithLifecycle()
+    LaunchedEffect(period) { if (period != null) { chosen = Side.STATISTICS; list.scrollToItem((lead - if (days.isEmpty()) 1 else 2).coerceAtLeast(0)) } }
     var choosing by rememberSaveable { mutableStateOf(false) }
 
     val sides = @Composable {
@@ -361,12 +362,13 @@ private fun TwoWeeks(days: Map<Long, DiaryDay>, today: Long, pick: (Long) -> Uni
 
 /** The user's lists, each of which opens in the library, and the ones saved from others. */
 @Composable
-private fun OwnLists(model: BacklitViewModel, state: AppState, people: SocialState, showList: (String?, Long?) -> Unit, open: (String) -> Unit) = Column {
-    val lists = remember(state.seen) { allLists(state.seen) }
-    if (lists.isEmpty() && state.smartLists.isEmpty() && people.saved.isEmpty()) return@Column Empty(tr("No lists yet"), tr("Put a game on a list from its page, or save a list someone shared."), Modifier.padding(top = 8.dp))
-    state.smartLists.forEach { l -> ListRow(model, l.name, state.seen.filter(l::has)) { showList(null, l.id) } }
-    lists.forEach { l -> ListRow(model, l, state.seen.filter { l in it.game.listNames }) { showList(l, null) } }
+private fun OwnLists(model: BacklitViewModel, state: AppState, people: SocialState, showList: (String) -> Unit, open: (String) -> Unit) = Column {
+    var making by rememberSaveable { mutableStateOf(false) }
+    if (making) SheetFrame({ making = false }) { leave -> ListForm(SmartList(name = ""), null, state.seen, { model.save(it); leave() }, null) }
+    if (state.lists.isEmpty() && people.saved.isEmpty()) return@Column Empty(tr("No lists yet"), "", Modifier.padding(top = 8.dp)) { MainButton(tr("New list"), { making = true }) }
+    state.lists.forEach { l -> ListRow(model, l.name, state.seen.filter(l::has)) { showList(l.name) } }
     if (people.saved.isNotEmpty()) OpenRow(tr("Saved from others"), "${people.saved.size}", { open("lists") }, edge = 0.dp)
+    OpenRow(tr("New list"), null, { making = true }, edge = 0.dp)
 }
 
 /** A list with its best three covers, one behind the other. */

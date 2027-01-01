@@ -13,14 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -28,12 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
@@ -61,23 +54,20 @@ import java.time.format.TextStyle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Page { HOURS, MOST, FINISHED, BEST, LONGEST, AWARDS, ALL }
+private enum class Page { ALL, HOURS, MOST, FINISHED, BEST, LONGEST, AWARDS }
 
-/** A year or a month, card by card. Each card can be sent on its own. */
+/** A year or a month as cards, each of which can be sent on its own. */
 @Composable
-fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, back: () -> Unit) {
-    var month by rememberSaveable { mutableIntStateOf(from) }
-    val months = remember(state.entries, year) { Recap.months(state.entries, year) }
+fun CardsScreen(model: BacklitViewModel, state: AppState, year: Int, month: Int, back: () -> Unit) {
     val recap = remember(state.seen, year, month) { Recap(state.seen, year, month.takeIf { it > 0 }) }
     val name = if (month == 0) "$year" else "${monthName(month)} $year"
     val cards = remember(recap) {
         listOfNotNull(
-            Page.HOURS.takeIf { recap.minutes > 0 }, Page.MOST.takeIf { recap.most.isNotEmpty() }, Page.FINISHED.takeIf { recap.finished.isNotEmpty() },
-            Page.BEST.takeIf { recap.best.isNotEmpty() }, Page.LONGEST.takeIf { recap.daysPlayed > 1 }, Page.AWARDS.takeIf { recap.awards.isNotEmpty() }, Page.ALL.takeIf { !recap.empty },
+            Page.ALL.takeIf { !recap.empty }, Page.HOURS.takeIf { recap.minutes > 0 }, Page.MOST.takeIf { recap.most.isNotEmpty() }, Page.FINISHED.takeIf { recap.finished.isNotEmpty() },
+            Page.BEST.takeIf { recap.best.isNotEmpty() }, Page.LONGEST.takeIf { recap.daysPlayed > 1 }, Page.AWARDS.takeIf { recap.awards.isNotEmpty() },
         )
     }
     val pages = rememberPagerState { cards.size }
-    LaunchedEffect(month) { pages.scrollToPage(0) }
     val layers = List(Page.entries.size) { rememberGraphicsLayer() }
     val scope = rememberCoroutineScope()
     LightOf(recap.most.firstOrNull()?.let { model.covers.art(it.first.game) }) {
@@ -85,16 +75,12 @@ fun RecapScreen(model: BacklitViewModel, state: AppState, year: Int, from: Int, 
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             Glow()
             Column(Modifier.widthIn(max = 520.dp).fillMaxSize().systemBarsPadding()) {
-                PageHeader(tr("Recap"), back, Modifier.padding(horizontal = 20.dp)) {
+                PageHeader(tr("Share"), back, Modifier.padding(horizontal = 20.dp)) {
                     if (cards.isNotEmpty()) RoundAction(Icons.Share, tr("Share this card"), {
                         val card = cards[pages.currentPage.coerceAtMost(cards.lastIndex)]
                         scope.launch { model.share(layers[card.ordinal].toImageBitmap().asAndroidBitmap(), "recap-$year-$month-${card.name.lowercase()}") }
                     })
                 }
-                Box(Modifier.padding(horizontal = 20.dp)) { Strip(8.dp) {
-                    item { Chip(month == 0, { month = 0 }, tr("All of {1}", year), small = true) }
-                    items(months) { m -> Chip(month == m, { month = m }, monthName(m), small = true) }
-                } }
                 if (cards.isEmpty()) Empty(tr("Nothing in {1}", name), "", Modifier.padding(16.dp))
                 else {
                     HorizontalPager(pages, Modifier.weight(1f).padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, key = { cards[it] }) { at ->
@@ -208,10 +194,4 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
             Muted(if (card == Page.ALL) "Backlit" else tr("Backlit, {1}", name), Modifier.padding(top = 20.dp), Backlit.meta)
         }
     }
-}
-
-@Composable
-private fun Fact(name: String, value: String) = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
-    Text(name, Modifier.weight(1f), style = Backlit.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(value, Modifier.widthIn(max = 200.dp), style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

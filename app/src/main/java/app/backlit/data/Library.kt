@@ -649,16 +649,27 @@ class Library(
         return { set(false) }
     }
 
-    // Links and lists that fill themselves
+    // Links and lists
 
     suspend fun setLinks(gameId: Long, links: List<Link>) = edit(gameId) { it.copy(links = links.distinctBy { l -> l.url }.joinToString("\n") { l -> "${l.url} ${l.name.replace('\n', ' ').trim()}".trim() }) }
 
-    suspend fun save(list: SmartList): Long = dao.save(list.copy(name = list.name.trim())).let { if (it > 0) it else list.id }
-
-    suspend fun delete(list: SmartList): suspend () -> Unit {
-        dao.delete(list)
-        return { dao.save(list) }
+    /** A list with the name and rules it has now. Under a new name, the games put on it by hand go along. */
+    suspend fun save(list: SmartList, was: String = list.name) = db.withTransaction {
+        val name = list.name.replace('|', ' ').trim()
+        if (name != was) dao.games().filter { it.on(was) }.forEach { dao.update(it.listed(it.listNames.filterNot { l -> l.equals(was, ignoreCase = true) } + name)) }
+        dao.save(list.copy(name = name))
+        Unit
     }
+
+    suspend fun deleteList(name: String): suspend () -> Unit = db.withTransaction {
+        val rows = dao.smartLists().filter { it.name.equals(name, ignoreCase = true) }
+        val games = dao.games().filter { it.on(name) }
+        rows.forEach { dao.delete(it) }
+        games.forEach { dao.update(it.listed(it.listNames.filterNot { l -> l.equals(name, ignoreCase = true) })) }
+        suspend { db.withTransaction { games.forEach { game -> edit(game.id) { it.copy(lists = game.lists) } }; dao.insertSmartLists(rows) } }
+    }
+
+    private fun Game.on(list: String) = listNames.any { it.equals(list, ignoreCase = true) }
 
     suspend fun allSmartLists() = dao.smartLists()
 

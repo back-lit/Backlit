@@ -47,19 +47,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
@@ -67,6 +60,7 @@ import app.backlit.BacklitViewModel
 import app.backlit.PlayTimer
 import app.backlit.Reminder
 import app.backlit.Said
+import app.backlit.data.ownLists
 import app.backlit.data.FROM_PHONE
 import app.backlit.data.Feel
 import app.backlit.data.Game
@@ -375,19 +369,20 @@ private fun PlaythroughForm(
     TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete playthrough"), color = Backlit.colors.ink) }
 }
 
-/** Every list in use, in alphabetical order. A list exists for as long as a game is on it. */
-fun allLists(entries: List<GameEntry>) = entries.flatMap { it.game.listNames }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListsForm(entry: GameEntry, state: AppState, save: (List<String>) -> Unit) {
     var on by rememberSaveable { mutableStateOf(ArrayList(entry.game.listNames)) }
     var fresh by rememberSaveable { mutableStateOf("") }
-    val names = (allLists(state.entries) + on).distinctBy { it.lowercase() }
+    val all = remember(state.entries, state.smartLists) { ownLists(state.entries, state.smartLists) }
+    // Where its rules put it there is nothing to choose.
+    val ruled = all.filter { it.fits(entry) && it.name !in on }.map { it.name }
+    val names = (all.map { it.name } - ruled.toSet() + on).distinctBy { it.lowercase() }
     SheetTitle(tr("Lists"), entry.game.title)
     if (names.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name -> Chip(name in on, { on = ArrayList(if (name in on) on - name else on + name) }, name) }
     }
+    if (ruled.isNotEmpty()) Muted(tr("By its rules: {1}", ruled.joinToString(", ")))
     val automatic = automaticLists(entry.game)
     if (automatic.isNotEmpty()) Muted(tr("Automatic: {1}", automatic.joinToString(", ") { tr(it) }))
     OutlinedTextField(

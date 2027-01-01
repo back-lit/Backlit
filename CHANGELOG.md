@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.7
+
+What to play next is one screen now, in the app and on the web: a game to play tonight, your Up next order below it, and Ask others.
+
+Your lists and the lists that fill themselves are one kind. Put games on a list by hand, let rules add them, or both.
+
+The recap is part of Statistics. Tap a month to see just that month, and share it as cards.
+
 ## 4.6
 
 The library on the web can do more. Put Up next in order by dragging, set goals, edit or delete past playthroughs, and say how you own a game. Signing in there keeps you in the browser now, even with the app installed.

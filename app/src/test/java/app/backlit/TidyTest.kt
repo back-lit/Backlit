@@ -192,8 +192,26 @@ class TidyTest {
         assertEquals("Scored 9.0 or more", SmartList(name = "", lowest = 90).rules.single())
         library.save(list)
         val kept = library.allSmartLists().single()
-        library.save(kept.copy(name = "Renamed"))
+        library.save(kept.copy(name = "Renamed"), kept.name)
         assertEquals(listOf("Renamed"), library.allSmartLists().map { it.name })
+    }
+
+    @Test fun `a list holds what was put on it and what fits its rules`() = runBlocking<Unit> {
+        val hades = add("Hades") { it.copy(lists = "Cozy|Short") }
+        add("Celeste") { it.copy(toExtras = 500) }
+        add("Tunic") { it.copy(toExtras = 1_200) }
+        suspend fun lists() = library.all().let { all -> ownLists(all, library.allSmartLists()).associate { l -> l.name to all.filter(l::has).map { it.game.title }.sorted() } }
+        library.save(SmartList(name = "short", longest = 10))
+        assertEquals("Two lists of one name are one", mapOf("Cozy" to listOf("Hades"), "short" to listOf("Celeste", "Hades")), lists())
+        library.save(SmartList(name = "Later"))
+        assertEquals("A list can wait for its first game", emptyList<String>(), lists()["Later"])
+        library.save(SmartList(name = "Rainy days", longest = 20), "Cozy")
+        assertEquals("Its games go along under a new name", mapOf("Later" to emptyList(), "Rainy days" to listOf("Celeste", "Hades", "Tunic"), "short" to listOf("Celeste", "Hades")), lists())
+        val back = library.deleteList("Short")
+        assertEquals(setOf("Later", "Rainy days"), lists().keys)
+        assertEquals(listOf("Rainy days"), library.all().single { it.game.id == hades }.game.listNames)
+        back()
+        assertEquals(listOf("Celeste", "Hades"), lists()["Short"] ?: lists()["short"])
     }
 
     @Test fun `one tap offers what a session usually takes`() = runBlocking<Unit> {

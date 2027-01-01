@@ -18,8 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -73,14 +70,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -191,9 +186,10 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
 
     val recapRequest by model.recapRequest.collectAsStateWithLifecycle()
     LaunchedEffect(recapRequest) {
-        val (year, month) = recapRequest?.split("-") ?: return@LaunchedEffect
+        val (year, month) = recapRequest?.split("-")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 } ?: return@LaunchedEffect
         model.recapRequest.value = null
-        open("recap/$year/${month.toInt()}")
+        model.period.value = year to month
+        nav.popBackStack("home", false)
     }
 
     val activityRequest by model.activityRequest.collectAsStateWithLifecycle()
@@ -317,7 +313,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("lists") { ListsScreen(model, open, back) }
                     composable("reviews/{title}") { stack -> ReviewsScreen(model, state, stack.arguments?.getString("title").orEmpty(), open, back) }
                     composable("post/{uri}?write={write}", listOf(navArgument("write") { defaultValue = "false" })) { stack -> PostScreen(model, state, stack.arguments?.getString("uri").orEmpty(), stack.arguments?.getString("write") == "true", open, back) }
-                    composable("pick") { PickForMeScreen(model, state, openGame, openSheet = { sheet = it }, open = open, back = back) }
+                    composable("pick") { NextScreen(model, state, openGame, { sheet = it }, back) }
                     composable("series") { AllSeriesScreen(model, state, { open("series/${Uri.encode(it)}") }, back) }
                     composable("series/{name}") { stack -> SeriesScreen(model, state, stack.arguments?.getString("name").orEmpty(), openGame, { open("volume/${Uri.encode(it.series)}/${Uri.encode(it.title)}") }, back) }
                     composable("volume/{series}/{title}") { stack ->
@@ -346,9 +342,8 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     }
                     composable("releases") { ReleasesScreen(model, state, openGame, { sheet = it }, back) }
                     composable("sort") { SortScreen(model, state, back = back) }
-                    composable("queue") { QueueScreen(model, state, openGame, { if (!nav.popBackStack("pick", false)) open("pick") }, back) }
-                    composable("recap/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
-                        RecapScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
+                    composable("cards/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
+                        CardsScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
                     }
                     composable("xbox") { XboxScreen(model, state, back) }
                     composable("wishes") { WishesScreen(model, state, back) }
@@ -423,6 +418,10 @@ fun Home(
         pages.scrollToPage(tabs.indexOf(Tab.LIBRARY))
     }
 
+    // A notification about a month leads to the statistics.
+    val period by model.period.collectAsStateWithLifecycle()
+    LaunchedEffect(period) { if (period != null) go(Tab.PROFILE) }
+
     val below = remember { RoomBelow() }
     CompositionLocalProvider(LocalAgain provides again, LocalRoomBelow provides below) { Box(Modifier.fillMaxSize()) {
         // How much of the library is on the screen. Its bar comes and goes with it.
@@ -441,7 +440,7 @@ fun Home(
                     null -> Unit
                     Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openAdd, openSettings, open) { finder.shelf = null; go(Tab.LIBRARY) }
                     Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openAdd, openSettings, openSheet, open)
-                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list, smart -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; finder.smart = smart; go(Tab.LIBRARY) }) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
+                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; go(Tab.LIBRARY) }) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
                 } }
             }
         }

@@ -7,7 +7,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
-/** A filter the user saved as a list. It is worked out each time, so games join and leave it by themselves. */
+/** The rules of a list. They are worked out each time, so games join and leave it by themselves. Without rules it only keeps the name of a list that has no games yet. */
 @Serializable
 @Entity(tableName = "smart_lists")
 data class SmartList(
@@ -59,6 +59,17 @@ data class SmartList(
             (service == null || game.ownership == Ownership.SUBSCRIPTION && game.service == service)
     }
 }
+
+/** One of the user's lists: what they put on it by hand, and what fits its rules when it has any. */
+class OwnList(val name: String, private val kept: List<SmartList>) {
+    val rules: SmartList get() = kept.firstOrNull() ?: SmartList(name = name)
+    fun fits(entry: GameEntry) = kept.any { it.has(entry) }
+    fun has(entry: GameEntry) = entry.game.listNames.any { it.equals(name, ignoreCase = true) } || fits(entry)
+}
+
+/** Every list there is, in alphabetical order. */
+fun ownLists(entries: List<GameEntry>, kept: List<SmartList>): List<OwnList> =
+    (kept.map { it.name } + entries.flatMap { it.game.listNames }).distinctBy { it.lowercase() }.sortedBy { it.lowercase() }.map { name -> OwnList(name, kept.filter { it.name.equals(name, ignoreCase = true) }) }
 
 /** The user's own copies when they are known, and otherwise everything the game came out on. */
 fun GameEntry.systems(): Set<Platform> =

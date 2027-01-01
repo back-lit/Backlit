@@ -118,9 +118,9 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     /** What stands under the favorites changes in place, and a list opens in the library. */
     @Test fun sides() = open(before = { meanwhile { app.library.all().filter { it.game.title in setOf("Hades", "Celeste", "Balatro") }.forEach { app.library.update(it.game.copy(lists = "Rainy days")) } } }) {
         ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); shoot("profile-statistics")
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); shoot("profile-statistics")
         ui.onNode(hasText("Lists") and hasClickAction()).press(ui); waitFor("Rainy days"); waitFor("3 games"); ui.mainClock.advanceTimeBy(1_000); ui.waitForIdle(); Thread.sleep(500); ui.waitForIdle(); shoot("profile-lists-own")
-        ui.onNode(hasText("Rainy days") and hasClickAction()).press(ui); waitFor("Show every game"); ui.onNodeWithContentDescription("Library").assertIsSelected()
+        ui.onNode(hasText("Rainy days") and hasClickAction()).press(ui); waitFor("Edit list"); ui.onNodeWithContentDescription("Library").assertIsSelected()
         ui.onAllNodes(hasText("Hollow Knight") and hasClickAction()).assertCountEquals(0)
     }
 
@@ -304,6 +304,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
         waitFor("Goals"); shoot("year")
+        ui.onNode(hasContentDescription("July, ", substring = true)).press(ui); waitFor("in July"); shoot("year-month"); ui.onNode(hasText("All of 20", substring = true) and hasClickAction()).press(ui)
         ui.onNode(hasText("Goals", substring = true)).performScrollTo(); shoot("year-end")
         ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
         meanwhile { app.settings.setGoal(0) }
@@ -324,7 +325,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     private fun reflect(row: String) {
         ui.atHome()
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap")
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20")
         ui.onNode(hasText("Taste") and hasClickAction()).press(ui); waitFor("average over")
         if (row != "Taste") ui.onNode(hasText(row) and hasClickAction()).press(ui)
     }

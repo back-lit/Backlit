@@ -1,5 +1,6 @@
 package app.backlit
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import android.app.job.JobScheduler
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -431,10 +432,12 @@ class FlowTest {
             waitFor("in ${year.year}")
             if (year.minutes > 0 && year.finishes > 0) {
                 ui.onNode(hasText("Finished") and hasClickAction()).press(ui)
-                waitFor("finished in ")
+                ui.onNode(hasText("Finished") and hasClickAction()).assertIsSelected()
             }
             ui.onNode(hasContentDescription("$month, ", substring = true)).press(ui)
-            waitFor("in $month")
+            waitFor("in $month ${year.year}")
+            ui.onNode(hasContentDescription("$month, ", substring = true)).press(ui)
+            ui.onNode(hasText("All of ${year.year}") and hasClickAction()).assertIsSelected()
         }
     }
 
@@ -498,14 +501,15 @@ class FlowTest {
 
     @Test fun `share the year as an image`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
-        val file = File(app.cacheDir, "share/backlit-${YearReview.latest(app.sampleLibrary())}.png")
+        val file = File(app.cacheDir, "share/backlit-recap-${YearReview.latest(app.sampleLibrary())}-0-all.png")
         ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
             waitFor("Share this year")
+            ui.onNodeWithContentDescription("Share this year").performClick(); waitFor("Card 1 of")
             com.github.takahirom.roborazzi.captureScreenRoboImage("build/screens/before-share.png") // Tests draw only when asked to.
-            ui.onNodeWithContentDescription("Share this year").performClick()
+            ui.onNodeWithContentDescription("Share this card").performClick()
             var sent: Intent? = null
             ui.waitUntil(8_000) { shadowOf(Looper.getMainLooper()).idle(); sent = shadowOf(app).nextStartedActivity; sent != null }
             assertEquals(Intent.ACTION_CHOOSER, sent!!.action)
@@ -838,9 +842,12 @@ class FlowTest {
         val ids = meanwhile { listOf("Tunic", "Fez", "Braid").map { app.library.add(Game(title = it)) } }
         meanwhile { app.library.add(Game(title = "Hades", shelf = Shelf.PLAYING), "PC") }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("From your backlog"); ui.toPlaying(); tap("What to play next"); tap("Up next"); waitFor("In your backlog")
-            ids.zip(listOf("Tunic", "Fez", "Braid")).forEach { (_, name) -> ui.onNodeWithContentDescription("Add $name to Up next").press(ui); waitFor("Take $name out") }
+            waitFor("From your backlog"); ui.toPlaying(); tap("What to play next"); waitFor("Play this")
             fun order() = meanwhile { app.library.all() }.upNext().map { it.game.title }
+            ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Add to Up next")); tap("Add to Up next"); ui.waitForIdle()
+            listOf("Tunic", "Fez", "Braid").forEachIndexed { i, name -> ui.onAllNodes(hasText(name) and hasClickAction() and hasAnyAncestor(isDialog().or(isPopup()))).onLast().press(ui); until { order().size == i + 1 } }
+            androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle(); waitFor("First in Up next")
+            ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasContentDescription("Take Braid out"))
             until { order() == listOf("Tunic", "Fez", "Braid") }
             val moves = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNodes().map { it.config[SemanticsActions.CustomActions] }.first { a -> a.any { it.label == "Move up" } }
             ui.runOnUiThread { moves.single { it.label == "Move up" }.action() }
@@ -987,7 +994,7 @@ class FlowTest {
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
             back(); waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
-            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Recap"); waitFor("More appears here")
+            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); waitFor("More appears here")
             ui.onAllNodes(hasText("under 10 hours", substring = true)).assertCountEquals(0)
             ui.onAllNodes(hasText("Your awards")).assertCountEquals(0)
             ui.toLibrary(); ui.onAllNodes(hasText("Fez") and hasClickAction()).onFirst().performClick(); waitFor("Your log")

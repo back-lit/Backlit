@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.backlit.ui.Worked
+import app.backlit.data.ownLists
+import app.backlit.data.OwnList
 import app.backlit.data.AwardKind
 import app.backlit.data.Challenge
 import app.backlit.data.Change
@@ -105,6 +107,7 @@ data class AppState(val entries: List<GameEntry>, val preferences: Preferences, 
     }
 
     val seen: List<GameEntry> by lazy { entries.map { it.without(preferences.hidden) } }
+    val lists: List<OwnList> by lazy { ownLists(seen, smartLists) }
 }
 
 sealed interface SearchState {
@@ -387,8 +390,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         outbox.send(Message(tr("{1} removed", link.name)) { noted(game.id, tr("Links changed"), "links") { library.setLinks(game.id, game.linkList) } })
     }
 
-    fun save(list: SmartList) = run { library.save(list) }
-    fun delete(list: SmartList) = run { outbox.send(Message(tr("{1} deleted", list.name), undoable(null, list.name, tr("List deleted")) { library.delete(list) })) }
+    fun save(list: SmartList, was: String = list.name) = run { library.history.doing(list.name, null, say = { tr("Lists changed") }) { library.save(list, was) } }
+    fun deleteList(name: String) = run { outbox.send(Message(tr("{1} deleted", name), undoable(null, name, tr("List deleted")) { library.deleteList(name) })) }
 
     /** A day the diary should turn to, after a note was found. */
     val dayRequest = MutableStateFlow<Long?>(null)
@@ -688,6 +691,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A month whose recap a notification is about, such as "2026-11", until it is open. */
     val recapRequest = MutableStateFlow<String?>(null)
+    /** The year and month the statistics turn to next. 0 is the whole year. */
+    val period = MutableStateFlow<Pair<Int, Int>?>(null)
 
     /** The games of the list a page was opened from, in order. Swiping on the page follows it. */
     var around: List<Long> = emptyList()

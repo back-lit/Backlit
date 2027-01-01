@@ -22,7 +22,7 @@ Your video game log. Track what you play, rate it, review it, and see what other
 - **Log everything.** Playthroughs, play time, reviews, lists and goals, for games on any platform.
 - **Import your games.** Steam and Xbox bring in games, hours and achievements. Backlit can also count play time on your phone.
 - **Decide what's next.** Put your backlog in order, or have Backlit or other people pick.
-- **See your year.** Statistics, a diary and a yearly recap.
+- **See your year.** Statistics by year and month, a diary, and cards to share.
 - **Share if you want to.** Post ratings and reviews, follow people, like and comment.
 - **No account needed.** Everything except sharing works without one.
 

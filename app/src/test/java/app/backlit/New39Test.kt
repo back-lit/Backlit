@@ -1,5 +1,6 @@
 package app.backlit
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import app.backlit.data.*
@@ -41,9 +42,9 @@ class New39Test : Renders(Look.DARK) {
         meanwhile { listOf("Portal" to 4, "Persona 5" to 98, "Control" to 13).forEach { (title, hours) -> app.library.add(Game(title = title, typicalHours = hours, shelf = Shelf.BACKLOG)) } }
         ui.toLibrary(); ui.bar("Backlog"); ui.onAllNodes(hasText("Backlog", substring = true) and isSelectable()).onLast().performClick(); ui.waitForIdle()
         ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); waitFor("Another"); shoot("next-39")
-        listOf("Done in a weekend", "A few weeks", "For the long haul").forEach { ui.onNodeWithText(it).performScrollTo() }; ui.waitForIdle(); shoot("next-39-lanes")
+        listOf("Done in a weekend", "A few weeks", "For the long haul").forEach { ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(it)) }; ui.waitForIdle(); shoot("next-39-lanes")
         ui.onNode(hasContentDescription("Persona 5", substring = true) and hasClickAction()).press(ui); waitFor("More options"); waitFor("Persona 5")
-        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Play this")
+        ui.onNodeWithContentDescription("Back").performClick(); waitFor("For the long haul")
     }
 
     @Test fun `a year stands beside the same days of the one before`() {

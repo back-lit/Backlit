@@ -21,7 +21,7 @@ import app.backlit.data.quiet
 import app.backlit.data.twins
 import app.backlit.data.upNext
 import app.backlit.ui.Order
-import app.backlit.ui.allLists
+import app.backlit.data.ownLists
 import app.backlit.ui.automaticCounts
 import app.backlit.ui.toSort
 import java.time.LocalDate
@@ -133,7 +133,7 @@ class EntriesTest {
         time("up next") { all.upNext() }
         time("year") { YearReview(all, day.year).finished.size }
         time("to sort") { toSort(all) }
-        time("lists") { allLists(all) }
+        time("lists") { ownLists(all, emptyList()).map { it.name } }
         time("automatic") { automaticCounts(all) }
         time("last played") { all.sortedWith(Order.PLAYED.sort()) }
         time("equal") { AppState(all, state.preferences) == AppState(all.toList(), state.preferences) }

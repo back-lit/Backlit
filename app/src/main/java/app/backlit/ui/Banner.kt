@@ -3,10 +3,10 @@ package app.backlit.ui
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -92,6 +92,14 @@ internal fun Modifier.underTop(scroll: ScrollState): Modifier {
     val reach = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.toPx() }
     val whole = with(density) { 160.dp.toPx() }
     return fadesTop(reach) { (scroll.value / whole).coerceIn(0f, 1f) }
+}
+
+@Composable
+internal fun Modifier.underTop(list: LazyListState): Modifier {
+    val density = LocalDensity.current
+    val reach = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.toPx() }
+    val whole = with(density) { 160.dp.toPx() }
+    return fadesTop(reach) { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / whole).coerceIn(0f, 1f) }
 }
 
 /** A banner runs out into the room below it. */

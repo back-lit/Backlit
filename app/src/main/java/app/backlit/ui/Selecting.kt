@@ -2,6 +2,8 @@ package app.backlit.ui
 
 import app.backlit.tr
 import app.backlit.trn
+import androidx.compose.runtime.remember
+import app.backlit.data.ownLists
 import app.backlit.data.Ownership
 import app.backlit.data.Platform
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,7 +135,7 @@ internal fun ListsForSeveral(games: List<GameEntry>, state: AppState, save: (Set
     var on by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var off by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var fresh by rememberSaveable { mutableStateOf("") }
-    val names = allLists(state.entries)
+    val names = remember(state.entries, state.smartLists) { ownLists(state.entries, state.smartLists).map { it.name } }
     SheetTitle(tr("Lists"), gameCount(games.size))
     if (names.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name ->

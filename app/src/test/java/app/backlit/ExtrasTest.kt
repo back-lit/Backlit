@@ -111,7 +111,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun ahead() = full {
-        ui.toPlaying(); ui.onNode(hasText("What to play next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("Play this"); ui.onNode(hasText("Up next") and hasClickAction()).press(ui); waitFor("hours to go"); shoot("n-queue")
+        ui.toPlaying(); ui.onNode(hasText("What to play next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("Play this"); shoot("n-next"); up(2); shoot("n-next-2"); ui.onNode(hasText("Add to Up next") and hasClickAction()).press(ui); ui.waitForIdle(); shoot("n-next-add")
     }
 
     @Test fun drop() = full {
@@ -123,15 +123,15 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     @Test fun lookingBack() = full {
         fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
         ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes")
-        row("Statistics"); waitFor("Recap"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
-        row("Year"); waitFor("Recap"); shoot("n-year")
+        row("Statistics"); waitFor("All of 20"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
+        row("Year"); waitFor("All of 20"); shoot("n-year")
         ui.onNodeWithText("Goals").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
         desc("New goal").press(ui); waitFor("Save goal"); shoot("n-challenge-new")
         Espresso.pressBack(); ui.waitForIdle()
         row("Your awards"); waitFor("Best soundtrack"); shoot("n-awards")
         row("Best soundtrack"); waitFor("Games you played in"); shoot("n-award-pick")
-        Espresso.pressBack(); ui.waitForIdle(); waitFor("Recap")
-        row("Recap"); waitFor("Card 1 of"); shoot("n-recap-1")
+        Espresso.pressBack(); ui.waitForIdle(); waitFor("All of 20")
+        desc("Share this year").press(ui); waitFor("Card 1 of"); shoot("n-recap-1")
         val cards = ui.onAllNodes(hasContentDescription("Card ", substring = true)).fetchSemanticsNodes().first().config[SemanticsProperties.ContentDescription].first().substringAfter("of ").toInt()
         for (i in 2..cards) {
             ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Backlit", substring = true))).performScrollToIndex(i - 1)
@@ -199,7 +199,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     @Test fun past22() = open(before = ::past) {
         ui.atHome(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Still playing Hades", substring = true)); ui.waitForIdle(); shoot("p-quiet")
         desc("Library").performClick(); waitFor("Find in your library")
-        desc("Sort and filter").performClick(); waitFor("New smart list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished"); shoot("p-all-series")
+        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished"); shoot("p-all-series")
         ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("p-series")
         ui.onAllNodes(hasText("Resident Evil 2") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("2nd of 5", substring = true)).performScrollTo(); up(); shoot("p-game-series")
     }
@@ -250,7 +250,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     /** A series game the user does not have opens like any other. */
     @Test fun visit23() = open(before = ::tidy) {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        desc("Sort and filter").performClick(); waitFor("New smart list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished")
+        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished")
         ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("q-series")
         ui.onNode(hasText("Resident Evil 3") and hasClickAction()).press(ui); waitFor("Not in your library"); shoot("q-visit")
         desc("More options").performClick(); waitFor("Not part of this series"); shoot("q-visit-menu"); Espresso.pressBack(); ui.waitForIdle()
@@ -297,8 +297,8 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.onNodeWithText("Edit list").performClick(); waitFor("1 game now"); shoot("q-smart-form")
         ui.onNode(hasText("Up to 5 h") and hasClickAction()).press(ui); waitFor("0 games now")
         ui.onNodeWithText("Save list").performScrollTo(); shoot("q-smart-form-end"); ui.onNodeWithText("Save list").press(ui); ui.waitForIdle(); waitFor("Edit list"); shoot("q-smart-empty")
-        tag("Short on Switch"); desc("Sort and filter").performClick(); waitFor("New smart list"); shoot("q-kinds")
-        ui.onNode(hasText("New smart list") and hasClickAction()).press(ui); waitFor("Choose at least one rule"); shoot("q-smart-new")
+        tag("Short on Switch"); desc("Sort and filter").performClick(); waitFor("New list"); shoot("q-kinds")
+        ui.onNode(hasText("New list") and hasClickAction()).press(ui); waitFor("Add games by rules"); shoot("q-list-new"); ui.onNode(hasText("Add games by rules")).press(ui); waitFor("On the shelf"); shoot("q-smart-new")
     }
 
     @Test fun nearby23() = open(before = ::tidy) {

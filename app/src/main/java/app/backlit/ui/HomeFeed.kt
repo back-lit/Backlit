@@ -137,7 +137,7 @@ private fun NextUp(model: BacklitViewModel, state: AppState, openGame: (Long) ->
     val backlog = remember(state.entries) { state.entries.filter { it.game.shelf == Shelf.BACKLOG }.sortedByDescending { it.game.id } }
     TopLine(if (queue.isEmpty()) tr("From your backlog") else tr("Up next")) {
         val pick = queue.isEmpty() && backlog.size > 1
-        TextButton({ open(if (pick) "pick" else "queue") }, Modifier.offset(x = if (end == null) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(if (pick) tr("Pick for me") else if (queue.isEmpty()) tr("Line up") else tr("Change"), color = Backlit.colors.ink, style = Backlit.nav) }
+        TextButton({ open("pick") }, Modifier.offset(x = if (end == null) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(if (pick) tr("Pick for me") else if (queue.isEmpty()) tr("Line up") else tr("Change"), color = Backlit.colors.ink, style = Backlit.nav) }
         end?.invoke()
     }
     Strip(12.dp) {
