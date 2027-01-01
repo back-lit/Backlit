@@ -2,15 +2,11 @@ package app.backlit
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.backlit.data.*
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.oned.EAN13Writer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -18,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -106,28 +101,6 @@ class LinksTest {
         notes.cancelAll()
         Reminder.news(app)
         assertEquals(0, shadowOf(notes).size())
-    }
-
-    @Test fun `a barcode is read off a photo, also when it lies on its side`() {
-        val bits = EAN13Writer().encode("0711719541028", BarcodeFormat.EAN_13, 600, 300)
-        val photo = Bitmap.createBitmap(900, 700, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
-        for (x in 0 until bits.width) for (y in 0 until bits.height) if (bits[x, y]) photo.setPixel(x + 150, y + 200, Color.BLACK)
-        assertEquals("0711719541028", barcodeIn(photo)?.padStart(13, '0'))
-        val side = Bitmap.createBitmap(photo, 0, 0, 900, 700, android.graphics.Matrix().apply { postRotate(90f) }, true)
-        assertEquals("0711719541028", barcodeIn(side)?.padStart(13, '0'))
-        assertNull(barcodeIn(Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }))
-        assertTrue(validBarcode("0711719541028") && validBarcode("711719541028"))
-        assertFalse(validBarcode("0711719541027") || validBarcode("123") || validBarcode("71171954102a"))
-    }
-
-    @Test fun `a shop's title is cut down to the game's own`() {
-        mapOf(
-            "Elden Ring - PlayStation 5" to ("Elden Ring" to Platform.PLAYSTATION),
-            "The Legend of Zelda: Tears of the Kingdom (Nintendo Switch)" to ("The Legend of Zelda: Tears of the Kingdom" to Platform.SWITCH),
-            "Halo Infinite Xbox Series X Brand New" to ("Halo Infinite" to Platform.XBOX),
-            "Sony PlayStation 4 - Bloodborne" to ("Bloodborne" to Platform.PLAYSTATION),
-            "Persona 5 Royal" to ("Persona 5 Royal" to null),
-        ).forEach { (sold, wanted) -> assertEquals(sold, wanted, Barcodes.product(sold).let { it.title to it.platform }) }
     }
 
     @Test fun `the timer survives anything, can be paused, and logs from the lock screen`() = runBlocking {

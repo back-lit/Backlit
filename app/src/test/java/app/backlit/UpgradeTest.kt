@@ -138,6 +138,28 @@ class UpgradeTest {
             assertEquals(listOf<Any?>("GOG", "https://g", null, null), entry.game.let { listOf(it.shop, it.shopLink, it.steamAhead, it.xboxAhead) })
         }
 
+    @Test fun `what subscriptions cost goes, with the changes that were about nothing else`() = runBlocking<Unit> {
+        val app = ApplicationProvider.getApplicationContext<TestApp>()
+        val shipped = Json.parseToJsonElement(File("schemas/app.backlit.data.BacklitDatabase/13.json").readText()).jsonObject["database"]!!.jsonObject
+        val path = app.getDatabasePath("old13.db").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            shipped["entities"]!!.jsonArray.map { it.jsonObject }.forEach { table ->
+                val name = table["tableName"]!!.jsonPrimitive.content
+                (listOf(table) + table["indices"]?.jsonArray.orEmpty().map { it.jsonObject }).forEach { db.execSQL(it["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", name)) }
+            }
+            shipped["setupQueries"]!!.jsonArray.forEach { db.execSQL(it.jsonPrimitive.content) }
+            db.execSQL("INSERT INTO subscriptions (service, price, yearly, since) VALUES ('GAME_PASS', 1199, 0, 20000)")
+            listOf(1, 2).forEach { db.execSQL("INSERT INTO changes (id, at, title, text, `key`) VALUES ($it, 1, 'Change $it', '', '')") }
+            db.execSQL("INSERT INTO change_rows (changeId, kind, item, `before`) VALUES (1, 'subscriptions', 'GAME_PASS', '{}')")
+            db.execSQL("INSERT INTO change_rows (changeId, kind, item, `after`) VALUES (2, 'smart_lists', '4', '{\"id\":4,\"name\":\"Short\"}')")
+            db.version = 13
+        }
+        val upgraded = Room.databaseBuilder(app, BacklitDatabase::class.java, "old13.db").allowMainThreadQueries().build()
+        assertTrue(Library(upgraded).all().isEmpty())
+        upgraded.query("SELECT (SELECT count(*) FROM sqlite_master WHERE name = 'subscriptions'), (SELECT group_concat(id) FROM changes), (SELECT count(*) FROM change_rows)", null).use { it.moveToFirst(); assertEquals(listOf("0", "2", "1"), (0..2).map(it::getString)) }
+        upgraded.close()
+    }
+
     private fun upgrade(from: Int, game: String, check: (GameEntry) -> Unit) = runBlocking {
         val app = ApplicationProvider.getApplicationContext<TestApp>()
         val shipped = Json.parseToJsonElement(File("schemas/app.backlit.data.BacklitDatabase/$from.json").readText()).jsonObject["database"]!!.jsonObject

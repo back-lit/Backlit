@@ -1,63 +1,61 @@
+<div align="center">
+
+<img src=".github/logo.png" alt="" width="112">
+
 # Backlit
 
-A personal video game log for Android. What you are playing, how long you have played, what you finished, and what you thought of it, scored out of 10.
+Your video game log. Track what you play, rate it out of 10, and see what other people think.
 
-No account needed. You can sign in with Bluesky if you want to share ratings and see what other people play.
+**[Download](https://github.com/back-lit/Backlit/releases/latest)** · **[Web app](https://back-lit.github.io/backlit/)** · [What's new](CHANGELOG.md) · [Report a bug](https://github.com/back-lit/Backlit/issues)
+
+[![Release](https://img.shields.io/github/v/release/back-lit/Backlit?style=flat-square&label=release&labelColor=1b1f27&color=3f6fd8)](https://github.com/back-lit/Backlit/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/back-lit/Backlit/release.yml?branch=main&style=flat-square&label=build&labelColor=1b1f27)](https://github.com/back-lit/Backlit/actions/workflows/release.yml)
+[![Android 8 or newer](https://img.shields.io/badge/android-8%2B-3f6fd8?style=flat-square&labelColor=1b1f27)](#install)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3f6fd8?style=flat-square&labelColor=1b1f27)](LICENSE)
+
+<img src="https://back-lit.github.io/backlit/screens.webp" alt="Three screens of Backlit: posts on Home, the library, and a profile" width="840">
+
+</div>
+
+## Features
+
+- **Log everything.** Playthroughs, play time, reviews, lists and goals, for games on any platform.
+- **Import your games.** Steam and Xbox bring in games, hours and achievements. Backlit can also count play time on your phone.
+- **Decide what's next.** Put your backlog in order, or have Backlit or other people pick.
+- **See your year.** Statistics, a diary and a yearly recap.
+- **Share if you want to.** Post ratings and reviews, follow people, like and comment.
+- **No account needed.** Everything except sharing works without one.
 
 ## Install
-Download the APK from [Releases](https://github.com/back-lit/Backlit/releases) or from [the Backlit page](https://back-lit.github.io/backlit/), then open it on your phone. It needs Android 8 or newer.
 
-From version 3.3 on, Backlit updates itself. It checks GitHub once a day and when you refresh Home, and installs new versions after you leave the app. Before Android 12, you confirm each update with a tap. You can turn this off in Settings, under About.
+Download the APK from [Releases](https://github.com/back-lit/Backlit/releases/latest) and open it on your phone. Backlit keeps itself up to date after that, and you can turn this off in Settings.
+
+On a computer or an iPhone, use the [web app](https://back-lit.github.io/backlit/). Sign in with Bluesky there to use your library. Importing and phone tracking only work on Android.
 
 ## Connect your services
-All of these are optional, and you set them up in Settings. Your keys stay on your phone.
 
-| Service | What it adds | What you need |
-|---|---|---|
-| Steam | Your games, hours and achievements | A [Steam key](https://steamcommunity.com/dev/apikey), and Game details set to Public |
-| Xbox | Your games, hours and achievements | An [xbl.io](https://xbl.io) key |
-| RAWG | Console-only games, release dates, other players' scores | A [RAWG key](https://rawg.io/apidocs) |
-| SteamGridDB | More box art | A [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) |
-| IGDB | Time to beat and series | A [Twitch client ID and secret](https://dev.twitch.tv/console/apps), with two-factor login on |
+All optional, in Settings. Searching for Steam and mobile games works without any of them.
 
-Searching for Steam and mobile games works without a key. Backlit can also count the time you spend in games on your phone.
+| Service | Adds | Needs |
+|:--|:--|:--|
+| Steam | Games, hours, achievements | [Steam key](https://steamcommunity.com/dev/apikey) and public game details |
+| Xbox | Games, hours, achievements | [xbl.io key](https://xbl.io) |
+| RAWG | Console games, release dates | [RAWG key](https://rawg.io/apidocs) |
+| IGDB | Time to beat, series | [Twitch client ID and secret](https://dev.twitch.tv/console/apps) |
+| SteamGridDB | More box art | [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) |
 
-Steam and Xbox only share your total hours and when you last played, not each session. Backlit works out the days from that, and marks an entry when it can't be sure. PlayStation and Nintendo games are logged by hand or with the timer.
+Steam and Xbox share total hours, not single sessions. Backlit works out the days from that and marks the ones it can't be sure of.
 
-## Sharing
-Sign in with Bluesky from the Profile tab to share games, reviews and lists, follow people, and like or comment on posts. You choose who sees each post:
+## Privacy
 
-- **Everyone on Backlit:** doesn't show up on Bluesky, but it is stored publicly on your Bluesky server, so don't treat it as private.
-- **Friends only:** only people you follow who also follow you back.
-- **Backlit and Bluesky:** also makes a regular Bluesky post.
+- **Without an account,** your library stays on your phone, apart from Android's own backup if you use it.
+- **Signed in with Bluesky,** a copy is kept in your account and comes back on a new phone. Other people can't see it, but whoever runs your Bluesky server technically could.
+- **Posts** go to everyone on Backlit, to friends only, or to Bluesky as well. You choose each time. Anything shared with everyone on Backlit is stored publicly, even though Bluesky doesn't show it.
 
-You can also ask people which of your backlog games to play next. You can save the lists other people share, and mute a person or a game to keep their posts off Home.
+## Contributing
 
-A game's average shows once five people have rated it. Anyone can make several accounts, so take averages with a grain of salt.
-
-The [web app](https://back-lit.github.io/backlit/) has your library too once you sign in: add games, rate and review them, log time, and see your statistics. It can't sync Steam or Xbox, count time on your phone, scan barcodes, send notifications or show friends-only posts. Those need the Android app.
-
-## Your data
-Without an account, your library is only on your phone. If you sign in with Bluesky, it is also kept in your Bluesky account and comes back when you sign in on another phone. Other people and other apps can't see it, but whoever runs your Bluesky server technically could. What you share is a separate post.
-
-If Google backup is on and the phone has a screen lock, Android also keeps a copy in your Google account that Google can't read. It has no pictures you added yourself, so without an account, turn on the weekly backup in Settings for a full copy.
-
-## Translate it
-The app is in English so far, and anyone can add a language. It takes one text file and no coding: see [languages](languages/README.md).
-
-## Build it yourself
-You need JDK 17 or newer and the Android SDK, with its path in `local.properties` as `sdk.dir=...`.
-
-    ./gradlew :app:assembleRelease          # builds the APK
-    ./gradlew :app:recordRoborazziDebug     # runs the tests and renders every screen
-
-Without a signing key in `signing/`, the build uses a debug key.
-
-**Releases:** GitHub builds and publishes one when the version in `app/build.gradle.kts` changes on `main`. What `CHANGELOG.md` says about that version goes on the release page and is shown once in the app after the update. It needs the secret `SIGNING_KEY`, a base64 zip of `backlit.jks` and `keystore.properties`.
-
-**Publishing your own version:** use your own signing key and put its fingerprint in `site/make.py`. Then run `python3 site/make.py https://yourname.github.io/backlit`, upload what it puts in `site/upload/` (hidden files too) to your GitHub Pages repository, and add the line it prints to `gradle.properties`. Set `backlit.releases` there to your own repository, or leave it empty to turn off updates. Bluesky sign-in and shared links depend on that page.
-
-The web app is in `site/page/`, and the visual design is described in `BRAND.md`.
+Bug reports, ideas and [translations](languages/README.md) are welcome. To build Backlit or publish your own version, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
-[GPL-3.0](LICENSE). The Hanken Grotesk and Anton typefaces are under the [SIL Open Font License](FONT-LICENSE.txt).
+
+[GPL-3.0](LICENSE). The Hanken Grotesk and Anton typefaces use the [SIL Open Font License](FONT-LICENSE.txt).

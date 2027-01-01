@@ -2,11 +2,9 @@ package app.backlit.data
 
 import java.security.MessageDigest
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -230,12 +228,11 @@ object Kept {
 
     // What belongs to no game
 
-    /** Challenges, series, smart lists and subscriptions, with [more] beside them. */
+    /** Challenges, series and smart lists, with [more] beside them. */
     internal fun rest(all: Library.Rest, more: Map<String, JsonElement>): JsonObject = JsonObject(buildMap {
         fun <T> list(name: String, form: KSerializer<T>, from: List<T>, vararg less: String) { if (from.isNotEmpty()) put(name, JsonArray(from.map { plain(form, it, *less) })) }
         list("challenges", Challenge.serializer(), all.challenges, "id")
         list("smartLists", SmartList.serializer(), all.lists, "id")
-        list("subscriptions", Subscription.serializer(), all.subscriptions)
         // Which games a series has can be looked up again. Which of them the user sent away cannot.
         val volumes = all.volumes.sortedWith(compareBy({ !it.left }, { it.series }, { it.title }))
         var room = 300_000
@@ -254,12 +251,12 @@ object Kept {
             all(record, "challenges").mapNotNull { read(Challenge.serializer(), it, "id" to zero) },
             (record["volumes"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> read(Volume.serializer(), v, "series" to JsonPrimitive(k.substringBefore("\n")), "title" to JsonPrimitive(k.substringAfter("\n"))) },
             all(record, "smartLists").mapNotNull { read(SmartList.serializer(), it, "id" to zero) },
-            all(record, "subscriptions").mapNotNull { read(Subscription.serializer(), it) },
         )
     }
 
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     private val FIELDS = Game.serializer().descriptor.elementNames.toSet()
+    /** "subscriptions" is what older versions wrote. It is left out of what this one writes. */
     private val RESTS = setOf("\$type", "challenges", "smartLists", "subscriptions", "volumes", "look", "people")
     private val PARTS = setOf("\$type", "game", "parent", "apart", "playthroughs", "steps", "awards", "opinions", "art")
     private const val MOST = 9_007_199_254_740_991L

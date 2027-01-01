@@ -102,8 +102,8 @@ internal fun YearPart(
     model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit,
     /** Whether every other part is there already. */ complete: Boolean, parts: @Composable () -> Unit,
 ) {
-    val now = LocalDate.now().year
-    var year by rememberSaveable { mutableIntStateOf(now) }
+    // In the first days of January there is nothing in the new year yet, and the old one is what someone comes for.
+    var year by rememberSaveable { mutableIntStateOf(YearReview.latest(state.entries)) }
     var awarding by rememberSaveable { mutableStateOf(false) }
     val years = remember(state.entries, state.challenges) { (YearReview.years(state.entries) + state.challenges.map { it.year } + state.entries.flatMap { e -> e.awards.map { it.year } }).distinct().sortedDescending() }
     val review = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) } ?: return Unready(parts)
@@ -137,6 +137,9 @@ internal fun YearPart(
                     }
                 }
                 GoalsPart(model, state, year, review.finishes)
+                // Standing in for a new year that is still empty, which is when goals are made.
+                val now = LocalDate.now().year
+                if (year < now && year == YearReview.latest(state.entries)) GoalsPart(model, state, now, 0, named = true)
                 if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
                 Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
             }

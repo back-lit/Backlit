@@ -236,7 +236,6 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
             library.add(Game(title = "Hades - Windows Edition", shelf = Shelf.FINISHED, tenths = 90, coverUrl = SteamGame(1145360).coverUrl, year = 2020), "Xbox Series X|S").let { library.logSession(it, now - 300, 640, "Hades down with the bow") ; library.endCurrent(it, PlayState.FINISHED, now - 300) }
             library.add(Game(title = "Tunic", shelf = Shelf.BACKLOG, platforms = "PC|Nintendo Switch", toExtras = 540, coverUrl = SteamGame(553420).coverUrl, year = 2022, genres = "Adventure"), "Nintendo Switch")
             library.save(SmartList(name = "Short on Switch", platforms = Platform.of("Nintendo Switch")!!.name, longest = 10, unplayed = true))
-            library.save(Subscription(Service.GAME_PASS, 1199, since = now - 420))
             library.addStep(Step(gameId = games.getValue("Hades").id, kind = StepKind.QUEST, text = "Beat Hades with every weapon"))
         }
     }
@@ -314,12 +313,6 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.onNode(hasSetTextAction()).performTextInput("ha"); waitFor("Found"); ui.onNode(hasSetTextAction()).performTextReplacement("hades"); waitFor("Found 2 times"); shoot("q-notes")
         ui.onNode(hasText("with the bow", substring = true) and hasClickAction()).press(ui); waitFor("Search your notes"); shoot("q-notes-day")
         ui.onNode(hasText("with the bow", substring = true)).assertExists()
-    }
-
-    @Test fun worth23() = open(before = ::tidy) {
-        ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("Habits"); ui.onNode(hasText("Habits") and hasClickAction()).press(ui); waitFor("Subscriptions"); ui.onNode(hasText("for each hour", substring = true)).performScrollTo(); up(); shoot("q-worth")
-        ui.onNodeWithText("Edit").press(ui); waitFor("Paid since"); shoot("q-worth-form")
     }
 
     /** A game's page in each moment, and one tap that logs. */
@@ -456,7 +449,8 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
             ui.chooseDay(); waitFor("Previous month"); shoot("v-month")
         }
         val on = today.minusDays(12)
-        if (on.month != today.month) desc("Previous month").performClick()
+        // The calendar follows the list, which early in a month still stands in the one before.
+        if (ui.onAllNodes(hasContentDescription(" ${on.dayOfMonth},", substring = true) and hasClickAction()).fetchSemanticsNodes().isEmpty()) desc("Previous month").performClick()
         ui.waitForIdle(); ui.onAllNodes(hasContentDescription(" ${on.dayOfMonth},", substring = true) and hasClickAction()).onFirst().performClick(); ui.waitForIdle()
         shoot("v-month-day")
     }
@@ -514,8 +508,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         fun fold(row: String, shows: String, name: String) { ui.part(row); waitFor(shows); shoot(name); back() }
         fold("What to show", "deletes nothing", "n-shown"); fold("Backup", "Spreadsheet", "n-backup"); ui.part("Connections"); waitFor("Xbox"); ui.onNode(hasText("Xbox") and hasClickAction()).press(ui); waitFor("OpenXBL key"); shoot("n-xbox"); back()
         back(); ui.atHome()
-        desc("Add a game").performClick(); waitFor("Scan a barcode"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
-        Espresso.pressBack(); ui.waitForIdle(); desc("Scan a barcode").performClick(); waitFor("Take a photo"); shoot("n-barcode")
+        desc("Add a game").performClick(); waitFor("Import"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
     }
 
     /** A finished game, from the lift to the shelf, in steps of the clock. The page stands on the shelf it left behind. */

@@ -4,8 +4,8 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.PowerManager
 import androidx.compose.ui.test.*
-import androidx.test.core.app.ActivityScenario
 import app.backlit.data.*
+import app.backlit.data.Session
 import app.backlit.social.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -88,7 +88,7 @@ class New45Test : SocialScreens(Look.DARK) {
         fun hidden() = meanwhile { app.settings.values.first() }.hidden
         meanwhile { app.settings.asNew(); app.settings.greet(new = true) }; assertEquals(Extra.LATER, hidden())
         assertTrue("Not in the look that other phones take over", meanwhile { "hidden" !in app.settings.look.first() })
-        meanwhile { app.settings.setShown(Extra.PAID, true) }; assertEquals("One turned on leaves the rest", Extra.LATER - Extra.PAID, hidden())
+        meanwhile { app.settings.setShown(Extra.QUIET, true) }; assertEquals("One turned on leaves the rest", Extra.LATER - Extra.QUIET, hidden())
     }
 
     @Test fun `whoever used it before keeps everything`() {
@@ -108,5 +108,21 @@ class New45Test : SocialScreens(Look.DARK) {
             "playthroughs":[{"startedOn":20810,"endedOn":20818,"state":"FINISHED","sessions":[{"playedOn":20817,"minutes":150,"note":"Summit","feel":"GREAT"}]},{"platform":"PC","startedOn":20818,"sessions":[]}],"opinions":[{"tenths":80,"changedOn":20818}],"someday":{"a":1}}""".replace("$'type", "\u0024type")) as kotlinx.serialization.json.JsonObject)!!
         assertEquals(Shelf.FINISHED, e.game.shelf); assertEquals(92, e.game.tenths); assertEquals("Cozy|Hard ones", e.game.lists); assertEquals(150, e.minutes)
         assertEquals(listOf(PlayState.FINISHED, PlayState.IN_PROGRESS), e.playthroughs.map { it.playthrough.state }); assertEquals(504230, e.game.steamAppId?.toInt())
+    }
+
+    @Test fun `goals, the order and copies set on the web are read as they were meant`() {
+        fun json(text: String) = kotlinx.serialization.json.Json.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject
+        val rest = Kept.restOf(json("""{"look":{"goal":4},"challenges":[{"kind":"SHORT","year":2027,"bound":10,"target":3},{"kind":"GENRES","year":2027,"target":2}],"subscriptions":[{"service":"GAME_PASS","price":1199,"since":20000}]}"""))
+        assertEquals(listOf(Triple(ChallengeKind.SHORT, 3, 10), Triple(ChallengeKind.GENRES, 2, 0)), rest.challenges.map { Triple(it.kind, it.target, it.bound) }); assertEquals(setOf(2027), rest.challenges.map { it.year }.toSet())
+        assertTrue("What an older version wrote is not carried on", "subscriptions" !in Kept.carriedRest(json("{}"), json("""{"subscriptions":[1],"later":2}""")).also { assertTrue("later" in it) })
+        val e = Kept.entry(json("""{"game":{"title":"Hades","upNext":0,"service":"PS_PLUS","toStory":1380,"lengthSet":true,"ownership":"SUBSCRIPTION","typicalHours":20,"shelf":"BACKLOG"},"playthroughs":[{"state":"FINISHED","platform":"Nintendo Switch","startedOn":20419,"endedOn":20440,"startingMinutes":300,"sessions":[]}]}"""))!!
+        assertEquals(listOf<Any?>(0, Ownership.SUBSCRIPTION, Service.PS_PLUS, true, 20), with(e.game) { listOf(upNext, ownership, service, lengthSet, typicalHours) })
+        with(e.playthroughs.single().playthrough) { assertEquals(listOf<Any?>("Nintendo Switch", 20_419L, 20_440L, 300), listOf<Any?>(platform, startedOn, endedOn, startingMinutes)) }
+    }
+
+    @Test fun `in January the statistics open on the year before until something is in the new one`() {
+        fun played(vararg days: String) = listOf(GameEntry(Game(id = 1, title = "Hades"), listOf(PlaythroughWithSessions(Playthrough(1, 1, "PC"), days.mapIndexed { i, d -> Session(i + 1L, 1, java.time.LocalDate.parse(d).toEpochDay(), 60) }))))
+        val on = java.time.LocalDate.parse("2027-01-01")
+        assertEquals(2026, YearReview.latest(played("2026-03-02", "2024-01-01"), on)); assertEquals(2027, YearReview.latest(played("2026-03-02", "2027-01-01"), on)); assertEquals(2027, YearReview.latest(emptyList(), on))
     }
 }

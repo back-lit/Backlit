@@ -65,7 +65,6 @@ object Icons {
     val Swap = icon("Swap", "M4 9h14l-4-4M20 15H6l4 4")
     val Timer = icon("Timer", "M4.500 13.500a7.500 7.500 0 1 0 15 0 7.500 7.500 0 1 0-15 0zM12 13.500V9.500M9.500 3h5M18 6.500l1.200-1.200")
     val Pause = icon("Pause", "M9 6v12M15 6v12")
-    val Barcode = icon("Barcode", "M4 6v12M8 6v12M11.500 6v12M15 6v12M20 6v12")
     val Grip = icon("Grip", "M5 9.500h14M5 14.500h14")
     val Person = icon("Person", "M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4.500 20c.700-4 3.700-6 7.500-6s6.800 2 7.500 6")
     val Star = icon("Star", "M12 4.500l2.300 4.800 5.200.700-3.800 3.600.900 5.200-4.600-2.500-4.600 2.500.900-5.200L4.500 10l5.200-.700z")

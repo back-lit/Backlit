@@ -6,11 +6,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.LaunchedEffect
@@ -26,12 +21,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,16 +37,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,15 +55,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,7 +71,6 @@ import app.backlit.Reminder
 import app.backlit.data.Change
 import app.backlit.data.Covers
 import app.backlit.data.Extra
-import app.backlit.data.Hues
 import app.backlit.data.Preferences
 import app.backlit.social.Copy
 import app.backlit.social.SocialState
@@ -454,7 +437,7 @@ private fun Credits() {
         SectionTitle(tr("What leaves this phone"))
         Muted(
             tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
-                tr("Steam and OpenXBL are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
+                tr("Steam and OpenXBL are asked about your account only once you connect them. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
                 tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under About. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
             Modifier.padding(top = 6.dp),
         )

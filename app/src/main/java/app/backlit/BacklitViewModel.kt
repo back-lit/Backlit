@@ -37,7 +37,6 @@ import app.backlit.data.Ownership
 import app.backlit.data.Pace
 import app.backlit.data.PhoneGame
 import app.backlit.data.Picked
-import app.backlit.data.Platform
 import app.backlit.data.PlayState
 import app.backlit.data.Playthrough
 import app.backlit.data.Preferences
@@ -52,18 +51,15 @@ import app.backlit.data.SteamGame
 import app.backlit.data.SteamProblem
 import app.backlit.data.Step
 import app.backlit.data.StoreGame
-import app.backlit.data.Subscription
 import app.backlit.data.ThemeChoice
 import app.backlit.data.Volume
 import app.backlit.data.XboxGame
 import app.backlit.data.YearReview
-import app.backlit.data.barcodeIn
 import app.backlit.data.upNext
 import app.backlit.social.SocialModel
 import app.backlit.ui.FinishDraft
 import app.backlit.ui.exactly
 import app.backlit.ui.joinDetails
-import app.backlit.ui.moving
 import app.backlit.ui.score
 import java.io.File
 import java.io.IOException
@@ -97,7 +93,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import app.backlit.data.gap
 import app.backlit.data.BannerChoice
 
-data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList(), val subscriptions: List<Subscription> = emptyList()) {
+data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList()) {
     /** The last one played leads. Paused games come after the rest. */
     val playing: List<GameEntry> get() = seen.filter { it.game.shelf == Shelf.PLAYING }.sortedWith(compareBy({ it.game.id != preferences.timer?.gameId }, { it.game.status == Mode.PAUSED }))
     fun entry(id: Long) = entries.find { it.game.id == id }
@@ -153,7 +149,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     val state = combine(library.entries, settings.values, library.challenges, library.volumes, ::AppState)
         .combine(library.smartLists) { state, lists -> state.copy(smartLists = lists) }
-        .combine(library.subscriptions) { state, all -> state.copy(subscriptions = all) }
         .onStart { if (tab == null) tab = settings.tab() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -383,7 +378,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun keepApart(one: GameEntry, other: GameEntry) = run { outbox.send(Message(tr("Kept as two games"), library.keepApart(one.game.id, other.game.id))) }
 
-    // Links, lists that update themselves, and subscriptions
+    // Links and lists that update themselves
 
     fun setLinks(gameId: Long, links: List<Link>) = run { noted(gameId, tr("Links changed"), "links") { library.setLinks(gameId, links) } }
 
@@ -394,8 +389,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(list: SmartList) = run { library.save(list) }
     fun delete(list: SmartList) = run { outbox.send(Message(tr("{1} deleted", list.name), undoable(null, list.name, tr("List deleted")) { library.delete(list) })) }
-    fun save(subscription: Subscription) = run { library.save(subscription) }
-    fun delete(subscription: Subscription) = run { outbox.send(Message(tr("{1} removed", subscription.service.label), undoable(null, subscription.service.label, tr("Subscription removed")) { library.delete(subscription) })) }
 
     /** A day the diary should turn to, after a note was found. */
     val dayRequest = MutableStateFlow<Long?>(null)
@@ -555,19 +548,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun save(challenge: Challenge) = run { library.save(challenge) }
 
     fun delete(challenge: Challenge) = run { outbox.send(Message(tr("Goal removed"), undoable(null, "${challenge.year}", tr("Goal removed")) { library.delete(challenge) })) }
-
-    // Barcodes
-
-    /** Where the camera puts a photo of a box. It is deleted once it has been read. */
-    fun barcodePhoto(): Uri = FileProvider.getUriForFile(graph, "app.backlit.files", File(File(graph.cacheDir, "share").apply { mkdirs() }, "barcode.jpg"))
-
-    suspend fun barcodeIn(photo: Uri): String? = covers.barcode(photo).also { withContext(Dispatchers.IO) { File(graph.cacheDir, "share/barcode.jpg").delete() } }
-
-    /** What the box holds. Throws LinkException when the service cannot be asked. */
-    suspend fun product(code: String) = graph.barcodes.find(code)
-
-    /** The box names the system, so the form can start from it. */
-    fun scanned(platform: Platform) = run { settings.setLastPlatform(platform.usual) }
 
     // Sales
 

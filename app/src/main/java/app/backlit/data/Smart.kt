@@ -64,47 +64,6 @@ data class SmartList(
 fun GameEntry.systems(): Set<Platform> =
     (playthroughs.map { it.playthrough.platform } + game.ownedOn).filter { it.isNotBlank() }.ifEmpty { game.platforms.split("|") }.mapNotNullTo(mutableSetOf(), Platform::of)
 
-/** What a subscription costs and since when. One of each kind. */
-@Serializable
-@Entity(tableName = "subscriptions")
-data class Subscription(
-    @PrimaryKey val service: Service,
-    /** Hundredths of the user's own currency, for one month or one year. */
-    val price: Int,
-    val yearly: Boolean = false,
-    /** The first day it was paid for, as an epoch day. */
-    val since: Long,
-    /** The last day of it. Null while it runs. */
-    val until: Long? = null,
-)
-
-/** What one subscription cost and gave over some days. */
-class Worth(val subscription: Subscription, val paid: Int, val minutes: Int, val games: List<GameEntry>, val finished: Int, val lastPlayedOn: Long?) {
-    /** Hundredths for each hour. Null under an hour, where it would only be a large number. */
-    val anHour: Int? = if (minutes >= 60) Math.round(paid * 60.0 / minutes).toInt() else null
-}
-
-/**
- * What [subscription] cost between two days, both included, against the hours logged in games played through it.
- * It is charged by the day: a year at 60 that began in July has cost 30 by the end of December.
- * Null when it did not run then.
- */
-fun worthOf(subscription: Subscription, entries: List<GameEntry>, from: Long, to: Long): Worth? {
-    val first = maxOf(from, subscription.since)
-    val last = minOf(to, subscription.until ?: to)
-    if (last < first) return null
-    val days = first..last
-    val aDay = subscription.price * (if (subscription.yearly) 1 else 12) / 365.25
-    val here = entries.filter { it.game.ownership == Ownership.SUBSCRIPTION && it.game.service == subscription.service }
-    fun GameEntry.sessions() = playthroughs.flatMap { it.sessions }.filter { it.playedOn in days }
-    val played = here.filter { it.sessions().isNotEmpty() }.sortedByDescending { entry -> entry.sessions().sumOf { it.minutes } }
-    return Worth(
-        subscription, Math.round(aDay * (last - first + 1)).toInt(), played.sumOf { entry -> entry.sessions().sumOf { it.minutes } }, played,
-        here.count { entry -> entry.playthroughs.any { it.playthrough.state == PlayState.FINISHED && it.playthrough.endedOn.let { day -> day != null && day in days } } },
-        here.mapNotNull { entry -> entry.sessions().maxOfOrNull { it.playedOn } }.maxOrNull(),
-    )
-}
-
 /** The user's own games just above and just below a score. */
 class Neighbours(val above: GameEntry?, val same: List<GameEntry>, val below: GameEntry?) {
     val isEmpty get() = above == null && below == null && same.isEmpty()

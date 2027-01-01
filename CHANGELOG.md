@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.6
+
+The library on the web can do more. Put Up next in order by dragging, set goals, edit or delete past playthroughs, and say how you own a game. Signing in there keeps you in the browser now, even with the app installed.
+
+Statistics shows last year until something is logged in the new one, so your recap is there on New Year's Day.
+
+Barcode scanning and subscription costs are gone, and saved subscription prices are deleted. Your games stay as they are.
+
 ## 4.5
 
 Your library is on the web now. Sign in at back-lit.github.io/backlit to add games, rate and review them, log time and see your statistics on any device. If you were signed in there before, sign in once more.

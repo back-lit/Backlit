@@ -9,7 +9,7 @@ const FACES = %FACES%, TONES = ['4A5468', '5A4A60', '45594C', '5C5145', '5B5A43'
 const FLAGS = ['!hide', '!takedown', '!warn', '!suspend', 'spam', 'impersonation', 'threat', 'intolerant', 'porn', 'sexual', 'nudity', 'graphic-media']
 const ICONS = {
   Home: 'M4 11l8-7 8 7v7.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500zM10 20v-6h4v6', Person: 'M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4.500 20c.700-4 3.700-6 7.500-6s6.800 2 7.500 6',
-  Library: 'M5 5h3.500v14H5zM11 5h3.500v14H11zM17 6l3-.700 1.500 12.700-3 .600', Chart: 'M5 19v-7M12 19V5M19 19v-10', Add: 'M12 5v14M5 12h14', Check: 'M5 12.500l4.500 4.500L19 7.500',
+  Grip: 'M5 9.500h14M5 14.500h14', Library: 'M5 5h3.500v14H5zM11 5h3.500v14H11zM17 6l3-.700 1.500 12.700-3 .600', Chart: 'M5 19v-7M12 19V5M19 19v-10', Add: 'M12 5v14M5 12h14', Check: 'M5 12.500l4.500 4.500L19 7.500',
   Back: 'M14 6l-6 6 6 6M8 12h12', More: 'M12 5.500v.01M12 12v.01M12 18.500v.01', Search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20', Close: 'M6 6l12 12M18 6L6 18', Next: 'M10 6l6 6-6 6',
   Bell: 'M6 16h12l-1.500-2.500V10a4.500 4.500 0 0 0-9 0v3.500zM10.500 19h3', Share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', PersonAdd: 'M6 8.500a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0-7 0M3.500 19.500c.600-3.600 2.900-5.500 6-5.500s5.400 1.900 6 5.500M18.500 7.500v6M15.500 10.500h6',
   Heart: 'M12 19.500S4.500 15 4.500 9.500a4 4 0 0 1 7.500-1.900 4 4 0 0 1 7.500 1.900C19.500 15 12 19.500 12 19.500z', Talk: 'M6.500 5h11A2.500 2.500 0 0 1 20 7.500v6a2.500 2.500 0 0 1-2.500 2.500H11l-4 3.500V16h-.500A2.500 2.500 0 0 1 4 13.500v-6A2.500 2.500 0 0 1 6.500 5z',
@@ -760,7 +760,7 @@ const asked = () => {
   else if (q.has('person')) { if (DID.test(q.get('person'))) return [q.get('person') === S.me ? 'you' : 'person', q] }
   else if (q.has('with')) { if (DID.test(q.get('with')) && q.get('with') !== S.me) return ['with', q] }
   else if (q.has('game')) { if (cut(q.get('game'), 200)) return ['game', q] }
-  else if (['you', 'people', 'activity', 'library', 'add', 'statistics'].includes(q.get('show'))) return [q.get('show'), q]
+  else if (['you', 'people', 'activity', 'library', 'add', 'statistics', 'next'].includes(q.get('show'))) return [q.get('show'), q]
   return ['home', q]
 }
 const dock = () => { const [name] = asked(), tab = ['home', 'library', 'you'].indexOf(name); document.body.classList.toggle('in', !!S.me); for (const a of $('dock').children) { const on = a.dataset.tab === name; if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') } if (tab >= 0) $('dock').style.setProperty('--at', tab); $('dock').classList.toggle('none', tab < 0); document.body.dataset.at = name }
@@ -851,6 +851,8 @@ const begin = async () => {
   // Whoever has the app goes straight there. Without it, nothing happens. Coming back or reloading means they want the page.
   if (android && !S.me && (name === 'post' || name === 'person') && way && way.type === 'navigate' && !document.referrer.startsWith(location.origin)) location.href = SCHEME + ':/open?' + (name === 'post' ? 'post=' + q.get('post') : 'person=' + q.get('person'))
   let then = null
+  // A sign-in comes back to an address of its own, which the app does not open. From there on it is the ordinary one, without loading again.
+  if (location.pathname.endsWith('/signed-in.html')) history.replaceState(null, '', './' + location.search)
   if (q.has('state') && !framed) {
     history.replaceState(null, '', location.pathname); try { then = sessionStorage.getItem('back'); sessionStorage.removeItem('back') } catch (e) { }
     main.replaceChildren(faint(3)); $('hello').hidden = true

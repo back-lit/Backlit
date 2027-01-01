@@ -21,7 +21,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,7 +33,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -119,7 +117,7 @@ class Vault(
     @OptIn(FlowPreview::class)
     suspend fun watch() = coroutineScope {
         launch { social.state.map { if (it.keeps) it.known.me else null }.distinctUntilChanged().collectLatest { did -> live.value = if (did == null) Copy() else withContext(Dispatchers.IO) { load(did) }.let { Copy(it.open, it.done && owner == did, declined = it.declined) } } }
-        merge(library.entries, library.challenges, library.smartLists, library.subscriptions, library.volumes, settings.look, social.state.map { it.known.choices to it.keeps }.distinctUntilChanged()).collectLatest { dirty = true; delay(settles); soon() }
+        merge(library.entries, library.challenges, library.smartLists, library.volumes, settings.look, social.state.map { it.known.choices to it.keeps }.distinctUntilChanged()).collectLatest { dirty = true; delay(settles); soon() }
     }
 
     private fun soon() = scope.launch { sync(look = false) }

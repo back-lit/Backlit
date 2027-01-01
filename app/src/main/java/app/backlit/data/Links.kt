@@ -2,14 +2,10 @@ package app.backlit.data
 
 import java.io.IOException
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
@@ -161,33 +157,5 @@ class Xbox(private val baseUrl: String = "https://xbl.io/api/v2") {
     private companion object {
         /** The home screen, the store and the Xbox app itself. */
         val SHELLS = setOf("750323071", "1022622766", "714681658", "704208617")
-    }
-}
-
-/** Finds which product a barcode belongs to. The free service answers about a hundred questions a day. */
-class Barcodes(private val baseUrl: String = "https://api.upcitemdb.com") {
-    @Serializable private data class Found(val items: List<Item> = emptyList())
-    @Serializable private data class Item(val title: String = "")
-
-    /** [title] is what to search for, and [platform] the system the box names. */
-    data class Product(val title: String, val platform: Platform?)
-
-    suspend fun find(code: String): Product? {
-        val found = link("$baseUrl/prod/trial/lookup?upc=${code.encoded()}").read<Found>().items.firstOrNull { it.title.isNotBlank() } ?: return null
-        return product(found.title)
-    }
-
-    companion object {
-        private val extra = Regex("\\b(playstation|ps ?vita|ps ?[1-5]|xbox( one| 360| series [xs/]+)?|nintendo|switch( 2)?|wii ?u?|3ds|ds|pc|windows|dvd|video ?games?|brand new|new|sealed|factory|edition|standard|game|sony|microsoft|for|the game|rated [a-z0-9+]+|pre-?owned|used|import|us|eu|pal|ntsc|cartridge|disc)\\b", RegexOption.IGNORE_CASE)
-
-        /** Shops write "Elden Ring - PlayStation 5 (Brand New)". Only the game's own name finds it anywhere else. */
-        fun product(sold: String): Product {
-            val platform = Platform.of(sold) ?: Platform.entries.find { p -> sold.split(Regex("[^A-Za-z0-9 ]+| (?=PS[1-5])")).any { Platform.of(it) == p } }
-            val parts = sold.replace(Regex("[(\\[].*?[)\\]]"), " ").split(Regex("\\s[-|\u2013\u2014,/]\\s|,\\s|\\sfor\\s", RegexOption.IGNORE_CASE)).map { it.trim() }.filter { it.isNotEmpty() }
-            // The first part with a word of its own is the title.
-            val name = parts.firstOrNull { part -> extra.replace(part, "").any { it.isLetter() } } ?: sold
-            val clean = name.replace(Regex("\\b(playstation [1-5]|ps[1-5]|xbox( one| 360| series [xs]([/| ]+[xs])?)?|nintendo switch( 2)?|pc)\\b.*$", RegexOption.IGNORE_CASE), "").trim(' ', '-', ':', ',')
-            return Product(clean.ifEmpty { name }, platform)
-        }
     }
 }

@@ -420,14 +420,15 @@ class FlowTest {
     @Test fun `the year is read month by month, by hours and by games finished`() {
         val today = LocalDate.now()
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
-        val year = YearReview(meanwhile { app.library.all() }, today.year)
+        // In January the sample library is still all in the year before.
+        val all = meanwhile { app.library.all() }; val year = YearReview(all, YearReview.latest(all))
         val month = today.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.getDefault())
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
-            waitFor("in ${today.year}")
+            waitFor("in ${year.year}")
             if (year.minutes > 0 && year.finishes > 0) {
                 ui.onNode(hasText("Finished") and hasClickAction()).press(ui)
                 waitFor("finished in ")
@@ -497,7 +498,7 @@ class FlowTest {
 
     @Test fun `share the year as an image`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
-        val file = File(app.cacheDir, "share/backlit-${LocalDate.now().year}.png")
+        val file = File(app.cacheDir, "share/backlit-${YearReview.latest(app.sampleLibrary())}.png")
         ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Profile").performClick()
             waitFor("Search your notes")
@@ -1026,20 +1027,6 @@ class FlowTest {
     @Test fun `a shared title can be looked for in the search`() {
         meanwhile { app.settings.setRawgKey("k") }
         ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.FIND, "Tunic"))).use { waitFor("Add a game"); waitFor("Tunic") }
-    }
-
-    @Test fun `type a barcode and add the game it names`() {
-        val server = FakeRawg(body = """{"code":"OK","items":[{"title":"Elden Ring - PlayStation 5 (Brand New)"}]}""")
-        app.linksUrl = server.url
-        ActivityScenario.launch(MainActivity::class.java).use {
-            tap("Add a game"); waitFor("Scan a barcode"); ui.onNodeWithContentDescription("Scan a barcode").performClick(); waitFor("Take a photo of the barcode")
-            type("Or type the number under it", "711719541028"); ui.onNode(hasText("Look it up")).press(ui)
-            tap("Add manually"); waitFor("Enter a game"); waitFor("Elden Ring")
-            tap("Next"); waitFor("Add to Playing"); waitFor("PlayStation")
-            ui.onNode(hasText("Add to Playing")).press(ui)
-            until { meanwhile { app.library.all() }.singleOrNull()?.game?.run { title == "Elden Ring" && barcode == "711719541028" && ownership == Ownership.DISC } == true }
-        }
-        server.stop()
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land") fun `a tablet shows two panes, and everything in them works`() {

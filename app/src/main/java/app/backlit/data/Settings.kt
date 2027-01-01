@@ -44,14 +44,14 @@ enum class Extra(val english: String, val englishAbout: String) {
     MEMORIES(mark("On this day"), mark("What you played around this day in other years")),
     SECOND(mark("Second thoughts"), mark("Old scores to look at again")),
     NEARBY(mark("Nearby scores"), mark("Your games just above and below a score you give")),
-    PAID(mark("Subscription costs"), mark("What Game Pass or PS Plus cost you, against the hours you played")),;
+    ;
 
     val label get() = tr(english)
     val about get() = tr(englishAbout)
 
     companion object {
         /** What someone new does not see until they turn it on in the settings. */
-        val LATER = setOf(CHECKLIST, PARTS, CHALLENGES, AWARDS, QUIET, SECOND, NEARBY, PAID)
+        val LATER = setOf(CHECKLIST, PARTS, CHALLENGES, AWARDS, QUIET, SECOND, NEARBY)
     }
 }
 

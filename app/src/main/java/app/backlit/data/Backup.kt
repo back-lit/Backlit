@@ -45,7 +45,7 @@ class Backup(private val library: Library, private val covers: Covers, private v
     suspend fun write(): String = StringWriter().also { write(it) }.toString()
 
     suspend fun write(to: Writer) {
-        to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"subscriptions\":${json.encodeToString(library.allSubscriptions())},\"accounts\":${json.encodeToString(accounts())},\"games\":[")
+        to.write("{\"format\":3,\"challenges\":${json.encodeToString(library.allChallenges())},\"volumes\":${json.encodeToString(library.allVolumes())},\"smartLists\":${json.encodeToString(library.allSmartLists())},\"accounts\":${json.encodeToString(accounts())},\"games\":[")
         library.all().forEachIndexed { i, entry ->
             to.write(if (i == 0) "\n" else ",\n")
             to.write(json.encodeToString(ExportedGame(entry.game, entry.playthroughs.map { ExportedPlaythrough(it.playthrough, it.sessions) }, steps = entry.steps, awards = entry.awards, opinions = entry.opinions)).removeSuffix("}"))
@@ -69,7 +69,6 @@ class Backup(private val library: Library, private val covers: Covers, private v
         var challenges = emptyList<Challenge>()
         var volumes = emptyList<Volume>()
         var lists = emptyList<SmartList>()
-        var subscriptions = emptyList<Subscription>()
         var people = emptyList<Choices>()
         var ours = false
         try {
@@ -87,7 +86,6 @@ class Backup(private val library: Library, private val covers: Covers, private v
                 "volumes" -> volumes = json.decodeFromJsonElement(element(file))
                 "smartLists" -> lists = json.decodeFromJsonElement(element(file))
                 "accounts" -> people = try { json.decodeFromJsonElement(element(file)) } catch (e: SerializationException) { emptyList() }
-                "subscriptions" -> subscriptions = json.decodeFromJsonElement(element(file))
                 else -> file.skipValue()
             }
             file.endObject()
@@ -101,7 +99,7 @@ class Backup(private val library: Library, private val covers: Covers, private v
             return null
         }
         if (!ours) return null
-        apart { library.replaceAll(entries, challenges, volumes, lists, subscriptions) }
+        apart { library.replaceAll(entries, challenges, volumes, lists) }
         remember(people)
         return entries.size
     }

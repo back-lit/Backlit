@@ -29,7 +29,6 @@ import app.backlit.data.Shelf
 import app.backlit.data.Steam
 import app.backlit.data.SteamStore
 import app.backlit.data.UseEvent
-import app.backlit.data.Barcodes
 import app.backlit.data.Xbox
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -61,7 +60,6 @@ class TestApp : BacklitApp() {
     override val igdb by lazy { Igdb(igdbUrl, "$igdbUrl/token") }
     var linksUrl = "http://localhost:1"
     override val xbox by lazy { Xbox(linksUrl) }
-    override val barcodes by lazy { Barcodes(linksUrl) }
     override val phone = FakePhone(this)
     /** Off, as in every build that is not a release. UpdatesTest puts one here that asks a stand-in for GitHub. */
     var updates: () -> Updater = { Updater(this, on = false) }

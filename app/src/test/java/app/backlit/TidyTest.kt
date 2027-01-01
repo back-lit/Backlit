@@ -15,7 +15,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Which game it is, two that are one, lists that fill themselves, links, what a subscription gave, and finding what was written. */
+/** Which game it is, two that are one, lists that fill themselves, links, and finding what was written. */
 @RunWith(AndroidJUnit4::class)
 class TidyTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
@@ -215,22 +215,6 @@ class TidyTest {
         assertEquals(listOf(Link("https://a.com", "My map"), Link("https://www.b.com/x", "b.com")), Game(title = "", links = "https://a.com My map\nhttps://www.b.com/x").linkList)
     }
 
-    // What a subscription gave
-
-    @Test fun `a subscription is charged by the day against what was played through it`() = runBlocking<Unit> {
-        val pass = Subscription(Service.entries.first(), 1200, since = 20_000)
-        fun through(game: Game) = game.copy(ownership = Ownership.SUBSCRIPTION, service = pass.service)
-        val a = add("Hades", Shelf.PLAYING, change = ::through); add("Tunic", change = ::through); val own = add("Celeste", Shelf.PLAYING)
-        library.logSession(a, 20_010, 600, ""); library.logSession(a, 19_000, 999, ""); library.logSession(own, 20_010, 300, "")
-        with(worthOf(pass, library.all(), Long.MIN_VALUE, 20_364)!!) {
-            assertEquals(14_390, paid); assertEquals(600, minutes); assertEquals(1_439, anHour); assertEquals(listOf(a), games.map { it.game.id }); assertEquals(20_010L, lastPlayedOn)
-        }
-        assertEquals("A year at 60 is 60", 6_000, worthOf(pass.copy(price = 6000, yearly = true), emptyList(), 20_000, 20_364)!!.paid / 10 * 10 + 10)
-        assertNull(worthOf(pass, library.all(), 19_000, 19_500))
-        assertNull(worthOf(pass, emptyList(), 20_000, 20_100)!!.anHour)
-        assertEquals(1, worthOf(pass.copy(until = 20_000), emptyList(), Long.MIN_VALUE, 21_000)!!.let { if (it.paid in 38..40) 1 else 0 })
-    }
-
     // Scores side by side
 
     @Test fun `a score stands between the nearest two`() = runBlocking<Unit> {
@@ -263,17 +247,16 @@ class TidyTest {
 
     // Kept
 
-    @Test fun `a backup holds lists, subscriptions, links and matches`() = runBlocking<Unit> {
+    @Test fun `a backup holds lists, links and matches`() = runBlocking<Unit> {
         app.library.deleteAll()
         app.library.add(Game(title = "Prey", matched = true, steamOff = true, links = "https://a.com Map", apart = "9"), "PC")
-        app.library.save(SmartList(name = "Short", longest = 10)); app.library.save(Subscription(Service.entries.first(), 999, since = 20_000))
+        app.library.save(SmartList(name = "Short", longest = 10))
         val text = app.backup.write()
         app.library.deleteAll()
-        assertTrue(app.library.allSmartLists().isEmpty() && app.library.allSubscriptions().isEmpty())
-        assertEquals(1, app.backup.read(text))
+        assertTrue(app.library.allSmartLists().isEmpty())
+        assertEquals("A file from before 4.6 also says what subscriptions cost", 1, app.backup.read(text.replaceFirst("{", "{\"subscriptions\":[{\"service\":\"GAME_PASS\",\"price\":999,\"since\":20000}],")))
         with(app.library.all().single().game) { assertTrue(matched && steamOff); assertEquals("Map", linkList.single().name) }
         assertEquals("Short" to 10, app.library.allSmartLists().single().let { it.name to it.longest })
-        assertEquals(999, app.library.allSubscriptions().single().price)
         app.library.deleteAll()
     }
 }

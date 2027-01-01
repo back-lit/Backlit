@@ -47,6 +47,10 @@ class YearReview(entries: List<GameEntry>, val year: Int, today: LocalDate = Loc
     private fun sessions(e: GameEntry): List<Session> = logged.getOrPut(e) { e.playthroughs.flatMap { p -> p.sessions.filter { it.playedOn in days } } }
 
     companion object {
+        /** This year, or the last one with something in it while this one is still empty. */
+        fun latest(entries: List<GameEntry>, today: LocalDate = LocalDate.now()): Int =
+            entries.flatMap { e -> e.playthroughs.flatMap { p -> p.sessions.map { it.playedOn } + listOfNotNull(p.playthrough.endedOn) } }.maxOrNull()?.let { LocalDate.ofEpochDay(it).year }?.coerceAtMost(today.year) ?: today.year
+
         /** Years with anything in them, newest first. This year is always there. */
         fun years(entries: List<GameEntry>): List<Int> = (
             entries.flatMap { e -> e.playthroughs.flatMap { p -> p.sessions.map { it.playedOn } + listOfNotNull(p.playthrough.endedOn) } }

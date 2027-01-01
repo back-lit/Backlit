@@ -74,7 +74,6 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         Kind("challenges", Challenge.serializer(), { "${it.id}" }, { id -> dao.challenges().find { "${it.id}" == id } }, { dao.save(it) }, { dao.delete(it) }),
         Kind("volumes", Volume.serializer(), { "${it.series}\n${it.title}" }, { key -> dao.volumes().find { "${it.series}\n${it.title}" == key } }, { dao.save(it) }, { dao.delete(it) }),
         Kind("smart_lists", SmartList.serializer(), { "${it.id}" }, { id -> dao.smartLists().find { "${it.id}" == id } }, { dao.save(it) }, { dao.delete(it) }),
-        Kind("subscriptions", Subscription.serializer(), { it.service.name }, { name -> dao.subscriptions().find { it.service.name == name } }, { dao.save(it) }, { dao.delete(it) }),
     )
 
     private suspend fun look(gameId: Long?): Map<Pair<String, String>, Any> {
@@ -92,7 +91,6 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
             dao.challenges().forEach { put("challenges", "${it.id}", it) }
             dao.volumes().forEach { put("volumes", "${it.series}\n${it.title}", it) }
             dao.smartLists().forEach { put("smart_lists", "${it.id}", it) }
-            dao.subscriptions().forEach { put("subscriptions", it.service.name, it) }
         }
         return found
     }

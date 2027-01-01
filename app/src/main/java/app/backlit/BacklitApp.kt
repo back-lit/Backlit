@@ -19,7 +19,6 @@ import app.backlit.data.AppStore
 import app.backlit.data.AutoBackup
 import app.backlit.data.BacklitDatabase
 import app.backlit.data.Backup
-import app.backlit.data.Barcodes
 import app.backlit.data.Covers
 import app.backlit.data.Finder
 import app.backlit.data.GridDb
@@ -66,7 +65,6 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     open val gridDb by lazy { GridDb() }
     open val igdb by lazy { Igdb() }
     open val xbox by lazy { Xbox() }
-    open val barcodes by lazy { Barcodes() }
     /** Asks nobody anything until the user has joined. */
     open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
 

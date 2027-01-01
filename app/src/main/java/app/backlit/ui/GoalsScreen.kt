@@ -60,7 +60,7 @@ import androidx.activity.compose.BackHandler
 
 /** What the user set out to do in a year, with how far each of it is: the games to finish, which stays from year to year, and then the rest. */
 @Composable
-internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, finished: Int) {
+internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, finished: Int, /** Beside another year, this one says which it is. */ named: Boolean = false) {
     val now = LocalDate.now().year
     // 0 is a new one, and the yearly goal has a number of its own.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -71,7 +71,7 @@ internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, fini
     if (!any && year < now) return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            SectionTitle(tr("Goals"), Modifier.weight(1f))
+            SectionTitle(if (named) tr("Goals for {1}", year) else tr("Goals"), Modifier.weight(1f))
             if (any && year >= now && (more || goal == 0)) IconAction(Icons.Add, tr("New goal"), { editing = 0 })
         }
         if (goal > 0) GoalCard(trn(goal, "Finish 1 game in {1}", "Finish {n} games in {1}", year), finished, goal) { editing = YEARLY }

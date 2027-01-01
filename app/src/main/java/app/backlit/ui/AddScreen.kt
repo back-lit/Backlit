@@ -48,7 +48,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,8 +56,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +72,6 @@ import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.SearchState
 import app.backlit.data.Game
-import app.backlit.data.Ownership
 import app.backlit.data.RawgProblem
 import app.backlit.data.artOf
 import java.time.LocalDate
@@ -102,10 +98,6 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
     val search by model.search.collectAsStateWithLifecycle()
     var byHand by rememberSaveable { mutableStateOf(false) }
     var placing by rememberSaveable(stateSaver = GameSaver) { mutableStateOf(null) }
-    var scanning by rememberSaveable { mutableStateOf(false) }
-    // What the last scanned box said, until a game is chosen for it.
-    var barcode by rememberSaveable { mutableStateOf("") }
-    fun boxed(game: Game) = if (barcode.isEmpty()) game else game.copy(barcode = barcode, ownership = Ownership.DISC)
     val table = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> model.importTable(uri, back) } }
 
     val (people, ideas) = rememberDiscover(model, state)
@@ -114,7 +106,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
     val tabs = Wall.entries.filter { when (it) { Wall.NOW -> ideas.played.isNotEmpty(); Wall.BEST -> ideas.best.isNotEmpty(); Wall.LOVED -> ideas.loved.isNotEmpty(); Wall.LISTS -> ideas.lists.isNotEmpty(); Wall.KNOWN -> true } }
     var chosen by rememberSaveable { mutableStateOf<Wall?>(null) }
     val tab = chosen?.takeIf { it in tabs } ?: tabs.first()
-    fun choose(game: Game) { val had = state.entries.having(game)?.game?.id; if (had != null) openGame(had) else placing = boxed(game) }
+    fun choose(game: Game) { val had = state.entries.having(game)?.game?.id; if (had != null) openGame(had) else placing = game }
     @Composable fun tile(post: Post, badge: String?, said: String?) = Tile(post.title, artOf(model, mine, post.title, post.cover, post), gameOf(post), badge, said)
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,7 +143,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                     val existing = remember(state.entries, found) { state.entries.having(game)?.game?.id }
                     Slab(
                         Modifier.fillMaxWidth().after(wait), padding = PaddingValues(12.dp),
-                        onClick = { if (existing != null) openGame(existing) else placing = boxed(game) },
+                        onClick = { if (existing != null) openGame(existing) else placing = game },
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Cover(remember(found) { artOf(game.title, found.picture) }, game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
@@ -186,8 +178,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
         }
         if (query.isEmpty() && !WindowInsets.isImeVisible) Import(listOf(tr("From Steam") to openSteam, tr("Steam wishlist") to openWishes, tr("From Xbox") to openXbox, tr("From this phone") to openPhone, tr("From a spreadsheet") to { table.launch(TABLES) }))
         SearchField(
-            query, { model.query.value = it; if (it.isBlank()) barcode = "" }, tr("Search any game"), Modifier.widthIn(max = 600.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(),
-            end = { IconAction(Icons.Barcode, tr("Scan a barcode"), { scanning = true }) },
+            query, { model.query.value = it }, tr("Search any game"), Modifier.widthIn(max = 600.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(),
         )
     }
 
@@ -196,19 +187,11 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
         PlaceForm(model, picked, state) { game, platform, minutes ->
             model.addAndStay(game, platform, minutes) {
                 model.query.value = ""
-                barcode = ""
                 placing = null
             }
         }
-    } else if (scanning) SheetFrame({ scanning = false }) {
-        BarcodeForm(model, state.entries, { scanning = false; openGame(it) }) { code, title, platform ->
-            barcode = code
-            model.query.value = title
-            scanning = false
-            if (platform != null) model.scanned(platform)
-        }
     } else if (byHand) SheetFrame({ byHand = false }) {
-        DetailsForm(model, boxed(Game(title = query.trim())), tr("Enter a game"), tr("Next")) { placing = it; byHand = false }
+        DetailsForm(model, Game(title = query.trim()), tr("Enter a game"), tr("Next")) { placing = it; byHand = false }
     }
 }
 

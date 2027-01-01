@@ -304,7 +304,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
         waitFor("Goals"); shoot("year")
-        ui.onNode(hasText("Goals")).performScrollTo(); shoot("year-end")
+        ui.onNode(hasText("Goals", substring = true)).performScrollTo(); shoot("year-end")
         ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
         meanwhile { app.settings.setGoal(0) }
     }

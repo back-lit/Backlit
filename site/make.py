@@ -32,11 +32,11 @@ out.mkdir(parents=True, exist_ok=True)
 }, indent=2) + "\n")
 (out / "web-client-metadata.json").write_text(json.dumps({
     "client_id": web, "client_name": "Backlit", "client_uri": home + "/", "logo_uri": home + "/icon.png", "application_type": "web",
-    "redirect_uris": [home + "/"], "scope": web_scope, "grant_types": ["authorization_code", "refresh_token"],
+    "redirect_uris": [home + "/signed-in.html", home + "/"], "scope": web_scope, "grant_types": ["authorization_code", "refresh_token"],
     "response_types": ["code"], "token_endpoint_auth_method": "none", "dpop_bound_access_tokens": True,
 }, indent=2) + "\n")
 places = {
-    "client": web, "back": home + "/", "scope": web_scope, "home": "https://bsky.social", "book": "https://public.api.bsky.app", "plc": "https://plc.directory",
+    "client": web, "back": home + "/signed-in.html", "scope": web_scope, "home": "https://bsky.social", "book": "https://public.api.bsky.app", "plc": "https://plc.directory",
     "links": "https://constellation.microcosm.blue", "relays": ["https://relay1.us-east.bsky.network", "https://bsky.network"],
     "moderation": "did:plc:ar7c4by46qjdydhdevvrndac#atproto_labeler",
 }
@@ -50,6 +50,8 @@ words = {"%ALLOWED%": allowed, "%SOURCE%": source, "%STYLE%": (parts / "style.cs
 text = (parts / "index.html").read_text()
 for name, value in words.items(): text = text.replace(name, value)
 (out / "index.html").write_text(text)
+# The same page again, where a sign-in on the web comes back to. The app opens links to the address above, so that one would go to the app.
+(out / "signed-in.html").write_text(text)
 for file in (*parts.glob("*.woff2"), parts / "icon.png"): shutil.copy(file, out)
 (out / "app.webmanifest").write_text(json.dumps({
     "name": "Backlit", "short_name": "Backlit", "start_url": "./", "scope": "./", "description": "Rate the games you play, keep a private log of them, and see what friends play.", "display": "standalone", "background_color": "#090a0c", "theme_color": "#090a0c",

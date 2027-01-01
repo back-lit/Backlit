@@ -644,13 +644,13 @@ private fun LibraryRow(model: BacklitViewModel, entry: GameEntry, place: Int?, b
 }
 
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, /** Stands at its end while it is empty. */ end: (@Composable () -> Unit)? = null, /** Set where the field itself can go away again. */ close: (() -> Unit)? = null) {
+fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, /** Set where the field itself can go away again. */ close: (() -> Unit)? = null) {
     val focus = LocalFocusManager.current
     OutlinedTextField(
         value, onChange, modifier,
         placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Search, null) },
-        trailingIcon = if (close != null) ({ IconAction(Icons.Close, tr("Close search"), close) }) else if (value.isEmpty()) end else ({ IconAction(Icons.Close, tr("Clear"), { onChange("") }) }),
+        trailingIcon = if (close != null) ({ IconAction(Icons.Close, tr("Close search"), close) }) else if (value.isEmpty()) null else ({ IconAction(Icons.Close, tr("Clear"), { onChange("") }) }),
         singleLine = true, shape = RoundedCornerShape(24.dp), textStyle = Backlit.body,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),

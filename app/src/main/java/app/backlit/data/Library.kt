@@ -34,7 +34,6 @@ class Library(
     val challenges: Flow<List<Challenge>> = dao.observeChallenges()
     val volumes: Flow<List<Volume>> = dao.observeVolumes()
     val smartLists: Flow<List<SmartList>> = dao.observeSmartLists()
-    val subscriptions: Flow<List<Subscription>> = dao.observeSubscriptions()
     val history = History(db, now)
 
     suspend fun entry(id: Long) = dao.entry(id)
@@ -650,7 +649,7 @@ class Library(
         return { set(false) }
     }
 
-    // Links, lists that fill themselves, and subscriptions
+    // Links and lists that fill themselves
 
     suspend fun setLinks(gameId: Long, links: List<Link>) = edit(gameId) { it.copy(links = links.distinctBy { l -> l.url }.joinToString("\n") { l -> "${l.url} ${l.name.replace('\n', ' ').trim()}".trim() }) }
 
@@ -662,15 +661,6 @@ class Library(
     }
 
     suspend fun allSmartLists() = dao.smartLists()
-
-    suspend fun save(subscription: Subscription) = dao.save(subscription)
-
-    suspend fun delete(subscription: Subscription): suspend () -> Unit {
-        dao.delete(subscription)
-        return { dao.save(subscription) }
-    }
-
-    suspend fun allSubscriptions() = dao.subscriptions()
 
     /** What RAWG's players say now. */
     suspend fun fillOthers(gameId: Long, tenths: Int?, votes: Int) = edit(gameId) { it.copy(others = tenths ?: it.others, othersVotes = votes, othersAskedAt = now()) }
@@ -984,12 +974,10 @@ class Library(
         val challenges = dao.challenges()
         val volumes = dao.volumes()
         val lists = dao.smartLists()
-        val subscriptions = dao.subscriptions()
         dao.clear()
         dao.clearChallenges()
         dao.clearVolumes()
         dao.clearSmartLists()
-        dao.clearSubscriptions()
         // Someone who deletes everything does not want a copy kept here.
         dao.clearChanges()
         suspend {
@@ -1000,8 +988,6 @@ class Library(
                 dao.insertVolumes(volumes)
                 val kept = dao.smartLists().map { it.id }.toSet()
                 dao.insertSmartLists(lists.filter { it.id !in kept })
-                val paid = dao.subscriptions().map { it.service }.toSet()
-                dao.insertSubscriptions(subscriptions.filter { it.service !in paid })
             }
         }
     }
@@ -1014,7 +1000,7 @@ class Library(
     /** Every game in the order they came in. In the middle of a change it is what that change has made so far. */
     suspend fun all(): List<GameEntry> = if (db.inTransaction()) dao.all() else held.now().sortedBy { it.game.id }
 
-    suspend fun replaceAll(entries: List<GameEntry>, challenges: List<Challenge> = emptyList(), volumes: List<Volume> = emptyList(), lists: List<SmartList> = emptyList(), subscriptions: List<Subscription> = emptyList()) {
+    suspend fun replaceAll(entries: List<GameEntry>, challenges: List<Challenge> = emptyList(), volumes: List<Volume> = emptyList(), lists: List<SmartList> = emptyList()) {
         restored.value++
         try {
             db.withTransaction {
@@ -1027,8 +1013,6 @@ class Library(
                 dao.insertVolumes(volumes)
                 dao.clearSmartLists()
                 dao.insertSmartLists(lists)
-                dao.clearSubscriptions()
-                dao.insertSubscriptions(subscriptions)
             }
         } finally { restored.value++ }
     }
@@ -1039,8 +1023,8 @@ class Library(
     // The copy in the user's account
 
     /** What belongs to no game. */
-    class Rest(val challenges: List<Challenge>, val volumes: List<Volume>, val lists: List<SmartList>, val subscriptions: List<Subscription>)
-    suspend fun rest() = db.withTransaction { Rest(dao.challenges(), dao.volumes(), dao.smartLists(), dao.subscriptions()) }
+    class Rest(val challenges: List<Challenge>, val volumes: List<Volume>, val lists: List<SmartList>)
+    suspend fun rest() = db.withTransaction { Rest(dao.challenges(), dao.volumes(), dao.smartLists()) }
 
     /** A game as the account and this phone know it together. [over] is the one here it is about, as it was when they were put together. */
     class Came(val key: String, val entry: GameEntry, val over: GameEntry?)
@@ -1065,10 +1049,9 @@ class Library(
     suspend fun drop(all: List<GameEntry>): Set<Long> = brought { all.filter { dao.entry(it.game.id) == it }.onEach { dao.delete(it.game) }.mapTo(mutableSetOf()) { it.game.id } }
 
     suspend fun take(rest: Rest) = brought {
-        val lists = dao.smartLists(); val goals = dao.challenges(); val paid = dao.subscriptions(); val known = dao.volumes().associateBy { it.series to it.title }
+        val lists = dao.smartLists(); val goals = dao.challenges(); val known = dao.volumes().associateBy { it.series to it.title }
         apart(goals, rest.challenges) { it.copy(id = 0) }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertChallenges(new) }
         apart(lists, rest.lists) { it.copy(id = 0) }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertSmartLists(new) }
-        apart(paid, rest.subscriptions) { it }.let { (old, new) -> old.forEach { dao.delete(it) }; dao.insertSubscriptions(new) }
         // What a series holds is looked up again anyway, so nothing of it is taken away.
         dao.insertVolumes(rest.volumes.filter { known[it.series to it.title] != it })
     }

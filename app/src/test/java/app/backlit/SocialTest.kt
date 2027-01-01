@@ -470,6 +470,10 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         val page = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(copy.parentFile, "upload/backlit/oauth-client-metadata.json").readText()).toString()
         assertTrue("The page itself", java.io.File(copy.parentFile, "upload/backlit/index.html").exists()); assertTrue("What only counts at the top, and what makes GitHub serve it", java.io.File(copy.parentFile, "upload/.well-known/assetlinks.json").exists() && java.io.File(copy.parentFile, "upload/.nojekyll").exists())
         assertTrue(page, "\"client_id\":\"${client.id(true)}\"" in page && "\"scope\":\"${client.scope(true)}\"" in page && "\"${client.scheme}:${Client.BACK}\"" in page && client.page in said)
+        // The app opens links to exactly the page. A sign-in on the web that came back there would end up in the app.
+        fun made(name: String) = java.io.File(copy.parentFile, "upload/backlit/$name").readText()
+        assertTrue("\"redirect_uris\": [\n    \"https://someone.github.io/backlit/signed-in.html\"" in made("web-client-metadata.json").replace("\r", "")); assertTrue("\"back\": \"https://someone.github.io/backlit/signed-in.html\"" in made("index.html") || "\"back\":\"https://someone.github.io/backlit/signed-in.html\"" in made("index.html"))
+        assertEquals("The same page", made("index.html"), made("signed-in.html"))
     }
 
     @Test fun theWebAppTakesTitlesForTheSameGameAsTheAppDoes() {

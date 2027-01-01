@@ -184,7 +184,6 @@ msgid "Links changed"
 msgstr ""
 
 #. {1} is link.name
-#. {1} is subscription.service.label
 #. {1} is step.text
 #: BacklitViewModel.kt
 msgid "{1} removed"
@@ -199,10 +198,6 @@ msgstr ""
 
 #: BacklitViewModel.kt
 msgid "List deleted"
-msgstr ""
-
-#: BacklitViewModel.kt
-msgid "Subscription removed"
 msgstr ""
 
 #. {1} is it
@@ -1476,14 +1471,6 @@ msgid "Your games just above and below a score you give"
 msgstr ""
 
 #: Settings.kt
-msgid "Subscription costs"
-msgstr ""
-
-#: Settings.kt
-msgid "What Game Pass or PS Plus cost you, against the hours you played"
-msgstr ""
-
-#: Settings.kt
 msgid "Large covers"
 msgstr ""
 
@@ -1525,7 +1512,7 @@ msgstr ""
 msgid "Scored {1} or more"
 msgstr ""
 
-#: Smart.kt Subscriptions.kt
+#: Smart.kt
 msgid "Another subscription"
 msgstr ""
 
@@ -2232,10 +2219,6 @@ msgid "Search any game"
 msgstr ""
 
 #: AddScreen.kt
-msgid "Scan a barcode"
-msgstr ""
-
-#: AddScreen.kt
 msgid "Enter a game"
 msgstr ""
 
@@ -2363,58 +2346,6 @@ msgstr ""
 msgid "Your copy"
 msgstr ""
 
-#: BarcodeForm.kt
-msgid "This barcode is not listed. Search by title instead"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "No more barcode lookups today. Search by title instead"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "Check your internet connection"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "The barcode lookup is not responding. Search by title instead"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "No barcode found. Hold the phone closer, or type the number"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "Scan a box"
-msgstr ""
-
-#: BarcodeForm.kt WishForm.kt
-msgid "Looking it up"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "Take a photo of the barcode"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "This phone has no camera app. Type the number under the bars"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "Or type the number under it"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "One of these digits is not right"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "Look it up"
-msgstr ""
-
-#: BarcodeForm.kt
-msgid "The photo never leaves this phone. Only the number goes to UPCitemdb."
-msgstr ""
-
 #: Checklist.kt
 msgid "A boss counts your tries, and a set counts what you found."
 msgstr ""
@@ -2459,7 +2390,7 @@ msgstr[1] ""
 msgid "{1} of {2} found"
 msgstr ""
 
-#: Checklist.kt Selecting.kt Subscriptions.kt
+#: Checklist.kt Selecting.kt
 msgid "Edit"
 msgstr ""
 
@@ -2840,7 +2771,7 @@ msgstr ""
 msgid "moved to Finished"
 msgstr ""
 
-#: FinishMoment.kt ProfileScreen.kt Subscriptions.kt
+#: FinishMoment.kt ProfileScreen.kt
 msgid "played"
 msgstr ""
 
@@ -3711,6 +3642,11 @@ msgstr ""
 
 #: GameScreen.kt
 msgid "Delete game"
+msgstr ""
+
+#. {1} is year
+#: GoalsScreen.kt
+msgid "Goals for {1}"
 msgstr ""
 
 #: GoalsScreen.kt
@@ -4708,8 +4644,7 @@ msgid "What you paid (optional)"
 msgstr ""
 
 #. {1} is priceText(1999)
-#. {1} is priceText(1199)
-#: MoreForms.kt Subscriptions.kt
+#: MoreForms.kt
 msgid "Enter an amount such as {1}"
 msgstr ""
 
@@ -5838,8 +5773,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. {1} is next.game.title
-#. {1} is fullDay(sub.until)
-#: Releases.kt Subscriptions.kt
+#: Releases.kt
 msgid "until {1}"
 msgstr ""
 
@@ -6429,7 +6363,7 @@ msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here 
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam and OpenXBL are asked about your account only once you connect them. A scanned barcode goes to UPCitemdb as a number. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
+msgid "Steam and OpenXBL are asked about your account only once you connect them. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -7165,119 +7099,6 @@ msgstr ""
 msgid "Every game you own on Steam is already in your library"
 msgstr ""
 
-#: Subscriptions.kt
-msgid "Subscriptions"
-msgstr ""
-
-#. {1} is money(sub.price)
-#: Subscriptions.kt
-msgid "{1} a year"
-msgstr ""
-
-#. {1} is money(sub.price)
-#: Subscriptions.kt
-msgid "{1} a month"
-msgstr ""
-
-#. {1} is fullDay(sub.since)
-#: Subscriptions.kt
-msgid "since {1}"
-msgstr ""
-
-#. {1} is sub.service.label
-#: Subscriptions.kt
-msgid "Edit {1}"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "paid"
-msgstr ""
-
-#. {1} is year
-#: Subscriptions.kt
-msgid "Nothing played through it in {1}"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Nothing played through it yet"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Under an hour played through it"
-msgstr ""
-
-#. {1} is money(worth.anHour)
-#: Subscriptions.kt
-msgid "{1} for each hour"
-msgstr ""
-
-#. {1} is idle
-#: Subscriptions.kt
-msgid "Last played {1} days ago"
-msgstr ""
-
-#: Subscriptions.kt
-msgctxt "With: {n} games played"
-msgid "1 game played"
-msgid_plural "{n} games played"
-msgstr[0] ""
-msgstr[1] ""
-
-#: Subscriptions.kt
-msgctxt "With: {n} finished"
-msgid "1 finished"
-msgid_plural "{n} finished"
-msgstr[0] ""
-msgstr[1] ""
-
-#: Subscriptions.kt
-msgid "Is a subscription worth it?"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Add another"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Compare what Game Pass or another one costs with the hours you play"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Add a subscription"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Price"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "A month"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "A year"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Paid since"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Ended"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "It cannot end before it began"
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Only games marked as Subscription count. To mark one, tap its platform on the game's page."
-msgstr ""
-
-#: Subscriptions.kt
-msgid "Remove subscription"
-msgstr ""
-
 #: TasteScreen.kt
 msgid "Not enough scores yet"
 msgstr ""
@@ -7742,6 +7563,10 @@ msgid "Already in your library, under {1}"
 msgstr ""
 
 #: WishForm.kt
+msgid "Looking it up"
+msgstr ""
+
+#: WishForm.kt
 msgid "The page did not say"
 msgstr ""
 
@@ -7900,13 +7725,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Your library is on the web now. Sign in at back-lit.github.io/backlit to add games, rate and review them, log time and see your statistics on any device. If you were signed in there before, sign in once more."
+msgid "The library on the web can do more. Put Up next in order by dragging, set goals, edit or delete past playthroughs, and say how you own a game."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Can't decide? What to play next can ask people on Backlit to vote on games from your backlog. Reviews by people who score like you come first and say how alike you are."
+msgid "Signing in on the web keeps you in the browser now, even with the app installed. A game length you type on the web is no longer replaced in the app."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Backlit can tell you about replies and likes, once a day at most and without a sound. Turn it on under the bell. The background rests while your battery saver is on."
+msgid "Barcode scanning and subscription costs are gone. Saved subscription prices are deleted. Your games stay as they are, including which ones you play through a subscription."
 msgstr ""

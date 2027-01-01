@@ -124,11 +124,6 @@ class Covers(private val context: Context) {
         return name
     }
 
-    /** The barcode on a photo, or null. */
-    suspend fun barcode(uri: Uri): String? = withContext(Dispatchers.IO) {
-        try { decode(uri, 2000)?.let(::barcodeIn) } catch (e: IOException) { null } catch (e: SecurityException) { null }
-    }
-
     private fun decode(uri: Uri, side: Int): Bitmap? {
         if (Build.VERSION.SDK_INT >= 28) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
