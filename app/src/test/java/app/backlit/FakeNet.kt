@@ -144,7 +144,7 @@ class FakeNet(private val app: TestApp) {
         records[by]!!.computeIfPresent(client.share + "/" + uri.substringAfterLast("/")) { _, had -> JsonObject(had - "list" + ("vote" to had["list"]!!)) }
     }
     fun like(by: String, uri: String, choice: Int? = null) = put(by, client.like, "l${next++}", buildJsonObject { put("subject", buildJsonObject { put("uri", uri); put("cid", "bafy") }); choice?.let { put("choice", choiceOf(it)) }; put("createdAt", Instant.now().toString()) })
-    private fun blob(name: String) = buildJsonObject { put("\$type", "blob"); put("ref", buildJsonObject { put("\$link", "bafkrei" + name.replace("-", "2").padEnd(40, '7')) }); put("mimeType", "image/jpeg"); put("size", 100) }
+    internal fun blob(name: String) = buildJsonObject { put("\$type", "blob"); put("ref", buildJsonObject { put("\$link", "bafkrei" + name.replace("-", "2").padEnd(40, '7')) }); put("mimeType", "image/jpeg"); put("size", 100) }
 
     /** Puts the app in the state it has after joining. */
     fun joined(ended: Boolean = false, names: String = client.root, home: File = app.filesDir, scope: String = client.scope(true)) {

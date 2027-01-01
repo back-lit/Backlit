@@ -30,18 +30,18 @@ Your video game log. Track what you play, rate it, review it, and see what other
 
 Download the APK from [Releases](https://github.com/back-lit/Backlit/releases/latest) and open it on your phone. Backlit keeps itself up to date after that, and you can turn this off in Settings.
 
-On a computer or an iPhone, use the [web app](https://back-lit.github.io/backlit/). Sign in with Bluesky there to use your library. Importing and phone tracking only work on Android.
+On a computer or an iPhone, use the [web app](https://back-lit.github.io/backlit/). Sign in with Bluesky there to use your library. You can import a spreadsheet there too. Steam, Xbox and phone tracking only work on Android.
 
 ## Connect your services
 
-All optional, in Settings. Searching for Steam and mobile games works without any of them.
+All optional, in Settings. Searching for games works without any of them.
 
 | Service | Adds | Needs |
 |:--|:--|:--|
 | Steam | Games, hours, achievements | [Steam key](https://steamcommunity.com/dev/apikey) and public game details |
 | Xbox | Games, hours, achievements | [xbl.io key](https://xbl.io) |
-| RAWG | Console games, release dates | [RAWG key](https://rawg.io/apidocs) |
-| IGDB | Time to beat, series | [Twitch client ID and secret](https://dev.twitch.tv/console/apps) |
+| RAWG | Descriptions and release dates of console games | [RAWG key](https://rawg.io/apidocs) |
+| IGDB | Time to beat, series, similar games | [Twitch client ID and secret](https://dev.twitch.tv/console/apps) |
 | SteamGridDB | More box art | [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) |
 
 Steam and Xbox share total hours, not single sessions. Backlit works out the days from that and marks the ones it can't be sure of.

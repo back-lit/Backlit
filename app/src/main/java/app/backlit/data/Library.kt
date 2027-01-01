@@ -159,6 +159,20 @@ class Library(
         else if (note.isNotBlank() || photos.isNotEmpty() || feel != null) logSession(gameId, on, 0, note, photos, source, feel)
     }
 
+    /**
+     * Pictures that came from another app, on the log of the game they are from. They join what was played that day. For a game that is not being
+     * played they go to the last time it was, as a picture alone does not start a game again.
+     */
+    suspend fun keepPhotos(gameId: Long, on: Long, photos: List<String>, source: String) = db.withTransaction {
+        val entry = dao.entry(gameId) ?: return@withTransaction
+        val last = entry.playthroughs.maxByOrNull { it.playthrough.id }
+        val open = entry.current ?: last
+        val session = noted(open?.sessions?.filter { it.playedOn == on }.orEmpty(), source) ?: if (entry.current == null) open?.sessions?.maxWithOrNull(compareBy({ it.playedOn }, { it.id })) else null
+        if (session != null) dao.update(session.copy(photos = (session.photoFiles + photos).distinct().joinToString("\n")))
+        else if (entry.current == null && last != null) dao.insert(Session(playthroughId = last.playthrough.id, playedOn = last.playthrough.endedOn ?: on, minutes = 0, photos = photos.joinToString("\n")))
+        else logSession(gameId, on, 0, "", photos, source)
+    }
+
     /** An answer to "How was it?". Words join what the entry says already, and a feeling takes the place of the one before. */
     suspend fun answer(sessionId: Long, note: String, feel: Feel?) = db.withTransaction {
         val session = dao.session(sessionId) ?: return@withTransaction
@@ -1204,6 +1218,8 @@ internal fun Game.timed(found: IgdbGame?, now: Long): Game = if (found == null) 
 data class Match(
     val title: String, val year: Int? = null, val picture: String? = null, val releasedOn: Long? = null,
     val steamId: Long? = null, val igdbId: Long? = null, val rawg: RawgGame? = null, val platforms: String = "",
+    /** What the article about it on Wikipedia is called. */
+    val article: String? = null,
 )
 
 internal fun Game.rematched(match: Match): Game {

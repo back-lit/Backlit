@@ -260,7 +260,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
         val had = state.value.rated(entry.game.title)
         val bare = draftOf(entry, showScore = true, showHours = true, spoilers, rating = true)
         if (bare.tenths == null && bare.words.isEmpty()) { if (had != null) social.rate(bare, Seen.PHONE); return }
-        if (had != null && to == state.value.seen(entry.game.title) && had.tenths == bare.tenths && had.words == bare.words && had.kind == bare.kind && had.spoilers == bare.spoilers) return
+        if (had != null && to == state.value.seen(entry.game.title) && had.tenths == bare.tenths && had.words == bare.words && had.kind == bare.kind && (had.spoilers == bare.spoilers || had.shot != null && had.words.isEmpty())) return
         social.rate(if (to == Seen.PHONE || had?.cover != null) bare else draftOf(entry, true, true, spoilers, jpeg(graph.covers.art(entry.game), 480, 720, 82), rating = true), to, again)
     }
 
@@ -377,14 +377,15 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     private val sharingNow = MutableStateFlow(false)
     val sharing = sharingNow.asStateFlow()
 
-    fun share(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, audience: Audience, then: () -> Unit) {
+    /** [shot] is the file of one of the pictures on the log of the game. */
+    fun share(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, audience: Audience, shot: String? = null, then: () -> Unit) {
         if (sharingNow.value) return
         sharingNow.value = true
         doing {
             try {
                 val art = graph.covers.art(entry.game)
                 // To everyone, a score is a rating. There is one of them for each game, so this takes the place of an earlier one.
-                val draft = draftOf(entry, showScore, showHours, spoilers, jpeg(art, 480, 720, 82), rating = audience != Audience.FRIENDS && showScore && entry.game.tenths != null)
+                val draft = draftOf(entry, showScore, showHours, spoilers, jpeg(art, 480, 720, 82), rating = audience != Audience.FRIENDS && showScore && entry.game.tenths != null, shot = shot?.let { taken(it) })
                 val words = wordsFor(draft)
                 social.share(draft, audience, words, if (audience == Audience.BLUESKY) jpeg(art, 1000, 1500, 86, 950_000) else null, 2 to 3, tr("Cover of {1}", entry.game.title))
                 then()
@@ -426,6 +427,13 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
     private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> tr("Shared with your friends"); Audience.BACKLIT -> tr("Shared on Backlit"); Audience.BLUESKY -> tr("Shared on Backlit and Bluesky") }
 
     /** The best cover there is, cut to this size. Left [whole], it only gets small enough to still fill it. */
+    /** One of the user's own pictures, small enough to send, with its sides. */
+    private suspend fun taken(name: String): Pair<ByteArray, Pair<Int, Int>>? {
+        val request = ImageRequest.Builder(graph).data(graph.covers.file(name)).size(1600, 1600).allowHardware(false).build()
+        val image = (SingletonImageLoader.get(graph).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+        return shrunk(image, 900_000, 84) to (image.width to image.height)
+    }
+
     private suspend fun jpeg(art: GameArt, wide: Int, high: Int, quality: Int, most: Int = 400_000, whole: Boolean = false): ByteArray? {
         for (one in art.covers) {
             val request = ImageRequest.Builder(graph).data(one).size(wide, high).allowHardware(false).build()
@@ -466,11 +474,11 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
 
         private fun kindOf(shelf: Shelf) = when (shelf) { Shelf.PLAYING -> Kind.STARTED; Shelf.FINISHED -> Kind.FINISHED; Shelf.BACKLOG -> Kind.PLANNED; Shelf.WISHLIST -> Kind.WISHED; Shelf.DROPPED -> Kind.DROPPED }
 
-        fun draftOf(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, cover: ByteArray? = null, rating: Boolean = false): Draft {
+        fun draftOf(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, cover: ByteArray? = null, rating: Boolean = false, shot: Pair<ByteArray, Pair<Int, Int>>? = null, pictured: Boolean = shot != null): Draft {
             val game = entry.game
             return Draft(
                 kindOf(game.shelf), game.title, game.year, game.steamAppId, game.igdbId, game.rawgId, game.tenths.takeIf { showScore }, entry.minutes.takeIf { showHours && it > 0 }, entry.platform,
-                game.review.trim(), spoilers && game.review.isNotBlank(), cover, rating = rating, progress = progressOf(entry), studio = tidy(game.studio, 80),
+                game.review.trim(), spoilers && (game.review.isNotBlank() || pictured), cover, shot = shot?.first, shotSize = shot?.second ?: (16 to 9), rating = rating, progress = progressOf(entry), studio = tidy(game.studio, 80),
             )
         }
 
@@ -514,7 +522,7 @@ class SocialModel(private val graph: BacklitApp, private val scope: CoroutineSco
             val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " " + tr("on {1}", it) }.orEmpty()
             val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", " + tr("{1} so far", hours(it)) else " " + if (draft.kind == Kind.FINISHED) tr("in {1}", hours(it)) else tr("after {1}", hours(it)) }.orEmpty()
             val points = draft.tenths?.let { ", " + tr("{1} out of 10", score(it)) }.orEmpty()
-            val said = if (draft.spoilers) tr("Spoilers in my review, so it stays in Backlit.") else draft.words
+            val said = if (draft.spoilers && draft.words.isNotBlank()) tr("Spoilers in my review, so it stays in Backlit.") else draft.words
             return fitting(listOf("$lead ${draft.title}$on$time$points.", said).filter { it.isNotBlank() }.joinToString(" ").trim())
         }
 

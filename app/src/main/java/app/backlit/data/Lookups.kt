@@ -77,6 +77,7 @@ class Lookups(
     /** Where the box art of games in the feed is written down. */
     private val boxFile: File? = null,
     private val wikipedia: Wikipedia = Wikipedia(),
+    private val wikidata: Wikidata = Wikidata(),
 ) {
     /** Games asked about since the app started. A failure is tried again next time, not on every visit. */
     private val asked = mutableSetOf<Long>()
@@ -275,7 +276,7 @@ class Lookups(
         val saved = settings.values.first()
         var failed = 0
         suspend fun <T> quietly(ask: suspend () -> List<T>): List<T> = try { ask() } catch (e: IOException) { failed++; emptyList() } catch (e: RawgException) { failed++; emptyList() }
-        val told = if (saved.igdbReady) quietly { igdb.search(title, saved.igdbId, saved.igdbSecret) } else emptyList()
+        val told = if (saved.igdbReady) quietly { igdb.search(title, saved.igdbId, saved.igdbSecret) } else if (saved.rawgKey.isBlank()) quietly { wikidata.search(title) } else emptyList()
         val rawgs = if (saved.rawgKey.isNotBlank()) quietly { rawg.search(title, saved.rawgKey, pageSize = 20) } else emptyList()
         val sold = quietly { steam.search(title) }
         return Matches(together(told, rawgs, sold), failed > 0 && told.isEmpty() && rawgs.isEmpty() && sold.isEmpty())
@@ -498,6 +499,30 @@ class Lookups(
             withContext(Dispatchers.IO) { try { wikiFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ } }
         } catch (e: IOException) { /* What was found before is still good. */ }
         games.mapNotNull { game -> wikiArt[game.key()]?.url?.ifEmpty { null }?.let { game to it } }.toMap()
+    }
+
+    @Serializable private class Alike(val games: List<Volume>, val at: Long)
+    private val alikeFile get() = boxFile?.resolveSibling("similar.json")
+    private val alike = mutableMapOf<Long, Alike>()
+    private var alikeRead = false
+    private val likening = Mutex()
+
+    /** Games like one that IGDB knows, asked for once a month. Empty without a key for it, or without a connection. */
+    suspend fun similar(igdbId: Long?): List<Volume> = likening.withLock {
+        val saved = settings.values.first()
+        if (igdbId == null || !saved.igdbReady) return emptyList()
+        if (!alikeRead) {
+            alikeRead = true
+            withContext(Dispatchers.IO) { try { alikeFile?.takeIf { it.exists() }?.let { alike += lenient.decodeFromString<Map<Long, Alike>>(it.readText()) } } catch (e: IOException) { } catch (e: IllegalArgumentException) { } }
+        }
+        val now = System.currentTimeMillis()
+        alike[igdbId]?.takeIf { now - it.at in 0..30 * 86_400_000L }?.let { return it.games }
+        try {
+            alike[igdbId] = Alike(igdb.similar(igdbId, saved.igdbId, saved.igdbSecret), now)
+            val all = alike.entries.sortedByDescending { it.value.at }.take(300).associate { it.key to it.value }
+            withContext(Dispatchers.IO) { try { alikeFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ } }
+        } catch (e: IOException) { /* What was found before is still good. */ }
+        alike[igdbId]?.games.orEmpty()
     }
 
     suspend fun coverChoices(entry: GameEntry): CoverChoices {

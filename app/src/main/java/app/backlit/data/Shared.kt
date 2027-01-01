@@ -66,7 +66,7 @@ private fun unslug(part: String): String? {
 data class Found(val game: Game, val sure: Boolean)
 
 /** Turns what was shared into a game. */
-class Finder(private val settings: Settings, private val rawg: Rawg, private val steam: SteamStore, private val apps: AppStore) {
+class Finder(private val settings: Settings, private val rawg: Rawg, private val steam: SteamStore, private val apps: AppStore, private val wikidata: Wikidata) {
     suspend fun find(shared: Shared): Found {
         shared.steam?.let { id -> onSteam(id)?.let { return Found(it, true) } }
         val title = shared.title.ifEmpty { return Found(shared.game, false) }
@@ -77,6 +77,8 @@ class Finder(private val settings: Settings, private val rawg: Rawg, private val
             val known = shared.copy(title = match.title, steam = match.appId)
             return Found(match.appId?.let { onSteam(it) } ?: known.game, true)
         }
+        // What never came to a computer or a phone is in no shop that answers.
+        if (shared.steam == null && !shared.mobile) quietly { wikidata.search(title) }?.find { plain(it.title) == plain(title) }?.let { return Found(it.toGame(), true) }
         return Found(shared.game, false)
     }
 

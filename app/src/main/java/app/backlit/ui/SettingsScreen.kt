@@ -124,7 +124,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
             Connection.STEAM -> if (!saved.steamConnected) tr("Off") else if (steam.problem != null || "Steam" in stopped) tr("Needs a look") else tr("Connected")
             Connection.XBOX -> if (!saved.xboxConnected) tr("Off") else if (xbox.problem != null || "Xbox" in stopped) tr("Needs a look") else tr("Connected")
             Connection.PHONE -> if (!phone.allowed) tr("Off") else if (counted == 0) tr("On") else trn(counted, "1 game", "{n} games")
-            Connection.SEARCH -> if (saved.rawgKey.isEmpty() && !saved.igdbReady) tr("Stores only") else tr("Ready")
+            Connection.SEARCH -> if (saved.rawgKey.isEmpty() && !saved.igdbReady) tr("No key") else tr("Ready")
             Connection.TIMES -> if (saved.igdbReady) tr("Ready") else tr("No key")
             Connection.COVERS -> if (saved.gridKey.isEmpty()) tr("No key") else tr("Ready")
         },
@@ -139,7 +139,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     ) { Connect(model, state, to, open) }
 
     // Only what is set up has a row of its own. The rest waits behind one.
-    val (linked, others) = Connection.entries.map(::connection).partition { it.detail !in setOf(tr("Off"), tr("No key"), tr("Stores only")) }
+    val (linked, others) = Connection.entries.map(::connection).partition { it.detail !in setOf(tr("Off"), tr("No key")) }
     val updates = if (model.updates) Setting(tr("Updates"), update.ready?.let { tr("{1} is ready", it) } ?: BuildConfig.VERSION_NAME, tr("version new release install download automatic github")) { Updates(model, saved, update) } else null
     val account = if (people.joined) Setting(tr("Bluesky account"), if (people.signedIn) people.me?.at else tr("Needs a look"), tr(FOLLOW_WORDS) + " " + tr("backup sync cloud bluesky private copy new phone export import")) {
             if (people.signedIn && (copy.declined || copy.stranger || !people.keeps && people.known.friendsWork == true)) Account(model, people, copy)
@@ -436,7 +436,7 @@ private fun Credits() {
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("What leaves this phone"))
         Muted(
-            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, Wikipedia, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected.") + " " +
+            tr("Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, Wikipedia, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store, and Wikidata or the databases you connected.") + " " +
                 tr("Steam and OpenXBL are asked about your account only once you connect them. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors\u2019 servers. Constellation, a public index, is asked who replied, and how others rate a game you open.") + " " +
                 tr("GitHub is asked for a newer version once a day and when you refresh Home, unless you turn that off under About. If Google backup is on and your phone has a screen lock, Android keeps a copy of your library in your Google account that Google cannot read."),
             Modifier.padding(top = 6.dp),
@@ -444,7 +444,7 @@ private fun Credits() {
     }
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
         SectionTitle(tr("Credits"))
-        Muted(tr("Game search comes from Steam, the App Store and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG."), Modifier.padding(top = 6.dp))
+        Muted(tr("Game search comes from Steam, the App Store, Wikidata and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG."), Modifier.padding(top = 6.dp))
         TextLink(tr("Visit rawg.io"), "https://rawg.io")
         Muted(tr("Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam."))
         TextLink(tr("Visit igdb.com"), "https://www.igdb.com")
@@ -499,7 +499,7 @@ private fun Backups(model: BacklitViewModel, saved: Preferences) {
 
 @Composable
 private fun GameSearch(model: BacklitViewModel, saved: String) = KeySlab(
-    tr("A free key from RAWG, a games database, adds console games to the search. It stays on this phone."),
+    tr("A free key from RAWG, a games database, adds descriptions, release days and scores of console games. It stays on this phone."),
     tr("Get a key at rawg.io/apidocs"), "https://rawg.io/apidocs", "RAWG", tr("Console games are found now"), saved, model::checkKey, model::setKey,
 )
 

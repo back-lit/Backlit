@@ -82,7 +82,6 @@ internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, preferences: P
             }
         }
     }
-    if (!preferences.igdbReady && preferences.rawgKey.isBlank()) Muted(tr("For console games, connect a game database in Settings."), style = Backlit.meta)
     if (game.steamAppId != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(tr("Hours come from Steam"), style = Backlit.item)

@@ -163,6 +163,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                             val series = @Composable {
                                 if (visit == null) InSeries(seen.game, state, openSeries, inner)
                                 if (visit == null) Family(model, shown, state.entries, { openGame(it, "game") }, inner)
+                                Similar(model, game, state, open, inner)
                             }
                             // The same parts in the order they are wanted: what helps while playing, what the user made of it, or what helps to choose.
                             when {

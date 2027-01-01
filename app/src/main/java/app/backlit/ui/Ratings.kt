@@ -182,7 +182,7 @@ internal fun ReviewCard(model: BacklitViewModel, people: SocialState, post: Post
         }
         post.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("{1} out of 10", score(it)) }, style = Backlit.numeral(32)) }
     }
-    Words(post, above = 8.dp)
+    Words(model, post, above = 8.dp)
     Marks(model, people, post, true) { open("${postPage(post)}?write=true") }
 }
 

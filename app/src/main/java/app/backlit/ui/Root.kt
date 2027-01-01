@@ -326,10 +326,10 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             openSeries = { back() }, open = open, back = back,
                         )
                     }
-                    composable("look/{title}?year={year}", listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 })) { stack ->
-                        val asked = remember(stack) { Volume("", stack.arguments?.getString("title").orEmpty(), year = stack.arguments?.getInt("year")?.takeIf { it > 0 }) }
+                    composable("look/{title}?year={year}&igdb={igdb}", listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 }, navArgument("igdb") { type = NavType.LongType; defaultValue = 0L })) { stack ->
+                        val asked = remember(stack) { Volume("", stack.arguments?.getString("title").orEmpty(), year = stack.arguments?.getInt("year")?.takeIf { it > 0 }, igdbId = stack.arguments?.getLong("igdb")?.takeIf { it > 0 }) }
                         VolumeScreen(
-                            model, state, asked, added = { nav.navigate("game/$it?from=volume") { popUpTo("look/{title}?year={year}") { inclusive = true }; launchSingleTop = true } },
+                            model, state, asked, added = { nav.navigate("game/$it?from=volume") { popUpTo("look/{title}?year={year}&igdb={igdb}") { inclusive = true }; launchSingleTop = true } },
                             openSeries = { back() }, open = open, back = back,
                         )
                     }

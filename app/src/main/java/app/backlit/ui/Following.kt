@@ -214,7 +214,7 @@ internal fun PostCard(
                 Standing(model, people, own, post, open)
             }
         }
-        Words(post)
+        Words(model, post)
     }
 }
 
@@ -243,11 +243,24 @@ internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, tal
 }
 
 @Composable
-internal fun Words(post: Post, whole: Boolean = false, above: androidx.compose.ui.unit.Dp = 12.dp) {
-    if (post.words.isEmpty()) return
+internal fun Words(model: BacklitViewModel, post: Post, whole: Boolean = false, above: androidx.compose.ui.unit.Dp = 12.dp) {
+    if (post.words.isEmpty() && post.shot == null) return
     var shown by rememberSaveable(post.uri) { mutableStateOf(!post.spoilers) }
-    if (shown) Text(post.words, Modifier.padding(top = above), style = if (whole) Backlit.writing else Backlit.body, maxLines = if (whole) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
-    else Pill(tr("Show the review, it has spoilers"), { shown = true }, Modifier.padding(top = above))
+    if (!shown) return Pill(if (post.words.isEmpty()) tr("Show the screenshot, it has spoilers") else tr("Show the review, it has spoilers"), { shown = true }, Modifier.padding(top = above))
+    if (post.words.isNotEmpty()) Text(post.words, Modifier.padding(top = above), style = if (whole) Backlit.writing else Backlit.body, maxLines = if (whole) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
+    post.shot?.let { Taken(model, post, it, Modifier.padding(top = above)) }
+}
+
+/** The screenshot that goes with a post. Its place is kept while it is fetched, and a tap shows it whole. */
+@Composable
+private fun Taken(model: BacklitViewModel, post: Post, shot: Shot, modifier: Modifier) {
+    val file = rememberFile(model, shot.name, post.by, post.friends)
+    var open by rememberSaveable { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Box(modifier.heightIn(max = 320.dp).aspectRatio(shot.shape).clip(shape).background(Backlit.colors.sheet).then(if (file == null) Modifier else Modifier.clickable(onClickLabel = tr("Enlarge"), role = Role.Button) { open = true })) {
+        if (file != null) coil3.compose.AsyncImage(file, tr("Screenshot from {1}", post.title), Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
+    if (open && file != null) Screenshots(listOf("file://${file.path}"), 0) { open = false }
 }
 
 /** A mark with its name, or with how many there are of it. The line rolls the way it went. */
@@ -423,7 +436,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                 }
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
                 if (game) Progress(post)
-                Words(post, whole = true, above = 16.dp)
+                Words(model, post, whole = true, above = 16.dp)
                 if (vote) Ballot(model, people, mine, post, open, Modifier.padding(top = 16.dp), covers = true)
                 if (post.kind == Kind.GOAL) Column(Modifier.padding(top = 12.dp)) { GoalCard(post) }
                 if (game) Box(Modifier.padding(top = 8.dp)) { Standing(model, people, own, post, open) }
@@ -578,7 +591,7 @@ private fun EditPost(model: BacklitViewModel, post: Post, leave: () -> Unit) {
         words, { words = it.take(MOST_WORDS) }, Modifier.fillMaxWidth(), label = { Text(tr("Your words")) }, shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, minLines = 3, maxLines = 10,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
-    if (words.isNotBlank()) SwitchRow(tr("Has spoilers"), spoilers, { spoilers = it }, under = tr("Hidden until someone taps it"))
-    val same = words.trim() == post.words && (spoilers == post.spoilers || words.isBlank())
+    if (words.isNotBlank() || post.shot != null) SwitchRow(tr("Has spoilers"), spoilers, { spoilers = it }, under = tr("Hidden until someone taps it"))
+    val same = words.trim() == post.words && (spoilers == post.spoilers || words.isBlank() && post.shot == null)
     MainButton(if (busy) tr("Saving") else tr("Save changes"), { busy = true; model.social.edit(post, words, spoilers, leave).invokeOnCompletion { busy = false } }, Modifier.fillMaxWidth(), !same && !busy)
 }

@@ -128,7 +128,7 @@ internal fun FeedPost(model: BacklitViewModel, people: SocialState, mine: OwnGam
         if (vote) Ballot(model, people, mine, post, open, Modifier.padding(top = 12.dp))
         if (post.progress != null) Progress(post)
         else if (!list) joinDetails(post.platform.takeIf { !post.rating }, post.minutes?.takeIf { !post.rating }?.let(::hours)).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 8.dp), Backlit.meta) }
-        Words(post, above = 8.dp)
+        Words(model, post, above = 8.dp)
     }
 }
 

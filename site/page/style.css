@@ -495,3 +495,16 @@ body.in footer { display: none }
 @media (min-width: 820px) and (max-width: 1290px) { header, main, footer, #hello { padding-left: 144px } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::backdrop { transition: none !important; animation: none !important } }
 .goal .button { margin-top: 16px }
+.told { min-width: 0 }
+.taken { display: block; width: 100%; max-height: 320px; margin-top: 12px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--off); cursor: zoom-in }
+.taken img { width: 100%; height: 100%; object-fit: cover; display: block }
+.page .taken { max-width: 40rem; max-height: 480px; border-radius: 16px }
+.large-shot { width: fit-content; margin: auto; max-width: 100vw; max-height: 100dvh; background: none; box-shadow: none; border-radius: 0; cursor: zoom-out }
+.large-shot img { display: block; max-width: 96vw; max-height: 92dvh; border-radius: 12px }
+.large-shot .round { position: fixed; top: 12px; right: 12px; background: var(--solid) }
+.preview.shot img { width: 100%; height: auto; max-height: 240px; object-fit: contain }
+.mine button:disabled { opacity: 1; cursor: default }
+.offline { margin-bottom: 12px }
+.many .art:has(.chip) i { padding-bottom: 40px }
+[role=status] > .wide + input + .wide { margin-top: 12px }
+.mine .chips button:disabled[aria-pressed=false] { opacity: .5 }

@@ -50,7 +50,7 @@ class New45Test : SocialScreens(Look.DARK) {
         waitFor("What to play next"); ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); waitFor("Ask others"); ui.onNodeWithText("Ask others").press(ui)
         waitFor("What should I play next?"); ui.waitForIdle(); shoot("ask-others"); ui.onNode(hasText("Share") and hasClickAction()).performScrollTo().press(ui)
         ui.waitUntil(8_000) { ui.waitForIdle(); stored(net.client.share).any { "\"vote\"" in it.toString() } }
-        val post = people().known.posts[net.me]!!.first { it.kind == Kind.VOTE }; assertTrue(post.games.size in 2..4); assertTrue("Its author sees the count", people().votes(post).all { it == 0 })
+        ui.waitUntil(8_000) { ui.waitForIdle(); people().known.posts[net.me].orEmpty().any { it.kind == Kind.VOTE } }; val post = people().known.posts[net.me]!!.first { it.kind == Kind.VOTE }; assertTrue(post.games.size in 2..4); assertTrue("Its author sees the count", people().votes(post).all { it == 0 })
     }
 
     @Test fun `reviews by people with the same taste come first`() = open(before = {

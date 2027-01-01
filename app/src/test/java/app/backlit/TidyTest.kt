@@ -26,7 +26,7 @@ class TidyTest {
     private val igdb = FakeRawg()
 
     @Before fun start() = runBlocking<Unit> {
-        app.storesUrl = stores.url; app.rawgUrl = rawg.url; app.igdbUrl = igdb.url
+        app.storesUrl = stores.url; app.dataUrl = stores.url; app.rawgUrl = rawg.url; app.igdbUrl = igdb.url
         app.settings.setRawgKey(""); app.settings.setGridKey(""); app.settings.setIgdb("", "")
         igdb.routes["/token"] = """{"access_token":"pass","expires_in":5000000}"""
         library.deleteAll()
@@ -146,7 +146,7 @@ class TidyTest {
     @Test fun `looking for matches says when nobody could be reached`() = runBlocking<Unit> {
         stores.status = 500
         assertTrue(app.lookups.matches("Prey").failed)
-        stores.status = 200
+        stores.status = 200; stores.routes["list=search"] = "{}"
         stores.routes["storesearch"] = """{"items":[{"type":"app","id":480490,"name":"Prey"}]}"""
         with(app.lookups.matches("Prey")) { assertFalse(failed); assertEquals(480490L, found.single().steamId) }
         stores.routes["storesearch"] = """{"items":[]}"""

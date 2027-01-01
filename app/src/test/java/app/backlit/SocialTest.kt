@@ -416,7 +416,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `one account cannot fill Everyone, and all of it stays on its profile`() = open(before = { net.neighbourhood(); val loud = net.person("Loud"); repeat(60) { net.share(loud, "Loud $it", it / 6) }; people(5, true); net.joined() }) {
-        ui.atHome(); toFeed(); kotlinx.coroutines.runBlocking { repeat(3) { app.social.more() } }; assertEquals(3, titles().count { it.startsWith("Loud ") }); assertTrue("Game 5" in titles())
+        ui.atHome(); toFeed(); kotlinx.coroutines.runBlocking { repeat(3) { app.social.more() } }; ui.waitUntil(8_000) { kotlinx.coroutines.runBlocking { app.social.more() }; ui.waitForIdle(); "Game 5" in titles() }; assertEquals(3, titles().count { it.startsWith("Loud ") })
         kotlinx.coroutines.runBlocking { app.social.follow(Person(net.did("Loud"))) }; ui.waitUntil(8_000) { ui.waitForIdle(); titles().count { it.startsWith("Loud ") } > 10 }
     }
 

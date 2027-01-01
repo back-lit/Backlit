@@ -1138,17 +1138,18 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val me = known.me ?: throw AtpException(401, Account.ENDED, "Signed out")
         val cover = draft.cover?.let { upload(it) }
         val covers = draft.games.map { (_, jpeg) -> jpeg?.let { upload(it) } }
+        val shot = draft.shot?.let { upload(it) }
         val post = if (audience == Audience.BLUESKY) create(Client.POST, buildJsonObject {
             put("\$type", Client.POST); put("text", fitting(words)); put("createdAt", stamp())
-            image?.let { upload(it) }?.let { blob ->
-                put("embed", buildJsonObject {
-                    put("\$type", "app.bsky.embed.images")
-                    put("images", buildJsonArray { add(buildJsonObject { put("alt", alt); put("image", blob); put("aspectRatio", buildJsonObject { put("width", size.first); put("height", size.second) }) }) })
-                })
-            }
+            // Bluesky has nothing that hides a picture until it is tapped, so one with spoilers stays in Backlit.
+            val shown = listOfNotNull(image?.let { upload(it) }?.let { Triple(it, size, alt) }, shot?.takeIf { !draft.spoilers }?.let { Triple(it, draft.shotSize, tr("Screenshot from {1}", draft.title)) })
+            if (shown.isNotEmpty()) put("embed", buildJsonObject {
+                put("\$type", "app.bsky.embed.images")
+                put("images", buildJsonArray { shown.forEach { (blob, sides, says) -> add(buildJsonObject { put("alt", says); put("image", blob); put("aspectRatio", buildJsonObject { put("width", sides.first); put("height", sides.second) }) }) } })
+            })
         }).text("uri") else null
         val friends = audience == Audience.FRIENDS
-        val record = recordOf(draft, client.share, cover, covers, post, now(), marked = !friends)
+        val record = recordOf(draft, client.share, cover, covers, post, now(), marked = !friends, shot = shot?.let { shotOf(it, draft.shotSize) })
         val answer = try { create(client.share, record, me.takeIf { friends }) } catch (e: IOException) {
             // Half of it would be a post nobody can find again from here.
             if (post != null) try { delete(post); unsend(client.share, record)?.let { delete(it) } } catch (again: IOException) { }
@@ -1218,8 +1219,11 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             val changed = again && same?.tenths != null && draft.tenths != null && same.tenths != draft.tenths
             val fresh = same != null && now() - same.at < CORRECTS
             val news = changed || same == null || same.kind != draft.kind || same.words.isEmpty() && draft.words.isNotBlank()
-            val cover = same?.let { raw(it) }?.get("cover").obj() ?: draft.cover?.let { upload(it) }
-            val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends, before = if (changed && !fresh) same!!.tenths else if (changed) same!!.before ?: same.tenths else same?.before)
+            val had = same?.let { raw(it) }
+            val cover = had?.get("cover").obj() ?: draft.cover?.let { upload(it) }
+            // The screenshot stays with the rating, unless the one that has it goes on as a post of its own.
+            val shot = had?.get("shot").obj().takeIf { !changed || fresh }
+            val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends, before = if (changed && !fresh) same!!.tenths else if (changed) same!!.before ?: same.tenths else same?.before, shot = shot).let { if (shot != null && same!!.spoilers && draft.words.isBlank()) JsonObject(it + ("spoilers" to JsonPrimitive(true))) else it }
             val answer = if (!news) overwrite(same!!, record) else create(client.share, record, me.takeIf { friends })
             made = postOf(if (news) answer.text("uri").orEmpty() else same!!.uri, answer.text("cid").orEmpty(), me, record, friends, now()) ?: throw AtpException(0, "Unreadable", "The rating cannot be read back")
             touch(made.uri)
@@ -1366,7 +1370,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val me = known.me ?: throw AtpException(401, Account.ENDED, "Signed out")
         val had = raw(post) ?: throw AtpException(0, "Gone", "The share is not there any more")
         val text = tidy(words, MOST_WORDS, lines = true)
-        val record = JsonObject(had - "text" - "spoilers" + buildJsonObject { if (text.isNotEmpty()) { put("text", text); if (spoilers) put("spoilers", true) }; put("editedAt", stamp()) })
+        val record = JsonObject(had - "text" - "spoilers" + buildJsonObject { if (text.isNotEmpty()) put("text", text); if (spoilers && (text.isNotEmpty() || post.shot != null)) put("spoilers", true); put("editedAt", stamp()) })
         val answer = overwrite(post, record)
         val made = postOf(post.uri, answer.text("cid").orEmpty(), me, record, post.friends, now()) ?: throw AtpException(0, "Unreadable", "The share cannot be read back")
         touch(made.uri)

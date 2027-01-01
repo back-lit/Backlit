@@ -80,6 +80,21 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- Takes screenshots shared from the gallery, or from the app of a console, onto the log of a game. -->
+        <activity
+            android:name=".PhotoActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Backlit.Over"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <!-- Asks which game a widget shows. The home screen opens it, and it only answers for widgets of this app. -->
         <activity
             android:name=".WidgetActivity"

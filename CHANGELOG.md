@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.9
+
+Share a screenshot to Backlit and it goes on the log of the game you are playing. You can add one to a post too, and hide it if it gives something away.
+
+Switch, PlayStation and other console games show up in search without a key. With IGDB connected, a game's page also shows similar games you do not own.
+
+On the web, you can import a spreadsheet, add a screenshot to a post, and open your library without a connection.
+
 ## 4.8.1
 
 Box art for Switch and PlayStation games, new in 4.8, did not load on phones. Now it does.

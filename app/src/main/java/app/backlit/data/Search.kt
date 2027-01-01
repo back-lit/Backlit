@@ -9,13 +9,13 @@ import kotlinx.coroutines.coroutineScope
 data class Hit(val key: String, val game: Game, val detail: String, val picture: String? = game.coverUrl)
 
 /**
- * What a search found. [onlyStores] says that only shops were asked, so games that never came to PC or a phone are missing.
+ * What a search found. [onlyStores] says that only shops answered, so games that never came to PC or a phone are missing.
  * [refused] is why the user's own RAWG key did not help.
  */
 data class Hits(val all: List<Hit>, val onlyStores: Boolean = false, val refused: RawgProblem? = null)
 
 /** Looks for a game to add. Works without any key, through the shops, and better with one. */
-class Search(private val settings: Settings, private val rawg: Rawg, private val igdb: Igdb, private val steam: SteamStore, private val apps: AppStore) {
+class Search(private val settings: Settings, private val rawg: Rawg, private val igdb: Igdb, private val steam: SteamStore, private val apps: AppStore, private val wikidata: Wikidata, private val wikipedia: Wikipedia) {
     /** Throws a [RawgException] when nobody could be reached. */
     suspend fun games(title: String): Hits {
         val saved = settings.values.first()
@@ -31,13 +31,21 @@ class Search(private val settings: Settings, private val rawg: Rawg, private val
             var asked = 0
             val failures = mutableListOf<IOException>()
             suspend fun <T> quietly(ask: suspend () -> List<T>): List<T> { asked++; return try { ask() } catch (e: IOException) { failures += e; emptyList() } }
-            val known = async { if (saved.igdbReady) quietly { igdb.search(title, saved.igdbId, saved.igdbSecret) } else emptyList() }
+            var all = saved.igdbReady
+            val known = async { if (saved.igdbReady) quietly { igdb.search(title, saved.igdbId, saved.igdbSecret) } else quietly { wikidata.search(title).also { all = true } }.let { boxed(it) } }
             val sold = async { quietly { steam.search(title) } }
             val mobile = async { quietly { apps.search(title) } }
-            val all = found(title, together(known.await(), emptyList(), sold.await()), mobile.await())
-            if (all.isEmpty() && failures.size == asked) throw RawgException(if (failures.all { it is LookupException }) RawgProblem.SERVER else RawgProblem.OFFLINE)
-            Hits(all, onlyStores = !saved.igdbReady, refused = refused)
+            val found = found(title, together(known.await(), emptyList(), sold.await()), mobile.await())
+            if (found.isEmpty() && failures.size == asked) throw RawgException(if (failures.any { it is LookupException }) RawgProblem.SERVER else RawgProblem.OFFLINE)
+            Hits(found, onlyStores = !all, refused = refused)
         }
+    }
+
+    /** With the boxes of those that Steam has none of. Without an answer they stay as they are. */
+    private suspend fun boxed(games: List<Match>): List<Match> {
+        val without = games.filter { it.picture == null && it.article != null }
+        val boxes = try { if (without.isEmpty()) emptyMap() else wikipedia.boxesOf(without.map { it.article!! }) } catch (e: IOException) { emptyMap() }
+        return games.map { if (it.picture == null) it.copy(picture = boxes[it.article]) else it }
     }
 }
 
@@ -49,7 +57,7 @@ internal fun found(title: String, matches: List<Match>, apps: List<AppleApp>): L
         val here = plain(match.title) in phone && MOBILE.none { it in match.platforms.split("|") }
         val game = match.toGame().let { if (here) it.copy(platforms = listOf(it.platforms, MOBILE.joinToString("|")).filter(String::isNotEmpty).joinToString("|")) else it }
         val names = match.platforms.split("|").filter { it.isNotBlank() && it !in MOBILE }.take(if (here) 2 else 3) + if (here || MOBILE.any { it in match.platforms.split("|") }) listOf("Mobile") else emptyList()
-        Hit(match.igdbId?.let { "igdb$it" } ?: "steam${match.steamId}", game, names.distinct().take(3).joinToString(", "))
+        Hit(match.igdbId?.let { "igdb$it" } ?: match.steamId?.let { "steam$it" } ?: "other${match.title}${match.year}", game, names.distinct().take(3).joinToString(", "))
     }
     val only = phone.filterKeys { key -> matches.none { plain(it.title) == key } }.values.map { app ->
         val about = app.about()

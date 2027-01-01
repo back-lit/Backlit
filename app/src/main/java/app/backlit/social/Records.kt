@@ -50,6 +50,10 @@ enum class Audience(val english: String, val englishUnder: String) {
 @Serializable
 data class Listed(val title: String, val year: Int? = null, val tenths: Int? = null, val cover: String? = null, val spot: Spot? = null)
 
+/** A screenshot that goes with a share. [name] is that of the picture on the server of whoever shared it. */
+@Serializable
+data class Shot(val name: String, val wide: Int = 16, val high: Int = 9) { val shape: Float get() = (wide / high.toFloat()).coerceIn(.5f, 2.4f) }
+
 /** Something shared, by the user or by someone else. */
 @Serializable
 data class Post(
@@ -69,6 +73,7 @@ data class Post(
     val edited: Boolean = false,
     /** The score this one takes the place of, for someone who changed their mind. */
     val before: Int? = null,
+    val shot: Shot? = null,
 ) {
     val key: String get() = uri.substringAfterLast('/')
     /** What happened, in the words that follow a name. The game stands below, so it is "it" here. */
@@ -100,6 +105,8 @@ class Draft(
     val kind: Kind, val title: String, val year: Int? = null, val steam: Long? = null, val igdb: Long? = null, val rawg: Long? = null, val tenths: Int? = null, val minutes: Int? = null,
     val platform: String = "", val words: String = "", val spoilers: Boolean = false, val cover: ByteArray? = null, val games: List<Pair<Listed, ByteArray?>> = emptyList(), val size: Int = 0,
     val rating: Boolean = false, val progress: Int? = null, val done: Int = 0, val studio: String = "",
+    /** A screenshot of the user's, with how wide and how high it is. */
+    val shot: ByteArray? = null, val shotSize: Pair<Int, Int> = 16 to 9,
 )
 
 const val MOST_WORDS = 3000
@@ -125,7 +132,7 @@ internal const val MOST_CHOICES = 4
 internal fun choiceIn(mark: String): Int? = mark.takeIf { it.startsWith(CHOICE) }?.removePrefix(CHOICE)?.toIntOrNull()?.takeIf { it in 0 until MOST_CHOICES }
 internal fun choiceOf(choice: Int) = "$CHOICE$choice"
 
-internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean, before: Int? = null): JsonObject = buildJsonObject {
+internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean, before: Int? = null, shot: JsonObject? = null): JsonObject = buildJsonObject {
     put("\$type", type)
     if (marked) { put("app", MARK); if (draft.kind.ofGame) put("about", markOf(draft.title)) }
     if (draft.rating) {
@@ -154,9 +161,13 @@ internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: Li
     if (draft.spoilers) put("spoilers", true)
     draft.progress?.let { put("progress", it) }
     if (cover != null) put("cover", cover)
+    if (shot != null) put("shot", shot)
     if (bluesky != null) put("bluesky", bluesky)
     put("createdAt", Instant.ofEpochMilli(now).toString())
 }
+
+/** A screenshot as it stands in a share. */
+internal fun shotOf(blob: JsonObject, size: Pair<Int, Int>) = buildJsonObject { put("image", blob); put("width", size.first); put("height", size.second) }
 
 internal fun gameOf(title: String, year: Int?, tenths: Int?, cover: JsonObject?) = buildJsonObject {
     put("title", title); year?.let { put("year", it) }; tenths?.let { put("score", it) }; cover?.let { put("cover", it) }
@@ -184,6 +195,7 @@ private fun postIn(uri: String, cid: String, by: String, value: JsonObject, frie
         games, (about.number("size") ?: 0).coerceIn(games.size.toLong(), 100_000).toInt(), value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") },
         value.yes("rating") && kind != Kind.LIST, value.number("progress")?.takeIf { it in 1..100 }?.toInt(),
         studio = if (kind == Kind.LIST) "" else tidy(about.text("studio"), 80), edited = value.text("editedAt") != null, before = value.number("before")?.takeIf { it in 1..100 }?.toInt(),
+        shot = value["shot"].obj()?.takeIf { kind.ofGame }?.let { s -> picture(s["image"])?.let { Shot(it, s.side("width") ?: 16, s.side("height") ?: 9) } },
     )
 }
 
@@ -355,6 +367,7 @@ private fun replyIn(uri: String, by: String, value: JsonObject, friends: Boolean
 }
 
 private fun subject(value: JsonObject) = value["subject"].obj()?.text("uri")?.takeIf { it.length < 600 }
+private fun JsonObject.side(name: String) = number(name)?.takeIf { it in 1..20_000 }?.toInt()
 private fun JsonObject.points() = number("score")?.takeIf { it in 1..100 }?.toInt()
 private fun JsonObject.year() = number("year")?.takeIf { it in 1950..2100 }?.toInt()
 

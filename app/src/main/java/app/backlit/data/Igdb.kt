@@ -40,6 +40,7 @@ class Igdb(private val baseUrl: String = "https://api.igdb.com/v4", private val 
         @SerialName("rating") val byPlayers: Double? = null,
         @SerialName("rating_count") val votes: Int = 0,
         val collections: List<Group> = emptyList(),
+        @SerialName("similar_games") val similar: List<Member> = emptyList(),
         @SerialName("involved_companies") val companies: List<Company> = emptyList(),
         @SerialName("game_modes") val modes: List<Named> = emptyList(),
         val genres: List<Named> = emptyList(),
@@ -121,15 +122,24 @@ class Igdb(private val baseUrl: String = "https://api.igdb.com/v4", private val 
 
     /** The series a game is in, with its other games. Null when it is in none. */
     suspend fun series(igdbId: Long, id: String, secret: String): FoundSeries? {
-        val about = "collections.games.name,collections.games.first_release_date,collections.games.cover.image_id,collections.games.game_type,collections.games.version_parent"
+        val about = MEMBER.joinToString(",") { "collections.games.$it" }
         val groups = ask<Entry>("games", "fields name,collections.name,$about; where id = $igdbId; limit 1;", id, secret).firstOrNull()?.collections.orEmpty()
         return groups.map { group ->
-            FoundSeries(group.name, group.games.filter { it.type in WHOLE && it.versionOf == null && it.name.isNotBlank() }.map {
-                val day = it.released?.let(::dayAt)
-                Volume(group.name, it.name, day, day?.let { on -> java.time.LocalDate.ofEpochDay(on).year }, it.cover?.let(::boxOf), igdbId = it.id)
-            }.distinctBy { plain(it.title) })
+            FoundSeries(group.name, group.games.mapNotNull { it.inSeries(group.name) }.distinctBy { plain(it.title) })
             // A game can be in a small series and in the large one around it. The small one says more.
         }.filter { it.name.isNotBlank() && it.volumes.size > 1 }.minByOrNull { it.volumes.size }
+    }
+
+    /** Games that IGDB finds like this one, in its own order. */
+    suspend fun similar(igdbId: Long, id: String, secret: String): List<Volume> =
+        ask<Entry>("games", "fields name,${MEMBER.joinToString(",") { "similar_games.$it" }}; where id = $igdbId; limit 1;", id, secret).firstOrNull()?.similar.orEmpty().mapNotNull { it.inSeries("") }.filter { it.igdbId != igdbId }.distinctBy { plain(it.title) }
+
+    private val MEMBER = listOf("name", "first_release_date", "cover.image_id", "game_type", "version_parent")
+
+    private fun Member.inSeries(series: String): Volume? {
+        if (type !in WHOLE || versionOf != null || name.isBlank()) return null
+        val day = released?.let(::dayAt)
+        return Volume(series, name, day, day?.let { on -> java.time.LocalDate.ofEpochDay(on).year }, cover?.let(::boxOf), igdbId = id)
     }
 
     /** Throws when the key is refused or there is no connection. */

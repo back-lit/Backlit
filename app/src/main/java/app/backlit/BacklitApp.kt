@@ -33,6 +33,7 @@ import app.backlit.data.Settings
 import app.backlit.data.Steam
 import app.backlit.data.SteamStore
 import app.backlit.data.Sync
+import app.backlit.data.Wikidata
 import app.backlit.data.Wikipedia
 import app.backlit.data.Xbox
 import coil3.ComponentRegistry
@@ -74,6 +75,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     open val rawg by lazy { Rawg() }
     open val steam by lazy { Steam() }
     open val wikipedia by lazy { Wikipedia() }
+    open val wikidata by lazy { Wikidata() }
     open val phone by lazy { Phone(this) }
     open val steamStore by lazy { SteamStore() }
     open val appStore by lazy { AppStore() }
@@ -141,9 +143,9 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
 
     /** One change to the timer at a time, whether from the app, the lock screen or a widget. */
     val timing = Mutex()
-    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json"), wikipedia) }
-    val search by lazy { Search(settings, rawg, igdb, steamStore, appStore) }
-    val finder by lazy { Finder(settings, rawg, steamStore, appStore) }
+    val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json"), wikipedia, wikidata) }
+    val search by lazy { Search(settings, rawg, igdb, steamStore, appStore, wikidata, wikipedia) }
+    val finder by lazy { Finder(settings, rawg, steamStore, appStore, wikidata) }
     val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, steamStore) }
 
     private companion object { /** How many games are asked about at a time on a connection that is paid for by use. */ const val COUNTED = 40 }

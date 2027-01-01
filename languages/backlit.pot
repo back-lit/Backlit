@@ -743,6 +743,11 @@ msgstr ""
 msgid "Just started"
 msgstr ""
 
+#. {1} is entry.game.title
+#: PhotoActivity.kt
+msgid "Added to your log of {1}"
+msgstr ""
+
 #. {1} is hours(it)
 #: PlayTimer.kt
 msgid "About {1} left to finish"
@@ -1656,6 +1661,12 @@ msgstr ""
 msgid "Want to play"
 msgstr ""
 
+#. {1} is draft.title
+#. {1} is post.title
+#: Social.kt Following.kt
+msgid "Screenshot from {1}"
+msgstr ""
+
 #: Social.kt
 msgid "Spam"
 msgstr ""
@@ -1899,7 +1910,7 @@ msgstr ""
 msgid "Screenshot {1} of {2}"
 msgstr ""
 
-#: About.kt Moments.kt
+#: About.kt Following.kt Moments.kt
 msgid "Enlarge"
 msgstr ""
 
@@ -2134,7 +2145,7 @@ msgid "No games found"
 msgstr ""
 
 #: AddScreen.kt
-msgid "Only Steam and the App Store were searched. Check the spelling."
+msgid "The games database did not answer, so console games may be missing. Try again in a moment."
 msgstr ""
 
 #: AddScreen.kt
@@ -2170,7 +2181,7 @@ msgid "Your RAWG key is used up for now"
 msgstr ""
 
 #: AddScreen.kt
-msgid "Looking for a console game?"
+msgid "Console games may be missing"
 msgstr ""
 
 #: AddScreen.kt
@@ -2178,10 +2189,10 @@ msgid "RAWG is not responding"
 msgstr ""
 
 #: AddScreen.kt
-msgid "A free key adds them to the search"
+msgid "The games database did not answer. Tap to try again"
 msgstr ""
 
-#. {1} is if (hits.onlyStores) tr("Steam and the App Store") else tr("IGDB and the stores")
+#. {1} is if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")
 #: AddScreen.kt
 msgid "Results from {1}"
 msgstr ""
@@ -2191,7 +2202,7 @@ msgid "Steam and the App Store"
 msgstr ""
 
 #: AddScreen.kt
-msgid "IGDB and the stores"
+msgid "the other databases"
 msgstr ""
 
 #: AddScreen.kt
@@ -2993,6 +3004,10 @@ msgstr[1] ""
 
 #: Following.kt
 msgid "Not saved"
+msgstr ""
+
+#: Following.kt
+msgid "Show the screenshot, it has spoilers"
 msgstr ""
 
 #: Following.kt
@@ -4580,10 +4595,6 @@ msgid "Nothing found for \"{1}\". Try fewer words"
 msgstr ""
 
 #: Matching.kt
-msgid "For console games, connect a game database in Settings."
-msgstr ""
-
-#: Matching.kt
 msgid "Hours come from Steam"
 msgstr ""
 
@@ -4689,7 +4700,9 @@ msgstr ""
 
 #. {1} is i + 1
 #. {2} is urls.size
-#: Moments.kt
+#. {2} is files.orEmpty().size
+#. {2} is photos.size
+#: Moments.kt PhotoForm.kt ShareOnline.kt
 msgid "Your picture {1} of {2}"
 msgstr ""
 
@@ -4759,7 +4772,7 @@ msgstr ""
 msgid "A game of its own"
 msgstr ""
 
-#: MoreForms.kt ShareOnline.kt
+#: MoreForms.kt PhotoForm.kt ShareOnline.kt
 msgid "Chosen"
 msgstr ""
 
@@ -5298,6 +5311,37 @@ msgstr ""
 
 #: PhoneScreen.kt
 msgid "Show all apps"
+msgstr ""
+
+#: PhotoForm.kt
+msgid "That picture could not be opened"
+msgstr ""
+
+#: PhotoForm.kt
+msgid "No games in your library yet"
+msgstr ""
+
+#: PhotoForm.kt
+msgid "Add the game to Backlit first, then share the screenshot again."
+msgstr ""
+
+#: PhotoForm.kt
+msgctxt "With: Which game are these from?"
+msgid "Which game is this from?"
+msgid_plural "Which game are these from?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: PhotoForm.kt
+msgid "No game in your library matches."
+msgstr ""
+
+#: PhotoForm.kt
+msgid "Find another game"
+msgstr ""
+
+#: PhotoForm.kt
+msgid "Add to log"
 msgstr ""
 
 #: PickScreen.kt
@@ -5933,6 +5977,10 @@ msgstr ""
 msgid "Add {1} to your wishlist"
 msgstr ""
 
+#: SeriesScreen.kt
+msgid "Similar games"
+msgstr ""
+
 #. {1} is series.finished
 #: SeriesScreen.kt
 msgid "{1} finished"
@@ -5999,15 +6047,11 @@ msgid "On"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Stores only"
+msgid "No key"
 msgstr ""
 
 #: SettingsScreen.kt
 msgid "Ready"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "No key"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6340,7 +6384,7 @@ msgid "What leaves this phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, Wikipedia, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
+msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, Wikipedia, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store, and Wikidata or the databases you connected."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6356,7 +6400,7 @@ msgid "Credits"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Game search comes from Steam, the App Store and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG."
+msgid "Game search comes from Steam, the App Store, Wikidata and RAWG. Some descriptions, pictures, genres, release days, play times and scores also come from RAWG."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6433,7 +6477,7 @@ msgid "Choose a folder"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "A free key from RAWG, a games database, adds console games to the search. It stays on this phone."
+msgid "A free key from RAWG, a games database, adds descriptions, release days and scores of console games. It stays on this phone."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6563,7 +6607,15 @@ msgid "Sharing"
 msgstr ""
 
 #: ShareOnline.kt
+msgid "Your screenshot waits behind a tap"
+msgstr ""
+
+#: ShareOnline.kt
 msgid "Your review waits behind a tap"
+msgstr ""
+
+#: ShareOnline.kt
+msgid "Your review and screenshot wait behind a tap"
 msgstr ""
 
 #: ShareOnline.kt
@@ -6575,7 +6627,15 @@ msgid "Hide spoilers"
 msgstr ""
 
 #: ShareOnline.kt
+msgid "Add a screenshot"
+msgstr ""
+
+#: ShareOnline.kt
 msgid "On Bluesky"
+msgstr ""
+
+#: ShareOnline.kt
+msgid "Your screenshot"
 msgstr ""
 
 #: ShareScreen.kt
@@ -7649,13 +7709,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Games that never came to Steam, such as those for Switch and PlayStation only, now get their box art from Wikipedia. It needs no key, and works in the app and on the web."
+msgid "Share a screenshot to Backlit and it goes on the log of the game you are playing. You can add one to a post too, and hide it if it gives something away."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Steam hours are more complete. Time that Steam counts separately for offline play is read too, and so are games that are shared with you. What was already there the first time is offered as missing hours, and is not logged as a session of today."
+msgid "Switch, PlayStation and other console games show up in search without a key. With IGDB connected, a game's page also shows similar games you do not own."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "When Steam says it is too busy, Backlit waits a moment and asks again."
+msgid "On the web, you can import a spreadsheet, add a screenshot to a post, and open your library without a connection."
 msgstr ""

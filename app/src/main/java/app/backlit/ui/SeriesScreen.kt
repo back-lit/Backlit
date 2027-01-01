@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import android.net.Uri
 import app.backlit.Language
 import app.backlit.within
 import app.backlit.tr
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -198,6 +201,25 @@ private fun PartRow(model: BacklitViewModel, part: Series.Part, open: (Long) -> 
 
 private val places = listOf("st", "nd", "rd")
 private fun nth(n: Int) = "$n" + if (!Language.english) "" else if (n % 100 in 11..13) "th" else places.getOrElse(n % 10 - 1) { "th" }
+
+/** What IGDB finds like this game, less what the user has already. */
+@Composable
+internal fun Similar(model: BacklitViewModel, game: Game, state: AppState, open: (String) -> Unit, modifier: Modifier = Modifier) {
+    val all by produceState(emptyList<Volume>(), game.igdbId, state.preferences.igdbReady) { value = emptyList(); value = model.similar(game) }
+    val shown = remember(all, state.entries) { all.filter { v -> state.entries.none { v.isFor(it.game) } }.take(10) }
+    if (shown.isEmpty()) return
+    Part(tr("Similar games"), modifier) {
+        LazyRow(Modifier.fillMaxWidth().keepsSwipe().height(144.dp), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shown, { it.title }) { one ->
+                Cover(
+                    remember(one) { model.covers.art(one.toGame()) }, one.title, 12.dp,
+                    Modifier.size(96.dp, 144.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) { open("look/${Uri.encode(one.title)}?year=${one.year ?: 0}&igdb=${one.igdbId ?: 0}") }.semantics { contentDescription = joinDetails(one.title, one.year?.toString()) },
+                    small = true, titled = true,
+                )
+            }
+        }
+    }
+}
 
 /** Where a game stands in its series, on the game's own page. */
 @Composable

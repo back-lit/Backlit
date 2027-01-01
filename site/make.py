@@ -44,7 +44,7 @@ places = {
 parts = pathlib.Path(__file__).parent / "page"
 # Where the source is, and the releases the page offers for download.
 source = "https://github.com/back-lit/Backlit"
-script = (parts / "script.js").read_text().replace("%LIBRARY%", (parts / "library.js").read_text()).replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
+script = (parts / "script.js").read_text().replace("%LIBRARY%", (parts / "library.js").read_text()).replace("%CSV%", (parts / "csv.js").read_text()).replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
 allowed = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 words = {"%ALLOWED%": allowed, "%SOURCE%": source, "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
 text = (parts / "index.html").read_text()
@@ -52,6 +52,8 @@ for name, value in words.items(): text = text.replace(name, value)
 (out / "index.html").write_text(text)
 # The same page again, where a sign-in on the web comes back to. The app opens links to the address above, so that one would go to the app.
 (out / "signed-in.html").write_text(text)
+# What keeps the page for when there is no connection. It changes with the page, and that is how a browser learns of a new one.
+(out / "offline.js").write_text((parts / "offline.js").read_text().replace("%VERSION%", hashlib.sha256(text.encode()).hexdigest()[:16]))
 for file in (*parts.glob("*.woff2"), parts / "icon.png"): shutil.copy(file, out)
 (out / "app.webmanifest").write_text(json.dumps({
     "name": "Backlit", "short_name": "Backlit", "start_url": "./", "scope": "./", "description": "Rate the games you play, keep a private log of them, and see what friends play.", "display": "standalone", "background_color": "#090a0c", "theme_color": "#090a0c",

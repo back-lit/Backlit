@@ -273,6 +273,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun loadAbout(entry: GameEntry) = run { graph.lookups.about(entry) }
 
     suspend fun live(game: Game) = graph.lookups.live(game)
+    suspend fun similar(game: Game) = graph.lookups.similar(game.igdbId)
 
     fun refreshAbout(entry: GameEntry) = run {
         // Without a description, the page itself says why.

@@ -19,16 +19,23 @@ class Wikipedia(private val baseUrl: String = "https://en.wikipedia.org/w/api.ph
     /** The address of each box that was found. Throws an IOException when Wikipedia does not answer. */
     suspend fun boxes(games: List<Wanted>): Map<Wanted, String> = games.distinct().chunked(50 / NAMES).flatMap { some ->
         val names = some.associateWith { names(it) }
-        val (status, body) = withContext(Dispatchers.IO) {
-            http("$baseUrl?action=query&format=json&formatversion=2&redirects=1&prop=pageimages%7Cdescription&piprop=original&pilicense=any&pilimit=50&titles=${names.values.flatten().distinct().joinToString("|").encoded()}")
-        }
-        if (status != 200) throw LookupException(refused = false, busy = true)
-        val found = parse<Reply>(body).query
+        val found = pages(names.values.flatten().distinct())
         val moved = (found.normalized + found.redirects).associate { it.from to it.to }; val pages = found.pages.associateBy { it.title }
         names.mapNotNull { (game, all) ->
             all.firstNotNullOfOrNull { name -> var at = name; repeat(3) { at = moved[at] ?: at }; pages[at]?.takeIf { it.tellsOf(game, all.first().substringBefore(" (")) }?.original?.takeIf { it.isBox }?.source?.substringBefore('?') }?.let { game to it }
         }
     }.toMap()
+
+    /** The box in each of these articles, by their exact names. */
+    suspend fun boxesOf(articles: List<String>): Map<String, String> = pages(articles.distinct().take(50)).pages.mapNotNull { page -> page.original?.takeIf { it.isBox }?.let { page.title to it.source.substringBefore('?') } }.toMap()
+
+    private suspend fun pages(titles: List<String>): Found {
+        val (status, body) = withContext(Dispatchers.IO) {
+            http("$baseUrl?action=query&format=json&formatversion=2&redirects=1&prop=pageimages%7Cdescription&piprop=original&pilicense=any&pilimit=50&titles=${titles.joinToString("|").encoded()}")
+        }
+        if (status != 200) throw LookupException(refused = false, busy = true)
+        return parse<Reply>(body).query
+    }
 
     /** Articles are named after the game alone only when nothing else has that name. */
     private fun names(game: Wanted): List<String> {

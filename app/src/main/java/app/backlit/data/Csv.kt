@@ -101,7 +101,7 @@ object Csv {
                 Game(
                     title = row.of("title"), shelf = shelf, year = Regex("(19|20)\\d{2}").find(row.of("year"))?.value?.toInt(), genres = words("genres").joinToString(", "),
                     tenths = number(row.of("score"))?.takeIf { it > 0 }?.let { (it * scale).roundToInt().coerceIn(1, 100) }, review = row.of("review"),
-                    lists = words("lists").distinctBy { it.lowercase() }.sortedBy { it.lowercase() }.joinToString("|"), ownedOn = words("platform").firstOrNull().orEmpty(),
+                    lists = words("lists").distinctBy { it.lowercase() }.sortedBy { it.lowercase() }.joinToString("|"), ownedOn = row.of("platform").split(several).map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty(),
                     ownership = labelled<Ownership>(row.of("copy")) { it.english }, mode = labelled<Mode>(row.of("mode")) { it.english }.takeIf { shelf == Shelf.PLAYING },
                     paid = number(row.of("paid"))?.let { (it * 100).roundToInt() }, storyTenths = part("story"), playTenths = part("gameplay"), artTenths = part("art"), soundTenths = part("sound"),
                     moods = MOODS.filter { m -> words("moods").any { it.equals(m, ignoreCase = true) } }.joinToString("|"), pace = labelled<Pace>(row.of("pace")) { it.english },
@@ -114,6 +114,9 @@ object Csv {
     }
 
     private inline fun <reified T : Enum<T>> labelled(text: String, label: (T) -> String): T? = enumValues<T>().find { label(it).equals(text, ignoreCase = true) }
+
+    /** Between two platforms. The line in "Xbox Series X|S" is part of its name. */
+    private val several = Regex("[,;]|\\|(?!S\\b)")
 
     /** The words trackers use for a shelf, the most telling first: "unplayed" also holds "played". */
     private fun shelf(text: String): Shelf? {

@@ -1,0 +1,286 @@
+[
+ {
+  "text": "Name;Status;Rating;Playtime;Date Finished;Platform\nPortal;Completed;4,5;3h 30m;25/12/2024;PC\nDoom;Unplayed;;;;\nFez;Abandoned;2;1:15;;Vita\nBraid;Now Playing;5;2;;PC",
+  "says": {
+   "rows": [
+    {
+     "title": "Portal",
+     "shelf": "FINISHED",
+     "tenths": 90,
+     "ownedOn": "PC",
+     "progress": 100,
+     "minutes": 210,
+     "started": null,
+     "ended": 20082
+    },
+    {
+     "title": "Doom",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Fez",
+     "shelf": "DROPPED",
+     "tenths": 40,
+     "ownedOn": "Vita",
+     "minutes": 75,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Braid",
+     "shelf": "PLAYING",
+     "tenths": 100,
+     "ownedOn": "PC",
+     "minutes": 120,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 4
+  }
+ },
+ {
+  "text": "id,game,my rating,shelves\n1,Portal,92,\"{\"\"Played\"\": {}}\"\n2,\"Papers, Please\",7,\"{\"\"Wish List\"\": {}}\"",
+  "says": {
+   "rows": [
+    {
+     "title": "Portal",
+     "shelf": "FINISHED",
+     "tenths": 92,
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Papers, Please",
+     "shelf": "WISHLIST",
+     "tenths": 7,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 2
+  }
+ },
+ {
+  "text": "a,b\n1,2",
+  "says": null
+ },
+ {
+  "text": "",
+  "says": null
+ },
+ {
+  "text": "Title,Status,Finished,Hours,Year\nA,Finished,\"May 05, 2023\",12.333,\nB,Finished,2023-05-05 04:10:00,\"1,234\",\nC,Finished,2023-05-05T18:00:00Z,12h 30m,\nResident Evil 4,Finished,,,2005\nResident Evil 4,Finished,,,2023\nResident Evil 4,Backlog,,,2024\nResident Evil 4,Backlog,,,",
+  "says": {
+   "rows": [
+    {
+     "title": "A",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 740,
+     "started": null,
+     "ended": 19482
+    },
+    {
+     "title": "B",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 74040,
+     "started": null,
+     "ended": 19482
+    },
+    {
+     "title": "C",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 750,
+     "started": null,
+     "ended": 19482
+    },
+    {
+     "title": "Resident Evil 4",
+     "shelf": "FINISHED",
+     "year": 2005,
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Resident Evil 4",
+     "shelf": "FINISHED",
+     "year": 2023,
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Resident Evil 4",
+     "shelf": "BACKLOG",
+     "year": 2024,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Resident Evil 4",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 5
+  }
+ },
+ {
+  "text": "﻿Title,Shelf,Status,Score,Hours,Platform,Copy,Started,Finished,Playthroughs,Progress,Year,Genres,Lists,Story,Gameplay,Art,Sound,Moods,Pace,Paid,Edition,Condition,Lent to,Barcode,Dropped because,Review\r\nHades,Playing,Endless,4.1,1.5,PC,Digital,2024-01-31,,1,40,2020,\"Action, RPG\",\"Hard, cozy, Cozy\",8.0,,0.1,,\"Epic, tense\",Fast,19.99,\"Launch, signed\",Like new,Sam,0045496,,\"Good, \"\"very\"\" good\r\nreally\"\r\n\r\nSable,Dropped,,,,Xbox Series X|S,Disc or cartridge,2024-02-31,2024-3-9,1,,,,,,,,,,,\"1,299.00\",,No case,,,No time for it,\r\n",
+  "says": {
+   "rows": [
+    {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "year": 2020,
+     "genres": "Action, RPG",
+     "tenths": 41,
+     "review": "Good, \"very\" good\r\nreally",
+     "lists": "cozy|Hard",
+     "ownedOn": "PC",
+     "ownership": "DIGITAL",
+     "mode": "ENDLESS",
+     "paid": 1999,
+     "storyTenths": 80,
+     "artTenths": 1,
+     "moods": "Tense|Epic",
+     "pace": "FAST",
+     "progress": 40,
+     "edition": "Launch, signed",
+     "condition": "LIKE_NEW",
+     "lentTo": "Sam",
+     "barcode": "0045496",
+     "minutes": 90,
+     "started": 19753,
+     "ended": null
+    },
+    {
+     "title": "Sable",
+     "shelf": "DROPPED",
+     "ownedOn": "Xbox Series X|S",
+     "ownership": "DISC",
+     "paid": 129900,
+     "condition": "LOOSE",
+     "dropReason": "TIME",
+     "minutes": 0,
+     "started": 19782,
+     "ended": 19791
+    }
+   ],
+   "added": 2
+  }
+ },
+ {
+  "text": "GAME\tPlay_Status\tStars\tStarted\tEnd Date\tRelease Date\tTime\r\nChrono Trigger\tBeaten\t5\t2/28/2021\t3/4/2021\tMarch 11, 1995\t23:10:05\rÉtoile\tOwned\t0\t13 Sep 2020\t\t\t45m\nPokémon\tOn hold\t3.5\tSeptember 1, 2020\tnever\t1996-02-27\t7,5\n\t\t\t\t\t\t\nIco\t\t\t\t2022/1/2\t\t\nRez\t???\t\t\t\t\t",
+  "says": {
+   "rows": [
+    {
+     "title": "Chrono Trigger",
+     "shelf": "FINISHED",
+     "year": 1995,
+     "tenths": 100,
+     "progress": 100,
+     "minutes": 1390,
+     "started": 18686,
+     "ended": 18690
+    },
+    {
+     "title": "Étoile",
+     "shelf": "BACKLOG",
+     "minutes": 45,
+     "started": 18518,
+     "ended": null
+    },
+    {
+     "title": "Pokémon",
+     "shelf": "PLAYING",
+     "year": 1996,
+     "tenths": 70,
+     "minutes": 450,
+     "started": 18506,
+     "ended": null
+    },
+    {
+     "title": "Ico",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": 18994
+    },
+    {
+     "title": "Rez",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 5
+  }
+ },
+ {
+  "text": "title,status,score\nA,Want to play,8/10\nB,Retired,\nC,100% done,7\nD,Shelved,6.04\nE,Mastered,0.04",
+  "says": {
+   "rows": [
+    {
+     "title": "A",
+     "shelf": "WISHLIST",
+     "tenths": 80,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "B",
+     "shelf": "DROPPED",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "C",
+     "shelf": "FINISHED",
+     "tenths": 70,
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "D",
+     "shelf": "DROPPED",
+     "tenths": 60,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "E",
+     "shelf": "FINISHED",
+     "tenths": 1,
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 5
+  }
+ }
+]

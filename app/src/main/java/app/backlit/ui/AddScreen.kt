@@ -137,7 +137,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                 SearchState.Loading -> item {
                     Waiting(tr("Searching"), wait, Modifier.fillMaxWidth()) { FaintGames() }
                 }
-                is SearchState.Nothing -> item { Notice(tr("No games found"), if (s.hits.onlyStores) tr("Only Steam and the App Store were searched. Check the spelling.") else tr("Check the spelling.")) }
+                is SearchState.Nothing -> item { Notice(tr("No games found"), if (s.hits.onlyStores) tr("The games database did not answer, so console games may be missing. Try again in a moment.") else tr("Check the spelling.")) }
                 is SearchState.Results -> items(s.hits.all, key = { it.key }) { found ->
                     val game = found.game
                     val existing = remember(state.entries, found) { state.entries.having(game)?.game?.id }
@@ -167,11 +167,11 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                     when (hits.refused) {
                         RawgProblem.KEY_REFUSED -> tr("RAWG refused your key")
                         RawgProblem.LIMIT -> tr("Your RAWG key is used up for now")
-                        null -> tr("Looking for a console game?")
+                        null -> tr("Console games may be missing")
                         else -> tr("RAWG is not responding")
                     },
-                    null, openSettings, Modifier.acrylic(),
-                    under = if (hits.refused == null) tr("A free key adds them to the search") else tr("Results from {1}", if (hits.onlyStores) tr("Steam and the App Store") else tr("IGDB and the stores")),
+                    null, if (hits.refused == null) model::retrySearch else openSettings, Modifier.acrylic(),
+                    under = if (hits.refused == null) tr("The games database did not answer. Tap to try again") else tr("Results from {1}", if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")),
                 )
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }
