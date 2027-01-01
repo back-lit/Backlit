@@ -280,11 +280,11 @@ const addIt = async found => {
   const x = await doing(async () => addGame(await learned(found), n, found.platform)); if (x && x.key) { toast(x.shelf === n ? 'Added to ' + SHELF[n] : 'Already in your library'); go(toMine(x)) }
 }
 
-/** What Wikidata knows of games by their exact names, fifty at a time. Whatever it does not answer stays as it was in the file. */
+/** What Wikidata knows of games by their exact names, twenty-five at a time, as it says a lot about each. Whatever it does not answer stays as it was in the file. */
 const learnRows = async rows => {
   const left = new Map(); for (const r of rows) if (!r.game.coverUrl) left.set(r.game.title, r)
   for (const ending of ['', ' (video game)']) for (let names = [...left.keys()]; names.length;) {
-    const some = names.splice(0, 50), r = await wikis({ action: 'wbgetentities', sites: 'enwiki', titles: some.map(t => t.replace(/[|#<>[\]{}]/g, ' ') + ending).join('|'), props: 'labels|claims|sitelinks', sitefilter: 'enwiki', languages: 'en|mul' }), name = t => ((t.sitelinks || {}).enwiki || {}).title || ''
+    const some = names.splice(0, 25), r = await wikis({ action: 'wbgetentities', sites: 'enwiki', titles: some.map(t => t.replace(/[|#<>[\]{}]/g, ' ') + ending).join('|'), props: 'labels|claims|sitelinks', sitefilter: 'enwiki', languages: 'en|mul' }), name = t => ((t.sitelinks || {}).enwiki || {}).title || ''
     const games = Object.values(r.entities || {}).filter(t => name(t) && claims(t, 'P31').some(v => v.id === 'Q7889')), boxes = await boxesOf(games.filter(t => !claims(t, 'P1733').length).map(name)), ids = [...new Set(games.flatMap(t => ['P178', 'P123', 'P136'].flatMap(p => claims(t, p).slice(0, 3).map(v => v.id))))].filter(i => /^Q\d+$/.test(i || '')), labels = {}
     while (ids.length) Object.assign(labels, (await wikis({ action: 'wbgetentities', ids: ids.splice(0, 50).join('|'), props: 'labels', languages: 'en|mul' })).entities)
     for (const t of games) {
