@@ -237,7 +237,7 @@ private fun WallCover(tile: Tile, had: Boolean, add: () -> Unit, open: () -> Uni
         Cover(
             tile.art, tile.title, 10.dp,
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).opens(touch, null, open = open).semantics { contentDescription = joinDetails(tile.title, tile.badge?.let { tr("{1} out of 10", it) }, tile.said) },
-            titled = true, badge = tile.badge, badgeAt = Alignment.TopStart,
+            titled = true, lift = 48.dp, badge = tile.badge, badgeAt = Alignment.TopStart,
         )
         // Small to look at, and as large to touch as any other button.
         Box(

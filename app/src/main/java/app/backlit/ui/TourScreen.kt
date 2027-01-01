@@ -132,7 +132,7 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
     // On Steam, but not in the library yet.
     val owned = remember(steam.owned, state.entries) {
         val here = state.entries.mapNotNull { it.game.steamAppId }.toSet()
-        steam.owned.orEmpty().filter { it.appId !in here }.sortedByDescending { it.minutes }
+        steam.owned.orEmpty().filter { it.appId !in here }.sortedByDescending { it.total }
     }
     // The user's own games come first, the most played at the front, and then what many people have played.
     val candidates = remember(owned, state.entries) {

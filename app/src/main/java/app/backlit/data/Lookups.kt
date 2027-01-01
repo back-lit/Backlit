@@ -76,6 +76,7 @@ class Lookups(
     private val may: () -> Boolean = { true },
     /** Where the box art of games in the feed is written down. */
     private val boxFile: File? = null,
+    private val wikipedia: Wikipedia = Wikipedia(),
 ) {
     /** Games asked about since the app started. A failure is tried again next time, not on every visit. */
     private val asked = mutableSetOf<Long>()
@@ -460,16 +461,43 @@ class Lookups(
     /** Swaps wide or missing pictures for box art. Stops at the first problem and carries on another day. */
     suspend fun covers() = covering.withLock {
         val key = settings.values.first().gridKey
-        if (key.isBlank()) return@withLock
-        try {
+        if (key.isNotBlank()) try {
             for (game in library.wantingCovers()) {
                 if (!may()) return@withLock
-                try { library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url) } catch (e: LookupException) { if (!e.onlyThis) throw e }
+                try { library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url ?: wikiBoxes(listOf(game.wanted))[game.wanted].takeIf { game.coverUrl == null }) } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(250)
             }
         } catch (e: IOException) {
             // Offline, or the key was refused. The cover picker reports the same problem.
         }
+        val left = library.wantingWiki()
+        if (left.isEmpty() || !may()) return@withLock
+        val found = wikiBoxes(left.map { it.wanted })
+        left.forEach { game -> found[game.wanted]?.let { library.fillWiki(game.id, it) } }
+    }
+
+    private val Game.wanted get() = Wanted(title, year)
+    private val wikiFile get() = boxFile?.resolveSibling("wiki.json")
+    private val wikiArt = mutableMapOf<String, Box>()
+    private var wikiRead = false
+    private val wiking = Mutex()
+
+    /** Boxes from Wikipedia, each asked for once a month, or once a week when it had none. Empty without a connection. */
+    suspend fun wikiBoxes(games: List<Wanted>): Map<Wanted, String> = wiking.withLock {
+        val now = System.currentTimeMillis()
+        fun Wanted.key() = "$title|$year"
+        if (!wikiRead) {
+            wikiRead = true
+            withContext(Dispatchers.IO) { try { wikiFile?.takeIf { it.exists() }?.let { wikiArt += lenient.decodeFromString<Map<String, Box>>(it.readText()) } } catch (e: IOException) { } catch (e: IllegalArgumentException) { /* Cut off. It fills again. */ } }
+        }
+        val ask = games.filter { game -> wikiArt[game.key()]?.let { now - it.at in 0..(if (it.url.isEmpty()) 7 else 30) * 86_400_000L } != true }
+        if (ask.isNotEmpty()) try {
+            val found = wikipedia.boxes(ask)
+            ask.forEach { wikiArt[it.key()] = Box(found[it].orEmpty(), now) }
+            val all = wikiArt.entries.sortedByDescending { it.value.at }.take(1_000).associate { it.key to it.value }
+            withContext(Dispatchers.IO) { try { wikiFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ } }
+        } catch (e: IOException) { /* What was found before is still good. */ }
+        games.mapNotNull { game -> wikiArt[game.key()]?.url?.ifEmpty { null }?.let { game to it } }.toMap()
     }
 
     suspend fun coverChoices(entry: GameEntry): CoverChoices {
@@ -478,7 +506,7 @@ class Lookups(
         var problem: String? = null
         val choices = buildList {
             if (game.coverFile != null) add(CoverChoice(tr("Saved"), file = game.coverFile))
-            if (game.coverUrl != null) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if ("rawg.io" in game.coverUrl) tr("Game search") else "Steam", game.coverUrl))
+            if (game.coverUrl != null) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if (isWikiBox(game.coverUrl)) "Wikipedia" else if ("rawg.io" in game.coverUrl) tr("Game search") else "Steam", game.coverUrl))
             val told = (game.storeId ?: game.priceId)?.let { id -> try { steamWeb.art(listOf(id))[id]?.box } catch (e: IOException) { null } }
             (told ?: game.steamAppId?.takeIf { !isSteamBox(game.coverUrl) }?.let { SteamGame(it).coverUrl })?.let { add(CoverChoice("Steam", it)) }
             if (game.iconFile != null) add(CoverChoice(tr("App icon"), icon = game.iconFile))
@@ -487,6 +515,7 @@ class Lookups(
             } catch (e: IOException) {
                 // The other sources still have something to offer.
             }
+            if (told == null && !isMobile(entry)) wikiBoxes(listOf(game.wanted)).values.forEach { add(CoverChoice("Wikipedia", it)) }
             if (key.isNotBlank()) try {
                 grids.covers(game, key).take(24).forEach { add(CoverChoice(GRID, it.url, preview = it.thumb)) }
             } catch (e: IOException) {

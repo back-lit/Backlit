@@ -47,7 +47,7 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
         until("saved") { copy.safe }; val id = all().first { it.game.title == "Tunic" }.game.id
         meanwhile { app.library.rate(id, 73) }; until("sent") { net.games().any { it["game"]!!.jsonObject["tenths"]?.jsonPrimitive?.int == 73 } }
         val before = all().size; model.social.leave(true) {}; until("left") { !app.social.state.value.joined }; assertTrue(net.kept().isEmpty()); assertFalse(net.rooms.containsKey(net.shelf)); assertEquals(before, all().size)
-        assertFalse(File(app.filesDir, "vault/owner").exists())
+        until("forgotten") { !File(app.filesDir, "vault/owner").exists() }
     }
 
     @Test fun `who signed in before is asked once, and never about a backup`() {

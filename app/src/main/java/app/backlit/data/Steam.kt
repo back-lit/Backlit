@@ -4,10 +4,12 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -19,7 +21,11 @@ data class SteamGame(
     @SerialName("playtime_2weeks") val recentMinutes: Int = 0,
     /** Epoch seconds. 0 when never played or not shared. */
     @SerialName("rtime_last_played") val lastPlayed: Long = 0,
+    /** Played while Steam was offline, which [minutes] leaves out. Null when Steam did not say. */
+    @Transient val offline: Int? = null,
 ) {
+    val total: Int get() = minutes + (offline ?: 0)
+
     val lastPlayedOn: Long?
         get() = lastPlayed.takeIf { it > 0 }?.let { Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
 
@@ -65,8 +71,8 @@ data class SteamWish(val appId: Long, val on: Long?, val place: Int)
 
 class SteamException(val problem: SteamProblem) : Exception(problem.name)
 
-/** Reads owned games and hours. Nothing is ever written to Steam. */
-class Steam(private val baseUrl: String = "https://api.steampowered.com") {
+/** Reads owned games and hours. Nothing is ever written to Steam. [pause] is the wait before asking again when Steam is busy. */
+class Steam(private val baseUrl: String = "https://api.steampowered.com", private val pause: Long = 5_000) {
     @Serializable private data class Reply<T>(val response: T)
     @Serializable private data class Owned(@SerialName("game_count") val count: Int? = null, val games: List<SteamGame> = emptyList())
     @Serializable private data class Vanity(val success: Int = 0, @SerialName("steamid") val id: String? = null)
@@ -90,6 +96,27 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com") {
         // Steam answers with an empty object, not an error, when game details are private.
         if (reply.count == null) throw SteamException(SteamProblem.PRIVATE)
         return reply.games.filter { it.name.isNotBlank() }
+    }
+
+    @Serializable private data class Played(val games: List<One> = emptyList()) {
+        @Serializable data class One(
+            @SerialName("appid") val appId: Long = 0, @SerialName("playtime_forever") val minutes: Int = 0, @SerialName("playtime_2weeks") val recent: Int = 0,
+            @SerialName("last_playtime") val last: Long = 0, @SerialName("playtime_disconnected") val offline: Int = 0,
+        )
+    }
+
+    /**
+     * [owned] with what was played offline, and after it the games Steam counts but does not call owned, such as shared ones. Those have no name.
+     * Steam answers for whoever the key belongs to, so its list only counts when it agrees with [owned]. Otherwise, or without an answer, [owned] stays as it is.
+     */
+    suspend fun everything(owned: List<SteamGame>, key: String): List<SteamGame> {
+        val all = try { get<Played>("/IPlayerService/ClientGetLastPlayedTimes/v1/?key=${key.trim().encoded()}&min_last_played=0").games } catch (e: SteamException) { return owned }.associateBy { it.appId }
+        val played = owned.filter { it.minutes > 0 }
+        val same = played.count { mine -> all[mine.appId]?.let { it.minutes == mine.minutes || it.last > 0 && it.last == mine.lastPlayed } == true }
+        if (same == 0 || same * 10 < played.size * 8) return owned
+        val here = owned.mapTo(mutableSetOf()) { it.appId }
+        return owned.map { mine -> all[mine.appId].let { mine.copy(offline = it?.offline?.coerceAtLeast(0) ?: 0, lastPlayed = maxOf(mine.lastPlayed, it?.last ?: 0)) } } +
+            all.values.filter { it.appId > 0 && it.appId !in here }.map { SteamGame(it.appId, "", it.minutes, it.recent, it.last, it.offline.coerceAtLeast(0)) }
     }
 
     @Serializable private data class Items(@SerialName("store_items") val items: List<Item> = emptyList()) {
@@ -186,7 +213,11 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com") {
 
     private suspend inline fun <reified T> get(path: String): T = withContext(Dispatchers.IO) {
         try {
-            val (status, text) = http(baseUrl + path)
+            var answer = http(baseUrl + path)
+            // Steam says this now and then to people who have not asked for hours, and means it only for a moment.
+            var tries = 0
+            while (answer.first == 429 && tries++ < 5) { delay(pause); answer = http(baseUrl + path) }
+            val (status, text) = answer
             when (status) {
                 200 -> json.decodeFromString<Reply<T>>(text).response
                 401, 403 -> throw SteamException(SteamProblem.KEY_REFUSED)

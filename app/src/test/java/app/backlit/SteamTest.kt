@@ -25,7 +25,7 @@ class SteamTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val library = Library(app.database, { 20_000 }, { 5 })
     private val server = FakeRawg()
-    private val steam = Steam(server.url)
+    private val steam = Steam(server.url, 1)
 
     @After fun stop() = server.stop()
 
@@ -79,6 +79,52 @@ class SteamTest {
         assertEquals(645, only().current!!.minutes)
         assertEquals(portal(1).lastPlayedOn, session.playedOn)
         assertEquals(Shelf.PLAYING, only().game.shelf)
+    }
+
+    private fun SteamGame.off(minutes: Int) = copy(offline = minutes)
+    private fun shared(minutes: Int, offline: Int = 0, recent: Int = 30) = SteamGame(400, "", minutes, recent, portal(1).lastPlayed, offline)
+    private val steamed get() = runBlocking { library.all().single() }.let { it.minutes to it.game.steamMinutes }
+
+    @Test fun `offline time is no session when first seen, and counts from then on`() = runBlocking {
+        library.addFromSteam(listOf(portal(600)))
+        assertEquals("Only what the total gained", 1, library.syncSteam(listOf(portal(645).off(200)))); assertEquals(645 to 845, steamed)
+        assertEquals(0, library.syncSteam(listOf(portal(645).off(200)))); assertEquals(645 to 845, steamed)
+        assertEquals("Without the second list nothing moves", 0, library.syncSteam(listOf(portal(645)))); assertEquals(645 to 845, steamed)
+        assertEquals(1, library.syncSteam(listOf(portal(645).off(230)))); assertEquals(675 to 875, steamed)
+        assertEquals("Offline time that joins the total is the same time", 0, library.syncSteam(listOf(portal(875).off(0)))); assertEquals(675 to 875, steamed)
+        assertEquals("What grew in both is counted once", 1, library.syncSteam(listOf(portal(905).off(30)))); assertEquals(705 to 935, steamed)
+    }
+
+    @Test fun `a new game comes with its offline time`() = runBlocking {
+        library.addFromSteam(listOf(portal(600).off(60))); assertEquals(660 to 660, steamed)
+        assertEquals(0, library.syncSteam(listOf(portal(600).off(60)))); assertEquals(1, library.syncSteam(listOf(portal(600).off(90)))); assertEquals(690 to 690, steamed)
+    }
+
+    @Test fun `a shared game counts, without being added or owned`() = runBlocking {
+        library.syncSteam(listOf(shared(50))); assertTrue(library.all().isEmpty())
+        library.add(Game(title = "Something else", matched = true, priceId = 400, shelf = Shelf.PLAYING), "PC")
+        library.syncSteam(listOf(shared(50, recent = 0))); assertNull("Not played there lately", only().game.steamAppId)
+        library.syncSteam(listOf(shared(50))); assertEquals(400L, only().game.steamAppId); assertNull(only().game.ownership); assertEquals(50 to 50, steamed)
+        assertEquals(1, library.syncSteam(listOf(shared(80)))); assertEquals(80 to 80, steamed)
+    }
+
+    @Test fun `the second list counts only for the same account`() = runBlocking {
+        val mine = listOf(SteamGame(1, "One", 100, 0, 9), SteamGame(2, "Two", 50, 0, 8), SteamGame(3, "Three"))
+        fun one(id: Int, minutes: Int, last: Int, off: Int = 0) = """{"appid":$id,"playtime_forever":$minutes,"last_playtime":$last,"playtime_disconnected":$off}"""
+        suspend fun ask(vararg games: String): List<SteamGame> { server.body = """{"response":{"games":[${games.joinToString(",")}]}}"""; return steam.everything(mine, "k") }
+        val all = ask(one(1, 100, 9, 30), one(2, 55, 8), one(7, 20, 5))
+        assertEquals(listOf(130, 50, 0, 20), all.map { it.total }); assertEquals(listOf("One", "Two", "Three", ""), all.map { it.name })
+        assertTrue("key=k" in server.asked && "min_last_played=0" in server.asked)
+        assertEquals("Another account", mine, ask(one(1, 7, 3, 30), one(2, 50, 8), one(7, 20, 5))); assertEquals(mine, ask())
+        server.body = "no"; assertEquals(mine, steam.everything(mine, "k")); server.status = 403; assertEquals(mine, steam.everything(mine, "k"))
+    }
+
+    @Test fun `a busy Steam is asked again`() = runBlocking {
+        server.status = 429; val before = server.all.size; assertEquals(SteamProblem.LIMIT, problem { steam.owned("1", "k") }); assertEquals(6, server.all.size - before)
+        val slow = Steam(server.url, 200); server.body = """{"response":{"game_count":0}}"""
+        val later = kotlin.concurrent.thread { Thread.sleep(300); server.status = 200 }
+        assertTrue(slow.owned("1", "k").isEmpty()); later.join()
+        server.status = 403; val then = server.all.size; problem { steam.owned("1", "k") }; assertEquals("A refused key is refused", 1, server.all.size - then)
     }
 
     @Test fun `time logged by hand is not counted twice`() = runBlocking {

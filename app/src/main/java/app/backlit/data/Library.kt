@@ -245,10 +245,10 @@ class Library(
                 Game(
                     title = steam.name, platforms = STEAM_PLATFORM, coverUrl = steam.coverUrl,
                     shelf = if (steam.recentMinutes > 0) Shelf.PLAYING else Shelf.BACKLOG,
-                    touchedAt = steam.lastPlayed * 1000, steamAppId = steam.appId, steamMinutes = steam.minutes, steamAhead = 0, ownership = Ownership.DIGITAL,
+                    touchedAt = steam.lastPlayed * 1000, steamAppId = steam.appId, steamMinutes = steam.total, steamOffline = steam.offline, steamAhead = 0, ownership = Ownership.DIGITAL,
                 ),
             )
-            if (steam.minutes > 0) dao.insert(Playthrough(gameId = id, platform = STEAM_PLATFORM, startingMinutes = steam.minutes))
+            if (steam.total > 0) dao.insert(Playthrough(gameId = id, platform = STEAM_PLATFORM, startingMinutes = steam.total))
         }
     }
 
@@ -258,12 +258,15 @@ class Library(
      * A session is added only for time Steam gained since the last read, and never more than Steam's total
      * minus what is already here. So time logged by hand is not counted twice, and a session the user
      * deletes does not come back. Hours that were here before Steam came along are left out of that.
+     *
+     * What Steam counts apart, for offline play and for games the user does not own, can be years old when it is first
+     * seen. It is no session then, and [gap] offers it. From there on it counts like the rest.
      */
     suspend fun syncSteam(owned: List<SteamGame>, readAt: Long = 0, playing: Long? = null, touched: MutableCollection<Long> = mutableSetOf()): Int = db.withTransaction {
         val byId = owned.associateBy { it.appId }
         val entries = dao.all()
         val linked = entries.mapNotNull { it.game.steamAppId }.toMutableSet()
-        val byTitle = owned.filter { it.appId !in linked }.associateBy { plain(it.name) }
+        val byTitle = owned.filter { it.appId !in linked && it.name.isNotBlank() }.associateBy { plain(it.name) }
         var added = 0
         for (entry in entries) {
             val here = entry.playthroughs.filter { Device.of(it.playthrough.platform).let { d -> d == null || d == Device.PC } }
@@ -272,19 +275,31 @@ class Library(
             if (appId == null) {
                 // A game added by hand joins its Steam copy, unless it was only played somewhere else.
                 if (entry.game.steamOff || !entry.playedOn(Device.PC) && entry.game.shelf != Shelf.WISHLIST) continue
-                val steam = byTitle[plain(entry.game.title)]?.takeIf { linked.add(it.appId) } ?: continue
+                val steam = byTitle[plain(entry.game.title)]
+                    // One that Steam does not call owned has no title, and joins only while it is being played there.
+                    ?: entry.game.storeId?.let(byId::get)?.takeIf { it.name.isBlank() && it.recentMinutes > 0 && entry.game.shelf != Shelf.WISHLIST }
+                if (steam == null || !linked.add(steam.appId)) continue
                 // Once it is owned it is no longer a wish.
                 val shelf = if (entry.game.shelf == Shelf.WISHLIST) Shelf.BACKLOG else entry.game.shelf
-                dao.update(entry.game.copy(shelf = shelf, steamAppId = steam.appId, steamMinutes = steam.minutes, steamAhead = maxOf(0, counted - steam.minutes), ownership = entry.game.ownership ?: Ownership.DIGITAL, coverUrl = entry.game.coverUrl ?: steam.coverUrl.takeIf { !entry.game.coverSettled }))
+                dao.update(entry.game.copy(shelf = shelf, steamAppId = steam.appId, steamMinutes = steam.total, steamOffline = steam.offline, steamAhead = maxOf(0, counted - steam.total), ownership = entry.game.ownership ?: Ownership.DIGITAL.takeIf { steam.name.isNotBlank() }, coverUrl = entry.game.coverUrl ?: steam.coverUrl.takeIf { !entry.game.coverSettled }))
                 val latest = here.maxByOrNull { it.playthrough.id }?.playthrough
                 // The hours so far are where counting starts, so they have to be here.
-                if (counted == 0 && steam.minutes > 0) if (latest != null) dao.update(latest.copy(startingMinutes = steam.minutes)) else dao.insert(Playthrough(gameId = entry.game.id, platform = STEAM_PLATFORM, startingMinutes = steam.minutes))
+                if (counted == 0 && steam.total > 0) if (latest != null) dao.update(latest.copy(startingMinutes = steam.total)) else dao.insert(Playthrough(gameId = entry.game.id, platform = STEAM_PLATFORM, startingMinutes = steam.total))
                 continue
             }
             val steam = byId[appId] ?: continue
-            val ahead = entry.game.steamAhead ?: maxOf(0, counted - steam.minutes)
-            val game = entry.game.copy(steamMinutes = steam.minutes, steamAhead = ahead)
-            val gained = minOf(steam.minutes - entry.game.steamMinutes, steam.minutes + ahead - counted)
+            val apart = entry.game.steamOffline
+            val offline = steam.offline ?: apart ?: 0
+            val total = steam.minutes + offline
+            val ahead = entry.game.steamAhead ?: maxOf(0, counted - total)
+            val game = entry.game.copy(steamMinutes = total, steamOffline = steam.offline ?: apart, steamAhead = ahead)
+            val gained = if (apart == null && steam.offline != null) {
+                if (steam.name.isBlank()) 0 else minOf(steam.minutes - entry.game.steamMinutes, steam.minutes + ahead - counted)
+            } else {
+                val more = steam.minutes - (entry.game.steamMinutes - (apart ?: 0)); val moreOffline = offline - (apart ?: 0)
+                // Steam does not say whether offline time also joins the total later. What grew in both is counted once, and [gap] shows the rest.
+                minOf(more + moreOffline, maxOf(more, moreOffline), total + ahead - counted)
+            }
             if (gained <= 0) {
                 if (game != entry.game) dao.update(game)
                 continue
@@ -307,8 +322,8 @@ class Library(
 
     /** True when some game has more time on Steam than the last read saw. */
     suspend fun behind(owned: List<SteamGame>): Boolean {
-        val totals = owned.associate { it.appId to it.minutes }
-        return dao.games().any { g -> g.steamAppId?.let(totals::get)?.let { it > g.steamMinutes } == true }
+        val all = owned.associateBy { it.appId }
+        return dao.games().any { g -> g.steamAppId?.let(all::get)?.let { it.minutes + (it.offline ?: g.steamOffline ?: 0) > g.steamMinutes } == true }
     }
 
     /** As far back as unplaced time can go: the day of the last entry, or the start of the playthrough. */
@@ -584,7 +599,7 @@ class Library(
                 // Back to what was known, with what the user did since.
                 before.copy(
                     shelf = now.shelf, tenths = now.tenths, ratedOn = now.ratedOn, place = now.place, review = now.review, touchedAt = now.touchedAt, lists = now.lists, progress = now.progress,
-                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamAhead = now.steamAhead, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes, xboxAhead = now.xboxAhead,
+                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamAhead = now.steamAhead, steamOffline = now.steamOffline, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes, xboxAhead = now.xboxAhead,
                     links = now.links, apart = now.apart, moods = now.moods, pace = now.pace,
                 )
             }
@@ -594,8 +609,8 @@ class Library(
     /** Steam adds no more hours to this game, and does not find it again by its title. */
     suspend fun unlinkSteam(gameId: Long): suspend () -> Unit = db.withTransaction {
         val before = dao.entry(gameId)?.game ?: return@withTransaction {}
-        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamAhead = null, steamOff = true))
-        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamAhead = before.steamAhead, steamOff = before.steamOff) } }
+        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamAhead = null, steamOffline = null, steamOff = true))
+        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamAhead = before.steamAhead, steamOffline = before.steamOffline, steamOff = before.steamOff) } }
     }
 
     // Two that are one
@@ -805,6 +820,13 @@ class Library(
     suspend fun fillCover(gameId: Long, url: String?) = edit(gameId) {
         if (it.coverSettled || it.coverFile != null) it else it.copy(coverUrl = url ?: it.coverUrl, wideUrl = it.wideUrl ?: rawgPicture(it), coverSettled = true)
     }
+
+    /** Games that no shop has a box for, and nobody chose one. */
+    suspend fun wantingWiki(): List<Game> = dao.games().filter { it.wantsWiki }
+    private val Game.wantsWiki get() = !coverSettled && coverFile == null && iconFile == null && phonePackage == null && (steamAppId ?: storeId ?: priceId) == null && (coverUrl == null || "rawg.io" in coverUrl)
+
+    /** A better one can still take its place, so it is not settled. */
+    suspend fun fillWiki(gameId: Long, url: String) = edit(gameId) { if (it.wantsWiki) it.copy(coverUrl = url, wideUrl = it.wideUrl ?: rawgPicture(it)) else it }
 
     /** Games Steam sells whose pictures it has not told us about, with their store numbers. The user's own photo needs none. */
     suspend fun wantingBoxes(): Map<Long, Long> = dao.games().filter {

@@ -130,13 +130,18 @@ const upload = async file => { const r = await read(await signed('POST', 'com.at
 const WIKI = 'https://www.wikidata.org/w/api.php', GENRES = /^(video game|computer game)$/i
 const wikis = p => get(WIKI + '?' + new URLSearchParams({ format: 'json', origin: '*', ...p })), labelIn = t => cut(((t && t.labels || {}).en || (t && t.labels || {}).mul || {}).value, 200)
 const claims = (t, p) => ((t.claims || {})[p] || []).filter(c => c.rank !== 'deprecated').map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean)
+/** Boxes of games that are not on Steam, from the articles about them. What is wide is a logo or a scene. */
+const boxesOf = async titles => {
+  const r = titles.length ? await get('https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ format: 'json', formatversion: 2, origin: '*', action: 'query', prop: 'pageimages', piprop: 'original', pilicense: 'any', pilimit: 50, titles: titles.join('|') })).catch(none) : null
+  return new Map(((r && r.query || {}).pages || []).filter(p => p && p.original && p.original.height >= p.original.width * .95).map(p => [p.title, String(p.original.source).split('?')[0]]).filter(([, u]) => web(u) && u.startsWith('https://upload.wikimedia.org/') && !/\.svg$/i.test(u)))
+}
 /** It answers only so many questions a minute, so each search is two, and is asked once. Who made a game is a third, for the one that is chosen. */
 const found_ = new Map(), wiki = async text => {
   const key = text.toLowerCase(); if (found_.has(key)) return found_.get(key)
   const q = wikis, hits = (await q({ action: 'query', list: 'search', srlimit: 12, srsearch: text.replace(/[^\p{L}\p{N}' ]+/gu, ' ').trim() + (/[\p{L}\p{N}]{2}$/u.test(text) ? '*' : '') + ' haswbstatement:P31=Q7889' })).query
   const ids = (hits && hits.search || []).map(h => h.title).filter(t => /^Q\d+$/.test(t)); if (!ids.length) { found_.set(key, []); return [] }
-  const things = (await q({ action: 'wbgetentities', ids: ids.join('|'), props: 'labels|descriptions|claims', languages: 'en|mul' })).entities || {}
-  const out = ids.map(i => things[i]).filter(labelIn).map(t => { const years = claims(t, 'P577').map(v => +String(v.time).slice(1, 5)).filter(y => y > 1950), steam = num(+claims(t, 'P1733')[0], 1, 1e9); return { title: labelIn(t), year: years.length ? Math.min(...years) : null, steam, cover: steamArt(steam, 'library_600x900'), says: cut(((t.descriptions || {}).en || {}).value, 100).replace(/^\d{4} /, '').replace(/^./, c => c.toUpperCase()), more: ['P178', 'P123', 'P136'].map(p => claims(t, p).slice(0, 3).map(v => v.id).filter(i => /^Q\d+$/.test(i || ''))) } })
+  const things = (await q({ action: 'wbgetentities', ids: ids.join('|'), props: 'labels|descriptions|claims|sitelinks', sitefilter: 'enwiki', languages: 'en|mul' })).entities || {}, boxes = await boxesOf(ids.map(i => things[i]).filter(t => t && !claims(t, 'P1733').length).map(t => ((t.sitelinks || {}).enwiki || {}).title).filter(Boolean))
+  const out = ids.map(i => things[i]).filter(labelIn).map(t => { const years = claims(t, 'P577').map(v => +String(v.time).slice(1, 5)).filter(y => y > 1950), steam = num(+claims(t, 'P1733')[0], 1, 1e9); return { title: labelIn(t), year: years.length ? Math.min(...years) : null, steam, cover: steamArt(steam, 'library_600x900') || boxes.get(((t.sitelinks || {}).enwiki || {}).title) || null, says: cut(((t.descriptions || {}).en || {}).value, 100).replace(/^\d{4} /, '').replace(/^./, c => c.toUpperCase()), more: ['P178', 'P123', 'P136'].map(p => claims(t, p).slice(0, 3).map(v => v.id).filter(i => /^Q\d+$/.test(i || ''))) } })
   found_.set(key, out); return out
 }
 /** Fills in who made it and its genres. Without an answer the game is added all the same. */

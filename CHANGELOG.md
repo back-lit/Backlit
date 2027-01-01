@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.8
+
+Games that never came to Steam, such as those for Switch and PlayStation only, now get their box art from Wikipedia. It needs no key, and works in the app and on the web.
+
+Steam hours are more complete. Time that Steam counts separately for offline play is read too, and so are games that are shared with you. What was already there the first time is offered as missing hours, and is not logged as a session of today.
+
+When Steam says it is too busy, Backlit waits a moment and asks again.
+
 ## 4.7
 
 What to play next is one screen now, in the app and on the web: a game to play tonight, your Up next order below it, and Ask others.

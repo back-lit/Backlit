@@ -6340,7 +6340,7 @@ msgid "What leaves this phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
+msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here unless you sign in or share them. To find descriptions, pictures, lengths and prices, it sends a game's title or store number to Steam, the App Store, Wikipedia, RAWG, SteamGridDB or IGDB, and for the App Store and prices also your country. What you type into the search goes to Steam, the App Store and the databases you connected."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -7649,13 +7649,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "The library on the web can do more. Put Up next in order by dragging, set goals, edit or delete past playthroughs, and say how you own a game. Signing in there keeps you in the browser now, even with the app installed."
+msgid "Games that never came to Steam, such as those for Switch and PlayStation only, now get their box art from Wikipedia. It needs no key, and works in the app and on the web."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Statistics shows last year until something is logged in the new one, so your recap is there on New Year's Day."
+msgid "Steam hours are more complete. Time that Steam counts separately for offline play is read too, and so are games that are shared with you. What was already there the first time is offered as missing hours, and is not logged as a session of today."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Barcode scanning and subscription costs are gone, and saved subscription prices are deleted. Your games stay as they are."
+msgid "When Steam says it is too busy, Backlit waits a moment and asks again."
 msgstr ""

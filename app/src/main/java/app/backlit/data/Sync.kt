@@ -32,15 +32,15 @@ class Sync(private val library: Library, private val settings: Settings, private
         val saved = settings.values.first()
         if (!saved.steamConnected) return null
         val started = System.currentTimeMillis()
-        val owned = steam.owned(saved.steamId, saved.steamKey)
+        val all = steam.everything(steam.owned(saved.steamId, saved.steamKey), saved.steamKey)
         // Only worth a question when there is time to place, or an evening to ask about once it is over.
         var sure = true
-        val playing = if (library.behind(owned) || saved.toAsk.isNotEmpty()) try { steam.playing(saved.steamId, saved.steamKey) } catch (e: SteamException) { sure = false; null } else null
+        val playing = if (library.behind(all) || saved.toAsk.isNotEmpty()) try { steam.playing(saved.steamId, saved.steamKey) } catch (e: SteamException) { sure = false; null } else null
         val touched = mutableSetOf<Long>()
-        val updated = library.syncSteam(owned, saved.steamSyncedAt, playing, touched)
+        val updated = library.syncSteam(all, saved.steamSyncedAt, playing, touched)
         settings.askLater(touched)
         settings.setSteamSyncedAt(started)
-        SteamRead(owned, updated, playing, sure)
+        SteamRead(all.filter { it.name.isNotEmpty() }, updated, playing, sure)
     }
 
     /** Returns how many games gained time. */

@@ -123,10 +123,10 @@ fun LightOf(art: GameArt?, own: Boolean = false, content: @Composable () -> Unit
 
 /**
  * A game's cover as an object on the shelf. With [titled], the title is written on pictures that do not carry it themselves.
- * [badge] is a score or a shelf, and [small] is for thumbnails. Says nothing to a screen reader: whatever holds it does.
+ * [lift] keeps the title clear of a button below it. [badge] is a score or a shelf, and [small] is for thumbnails. Says nothing to a screen reader: whatever holds it does.
  */
 @Composable
-fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier, titled: Boolean = false, badge: String? = null, small: Boolean = false, badgeAt: Alignment = Alignment.BottomEnd) {
+fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier, titled: Boolean = false, badge: String? = null, small: Boolean = false, lift: Dp = 12.dp, badgeAt: Alignment = Alignment.BottomEnd) {
     val showing = rememberShowing(remember(art, small) { if (small) art.covers.map { if (it is MadeArt) it.copy(use = MadeArt.Use.ROW) else it } else art.covers })
     Box(modifier.clip(RoundedCornerShape(corner)).background(Backlit.colors.sheet).clearAndSetSemantics {}) {
         Picture(showing, Modifier.fillMaxSize())
@@ -134,7 +134,7 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
             Modifier.fillMaxSize().background(Brush.verticalGradient(.38f to Color.Transparent, .66f to Shade.copy(alpha = .66f), 1f to Shade.copy(alpha = .88f))),
             Alignment.BottomStart,
         ) {
-            GameTitle(title, COVER_TITLE, Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) 12.dp else 40.dp), color = OnShade, isHeading = false)
+            GameTitle(title, COVER_TITLE, Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) lift else maxOf(lift, 40.dp)), color = OnShade, isHeading = false)
         }
         if (badge != null) Box(
             Modifier.align(badgeAt).padding(6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141014).copy(alpha = .74f))

@@ -177,6 +177,8 @@ data class Game(
     /** How much more time was here than Steam or Xbox knew of when it was linked. Null until the next read finds out. */
     val steamAhead: Int? = null,
     val xboxAhead: Int? = null,
+    /** The part of [steamMinutes] that was played while Steam was offline. Null until Steam has said. */
+    val steamOffline: Int? = null,
 ) {
     /** What other players think, from the source that asks them best. Null when too few of them have said. */
     val crowd: Crowd? get() = crowdOf("IGDB", igdbPlayers, igdbVotes) ?: crowdOf("RAWG", others, othersVotes)

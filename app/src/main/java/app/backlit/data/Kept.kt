@@ -131,8 +131,8 @@ object Kept {
             together(of(b), of(m), of(t)).joinToString(by) { (it as JsonPrimitive).content }.let { if (it.isEmpty()) all.remove(k) else all[k] = JsonPrimitive(it) }
         } }
         COUNTERS.forEach { k -> listOfNotNull(m[k], t[k]).maxByOrNull { (it as? JsonPrimitive)?.longOrNull ?: 0 }?.let { all[k] = it } }
-        // How far ahead this phone was belongs to the same count.
-        listOf(FROM_STEAM to "steamAhead", FROM_XBOX to "xboxAhead").forEach { (source, k) -> if (m[k] != t[k]) (if (behind[source] == true) t[k] else m[k]).let { if (it == null) all.remove(k) else all[k] = it } }
+        // How far ahead this phone was, and what was played offline, belongs to the same count.
+        listOf(FROM_STEAM to "steamAhead", FROM_STEAM to "steamOffline", FROM_XBOX to "xboxAhead").forEach { (source, k) -> if (m[k] != t[k]) (if (behind[source] == true) t[k] else m[k]).let { if (it == null) all.remove(k) else all[k] = it } }
         return JsonObject(all)
     }
 

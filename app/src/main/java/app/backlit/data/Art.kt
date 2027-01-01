@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 data class GameArt(val covers: List<Any>, val scenes: List<Any>, val boxes: List<Any> = scenes, val spot: Spot? = null)
 
 /** True for box art. Every other picture needs the title written on it when it stands alone. */
-fun carriesTitle(picture: Any): Boolean = picture is String && (isSteamBox(picture) || "steamgriddb.com" in picture)
+fun carriesTitle(picture: Any): Boolean = picture is String && (isSteamBox(picture) || "steamgriddb.com" in picture || isWikiBox(picture))
 
 /** Pictures for something that is not in the library yet. [picture] is an address, or a small square icon. */
 fun artOf(title: String, picture: Any?): GameArt {

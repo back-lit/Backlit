@@ -29,6 +29,7 @@ import app.backlit.data.Shelf
 import app.backlit.data.Steam
 import app.backlit.data.SteamStore
 import app.backlit.data.UseEvent
+import app.backlit.data.Wikipedia
 import app.backlit.data.Xbox
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -51,7 +52,9 @@ class TestApp : BacklitApp() {
     var rawgUrl = "http://localhost:1"
     override val rawg by lazy { Rawg(rawgUrl) }
     var steamUrl = "http://localhost:1"
-    override val steam by lazy { Steam(steamUrl) }
+    var wikiUrl = "http://localhost:1"
+    override val wikipedia by lazy { Wikipedia(wikiUrl) }
+    override val steam by lazy { Steam(steamUrl, 20) }
     var storesUrl = "http://localhost:1"
     override val steamStore by lazy { SteamStore(storesUrl) }
     override val appStore by lazy { AppStore(storesUrl) }

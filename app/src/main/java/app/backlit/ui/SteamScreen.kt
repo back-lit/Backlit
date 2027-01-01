@@ -107,8 +107,8 @@ fun SteamScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     val items = remember(steam.owned, state.entries) {
         val here = state.entries.mapNotNull { it.game.steamAppId }.toSet()
         steam.owned?.filter { it.appId !in here }
-            ?.sortedWith(compareByDescending<SteamGame> { it.lastPlayed }.thenByDescending { it.minutes }.thenBy { it.name.lowercase() })
-            ?.map { PickItem("${it.appId}", it.name, lastPlayed(it.minutes, it.lastPlayedOn), it.coverUrl, it.minutes > 0) }
+            ?.sortedWith(compareByDescending<SteamGame> { it.lastPlayed }.thenByDescending { it.total }.thenBy { it.name.lowercase() })
+            ?.map { PickItem("${it.appId}", it.name, lastPlayed(it.total, it.lastPlayedOn), it.coverUrl, it.total > 0) }
     }
     PickScreen(
         tr("Add from Steam"), items, tr("Every game you own on Steam is already in your library"), back,
