@@ -53,4 +53,11 @@ class WikipediaTest {
         assertNull("Steam has this one", game(sold).coverUrl)
         val asked = server.all.size; app.lookups.covers(); app.lookups.wikiBoxes(listOf(Wanted("Bloodborne", 2015))); assertEquals("Each is asked for once", asked, server.all.size)
     }
+
+    @Test fun `pictures are asked for in Backlit's name`() = runBlocking<Unit>(kotlinx.coroutines.Dispatchers.IO) {
+        app.newImageLoader(app).execute(coil3.request.ImageRequest.Builder(app).data(server.url + "/box.jpg").build())
+        assertTrue(server.headers.toString(), server.headers.any { it.equals("User-Agent: Backlit", ignoreCase = true) })
+        server.status = 429; val before = server.all.size
+        app.newImageLoader(app).execute(coil3.request.ImageRequest.Builder(app).data(server.url + "/busy.jpg").build()); assertEquals("Asked again when busy", 3, server.all.size - before)
+    }
 }

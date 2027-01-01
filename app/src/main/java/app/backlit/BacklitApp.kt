@@ -38,19 +38,32 @@ import app.backlit.data.Xbox
 import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
 
 open class BacklitApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: Context) = pictures(context).crossfade(240).build()
 
     protected fun pictures(context: Context, more: ComponentRegistry.Builder.() -> Unit = {}) = ImageLoader.Builder(context).components {
         more()
+        add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpClient.Builder().addInterceptor(::named).build() }))
         add(MadeArtKeyer())
         add(MadeArtFetcher.Factory())
     }
 
+    /** Wikipedia turns away whoever gives only the name of a library, and asks for a moment when many pictures are wanted at once. */
+    private fun named(chain: Interceptor.Chain): Response {
+        val asked = chain.request().newBuilder().header("User-Agent", "Backlit").build()
+        var answer = chain.proceed(asked)
+        var tries = 0
+        while (answer.code == 429 && tries++ < 2 && !chain.call().isCanceled()) { answer.close(); Thread.sleep(1_500); answer = chain.proceed(asked) }
+        return answer
+    }
 
     open val database by lazy { Room.databaseBuilder(this, BacklitDatabase::class.java, "backlit.db").build() }
     val library by lazy { Library(database) }

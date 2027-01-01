@@ -2,6 +2,12 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.8.1
+
+Box art for Switch and PlayStation games, new in 4.8, did not load on phones. Now it does.
+
+When Wikipedia is busy, Backlit waits a moment and asks for the picture again.
+
 ## 4.8
 
 Games that never came to Steam, such as those for Switch and PlayStation only, now get their box art from Wikipedia. It needs no key, and works in the app and on the web.
