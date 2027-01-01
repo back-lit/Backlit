@@ -4,7 +4,7 @@
 
 # Backlit
 
-Your video game log. Track what you play, rate it out of 10, and see what other people think.
+Your video game log. Track what you play, rate it, review it, and see what other people think.
 
 **[Download](https://github.com/back-lit/Backlit/releases/latest)** · **[Web app](https://back-lit.github.io/backlit/)** · [What's new](CHANGELOG.md) · [Report a bug](https://github.com/back-lit/Backlit/issues)
 
