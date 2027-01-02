@@ -106,7 +106,9 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds wha
         // A sheet is easily swiped away. What was typed on it is there when it opens again, until it was saved.
         val draft = remember { Draft() }
         val name = "${sheet.kind} ${sheet.id}"
-        DisposableEffect(Unit) { onDispose { if (!draft.typed) kept.removeState(name) } }
+        val activity = androidx.activity.compose.LocalActivity.current
+        // Turning the phone closes it as well, and it comes back at once.
+        DisposableEffect(Unit) { onDispose { if (!draft.typed && activity?.isChangingConfigurations != true) kept.removeState(name) } }
         SheetFrame(close) { slide -> CompositionLocalProvider(LocalDraft provides draft) { kept.SaveableStateProvider(name) {
             val leave = { draft.saved = true; slide() }
             when (sheet.kind) {

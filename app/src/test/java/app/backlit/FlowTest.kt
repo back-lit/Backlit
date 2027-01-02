@@ -546,7 +546,7 @@ class FlowTest {
             ui.waitUntil(5_000) { ui.waitForIdle(); only().minutes == minutes }
         }
         total(0, 0)
-        meanwhile { app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400), "PC"); app.settings.connectSteam("k", "76561190000000001"); app.settings.setSteamSyncedAt(System.currentTimeMillis()) }
+        meanwhile { app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC"); app.settings.connectSteam("k", "76561190000000001"); app.settings.setSteamSyncedAt(System.currentTimeMillis()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.toLibrary(); waitFor("Add a note")
             ui.waitUntil(5_000) { ui.waitForIdle(); jobs.allPendingJobs.any { it.id == 2 } }
@@ -1064,7 +1064,7 @@ class FlowTest {
     @Test fun `an entry is given its day, and part of another goes to a second day`() {
         val today = LocalDate.now().toEpochDay()
         meanwhile {
-            val id = app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400), "PC")
+            val id = app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC")
             app.library.logSession(id, today, 190, "Chamber 9", source = "From Steam")
             app.library.updateSession(only().playthroughs.single().sessions.single().copy(since = today - 3))
         }

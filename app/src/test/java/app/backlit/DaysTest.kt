@@ -105,7 +105,7 @@ class DaysTest {
     private val library = Library(app.database, { LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock), zone).toEpochDay() }, { clock })
     private suspend fun sessions() = library.all().single().playthroughs.flatMap { it.sessions }.sortedBy { it.playedOn }
     private fun portal(minutes: Int, last: Long) = SteamGame(400, "Portal", minutes, 1, last / 1000)
-    private suspend fun start() = library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400), "PC")
+    private suspend fun start() = library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC")
 
     @Test fun `hourly reads of one long evening become two exact entries`() = runBlocking<Unit> {
         start()
@@ -196,7 +196,7 @@ class DaysTest {
         val today = LocalDate.now().toEpochDay()
         val real = app.library
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        val id = real.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400), "PC")
+        val id = real.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC")
         real.logSession(id, today, 75, "", source = FROM_STEAM)
         val session = real.all().single().playthroughs.single().sessions.single()
         val shown = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -226,7 +226,7 @@ class DaysTest {
             app.steamUrl = server.url
             app.settings.connectSteam("k", "1"); app.settings.setSteamSyncedAt(System.currentTimeMillis() - 3_600_000)
             shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS); app.settings.setAskAfter(true)
-            val id = app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400), "PC")
+            val id = app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC")
             server.routes["GetOwnedGames"] = """{"response":{"game_count":1,"games":[{"appid":400,"name":"Portal","playtime_forever":40,"rtime_last_played":${System.currentTimeMillis() / 1000}}]}}"""
             val shown = shadowOf(app.getSystemService(NotificationManager::class.java))
             TimeJob.read(app)

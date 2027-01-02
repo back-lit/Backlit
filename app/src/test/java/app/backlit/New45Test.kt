@@ -107,7 +107,8 @@ class New45Test : SocialScreens(Look.DARK) {
         val e = Kept.entry(kotlinx.serialization.json.Json.parseToJsonElement("""{"$'type":"x.game","game":{"title":"Celeste","year":2018,"genres":"Platform, Indie","steamAppId":504230,"shelf":"FINISHED","tenths":92,"ratedOn":20818,"touchedAt":1798700000000,"progress":100,"lists":"Cozy|Hard ones","later":7},
             "playthroughs":[{"startedOn":20810,"endedOn":20818,"state":"FINISHED","sessions":[{"playedOn":20817,"minutes":150,"note":"Summit","feel":"GREAT"}]},{"platform":"PC","startedOn":20818,"sessions":[]}],"opinions":[{"tenths":80,"changedOn":20818}],"someday":{"a":1}}""".replace("$'type", "\u0024type")) as kotlinx.serialization.json.JsonObject)!!
         assertEquals(Shelf.FINISHED, e.game.shelf); assertEquals(92, e.game.tenths); assertEquals("Cozy|Hard ones", e.game.lists); assertEquals(150, e.minutes)
-        assertEquals(listOf(PlayState.FINISHED, PlayState.IN_PROGRESS), e.playthroughs.map { it.playthrough.state }); assertEquals(504230, e.game.steamAppId?.toInt())
+        assertEquals(listOf(PlayState.FINISHED, PlayState.IN_PROGRESS), e.playthroughs.map { it.playthrough.state }); // It is where the game is in the store. Nobody has read its hours there, so Steam does not count them.
+        assertEquals(504230L, e.game.priceId); assertNull(e.game.steamAppId)
     }
 
     @Test fun `goals, the order and copies set on the web are read as they were meant`() {

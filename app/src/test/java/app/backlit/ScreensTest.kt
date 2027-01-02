@@ -304,7 +304,9 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
         waitFor("Goals"); shoot("year")
-        ui.onNode(hasContentDescription("July, ", substring = true)).press(ui); waitFor("in July"); shoot("year-month"); ui.onNode(hasText("All of 20", substring = true) and hasClickAction()).press(ui)
+        // The month of the last evening, whatever day this runs on.
+        val month = java.time.LocalDate.ofEpochDay(meanwhile { app.library.all() }.flatMap { e -> e.playthroughs.flatMap { it.sessions } }.maxOf { it.playedOn }).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        ui.onNode(hasContentDescription("$month, ", substring = true)).press(ui); waitFor("in $month"); shoot("year-month"); ui.onNode(hasText("All of 20", substring = true) and hasClickAction()).press(ui)
         ui.onNode(hasText("Goals", substring = true)).performScrollTo(); shoot("year-end")
         ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
         meanwhile { app.settings.setGoal(0) }
