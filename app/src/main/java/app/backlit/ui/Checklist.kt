@@ -124,6 +124,7 @@ internal fun StepForm(step: Step, game: String, save: (Step) -> Unit, delete: ()
     var deaths by rememberSaveable { mutableIntStateOf(step.deaths) }
     var note by rememberSaveable { mutableStateOf(step.note) }
     var done by rememberSaveable { mutableStateOf(step.done) }
+    Typed(text.trim() != step.text || note.trim() != step.note)
     SheetTitle(step.kind.label, game)
     OutlinedTextField(
         text, { text = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(tr("Name")) }, singleLine = true, shape = RoundedCornerShape(20.dp),

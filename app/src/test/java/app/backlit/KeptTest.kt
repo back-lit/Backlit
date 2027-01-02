@@ -62,7 +62,7 @@ class KeptTest {
 
     @Test fun `a library that came back without its pictures forgets them`() = runBlocking<Unit> {
         val there = app.cover("celeste"); val id = library.add(Game(title = "A", shelf = Shelf.PLAYING, coverFile = "gone.jpg", iconFile = "gone.png", coverSettled = true)); val kept = library.add(Game(title = "B", coverFile = there, coverSettled = true))
-        library.logSession(id, day, 10, "Look", listOf("gone.jpg", there)); library.dropLost { app.covers.file(it).exists() }
+        library.logSession(id, day, 10, "Look", listOf("gone.jpg", there)); library.dropLost({ app.covers.file(it).exists() })
         with(library.entry(id)!!) { assertEquals(listOf<Any?>(null, null, false), listOf(game.coverFile, game.iconFile, game.coverSettled)); assertEquals(listOf(there), photoFiles) }
         assertEquals(there, library.entry(kept)!!.game.coverFile)
     }

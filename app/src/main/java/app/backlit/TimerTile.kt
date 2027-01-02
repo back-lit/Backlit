@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /** A quick settings tile, which starts and stops the timer from the lock screen as well. */
 class TimerTile : TileService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + careful())
 
     override fun onStartListening() { scope.launch { draw() } }
 

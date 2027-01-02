@@ -62,6 +62,8 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
     LaunchedEffect(id) { veil.animateTo(1f, tween(280, easing = EnterEasing)); haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     LaunchedEffect(id) { rise.animateTo(1f, Springs.rise) }
     BackHandler(onBack = over)
+    // The score can still change here, so others see it once this page is closed.
+    DisposableEffect(id) { model.social.writing(id, true); onDispose { model.social.writing(id, false) } }
     val leave = { page: String -> over(); open(page) }
     val art = model.covers.art(game)
     // It brings its own light, and leaves that of the page beneath as it was. What lies under it is out of reach.

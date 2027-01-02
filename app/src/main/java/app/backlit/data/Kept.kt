@@ -62,7 +62,9 @@ object Kept {
         val zero = JsonPrimitive(0)
         val game = read(Game.serializer(), record["game"], "id" to zero)?.takeIf { it.title.isNotBlank() } ?: return null
         return GameEntry(
-            game.copy(id = 0, parentId = null, apart = "", coverFile = game.coverFile?.let(::fileName), iconFile = game.iconFile?.let(::fileName)),
+            game.copy(id = 0, parentId = null, apart = "", coverFile = game.coverFile?.let(::fileName), iconFile = game.iconFile?.let(::fileName))
+                // The web page wrote where a game is in the store as if Steam counted its hours.
+                .let { if (it.steamAppId != null && it.uncounted) it.copy(steamAppId = null, priceId = it.priceId ?: it.steamAppId) else it },
             all(record, "playthroughs").mapNotNull { p ->
                 PlaythroughWithSessions(read(Playthrough.serializer(), p, "id" to zero, "gameId" to zero) ?: return@mapNotNull null, all(p, "sessions").mapNotNull { s ->
                     read(Session.serializer(), s, "id" to zero, "playthroughId" to zero)?.let { it.copy(photos = it.photoFiles.mapNotNull(::fileName).joinToString("\n")) }
@@ -109,7 +111,9 @@ object Kept {
      * Where only one of them changed something, that counts. Where both did, it is what stands on this phone, except that nothing written is lost for nothing.
      */
     fun merged(base: JsonObject?, mine: JsonObject, theirs: JsonObject): JsonObject {
-        val b = base?.let { JsonObject(sorted(it)) }; val m = JsonObject(sorted(mine)); val t = JsonObject(sorted(theirs))
+        // Without anything both knew, such as on a phone that was set up from a backup, the side that was used last is asked first.
+        val first = base != null || fresh(mine) > fresh(theirs)
+        val b = base?.let { JsonObject(sorted(it)) }; val m = JsonObject(sorted(if (first) mine else theirs)); val t = JsonObject(sorted(if (first) theirs else mine))
         // Hours that a service counts are right only together with where its counting stands, so they come from one side.
         val behind = COUNTED.associate { (source, counter) -> source to (number(t, counter) > number(m, counter)) }
         return JsonObject((m.keys + t.keys).mapNotNull { k ->
@@ -121,6 +125,9 @@ object Kept {
             }
         }.toMap())
     }
+
+    /** When something was last done with it that leaves a date. */
+    private fun fresh(record: JsonObject) = maxOf(number(record, "touchedAt"), number(record, "ratedOn") * 86_400_000L)
 
     private fun number(record: JsonObject, name: String) = ((record["game"] as? JsonObject)?.get(name) as? JsonPrimitive)?.longOrNull ?: 0
 
@@ -199,10 +206,32 @@ object Kept {
             val x = of(base, source); val y = of(here, source); val z = of(there, source)
             if (y == z || y == x) z else if (z == x) y else if (behind[source] == true) withWords(z, y) else withWords(y, z)
         }
-        @Suppress("UNCHECKED_CAST") val own = together(of(base, null), of(here, null), of(there, null)) as List<JsonObject>
+        @Suppress("UNCHECKED_CAST") val own = if (b == null) paired(of(here, null), of(there, null)) else together(of(base, null), of(here, null), of(there, null)) as List<JsonObject>
         val sessions = if (counted.isEmpty()) own else (own + counted).sortedBy { (it["playedOn"] as? JsonPrimitive)?.longOrNull ?: 0 }
         return JsonObject((both(b?.let(::bare), bare(m), bare(t)) as JsonObject) + ("sessions" to JsonArray(sessions)))
     }
+
+    /**
+     * Entries of two sides that share no memory. As many minutes on the same day are the same evening, whatever was written about it since and
+     * whatever its pictures are called, and it keeps the words of both.
+     */
+    private fun paired(m: List<JsonObject>, t: List<JsonObject>): List<JsonObject> {
+        val left = m.toMutableList()
+        fun evening(s: JsonObject) = listOf(s["playedOn"], s["minutes"], s["source"])
+        val same = t.associateWith { s -> t.count { it == s }.coerceAtMost(m.count { it == s }) }.toMutableMap()
+        same.forEach { (s, n) -> repeat(n) { left.remove(s) } }
+        return t.map { s ->
+            val n = same.getValue(s); if (n > 0) { same[s] = n - 1; return@map s }
+            val close = left.filter { evening(it) == evening(s) }
+            val one = close.find { it["note"] == s["note"] } ?: close.find { "note" !in it || "note" !in s } ?: close.firstOrNull() ?: return@map s
+            left.remove(one)
+            val (x, y) = text(one, "note") to text(s, "note")
+            val note = if (y in x) x else if (x in y) y else "$x\n$y"
+            val photos = listOf(text(one, "photos"), text(s, "photos")).maxBy { it.lines().count(String::isNotBlank) }
+            JsonObject(s + one + listOf("note" to note, "photos" to photos).filter { it.second.isNotEmpty() }.associate { (k, v) -> k to JsonPrimitive(v) })
+        } + left
+    }
+    private fun text(s: JsonObject, name: String) = (s[name] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
     /** What the user wrote about a day goes with it, whoever counted the day. With [rest], days that are not here come along. */
     private fun withWords(all: List<JsonObject>, others: List<JsonObject>, rest: Boolean = false): List<JsonObject> {

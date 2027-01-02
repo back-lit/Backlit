@@ -142,6 +142,61 @@ class VaultTest {
         val one = Phone("one", scope = "atproto"); full(one); assertNull(one.sync()); assertFalse(one.social.state.value.keeps); assertTrue(net.asked.none { "atproto.space" in it })
     }
 
+    @Test fun `pictures that had no time to arrive are not forgotten, here or anywhere else`() = runBlocking<Unit> {
+        val old = Phone("old"); full(old); old.sync(); net.refuse = "space.getBlob" to 500; val new = Phone("new"); new.sync(); assertFalse(new.covers.has("run.jpg"))
+        // The app was closed, and looks through its files when it opens.
+        new.library.dropLost(new.covers::has) { new.vault.pictures() }; net.refuse = null; clock += 120_000; new.sync(); old.sync()
+        for (phone in listOf(old, new)) with(phone.game("Hades")) { assertEquals(listOf("run.jpg"), photoFiles); assertNotNull(game.coverFile); assertTrue(phone.covers.has("run.jpg") && phone.covers.has(game.coverFile!!)) }
+        // One that nobody has any more still goes.
+        new.library.logSession(new.game("Tunic").game.id, 20_003, 10, "", photos = listOf("nowhere.jpg")); new.library.dropLost(new.covers::has) { new.vault.pictures() }; assertTrue(new.game("Tunic").photoFiles.isEmpty())
+    }
+
+    @Test fun `emptying a phone that is signed out leaves the account as it is`() = runBlocking<Unit> {
+        val one = Phone("one"); full(one); one.sync(); val all = net.games().size
+        one.social.leave(false); one.vault.emptied { one.library.deleteAll() }; assertTrue(one.titles().isEmpty())
+        val again = Phone("one"); assertEquals(all, again.sync()); assertEquals(all, net.games().size)
+        // Signed in, it is meant to go everywhere.
+        again.vault.emptied { again.library.deleteAll() }; again.sync(); assertTrue(net.games().isEmpty()); assertTrue(again.titles().isEmpty())
+    }
+
+    @Test fun `a phone set up from an old backup takes what the account knows, and counts no evening twice`() = runBlocking<Unit> {
+        val old = Phone("old"); full(old); old.sync(); val before = old.library.all()
+        val run = old.game("Hades").playthroughs.flatMap { it.sessions }.single { it.note == "One more run" }
+        old.library.updateSession(run.copy(note = "One more run, and the key")); old.library.rate(old.game("Hades").game.id, 97); old.library.logSession(old.game("Balatro").game.id, 20_010, 40, "Later"); old.sync()
+        val minutes = old.library.all().associate { it.game.title to it.minutes }
+        val new = Phone("new"); new.library.replaceAll(before); new.sync(); old.sync(); new.sync()
+        for (phone in listOf(old, new)) {
+            assertEquals(minutes, phone.library.all().associate { it.game.title to it.minutes }); assertEquals(97, phone.game("Hades").game.tenths)
+            assertEquals(listOf("One more run, and the key"), phone.game("Hades").playthroughs.flatMap { it.sessions }.filter { it.playedOn == run.playedOn && it.minutes == run.minutes }.map { it.note })
+        }
+        assertEquals(old.said(), new.said())
+    }
+
+    @Test fun `two evenings that are alike stay two`() = runBlocking<Unit> {
+        val one = Phone("one"); val id = one.library.add(Game(title = "Hades", shelf = Shelf.PLAYING)); repeat(2) { one.library.logSession(id, 20_000, 30, "") }; one.sync()
+        val two = Phone("two"); two.library.replaceAll(one.library.all()); two.library.logSession(two.game("Hades").game.id, 20_000, 30, "Third"); two.sync(); one.sync()
+        assertEquals(90, one.game("Hades").minutes); assertEquals(90, two.game("Hades").minutes)
+    }
+
+    @Test fun `what the web page writes while this phone is sending is seen`() = runBlocking<Unit> {
+        val one = Phone("one"); full(one); one.sync(); val box = net.records["${net.shelf}/${net.me}"]!!
+        one.library.rate(one.game("Tunic").game.id, 70)
+        net.meanwhile = "space.applyWrites" to {
+            val (at, value) = box.entries.first { "\"Hades\"" in "${it.value}" }.toPair()
+            box[at] = JsonObject(value + ("game" to JsonObject(value["game"]!!.jsonObject + ("review" to JsonPrimitive("From the web"))))); net.rooms.merge(net.shelf, 1, Int::plus)
+        }
+        one.sync(); one.sync(); assertEquals("From the web", one.game("Hades").game.review); assertEquals(70, one.game("Tunic").game.tenths)
+    }
+
+    @Test fun `a game added on the web page does not become an evening once Steam is read`() = runBlocking<Unit> {
+        // As 4.9 wrote it, with the store's number where Steam's hours are counted.
+        val one = Phone("one"); one.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, tenths = 90, steamAppId = 400)); one.sync(); val two = Phone("two"); two.sync()
+        for (phone in listOf(one, two)) {
+            assertEquals(0, phone.library.syncSteam(listOf(SteamGame(400, "Portal", 3_000, 0, 20_000L * 86_400)))); assertTrue(phone.game("Portal").playthroughs.flatMap { it.sessions }.isEmpty()); assertEquals(3_000, phone.game("Portal").minutes)
+            assertEquals(1, phone.library.syncSteam(listOf(SteamGame(400, "Portal", 3_045, 45, 20_001L * 86_400)))); assertEquals(3_045, phone.game("Portal").minutes)
+        }
+    }
+
     @Test fun `a large library goes in pieces and comes back whole`() = runBlocking {
         val one = Phone("one"); one.library.replaceAll((1L..430L).map { GameEntry(Game(id = it, title = "Game $it", shelf = Shelf.BACKLOG, review = if (it % 40 == 0L) "w".repeat(9_000) else ""), emptyList()) })
         one.sync(); assertEquals(430, net.games().size); assertTrue(net.sent.filter { "applyWrites" in it.first }.size >= 5)

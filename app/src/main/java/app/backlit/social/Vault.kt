@@ -1,6 +1,7 @@
 package app.backlit.social
 
 import android.content.Context
+import app.backlit.noRoom
 import app.backlit.data.Covers
 import app.backlit.data.GameEntry
 import app.backlit.data.Kept
@@ -108,6 +109,19 @@ class Vault(
     /** Does something that puts another library here. What was which game there means nothing afterwards, so all of it is matched again. */
     suspend fun apart(block: suspend () -> Unit) = turn.withLock { withContext(Dispatchers.IO) { folder.deleteRecursively() }; marks.clear(); block() }
 
+    /** Empties this phone. Only the account that is in use, and has this library, hears of it. In any other one it stays as it is. */
+    suspend fun emptied(block: suspend () -> Unit) = turn.withLock {
+        val stays = social.state.value.takeIf { it.keeps }?.known?.me?.takeIf { it == owner }?.let(::placeOf)
+        withContext(Dispatchers.IO) { folder.listFiles()?.filter { it != stays && (stays == null || it.name != "owner") }?.forEach { it.deleteRecursively() } }
+        marks.clear(); block()
+    }
+
+    /** Pictures that are in the account and may not have arrived here yet. */
+    suspend fun pictures(): Set<String> = withContext(Dispatchers.IO) {
+        val did = owner.ifEmpty { return@withContext emptySet() }
+        load(did).blobs.keys + placeOf(did).listFiles().orEmpty().filter { it.name.endsWith(".game") }.flatMap { last(did, it.name.removeSuffix(".game"))?.get("art").obj().orEmpty().keys }
+    }
+
     /** After the account's copy was deleted, and the library is this phone's alone again. */
     suspend fun forget(did: String, block: suspend () -> Unit) = turn.withLock { block(); withContext(Dispatchers.IO) { placeOf(did).deleteRecursively(); if (owner == did) owner = "" }; live.value = Copy() }
 
@@ -149,7 +163,8 @@ class Vault(
                 lookedAt = now()
                 live.value = Copy(true, work.index.done, waiting = !work.index.done, found = work.found)
                 work.count
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                if (!e.noRoom) throw e
                 dirty = true
                 if (e is AtpException && e.status == 429) { restUntil = now() + REST; scope.launch { delay(REST + 1_000); sync(look = false) } }
                 live.update { it.copy(busy = false, waiting = it.on) }
@@ -394,7 +409,8 @@ class Vault(
             }
             val any = waits.isNotEmpty() || sent
             flush()
-            if (any && !again) index = index.copy(rev = rev())
+            // The web page can have written something in between, so the next look compares all of it once more.
+            if (any && !again) index = index.copy(rev = "")
         }
 
         private var sent = false

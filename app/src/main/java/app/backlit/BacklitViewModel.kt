@@ -59,12 +59,12 @@ import app.backlit.data.XboxGame
 import app.backlit.data.YearReview
 import app.backlit.data.upNext
 import app.backlit.social.SocialModel
-import app.backlit.ui.FinishDraft
 import app.backlit.ui.exactly
 import app.backlit.ui.joinDetails
 import app.backlit.ui.score
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -161,6 +161,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun setTab(name: String) { if (name != tab) { tab = name; run { settings.setTab(name) } } }
 
     private val outbox = Channel<Message>(Channel.BUFFERED)
+    private val full = careful { outbox.trySend(Message(tr("That could not be saved. Your phone may be full"))) }
     val messages = outbox.receiveAsFlow()
     /** The game that was finished just now, until that has been shown. */
     val finished = MutableStateFlow<Long?>(null)
@@ -466,11 +467,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(playthrough: Playthrough) = run { noted(playthrough.gameId, tr("Playthrough changed")) { library.updatePlaythrough(playthrough) } }
 
-    /** What was typed before the sheet was closed, for as long as the app is open. */
-    val drafts = mutableMapOf<Long, FinishDraft>()
-
     fun finish(gameId: Long, endedOn: Long?, tenths: Int?, review: String) = run {
-        drafts.remove(gameId)
         settleTimer(gameId)
         val undo = reversible(gameId, tr("Moved to Finished"), whole = true) {
             library.endCurrent(gameId, PlayState.FINISHED, endedOn)
@@ -725,7 +722,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         run { settings.values.map { it.steamConnected || it.xboxConnected }.distinctUntilChanged().collect { TimeJob.schedule(graph, it) } }
         run {
             withContext(Dispatchers.IO) {
-                library.dropLost { covers.file(it).exists() }
+                library.dropLost({ covers.has(it) }) { graph.vault.pictures() }
                 library.all().map { it.game }.filter { it.iconFile == null && it.coverFile != null }.forEach { game ->
                     val old = covers.iconInTile(game.coverFile!!) ?: return@forEach
                     library.setIcon(game.id, covers.saveIcon(game.phonePackage?.let(graph.phone::icon) ?: old))
@@ -989,7 +986,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteLibrary() = run {
         endSort()
-        outbox.send(Message(tr("Library deleted"), library.deleteAll()))
+        // What is in an account that is not in use here stays there. It was not what the user was looking at.
+        graph.vault.emptied { outbox.send(Message(tr("Library deleted"), library.deleteAll())) }
     }
 
     fun emptyBacklog() = run {
@@ -1088,25 +1086,13 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun stopFile() = run { settings.setBackupFile("") }
 
     fun exportTable(to: Uri) = run {
-        val saved = withContext(Dispatchers.IO) {
-            try {
-                graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { Csv.write(library.all(), it) } } != null
-            } catch (e: IOException) {
-                false
-            }
-        }
+        val saved = filed { graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { Csv.write(library.all(), it) } } } != null
         outbox.send(Message(if (saved) tr("Spreadsheet saved") else tr("The file could not be written. Try another folder")))
     }
 
     /** Adds the games of a spreadsheet to the library. */
     fun importTable(from: Uri, then: () -> Unit = {}) = run {
-        val rows = withContext(Dispatchers.IO) {
-            try {
-                graph.contentResolver.openInputStream(from)?.use { Csv.read(it.bufferedReader().readText()) }
-            } catch (e: IOException) {
-                null
-            }
-        }
+        val rows = filed { graph.contentResolver.openInputStream(from)?.use { Csv.read(it.bufferedReader().readText()) } }
         if (rows == null) return@run outbox.send(Message(tr("No column with titles found. Save it as CSV with a first row of names, one of them Title")))
         val (added, undo) = imported(tr("Spreadsheet"), tr("Games added")) { library.addRows(rows) }
         val here = rows.size - added
@@ -1116,28 +1102,20 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         graph.lookups.fillAll()
     }
 
+    /** Something with a file that another app keeps. It may refuse that in any way it likes, and then there is nothing. */
+    private suspend fun <T : Any> filed(block: suspend () -> T?): T? = withContext(Dispatchers.IO) {
+        try { block() } catch (e: CancellationException) { throw e } catch (e: IOException) { null } catch (e: RuntimeException) { null }
+    }
+
     fun export(to: Uri) = run {
-        val saved = withContext(Dispatchers.IO) {
-            try {
-                graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { graph.backup.write(it) } } != null
-            } catch (e: IOException) {
-                false
-            }
-        }
+        val saved = filed { graph.exporting.withLock { graph.contentResolver.openOutputStream(to, "wt")?.bufferedWriter()?.use { graph.backup.write(it) } } } != null
         outbox.send(Message(if (saved) tr("Library exported") else tr("The file could not be written. Try another folder")))
     }
 
     /** [then] runs when the library holds games afterwards. */
     fun import(from: Uri, then: () -> Unit = {}) = run {
-        val count = withContext(Dispatchers.IO) {
-            try {
-                graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }?.also { settings.knownBefore() }
-            } catch (e: IOException) {
-                null
-            } catch (e: android.database.SQLException) {
-                null // Damaged file. The transaction rolled back, so the library is as it was.
-            }
-        }
+        // With a damaged file the transaction rolls back, so the library is as it was.
+        val count = filed { graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }?.also { settings.knownBefore() } }
         outbox.send(
             Message(
                 when (count) {
@@ -1157,6 +1135,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private fun games(count: Int) = trn(count, "1 game", "{n} games")
 
     private fun run(block: suspend CoroutineScope.() -> Unit) {
-        viewModelScope.launch { block() }
+        viewModelScope.launch(full) { block() }
     }
 }

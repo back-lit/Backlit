@@ -40,6 +40,8 @@ class FakeNet(private val app: TestApp) {
     @Volatile var refuse: Pair<String, Int>? = null
     /** What is done, and never answered. */
     @Volatile var lose: String? = null
+    /** Something that happens there once, right before this is answered. */
+    @Volatile var meanwhile: Pair<String, () -> Unit>? = null
     /** Lists of this kind are looked up at once, and come only when this changes. */
     @Volatile var behind: String? = null
     @Volatile var held = 0
@@ -229,6 +231,7 @@ class FakeNet(private val app: TestApp) {
         val path = URLDecoder.decode(address.substringBefore("?"), "UTF-8")
         asked += address
         if (body.isNotEmpty()) sent += path.substringAfterLast('/') to body.decodeToString()
+        meanwhile?.takeIf { it.first in path }?.let { meanwhile = null; it.second() }
         val no = refuse?.takeIf { it.first in path }
         val answer = if (no != null) null else synchronized(this) { answer(path, q, body) }
         if (lose?.let { it in path } == true) return

@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -148,6 +149,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     // The library has a second bar above the tabs, and messages make room for it.
     var lifted by remember { mutableStateOf(false) }
     var sheet by rememberSaveable(stateSaver = Sheet.Saver) { mutableStateOf(null) }
+    val kept = rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) {
         model.messages.collectLatest { message ->
@@ -358,7 +360,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                 actionColor = Backlit.colors.ground,
             )
         }
-        sheet?.let { open -> Sheets(model, state, open, change = { sheet = it }) }
+        sheet?.let { open -> Sheets(model, state, open, kept) { sheet = it } }
         val finished by model.finished.collectAsStateWithLifecycle()
         finished?.let { FinishMoment(model, state, it, open) { model.finished.value = null } }
     } } }

@@ -239,8 +239,7 @@ class UpdateAnswer : BroadcastReceiver() {
             return context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         val app = context.applicationContext as BacklitApp
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch { try { app.updater.refused(version, tapped) } finally { pending.finish() } }
+        work { app.updater.refused(version, tapped) }
     }
 
     companion object {

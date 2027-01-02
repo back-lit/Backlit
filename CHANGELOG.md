@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 4.9.1
+
+A note, review or comment you were typing is still there when you come back to it. Finishing a game says so when it also posts your score.
+
+The copy in your account got safer. A new phone waits for its pictures, an old backup never replaces newer entries or counts an evening twice, and deleting the library while signed out leaves your account alone.
+
+On the web, a review you kept to yourself stays that way when you change it, and games you add there start with your Steam hours instead of logging them as one day.
+
 ## 4.9
 
 Share a screenshot to Backlit and it goes on the log of the game you are playing. You can add one to a post too, and hide it if it gives something away.

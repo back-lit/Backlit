@@ -1,5 +1,6 @@
 package app.backlit.social
 
+import app.backlit.careful
 import app.backlit.trn
 import app.backlit.tr
 import app.backlit.data.core
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import app.backlit.data.BannerArt
@@ -54,13 +56,17 @@ import app.backlit.data.BannerArt
 data class Missing(val games: List<Returned> = emptyList(), val opinions: Map<Long, Returned> = emptyMap()) { val none get() = games.isEmpty() && opinions.isEmpty() }
 
 /** What the social screens do, with a word to the user when something went wrong. */
-class SocialModel(private val graph: BacklitApp, private val scope: CoroutineScope, private val say: suspend (Message) -> Unit) {
+class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private val say: suspend (Message) -> Unit) {
     private val social = graph.social
+    private val scope = scope + careful()
     val state = social.state
     /** Where others can get the app, or empty while it has no page. */
     val home = BuildConfig.SIGN_IN_PAGE.substringBeforeLast("/", "")
 
     private fun doing(block: suspend () -> Unit) = scope.launch { try { block() } catch (e: SocialException) { say(Message(wordsFor(e.trouble))) } }
+
+    /** Comments that were begun, by the post they are for. */
+    val unsent = mutableMapOf<String, String>()
 
     // Joining
 

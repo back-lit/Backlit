@@ -86,6 +86,7 @@ internal fun LinksForm(model: BacklitViewModel, game: Game, leave: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
+    Typed(address.isNotBlank() || name.isNotBlank())
     val url = addressOf(address)
     SheetTitle(tr("Links"), game.title)
     if (game.linkList.isNotEmpty()) Column {

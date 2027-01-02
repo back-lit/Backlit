@@ -41,10 +41,10 @@ class PhotoViewModel(app: Application, uris: List<Uri>) : AndroidViewModel(app) 
     /** Null while they are being copied. */
     val files = filesNow.asStateFlow()
 
-    init { viewModelScope.launch { filesNow.value = uris.mapNotNull { covers.importPhoto(it) } } }
+    init { viewModelScope.launch(careful()) { filesNow.value = uris.mapNotNull { covers.importPhoto(it) } } }
 
     fun keep(entry: GameEntry, done: () -> Unit) {
-        viewModelScope.launch {
+        viewModelScope.launch(careful()) {
             val source = state.value?.second?.countedBy(entry).orEmpty()
             graph.library.keepPhotos(entry.game.id, LocalDate.now().toEpochDay(), files.value.orEmpty(), source)
             done()

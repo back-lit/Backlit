@@ -11,6 +11,10 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+#: BacklitViewModel.kt
+msgid "That could not be saved. Your phone may be full"
+msgstr ""
+
 #. {1} is change.title
 #: BacklitViewModel.kt
 msgid "Taken back: {1}"
@@ -6733,6 +6737,10 @@ msgid "Review (optional)"
 msgstr ""
 
 #: Sheets.kt
+msgid "Finish and post"
+msgstr ""
+
+#: Sheets.kt
 msgid "Move to Finished"
 msgstr ""
 
@@ -7709,13 +7717,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Share a screenshot to Backlit and it goes on the log of the game you are playing. You can add one to a post too, and hide it if it gives something away."
+msgid "A note, review or comment you were typing is still there when you come back to it. Finishing a game says so when it also posts your score."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Switch, PlayStation and other console games show up in search without a key. With IGDB connected, a game's page also shows similar games you do not own."
+msgid "The copy in your account got safer. A new phone waits for its pictures, an old backup never replaces newer entries or counts an evening twice, and deleting the library while signed out leaves your account alone."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "On the web, you can import a spreadsheet, add a screenshot to a post, and open your library without a connection."
+msgid "On the web, a review you kept to yourself stays that way when you change it, and games you add there start with your Steam hours instead of logging them as one day."
 msgstr ""

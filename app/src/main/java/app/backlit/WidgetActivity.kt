@@ -37,7 +37,7 @@ class WidgetActivity : ComponentActivity() {
                 BacklitTheme(saved.theme) {
                     SheetFrame(::finish) { leave ->
                         WidgetForm(graph.covers, entries, saved.widgets[widget]) { id ->
-                            lifecycleScope.launch { graph.settings.setWidget(widget, id); HomeWidget.refresh(graph); leave() }
+                            lifecycleScope.launch(careful()) { graph.settings.setWidget(widget, id); HomeWidget.refresh(graph); leave() }
                         }
                     }
                 }

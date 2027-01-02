@@ -83,10 +83,10 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     open val igdb by lazy { Igdb() }
     open val xbox by lazy { Xbox() }
     /** Asks nobody anything until the user has joined. */
-    open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+    open val social by lazy { Social(this, Hosts(), Client(BuildConfig.SIGN_IN_PAGE), CoroutineScope(SupervisorJob() + Dispatchers.IO + careful())) }
 
     /** The library in the user's account. It does nothing for anyone who has none. */
-    open val vault by lazy { Vault(this, social, library, covers, settings, CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+    open val vault by lazy { Vault(this, social, library, covers, settings, CoroutineScope(SupervisorJob() + Dispatchers.IO + careful())) }
     /** Set once the app was opened, so that nothing is started only to be left. */
     @Volatile var following = false
 

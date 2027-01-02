@@ -16,10 +16,7 @@ import app.backlit.ui.exactly
 import app.backlit.ui.hours
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -127,14 +124,7 @@ fun List<GameEntry>.lead(): GameEntry? = filter { it.game.shelf == Shelf.PLAYING
 class TimerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as BacklitApp
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                act(app, intent.action, intent.getLongExtra(GAME, 0).takeIf { it > 0 })
-            } finally {
-                pending.finish()
-            }
-        }
+        work { act(app, intent.action, intent.getLongExtra(GAME, 0).takeIf { it > 0 }) }
     }
 
     companion object {

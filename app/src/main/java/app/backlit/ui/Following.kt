@@ -377,7 +377,9 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     }
     val mine = rememberMine(state)
     val by = people.person(post.by)
-    var text by rememberSaveable { mutableStateOf("") }
+    // Going back to look something up is no reason to start over.
+    var text by rememberSaveable { mutableStateOf(model.social.unsent[uri].orEmpty()) }
+    LaunchedEffect(text) { if (text.isBlank()) model.social.unsent -= uri else model.social.unsent[uri] = text }
     var leaving by remember { mutableStateOf<Leaving?>(null) }
     val field = remember { FocusRequester() }
     val focus = LocalFocusManager.current

@@ -34,17 +34,12 @@ import kotlin.math.roundToInt
  */
 class Reminder : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                val app = context.applicationContext as BacklitApp
-                run(app)
-                app.settings.values.first().let { NightRead.set(app, it.steamConnected || it.xboxConnected) }
-                // A restart takes every notification away, and the time is still running.
-                PlayTimer.show(app)
-            } finally {
-                pending.finish()
-            }
+        work {
+            val app = context.applicationContext as BacklitApp
+            run(app)
+            app.settings.values.first().let { NightRead.set(app, it.steamConnected || it.xboxConnected) }
+            // A restart takes every notification away, and the time is still running.
+            PlayTimer.show(app)
         }
     }
 

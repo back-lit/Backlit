@@ -18,6 +18,7 @@ import java.io.Writer
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -52,8 +53,12 @@ class Covers(private val context: Context) {
             val name = "${UUID.randomUUID()}.jpg"
             file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
             name
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             null
+        } catch (e: RuntimeException) {
+            null // The app that has the picture may refuse it in any way it likes.
         }
     }
 

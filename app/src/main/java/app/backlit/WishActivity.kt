@@ -39,10 +39,10 @@ class WishViewModel(app: Application, val shared: Shared) : AndroidViewModel(app
     private val foundNow = MutableStateFlow<Found?>(null)
     val found = foundNow.asStateFlow()
 
-    init { viewModelScope.launch { foundNow.value = graph.finder.find(shared) } }
+    init { viewModelScope.launch(careful()) { foundNow.value = graph.finder.find(shared) } }
 
     fun add(game: Game, shelf: Shelf, done: () -> Unit) {
-        viewModelScope.launch { graph.library.add(game.copy(shelf = shelf)); done() }
+        viewModelScope.launch(careful()) { graph.library.add(game.copy(shelf = shelf)); done() }
     }
 }
 

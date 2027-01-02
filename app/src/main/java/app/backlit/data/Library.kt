@@ -286,6 +286,15 @@ class Library(
             val here = entry.playthroughs.filter { Device.of(it.playthrough.platform).let { d -> d == null || d == Device.PC } }
             val counted = here.sumOf { it.minutes }
             val appId = entry.game.steamAppId
+            // Steam's number came with the game from a web page, and nobody has read its hours. That is where counting starts, and no evening.
+            if (appId != null && entry.game.uncounted) {
+                val steam = byId[appId]
+                // Not theirs on Steam, so nobody counts it and they log it themselves.
+                if (steam == null) { if (owned.isNotEmpty()) dao.update(entry.game.copy(steamAppId = null, priceId = entry.game.priceId ?: appId)); continue }
+                dao.update(entry.game.copy(shelf = if (entry.game.shelf == Shelf.WISHLIST) Shelf.BACKLOG else entry.game.shelf, steamMinutes = steam.total, steamOffline = steam.offline, steamAhead = maxOf(0, counted - steam.total), ownership = entry.game.ownership ?: Ownership.DIGITAL.takeIf { steam.name.isNotBlank() }))
+                if (counted == 0 && steam.total > 0) here.maxByOrNull { it.playthrough.id }?.playthrough?.let { dao.update(it.copy(startingMinutes = steam.total)) } ?: dao.insert(Playthrough(gameId = entry.game.id, platform = STEAM_PLATFORM, startingMinutes = steam.total))
+                continue
+            }
             if (appId == null) {
                 // A game added by hand joins its Steam copy, unless it was only played somewhere else.
                 if (entry.game.steamOff || !entry.playedOn(Device.PC) && entry.game.shelf != Shelf.WISHLIST) continue
@@ -819,7 +828,11 @@ class Library(
 
     /** Games with no box art: an app icon, a wide RAWG picture or nothing. Steam brings its own. */
     /** Android's own backup brings the library back without the pictures, and what is not there must not stand in the way of a cover that is. */
-    suspend fun dropLost(there: (String) -> Boolean) {
+    suspend fun dropLost(here: (String) -> Boolean, /** Those that are still to come. */ coming: suspend () -> Set<String> = { emptySet() }) {
+        val gone = all().flatMap(Kept::files).filterNot(here).toSet()
+        if (gone.isEmpty()) return
+        val late = coming()
+        val there = { name: String -> name !in gone || name in late }
         fun lost(name: String?) = name != null && !there(name)
         val some = all().filter { e -> lost(e.game.coverFile) || lost(e.game.iconFile) || e.photoFiles.any(::lost) }
         if (some.isEmpty()) return

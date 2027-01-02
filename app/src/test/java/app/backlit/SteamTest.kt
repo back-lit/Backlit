@@ -70,6 +70,17 @@ class SteamTest {
         assertEquals(3, library.all().size)
     }
 
+    @Test fun `a game that only names its place in the store starts where Steam is`() = runBlocking {
+        library.add(Game(title = "Portal", shelf = Shelf.BACKLOG, steamAppId = 400))
+        assertEquals(0, library.syncSteam(listOf(portal(6_000)))); assertEquals(6_000, only().minutes); assertTrue(only().playthroughs.single().sessions.isEmpty())
+        assertEquals(1, library.syncSteam(listOf(portal(6_030)))); assertEquals(6_030, only().minutes); library.deleteAll()
+        // Hours that are there already are not added to Steam's.
+        library.add(Game(title = "Portal", shelf = Shelf.FINISHED, steamAppId = 400), "PC", 9_000); assertEquals(0, library.syncSteam(listOf(portal(6_000)))); assertEquals(9_000, only().minutes)
+        assertEquals(1, library.syncSteam(listOf(portal(6_030)))); assertEquals(9_030, only().minutes); library.deleteAll()
+        // And without it on Steam, the log stays open to the user.
+        library.add(Game(title = "Halo", shelf = Shelf.PLAYING, steamAppId = 7)); library.syncSteam(listOf(portal(600))); library.all().single { it.game.title == "Halo" }.game.let { assertNull(it.steamAppId); assertEquals(7L, it.priceId) }
+    }
+
     @Test fun `new time becomes one session on the day it was played`() = runBlocking {
         library.addFromSteam(listOf(portal(600)))
         assertEquals(1, library.syncSteam(listOf(portal(645))))

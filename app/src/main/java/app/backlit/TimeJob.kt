@@ -21,13 +21,12 @@ import kotlinx.coroutines.sync.withLock
  * was last played, so two evenings that are read together would become one entry. Looking often keeps them apart.
  */
 class TimeJob : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + careful())
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val app = application as BacklitApp
         scope.launch {
-            read(app)
-            jobFinished(params, false)
+            try { read(app) } finally { jobFinished(params, false) }
         }
         return true
     }

@@ -36,15 +36,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -85,7 +90,7 @@ private const val LONGEST_SESSION = 24 * 60
 private fun today() = LocalDate.now().toEpochDay()
 
 @Composable
-fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Sheet?) -> Unit) {
+fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds what was typed on a sheet that is closed. */ kept: SaveableStateHolder, change: (Sheet?) -> Unit) {
     val entry = when (sheet.kind) {
         Sheet.Kind.PLAYTHROUGH -> state.entries.find { e -> e.playthroughs.any { it.playthrough.id == sheet.id } }
         Sheet.Kind.SESSION -> state.entries.find { e -> e.playthroughs.any { p -> p.sessions.any { it.id == sheet.id } } }
@@ -98,7 +103,12 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Shee
     }
     val close = { change(null) }
     androidx.compose.runtime.key(sheet) { LightOf(model.covers.art(entry.game)) {
-        SheetFrame(close) { leave ->
+        // A sheet is easily swiped away. What was typed on it is there when it opens again, until it was saved.
+        val draft = remember { Draft() }
+        val name = "${sheet.kind} ${sheet.id}"
+        DisposableEffect(Unit) { onDispose { if (!draft.typed) kept.removeState(name) } }
+        SheetFrame(close) { slide -> CompositionLocalProvider(LocalDraft provides draft) { kept.SaveableStateProvider(name) {
+            val leave = { draft.saved = true; slide() }
             when (sheet.kind) {
                 Sheet.Kind.LOG -> {
                     val timer = state.preferences.timer?.takeIf { it.gameId == entry.game.id }
@@ -118,7 +128,7 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Shee
                         { model.delete(entry.game.id, session); leave() },
                     )
                 }
-                Sheet.Kind.FINISH -> FinishForm(entry, model.drafts) { on, score, review -> model.finish(entry.game.id, on, score, review); leave() }
+                Sheet.Kind.FINISH -> FinishForm(model, entry) { on, score, review -> model.finish(entry.game.id, on, score, review); leave() }
                 Sheet.Kind.RATE -> RateForm(model, entry) { score, review -> model.rethink(entry, score, review); leave() }
                 Sheet.Kind.START -> StartForm(entry, state) { model.start(entry.game.id, it); leave() }
                 Sheet.Kind.PLAYTHROUGH -> PlaythroughForm(
@@ -149,8 +159,25 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, change: (Shee
                 }
                 Sheet.Kind.COVER -> CoverForm(model, entry, state.preferences.gridKey.isNotEmpty(), leave)
             }
-        }
+        } } }
     } }
+}
+
+/** Whether there are words on a sheet that are written down nowhere else. */
+internal class Draft {
+    private val typing = mutableSetOf<Any>()
+    var saved = false
+    val typed get() = !saved && typing.isNotEmpty()
+    fun say(field: Any, on: Boolean) { if (on) typing += field else typing -= field }
+}
+internal val LocalDraft = staticCompositionLocalOf<Draft?> { null }
+
+/** For every field that someone can have put some thought into. */
+@Composable
+internal fun Typed(on: Boolean) {
+    val draft = LocalDraft.current ?: return
+    val field = remember { Any() }
+    SideEffect { draft.say(field, on) }
 }
 
 /** [content] receives a function that slides the sheet away before closing it. */
@@ -202,6 +229,7 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
         if (note == said) note = session.note
         had = session.minutes; said = session.note
     }
+    Typed(note.trim() != session?.note.orEmpty() || photos != session?.photoFiles.orEmpty())
     val away = otherDay?.takeIf { it != on && otherMinutes in 1 until minutes }?.let { it to otherMinutes }
 
     Column {
@@ -238,9 +266,6 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
     if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete session"), color = Backlit.colors.ink) }
 }
 
-/** A game about to be finished, as far as its sheet was filled in. */
-data class FinishDraft(val on: Long?, val tenths: Int?, val review: String)
-
 /** For time that Steam, Xbox or the phone counts: the user's words on a day, and nothing to count. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -259,6 +284,7 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
     fun photosOf(day: Long): List<String> = photos[day] ?: played[day]?.photoFiles.orEmpty()
     fun feelOf(day: Long) = if (day in feels) feels[day] else played[day]?.feel
 
+    Typed(notes.any { (day, n) -> n.trim() != played[day]?.note.orEmpty() } || photos.isNotEmpty())
     SheetTitle(tr("Add a note"), entry.game.title)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         days.forEach { Chip(on == it, { on = it }, joinDetails(day(it), played[it]?.minutes?.takeIf { m -> m > 0 }?.let(::exactly))) }
@@ -276,14 +302,11 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
 }
 
 @Composable
-private fun FinishForm(entry: GameEntry, drafts: MutableMap<Long, FinishDraft>, save: (Long?, Int?, String) -> Unit) {
-    // A sheet is easily swiped away. What was typed is there when it opens again.
-    val draft = remember { drafts[entry.game.id] }
-    var on by rememberSaveable { mutableStateOf<Long?>(if (draft != null) draft.on else today()) }
-    var score by rememberSaveable { mutableStateOf(if (draft != null) draft.tenths else entry.game.tenths) }
-    var review by rememberSaveable { mutableStateOf(draft?.review ?: entry.game.review) }
-    val now = FinishDraft(on, score, review)
-    LaunchedEffect(now) { if (now != FinishDraft(today(), entry.game.tenths, entry.game.review)) drafts[entry.game.id] = now else drafts.remove(entry.game.id) }
+private fun FinishForm(model: BacklitViewModel, entry: GameEntry, save: (Long?, Int?, String) -> Unit) {
+    var on by rememberSaveable { mutableStateOf<Long?>(today()) }
+    var score by rememberSaveable { mutableStateOf(entry.game.tenths) }
+    var review by rememberSaveable { mutableStateOf(entry.game.review) }
+    Typed(on != today() || score != entry.game.tenths || review.trim() != entry.game.review)
     SheetTitle(tr("Finish {1}", entry.game.title), entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) })
     DateField(tr("Finished"), on, { on = it }, clearable = true)
     RatingField(score, { score = it }, entry.game.id)
@@ -291,7 +314,10 @@ private fun FinishForm(entry: GameEntry, drafts: MutableMap<Long, FinishDraft>, 
         review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
         shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
     )
-    MainButton(tr("Move to Finished"), { save(on, score, review) }, Modifier.fillMaxWidth())
+    // A first score goes where the user sends their scores, and one that is out already follows. Nobody should find that out afterwards.
+    val people by model.social.state.collectAsStateWithLifecycle()
+    val out = people.signedIn && (people.rated(entry.game.title) != null || entry.game.tenths == null && score != null && model.social.posts(people, entry.game.title))
+    MainButton(if (out) tr("Finish and post") else tr("Move to Finished"), { save(on, score, review) }, Modifier.fillMaxWidth())
 }
 
 /** Another score, with what there is to say about it. */
@@ -301,6 +327,7 @@ private fun RateForm(model: BacklitViewModel, entry: GameEntry, save: (Int?, Str
     val people by model.social.state.collectAsStateWithLifecycle()
     var score by rememberSaveable { mutableStateOf(game.tenths) }
     var review by rememberSaveable { mutableStateOf(game.review) }
+    Typed(review.trim() != game.review)
     SheetTitle(game.title)
     Column {
         RatingField(score, { score = it }, game.id)
@@ -378,6 +405,7 @@ private fun ListsForm(entry: GameEntry, state: AppState, save: (List<String>) ->
     // Where its rules put it there is nothing to choose.
     val ruled = all.filter { it.fits(entry) && it.name !in on }.map { it.name }
     val names = (all.map { it.name } - ruled.toSet() + on).distinctBy { it.lowercase() }
+    Typed(fresh.isNotBlank())
     SheetTitle(tr("Lists"), entry.game.title)
     if (names.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEach { name -> Chip(name in on, { on = ArrayList(if (name in on) on - name else on + name) }, name) }
@@ -415,6 +443,7 @@ fun DetailsForm(model: BacklitViewModel, game: Game, title: String, action: Stri
     val number = year.toIntOrNull()
     val yearWrong = year.isNotEmpty() && (number == null || number !in 1950..LocalDate.now().year + 10)
 
+    Typed(name.trim() != game.title || genres.trim() != game.genres || series.trim() != game.series)
     SheetTitle(title)
     if (game.id == 0L) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(model.covers.art(game.copy(title = name, coverFile = cover)), name, 18.dp, Modifier.size(88.dp, 132.dp))

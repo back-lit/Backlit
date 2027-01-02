@@ -18,6 +18,7 @@ import app.backlit.data.YearReview
 import app.backlit.data.outdated
 import app.backlit.ui.toSort
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,6 +103,23 @@ class CareTest {
         app.autoBackup.run()
         with(app.settings.values.first()) { assertTrue(backupFailed); assertEquals(saved.backedUpAt, backedUpAt) }
         app.settings.setBackupFolder("")
+    }
+
+    @Test fun `a picture or a file that another app will not hand over is no reason to close`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TestApp>()
+        for (e in listOf<Exception>(SecurityException("Not yours"), IllegalStateException("Odd"), FileNotFoundException("Gone"), NullPointerException())) {
+            val at = Uri.parse("content://elsewhere/${e.javaClass.simpleName}"); org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStreamSupplier(at) { throw e }
+            assertNull(app.covers.import(at)); assertNull(app.covers.importPhoto(at))
+        }
+    }
+
+    @Test fun `a phone without room is told, and any other mistake still shows`() {
+        var told = 0; val loud = mutableListOf<Throwable>()
+        fun fails(e: Throwable) = runBlocking { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default + careful { told++ }).launch { throw e }.join() }
+        fails(java.io.IOException("No space left on device")); fails(android.database.sqlite.SQLiteFullException("database or disk is full")); assertEquals(2, told)
+        val before = Thread.getDefaultUncaughtExceptionHandler(); Thread.setDefaultUncaughtExceptionHandler { _, e -> synchronized(loud) { loud += e } }
+        try { fails(IllegalStateException("A mistake")); for (i in 0..100) if (loud.isEmpty()) Thread.sleep(10) } finally { Thread.setDefaultUncaughtExceptionHandler(before) }
+        assertEquals(2, told); assertTrue(generateSequence(loud.single()) { it.cause }.any { it.message == "A mistake" })
     }
 
     @Test fun `details fill gaps for the exact title only, and are asked for once`() = runBlocking {

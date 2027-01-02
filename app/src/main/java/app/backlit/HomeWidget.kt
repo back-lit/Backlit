@@ -36,25 +36,11 @@ import kotlinx.coroutines.launch
 /** The current game on the home screen, with a button that opens straight into logging. The smaller widgets share its work. */
 open class HomeWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val pending: PendingResult? = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                refresh(context.applicationContext as BacklitApp)
-            } finally {
-                pending?.finish()
-            }
-        }
+        work { refresh(context.applicationContext as BacklitApp) }
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        val pending: PendingResult? = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                ids.forEach { (context.applicationContext as BacklitApp).settings.setWidget(it, null) }
-            } finally {
-                pending?.finish()
-            }
-        }
+        work { ids.forEach { (context.applicationContext as BacklitApp).settings.setWidget(it, null) } }
     }
 
     companion object {

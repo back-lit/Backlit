@@ -203,6 +203,9 @@ data class Game(
     val times: List<Int?> get() = believable(listOf(toStory, toExtras, toAll))
     val lengthHours: Int? get() = if (lengthSet) typicalHours else times.let { (story, extras, all) -> extras ?: story ?: all }?.let { ((it + 30) / 60).coerceAtLeast(1) } ?: typicalHours
     /** Its number in the Steam store, also for a game that is only described by Steam. */
+    /** Every read of Steam's hours leaves how far ahead the log was. Without that there never was one. */
+    val uncounted: Boolean get() = steamAhead == null && steamMinutes == 0 && steamOffline == null
+
     val storeId: Long? get() = if (matched) priceId else steamAppId ?: aboutLink?.takeIf { aboutSource == Source.STEAM }?.substringAfterLast("/")?.toLongOrNull()
     val lengthName: String? get() = when (lengthHours) {
         null -> null

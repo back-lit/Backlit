@@ -22,26 +22,18 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /** Reads Steam and Xbox shortly after midnight, which closes the day: what comes in later belongs to the next one. */
 class NightRead : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as BacklitApp
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                val saved = app.settings.values.first()
-                val needed = saved.steamConnected || saved.xboxConnected
-                set(app, needed)
-                // A job has the time that a receiver has not, and may wait for another one that is at work.
-                if (needed) TimeJob.now(app)
-            } finally {
-                pending.finish()
-            }
+        work {
+            val saved = app.settings.values.first()
+            val needed = saved.steamConnected || saved.xboxConnected
+            set(app, needed)
+            // A job has the time that a receiver has not, and may wait for another one that is at work.
+            if (needed) TimeJob.now(app)
         }
     }
 
@@ -119,9 +111,6 @@ object Evening {
 class EveningReply : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val words = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Evening.WORDS)?.toString() ?: return
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try { Evening.answer(context.applicationContext as BacklitApp, intent.getLongExtra(Evening.SESSION, 0), words) } finally { pending.finish() }
-        }
+        work { Evening.answer(context.applicationContext as BacklitApp, intent.getLongExtra(Evening.SESSION, 0), words) }
     }
 }
