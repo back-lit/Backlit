@@ -22,12 +22,16 @@ enum class Kind(val id: String, val englishDid: String, val englishAlone: String
     /** As many games finished in a year as someone set out to. */
     GOAL("goal", mark("reached a goal"), mark("Goal")),
     /** Two to four games, and whoever sees it says which one to play. */
-    VOTE("vote", mark("asks what to play next"), mark("Vote"));
+    VOTE("vote", mark("asks what to play next"), mark("Vote")),
+    /** One game that several people start on the same day. */
+    ALONG("along", mark("starts a play along"), mark("Play along")),
+    /** A year of playing, with its best games. */
+    YEAR("year", mark("looks back on a year"), mark("Year"));
 
     val did get() = tr(englishDid)
     val alone get() = tr(englishAlone)
     /** Whether a share of this kind is about one game. */
-    val ofGame get() = this != LIST && this != GOAL && this != VOTE
+    val ofGame get() = this != LIST && this != GOAL && this != VOTE && this != YEAR
 }
 
 /** Who sees a score and the review with it. */
@@ -74,12 +78,17 @@ data class Post(
     /** The score this one takes the place of, for someone who changed their mind. */
     val before: Int? = null,
     val shot: Shot? = null,
+    /** How it felt, in names from MOODS and Pace. */
+    val feels: List<String> = emptyList(),
+    /** The day a play along begins. */
+    val starts: Long? = null,
 ) {
     val key: String get() = uri.substringAfterLast('/')
     /** What happened, in the words that follow a name. The game stands below, so it is "it" here. */
     val did: String get() {
         val rated = tenths?.let { tr("rated it {1}", app.backlit.ui.score(it)) }
         return when {
+            kind == Kind.YEAR -> tr("looks back on {1}", year)
             kind == Kind.GOAL -> tr("reached a goal for {1}", year)
             rating && tenths != null && before != null && before != tenths -> tr("changed the score from {1} to {2}", app.backlit.ui.score(before), app.backlit.ui.score(tenths))
             rating -> rated ?: tr("reviewed")
@@ -92,8 +101,10 @@ data class Post(
     val ofGame get() = kind.ofGame
 }
 
-/** [choice] is which of the games of a vote it is for, counted from 0. */
-@Serializable data class Like(val uri: String, val by: String, val subject: String, val choice: Int? = null)
+/** [choice] is which of the games of a vote it is for, counted from 0. On a play along it is 0 for "I'm in", and the rest says how far they are. */
+@Serializable data class Like(val uri: String, val by: String, val subject: String, val choice: Int? = null, val progress: Int? = null, val minutes: Int? = null, val done: Boolean = false)
+/** How far someone is in a game that is played along. */
+data class Reached(val progress: Int? = null, val minutes: Int? = null, val done: Boolean = false)
 @Serializable data class Reply(
     val uri: String, val by: String, val subject: String, val text: String, val at: Long, val friends: Boolean = false, val cid: String = "",
     /** The comment this one answers. [subject] is the share either way, so versions that know no answers still show it. */
@@ -107,6 +118,7 @@ class Draft(
     val rating: Boolean = false, val progress: Int? = null, val done: Int = 0, val studio: String = "",
     /** A screenshot of the user's, with how wide and how high it is. */
     val shot: ByteArray? = null, val shotSize: Pair<Int, Int> = 16 to 9,
+    val feels: List<String> = emptyList(), val starts: Long? = null,
 )
 
 const val MOST_WORDS = 3000
@@ -132,12 +144,19 @@ internal const val MOST_CHOICES = 4
 internal fun choiceIn(mark: String): Int? = mark.takeIf { it.startsWith(CHOICE) }?.removePrefix(CHOICE)?.toIntOrNull()?.takeIf { it in 0 until MOST_CHOICES }
 internal fun choiceOf(choice: Int) = "$CHOICE$choice"
 
+/** How a game felt goes the same way, so that the index can say what most people found, and name the games that feel like this. */
+private const val FEEL = "backlit:feel/"
+private val FEELS = (app.backlit.data.MOODS + app.backlit.data.Pace.entries.map { it.english }).associateBy { it.lowercase() }
+internal fun feelMark(feel: String) = FEEL + feel.lowercase()
+internal fun feelIn(mark: String): String? = mark.takeIf { it.startsWith(FEEL) }?.removePrefix(FEEL)?.let(FEELS::get)
+
 internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: List<JsonObject?>, bluesky: String?, now: Long, marked: Boolean, before: Int? = null, shot: JsonObject? = null): JsonObject = buildJsonObject {
     put("\$type", type)
     if (marked) { put("app", MARK); if (draft.kind.ofGame) put("about", markOf(draft.title)) }
     if (draft.rating) {
         put("rating", true)
         if (marked) { draft.tenths?.let { put("scored", "$SCORE$it") }; if (draft.words.isNotBlank()) put("said", markOf(draft.title)) }
+        if (marked && draft.feels.isNotEmpty()) put("feels", buildJsonArray { draft.feels.forEach { add(JsonPrimitive(feelMark(it))) } })
     }
     put("kind", draft.kind.id)
     if (draft.kind == Kind.LIST) put("list", buildJsonObject {
@@ -145,6 +164,9 @@ internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: Li
         put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
     }) else if (draft.kind == Kind.GOAL) put("goal", buildJsonObject {
         put("year", draft.year); put("target", draft.size); put("done", draft.done)
+        put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
+    }) else if (draft.kind == Kind.YEAR) put("lookback", buildJsonObject {
+        put("year", draft.year); put("finished", draft.size)
         put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, game.tenths, covers.getOrNull(i))) } })
     }) else if (draft.kind == Kind.VOTE) put("vote", buildJsonObject {
         put("games", buildJsonArray { draft.games.forEachIndexed { i, (game, _) -> add(gameOf(game.title, game.year, null, covers.getOrNull(i))) } })
@@ -155,6 +177,7 @@ internal fun recordOf(draft: Draft, type: String, cover: JsonObject?, covers: Li
     })
     draft.tenths?.let { put("score", it) }
     before?.takeIf { draft.rating && draft.tenths != null && it != draft.tenths }?.let { put("before", it) }
+    draft.starts?.let { put("starts", java.time.LocalDate.ofEpochDay(it).toString()) }
     draft.minutes?.let { put("minutes", it) }
     if (draft.platform.isNotBlank()) put("platform", draft.platform)
     if (draft.words.isNotBlank()) put("text", draft.words)
@@ -181,12 +204,17 @@ private inline fun <T> reading(block: () -> T?): T? = try { block() } catch (e: 
 
 private fun postIn(uri: String, cid: String, by: String, value: JsonObject, friends: Boolean, now: Long): Post? {
     val kind = Kind.entries.find { it.id == value.text("kind") } ?: return null
-    val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; Kind.VOTE -> "vote"; else -> "game" }].obj() ?: return null
+    val about = value[when (kind) { Kind.LIST -> "list"; Kind.GOAL -> "goal"; Kind.VOTE -> "vote"; Kind.YEAR -> "lookback"; else -> "game" }].obj() ?: return null
     val games = listed(about, "games", MOST_LISTED)
     if (kind == Kind.GOAL) {
         val goal = goalOf(about)?.takeIf { it.done >= it.target } ?: return null
         return Post(uri, cid, by, timeOf(value, now), kind, tr("{1} of {2} games finished", goal.done, goal.target), goal.year, friends = friends, games = games.take(1), size = goal.target, done = goal.done)
     }
+    if (kind == Kind.YEAR) {
+        val year = about.year() ?: return null
+        return if (games.isEmpty()) null else Post(uri, cid, by, timeOf(value, now), kind, tr("{1} in games", year), year, minutes = value.number("minutes")?.takeIf { it in 1..600_000 }?.toInt(), friends = friends, games = games.take(MOST_CHOICES), size = about.number("finished")?.takeIf { it in 0..10_000 }?.toInt() ?: 0, bluesky = value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") })
+    }
+    val starts = if (kind == Kind.ALONG) try { java.time.LocalDate.parse(value.text("starts").orEmpty()).toEpochDay() } catch (e: DateTimeException) { return null } else null
     if (kind == Kind.VOTE) return if (games.size < 2) null else Post(uri, cid, by, timeOf(value, now), kind, tr("What should I play next?"), friends = friends, games = games.take(MOST_CHOICES), size = games.size.coerceAtMost(MOST_CHOICES), bluesky = value.text("bluesky")?.takeIf { it.startsWith("at://$by/${Client.POST}/") })
     val title = tidy(about.text(if (kind == Kind.LIST) "name" else "title"), 200).ifEmpty { return null }
     return Post(
@@ -196,6 +224,7 @@ private fun postIn(uri: String, cid: String, by: String, value: JsonObject, frie
         value.yes("rating") && kind != Kind.LIST, value.number("progress")?.takeIf { it in 1..100 }?.toInt(),
         studio = if (kind == Kind.LIST) "" else tidy(about.text("studio"), 80), edited = value.text("editedAt") != null, before = value.number("before")?.takeIf { it in 1..100 }?.toInt(),
         shot = value["shot"].obj()?.takeIf { kind.ofGame }?.let { s -> picture(s["image"])?.let { Shot(it, s.side("width") ?: 16, s.side("height") ?: 9) } },
+        feels = if (!value.yes("rating")) emptyList() else (value["feels"] as? kotlinx.serialization.json.JsonArray).orEmpty().take(FEELS.size).mapNotNull { f -> (f as? JsonPrimitive)?.content?.let(::feelIn) }.distinct(), starts = starts,
     )
 }
 
@@ -268,6 +297,12 @@ internal fun recordOf(page: PublicPage, cover: (String) -> JsonObject?): JsonObj
 
 fun bucketOf(tenths: Int) = (tenths / 10).coerceIn(1, 10)
 fun spreadOf(all: List<Int>): List<Int> = IntArray(10).also { n -> all.forEach { n[bucketOf(it) - 1]++ } }.toList()
+
+/** How a game felt to those who said so: how many people did, and how many of them chose each word. */
+@Serializable data class Felt(val people: Int = 0, val words: Map<String, Int> = emptyMap(), val at: Long = 0) {
+    /** What at least a third of them agree on, the most common first. Too few people say nothing. */
+    val most: List<String> get() = if (people < Tally.ENOUGH) emptyList() else words.entries.filter { it.value * 3 >= people }.sortedByDescending { it.value }.take(3).map { it.key }
+}
 
 /** What people here began in the last week, with how many of them did, the most played first. */
 fun playedNow(posts: List<Post>, now: Long): List<Pair<Post, Int>> = posts.filter { it.kind == Kind.STARTED && now - it.at < 7 * 24 * 60 * 60_000L }.groupBy { it.about }.values
@@ -357,7 +392,7 @@ fun arranged(lines: List<Bundle>, to: Leaning, cuts: List<Long> = emptyList(), d
     return out
 }
 
-internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it, value.text("choice")?.let(::choiceIn)) } }
+internal fun likeOf(uri: String, by: String, value: JsonObject): Like? = reading { subject(value)?.let { Like(uri, by, it, value.text("choice")?.let(::choiceIn), value.number("progress")?.takeIf { n -> n in 1..100 }?.toInt(), value.number("minutes")?.takeIf { n -> n in 1..6_000_000 }?.toInt(), value.yes("done")) } }
 
 internal fun replyOf(uri: String, by: String, value: JsonObject, friends: Boolean, now: Long, cid: String = ""): Reply? = reading { replyIn(uri, by, value, friends, now, cid) }
 

@@ -113,7 +113,7 @@ class New36Test : SocialScreens(Look.DARK) {
     }
 
     @Test fun `every screen of a large library is worked out once`() = open(full = false, before = { meanwhile { large().forEach { e -> app.database.library().insert(e.game); e.playthroughs.forEach { p -> app.database.library().insert(p.playthrough); p.sessions.forEach { app.database.library().insert(it) } } } } }) {
-        tab("Profile"); waitFor("Search your notes"); waitFor("Statistics"); shoot("large-profile")
+        tab("Profile"); waitFor("Statistics"); waitFor("Statistics"); shoot("large-profile")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); ui.onNode(hasText("Habits") and hasClickAction()).press(ui); waitFor("is your day"); shoot("large-habits")
     }
 }

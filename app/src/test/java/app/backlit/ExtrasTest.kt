@@ -83,7 +83,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         up(2); shoot("n-playing-2")
         shelf("Backlog"); waitFor("What to play next"); shoot("n-backlog")
         shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); shoot("n-wishlist")
-        desc("Profile").performClick(); waitFor("Search your notes"); up(2); shoot("n-diary")
+        desc("Profile").performClick(); waitFor("Statistics"); up(2); shoot("n-diary")
     }
 
     @Test fun timer() = open(before = { rich(); meanwhile { app.settings.setTimer(Running(app.library.all().first { it.game.title == "Outer Wilds" }.game.id, 0, 4_360_000)) } }) {
@@ -122,7 +122,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun lookingBack() = full {
         fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
-        ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes")
+        ui.atHome(); desc("Profile").performClick(); waitFor("Statistics")
         row("Statistics"); waitFor("All of 20"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
         row("Year"); waitFor("All of 20"); shoot("n-year")
         ui.onNodeWithText("Goals").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
@@ -212,7 +212,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun again22() = open(before = ::past) {
         fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
-        waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Search your notes"); shoot("p-diary"); up(2); shoot("p-diary-end")
+        waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Statistics"); shoot("p-diary"); up(2); shoot("p-diary-end")
         // On a wide screen the calendar is always there.
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
             ui.chooseDay(); waitFor("Previous month"); shoot("p-diary-month")
@@ -283,9 +283,9 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     @Test fun merge23() = open(before = ::tidy) {
         ui.atHome(); desc("Library").performClick(); waitFor("may be here twice"); shoot("q-library")
-        ui.onNode(hasText("may be here twice", substring = true) and hasClickAction()).press(ui); waitFor("Two games"); shoot("q-twins")
+        ui.onNode(hasText("may be here twice", substring = true) and hasClickAction()).press(ui); waitFor("Here twice"); shoot("q-twins")
         ui.onNodeWithText("Combine").press(ui); waitFor("Which title and cover"); shoot("q-merge")
-        ui.onAllNodesWithText("Combine").onLast().press(ui); waitFor("Nothing is here twice"); shoot("q-twins-none")
+        ui.onAllNodesWithText("Combine").onLast().press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodesWithText("Here twice").fetchSemanticsNodes().isEmpty() }; shoot("q-twins-none")
         check(meanwhile { app.library.all() }.count { it.game.title.startsWith("Hades") } == 1)
         back(); waitFor("Find in your library"); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Tunic") and hasClickAction()); ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); waitFor("More options")
         menu("Edit details"); ui.onNodeWithText("Combine with another game").press(ui); waitFor("become one"); shoot("q-combine")
@@ -308,11 +308,11 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         Espresso.pressBack(); ui.waitForIdle(); back(); waitFor("Find in your library"); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Just below"); shoot("q-review")
     }
 
+    /** What was written is found in the library's own search. */
     @Test fun notes23() = open(before = ::tidy) {
-        ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes"); desc("Search your notes").performClick(); waitFor("Searches your reviews")
-        ui.onNode(hasSetTextAction()).performTextInput("ha"); waitFor("Found"); ui.onNode(hasSetTextAction()).performTextReplacement("hades"); waitFor("Found 2 times"); shoot("q-notes")
-        ui.onNode(hasText("with the bow", substring = true) and hasClickAction()).press(ui); waitFor("Search your notes"); shoot("q-notes-day")
-        ui.onNode(hasText("with the bow", substring = true)).assertExists()
+        ui.atHome(); ui.toLibrary(); desc("Find in your library").performClick(); ui.waitForIdle()
+        ui.onNode(hasSetTextAction()).performTextInput("bow"); waitFor("with the bow"); shoot("q-notes")
+        ui.onNode(hasText("with the bow", substring = true) and hasClickAction()).press(ui); waitFor("More options"); shoot("q-notes-day")
     }
 
     /** A game's page in each moment, and one tap that logs. */
@@ -395,7 +395,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     /** What someone sees who has just begun. */
     @Test fun newcomer23() = open(before = { meanwhile { app.library.deleteAll(); app.library.logSession(app.library.add(Game(title = "Hades", year = 2020, genres = "Action", shelf = Shelf.PLAYING, coverUrl = SteamGame(1145360).coverUrl), "PC"), today.toEpochDay(), 45, "") } }) {
-        ui.atHome(); shoot("s-home"); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("More options"); shoot("s-game"); back(); waitFor("Find in your library"); shoot("s-library"); desc("Profile").performClick(); waitFor("Search your notes"); up(); shoot("s-diary")
+        ui.atHome(); shoot("s-home"); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("More options"); shoot("s-game"); back(); waitFor("Find in your library"); shoot("s-library"); desc("Profile").performClick(); waitFor("Statistics"); up(); shoot("s-diary")
         ui.onNodeWithText("Goals").assertDoesNotExist(); ui.onNodeWithText("Ranking").assertDoesNotExist()
     }
 
@@ -444,7 +444,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun month25() = open(before = ::untidy) {
-        ui.atHome(); desc("Profile").performClick(); waitFor("Search your notes"); ui.diary()
+        ui.atHome(); desc("Profile").performClick(); waitFor("Statistics"); ui.diary()
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
             ui.chooseDay(); waitFor("Previous month"); shoot("v-month")
         }
@@ -513,7 +513,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
 
     /** A finished game, from the lift to the shelf, in steps of the clock. The page stands on the shelf it left behind. */
     @Test fun finishing() = open(before = { rich() }) {
-        ui.atHome(); ui.toPlaying(); ui.onAllNodes(hasText("Finish") and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished")
+        ui.atHome(); ui.toPlaying(); ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished")
         ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(9.3f) }
         ui.waitForIdle(); ui.mainClock.autoAdvance = false
         ui.onNode(hasText("Move to Finished")).performSemanticsAction(SemanticsActions.OnClick)

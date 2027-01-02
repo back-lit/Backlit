@@ -202,6 +202,7 @@ internal fun PostCard(
 ) = PostFrame(model, people, post, post.did, open, underDay, comment, reviewOf(mine, post, open)) {
     if (post.kind == Kind.LIST) ListCard(model, mine, post)
     else if (post.kind == Kind.GOAL) GoalCard(post)
+    else if (post.kind == Kind.YEAR) YearCard(model, mine, post)
     else if (post.kind == Kind.VOTE) { Text(post.title, Modifier.padding(bottom = 12.dp), style = Backlit.section); Ballot(model, people, mine, post, open, covers = true) }
     else {
         val own = mine.find(post.title)?.game
@@ -239,7 +240,7 @@ internal fun Marks(model: BacklitViewModel, people: SocialState, post: Post, tal
     val replies = people.replies(post.uri).size
     Row(Modifier.padding(top = 4.dp).offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
         // A vote is what a like would be there.
-        if (post.kind != Kind.VOTE) Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }, bare) { HeartMark(liked) }
+        if (post.kind != Kind.VOTE && post.kind != Kind.ALONG) Count(hearts, if (liked) tr("Take back your like") else tr("Like"), trn(hearts, "1 like", "{n} likes"), people.signedIn, { model.social.like(post, !liked) }, bare) { HeartMark(liked) }
         Count(replies, tr("Comment"), trn(replies, "1 comment", "{n} comments"), talks, comment, bare) { Icon(Icons.Talk, null, Modifier.size(22.dp)) }
         if (!bare && post.kind == Kind.LIST && people.joined && post.by != people.known.me) people.saved(post.uri).let { saved -> Mark(if (saved) tr("Do not save this list") else tr("Save this list"), if (saved) tr("Saved") else tr("Not saved"), true, { model.social.save(post, !saved) }, { Icon(if (saved) Icons.SaveFull else Icons.Save, null, Modifier.size(22.dp)) }) { Text(if (saved) tr("Saved") else tr("Save"), style = Backlit.secondary, maxLines = 1) } }
     }
@@ -411,7 +412,8 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     }
     val game = post.ofGame
     val vote = post.kind == Kind.VOTE
-    val list = post.kind == Kind.LIST
+    val year = post.kind == Kind.YEAR
+    val list = post.kind == Kind.LIST || year
     val lead = if (game) post.title to post.cover else post.games.firstOrNull()?.let { it.title to it.cover }
     val art = lead?.let { (title, cover) -> artOf(model, mine, title, cover, post) }
     val own = if (game) mine.find(post.title)?.game else null
@@ -435,7 +437,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                         Face(by, 40)
                         Column {
                             Text(named(by.short, post.did), style = Backlit.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Muted(joinDetails(post.minutes?.takeIf { game && post.progress == null }?.let(::hours), post.platform.takeIf { game }, (gameCount(post.size) + if (post.by == people.known.me) "" else played(mine, post.games).let { if (it == 0) "" else ", " + tr("you have played {1}", it) }).takeIf { list }, since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
+                            Muted(joinDetails(yearFacts(post).takeIf { year }, post.minutes?.takeIf { game && post.progress == null }?.let(::hours), post.platform.takeIf { game }, (gameCount(post.size) + if (post.by == people.known.me) "" else played(mine, post.games).let { if (it == 0) "" else ", " + tr("you have played {1}", it) }).takeIf { list && !year }, since(post.at), tr("friends only").takeIf { post.friends }, tr("also on Bluesky").takeIf { post.by == people.known.me && post.bluesky != null }, tr("edited").takeIf { post.edited }), style = Backlit.meta)
                         }
                     }
                 }
@@ -443,6 +445,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
                 if (game) Progress(post)
                 Words(model, post, whole = true, above = 16.dp)
                 if (vote) Ballot(model, people, mine, post, open, Modifier.padding(top = 16.dp), covers = true)
+                if (post.kind == Kind.ALONG) Along(model, people, post, open, whole = true)
                 if (post.kind == Kind.GOAL) Column(Modifier.padding(top = 12.dp)) { GoalCard(post) }
                 if (game) Box(Modifier.padding(top = 8.dp)) { Standing(model, people, own, post, open) }
                 Marks(model, people, post, people.signedIn) { field.requestFocus(); keyboard?.show() }
@@ -558,7 +561,7 @@ internal fun PersonMenu(model: BacklitViewModel, people: SocialState, person: Pe
         DropdownMenu(more, { more = false }) {
             val own = person.did == people.known.me
             if (own && post != null && review != null) DropdownMenuItem({ Text(tr("Edit your review")) }, { more = false; review() })
-            else if (own && post != null && !post.rating && post.kind != Kind.GOAL && post.kind != Kind.VOTE) DropdownMenuItem({ Text(tr("Edit post")) }, { more = false; editing = true }, enabled = people.signedIn)
+            else if (own && post != null && !post.rating && post.kind != Kind.GOAL && post.kind != Kind.VOTE && post.kind != Kind.YEAR && post.kind != Kind.ALONG) DropdownMenuItem({ Text(tr("Edit post")) }, { more = false; editing = true }, enabled = people.signedIn)
             (if (post != null) model.social.linkTo(post) else model.social.linkTo(person))?.let { link -> DropdownMenuItem({ Text(tr("Send a link")) }, { more = false; model.social.send(link) }) }
             if (own && post != null) DropdownMenuItem({ Text(if (post.bluesky != null) tr("Delete here and on Bluesky") else tr("Delete post")) }, { more = false; asking = true }, enabled = people.signedIn)
             if (person.handle.isNotEmpty() && post == null) DropdownMenuItem({ Text(if (own) tr("Edit name and picture on Bluesky") else tr("Open on Bluesky")) }, { more = false; uris.openUri("https://bsky.app/profile/${person.handle}") })

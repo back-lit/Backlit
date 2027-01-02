@@ -282,5 +282,168 @@
    ],
    "added": 5
   }
+ },
+ {
+  "text": "Title,Status,Finished,Year\nA,Did not finish,2019,2018\nB,Unfinished,,\nC,Never played,,\nD,DNF,2019-03,\nE,,March 2021,\nF,Not completed,3/2020,\nG,Beaten,Mar 2018,\nH,,1932,\nI,Incomplete,,",
+  "says": {
+   "rows": [
+    {
+     "title": "A",
+     "shelf": "DROPPED",
+     "year": 2018,
+     "minutes": 0,
+     "started": null,
+     "ended": 17897,
+     "rough": "YEAR"
+    },
+    {
+     "title": "B",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "C",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "D",
+     "shelf": "DROPPED",
+     "minutes": 0,
+     "started": null,
+     "ended": 17956,
+     "rough": "MONTH"
+    },
+    {
+     "title": "E",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": 18687,
+     "rough": "MONTH"
+    },
+    {
+     "title": "F",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": 18322,
+     "rough": "MONTH"
+    },
+    {
+     "title": "G",
+     "shelf": "FINISHED",
+     "progress": 100,
+     "minutes": 0,
+     "started": null,
+     "ended": 17591,
+     "rough": "MONTH"
+    },
+    {
+     "title": "H",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "I",
+     "shelf": "BACKLOG",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    }
+   ],
+   "added": 9
+  }
+ },
+ {
+  "text": "Title,Status,Platform,Rating,Finished,Hours,Notes,Year\nPortal,Completed,PC,9,2015-01-02,3,First,2007\nPortal,Completed,Switch,8,2022-07-01,4,Again,2007\nPortal,Completed,Switch,8,2022-07-01,4,Again,2007\nDoom,Completed,PC,7,2001-01-01,10,,1993\nDoom,Playing,PS5,,,5,,2016\nFez,Backlog,PC,,,,,2012\nFEZ,Dropped,PC,5,2014,2,,2013",
+  "says": {
+   "rows": [
+    {
+     "title": "Portal",
+     "shelf": "FINISHED",
+     "year": 2007,
+     "tenths": 90,
+     "review": "First",
+     "ownedOn": "PC",
+     "progress": 100,
+     "minutes": 180,
+     "started": null,
+     "ended": 16437
+    },
+    {
+     "title": "Portal",
+     "shelf": "FINISHED",
+     "year": 2007,
+     "tenths": 80,
+     "review": "Again",
+     "ownedOn": "Switch",
+     "progress": 100,
+     "minutes": 240,
+     "started": null,
+     "ended": 19174
+    },
+    {
+     "title": "Portal",
+     "shelf": "FINISHED",
+     "year": 2007,
+     "tenths": 80,
+     "review": "Again",
+     "ownedOn": "Switch",
+     "progress": 100,
+     "minutes": 240,
+     "started": null,
+     "ended": 19174
+    },
+    {
+     "title": "Doom",
+     "shelf": "FINISHED",
+     "year": 1993,
+     "tenths": 70,
+     "ownedOn": "PC",
+     "progress": 100,
+     "minutes": 600,
+     "started": null,
+     "ended": 11323
+    },
+    {
+     "title": "Doom",
+     "shelf": "PLAYING",
+     "year": 2016,
+     "ownedOn": "PS5",
+     "minutes": 300,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "Fez",
+     "shelf": "BACKLOG",
+     "year": 2012,
+     "ownedOn": "PC",
+     "minutes": 0,
+     "started": null,
+     "ended": null
+    },
+    {
+     "title": "FEZ",
+     "shelf": "DROPPED",
+     "year": 2013,
+     "tenths": 50,
+     "ownedOn": "PC",
+     "minutes": 120,
+     "started": null,
+     "ended": 16071,
+     "rough": "YEAR"
+    }
+   ],
+   "added": 4
+  }
  }
 ]

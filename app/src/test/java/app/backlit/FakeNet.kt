@@ -118,8 +118,8 @@ class FakeNet(private val app: TestApp) {
     }
 
     /** What the app writes for a score that counts. */
-    fun rate(by: String, title: String, tenths: Int, hoursAgo: Int, text: String = "", kind: String = "finished", minutes: Int? = null, cover: String? = null, spoilers: Boolean = false): String {
-        val uri = share(by, title, hoursAgo, kind, tenths, minutes, text = text, cover = cover, spoilers = spoilers)
+    fun rate(by: String, title: String, tenths: Int, hoursAgo: Int, text: String = "", kind: String = "finished", minutes: Int? = null, cover: String? = null, spoilers: Boolean = false, feels: List<String> = emptyList()): String {
+        val uri = share(by, title, hoursAgo, kind, tenths, minutes, text = text, cover = cover, spoilers = spoilers, more = JsonObject(if (feels.isEmpty()) emptyMap() else mapOf("feels" to buildJsonArray { feels.forEach { add(JsonPrimitive("backlit:feel/${it.lowercase()}")) } })))
         val key = client.share + "/" + uri.substringAfterLast("/")
         records[by]!!.computeIfPresent(key) { _, had -> JsonObject(had + buildJsonObject { put("rating", true); put("about", markOf(title)); put("scored", "backlit:score/$tenths"); if (text.isNotEmpty()) put("said", markOf(title)) }) }
         return uri
@@ -182,13 +182,13 @@ class FakeNet(private val app: TestApp) {
             "com.atproto.sync.listReposByCollection" -> buildJsonObject { put("repos", buildJsonArray { records.filter { "${client.profile}/self" in it.value }.keys.forEach { add(buildJsonObject { put("did", it) }) } }) }
             "blue.microcosm.links.getManyToMany", "blue.microcosm.links.getManyToManyCounts" -> {
                 val (kind, field) = arg("source").split(":"); val to = arg("pathToOther"); require(!to.startsWith("."))
-                val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && (if ("." in field) (value[field.substringBefore(".")] as? JsonObject)?.get(field.substringAfter(".")) else value[field]).let { it as? JsonPrimitive }?.content == arg("subject") }.mapNotNull { (key, value) -> (value[to] as? JsonPrimitive)?.let { Triple(did, key.substringAfter("/"), it.content) } } }
+                val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && (if ("." in field) (value[field.substringBefore(".")] as? JsonObject)?.get(field.substringAfter(".")) else value[field]).let { it as? JsonPrimitive }?.content == arg("subject") }.flatMap { (key, value) -> (if (to.endsWith("[]")) (value[to.dropLast(2)] as? JsonArray).orEmpty() else listOfNotNull(value[to])).mapNotNull { it as? JsonPrimitive }.map { Triple(did, key.substringAfter("/"), it.content) } } }
                 if (path.endsWith("Counts")) buildJsonObject { put("counts_by_other_subject", buildJsonArray { hits.groupBy { it.third }.toSortedMap().forEach { (score, all) -> add(buildJsonObject { put("subject", score); put("total", all.size); put("distinct", all.distinctBy { it.first }.size) }) } }); put("cursor", JsonNull) }
                 else buildJsonObject { put("items", buildJsonArray { hits.drop(arg("cursor").ifEmpty { "0" }.toInt()).take(arg("limit").toInt()).forEach { (did, key, score) -> add(buildJsonObject { put("linkRecord", buildJsonObject { put("did", did); put("collection", kind); put("rkey", key) }); put("otherSubject", score) }) } }); (arg("cursor").ifEmpty { "0" }.toInt() + arg("limit").toInt()).let { on -> if (hits.size > on) put("cursor", "$on") else put("cursor", JsonNull) } }
             }
             "blue.microcosm.links.getBacklinks" -> {
                 val (kind, field) = arg("source").split(":")
-                fun points(value: JsonObject) = (if ("." in field) value[field.substringBefore(".")]?.jsonObject?.get(field.substringAfter(".")) else value[field])?.let { it as? JsonPrimitive }?.content
+                fun points(value: JsonObject) = if (field.endsWith("[]")) (value[field.dropLast(2)] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.find { it == arg("subject") } else (if ("." in field) value[field.substringBefore(".")]?.jsonObject?.get(field.substringAfter(".")) else value[field])?.let { it as? JsonPrimitive }?.content
                 val hits = records.filter { it.key.startsWith("did:") }.flatMap { (did, all) -> all.filter { (key, value) -> key.startsWith("$kind/") && arg("subject") == points(value) }.map { (key, value) -> Triple(did, key.substringAfter("/"), value["createdAt"]?.jsonPrimitive?.content.orEmpty()) } }.sortedByDescending { it.third }
                 val from = arg("cursor").ifEmpty { "0" }.toInt(); val most = arg("limit").toInt().coerceAtMost(pageOf)
                 buildJsonObject { put("total", hits.size); if (from + most < hits.size) put("cursor", "${from + most}"); put("records", buildJsonArray { hits.drop(from).take(most).forEach { (did, key, _) -> add(buildJsonObject { put("did", did); put("collection", kind); put("rkey", key) }) } }) }

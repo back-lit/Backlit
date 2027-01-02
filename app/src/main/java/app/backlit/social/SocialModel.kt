@@ -1,5 +1,9 @@
 package app.backlit.social
 
+import app.backlit.data.endDay
+import app.backlit.data.PlayState
+import app.backlit.data.Recap
+import app.backlit.ui.longDay
 import androidx.compose.foundation.layout.size
 import app.backlit.data.told
 import app.backlit.careful
@@ -138,7 +142,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
 
     fun refresh(force: Boolean = false) = scope.launch {
         val copy = launch { graph.vault.sync(always = force); if (!lookingNow.value) graph.vault.state.value.let { if (it.on && it.safe && it.found && state.value.known.returning) social.returned() } }
-        social.refresh(force); copy.join(); if (!lookingNow.value) offer(); if (state.value.signedIn) { settle(); keepUp() }
+        social.refresh(force); copy.join(); if (!lookingNow.value) offer(); if (state.value.signedIn) { settle(); keepUp(); along() }
     }
     /** The next page of everyone's shares. */
     fun more() = scope.launch { social.more() }
@@ -206,7 +210,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     init { scope.launch { graph.following = true; graph.vault.watch() } }
     init { scope.launch { state.map { it.known.me }.distinctUntilChanged().collectLatest { if (it != null) watch() } } }
 
-    private fun said(entry: GameEntry) = entry.game.let { listOf(it.title, it.year, it.tenths, it.review.trim(), it.shelf) }
+    private fun said(entry: GameEntry) = entry.game.let { listOf(it.title, it.year, it.tenths, it.review.trim(), it.shelf, it.moods, it.pace) }
     private fun opinion(entry: GameEntry) = entry.game.tenths to entry.game.review.trim()
     private val none = null to ""
 
@@ -321,7 +325,8 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     }
 
     /** The user's own words, beside those of others. */
-    fun look(title: String) = scope.launch { if (state.value.joined) { launch { social.count(title) }; social.talk(title) } }
+    fun feeling(word: String) = scope.launch { social.feeling(word) }
+    fun look(title: String) = scope.launch { if (state.value.joined) { launch { social.count(title) }; launch { social.feel(title) }; social.talk(title) } }
     fun moreReviews(title: String) = scope.launch { social.talk(title, further = true) }
     fun findBest() = scope.launch { social.findBest() }
 
@@ -451,6 +456,54 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         }
     }
 
+    /** Starts a game together with whoever joins. The user is in from the beginning. */
+    fun along(entry: GameEntry, starts: Long, audience: Audience, then: () -> Unit) {
+        if (sharingNow.value || entry.game.secret) return
+        sharingNow.value = true
+        doing {
+            try {
+                val art = graph.covers.art(entry.game); val game = entry.game
+                val draft = Draft(Kind.ALONG, game.title, game.year, game.steamAppId, game.igdbId, game.rawgId, cover = jpeg(art, 480, 720, 82), studio = tidy(game.studio, 80), starts = starts)
+                val post = social.share(draft, audience, fitting(tr("I start {1} on {2}. Who plays along?", game.title, longDay(starts))), if (audience == Audience.BLUESKY) jpeg(art, 1000, 1500, 86, 950_000) else null, 2 to 3, tr("Cover of {1}", game.title))
+                then()
+                say(Message(sharedWith(audience)))
+                social.along(post, reached(entry, starts))
+            } finally { sharingNow.value = false }
+        }
+    }
+
+    /** Joins, or leaves again. How far the user is goes along from then on. */
+    fun along(post: Post, on: Boolean) = doing { social.along(post, if (!on) null else entryOf(post)?.let { reached(it, post.starts!!) } ?: Reached()) }
+
+    private suspend fun entryOf(post: Post) = graph.library.all().told.find { core(it.game.title) == post.about }
+
+    /** Keeps what the others see of the user's way through the games they play along. A game that became private leaves. */
+    private suspend fun along() {
+        val k = state.value.known
+        for (like in k.likes.filter { it.by == k.me && it.choice == 0 && !it.done }) {
+            val post = state.value.post(like.subject)?.takeIf { it.kind == Kind.ALONG } ?: continue
+            val entry = graph.library.all().find { core(it.game.title) == post.about } ?: continue
+            val now = if (entry.game.secret) null else reached(entry, post.starts!!)
+            if (now != Reached(like.progress, like.minutes, like.done)) try { social.along(post, now) } catch (e: SocialException) { return }
+        }
+    }
+
+    /** The user's year as a post, with its best games. */
+    fun year(recap: Recap, audience: Audience, then: () -> Unit) {
+        if (sharingNow.value) return
+        sharingNow.value = true
+        doing {
+            try {
+                val best = (recap.best + recap.most.map { it.first }).distinctBy { it.game.id }.filter { !it.game.secret }.take(MOST_CHOICES)
+                val scores = best.map { e -> state.value.rated(e.game.title)?.takeIf { !it.friends }?.tenths }
+                val said = tr("My {1} in games: {2}", recap.year, best.joinToString(", ") { it.game.title })
+                social.share(Draft(Kind.YEAR, "", recap.year, minutes = recap.minutes.takeIf { it > 0 }, size = recap.finished.size, games = best.mapIndexed { i, e -> Listed(e.game.title, e.game.year, scores[i]) to jpeg(graph.covers.art(e.game), 240, 360, 80) }), audience, fitting(said))
+                then()
+                say(Message(sharedWith(audience)))
+            } finally { sharingNow.value = false }
+        }
+    }
+
     private fun sharedWith(audience: Audience) = when (audience) { Audience.FRIENDS -> tr("Shared with your friends"); Audience.BACKLIT -> tr("Shared on Backlit"); Audience.BLUESKY -> tr("Shared on Backlit and Bluesky") }
 
     /** The best cover there is, cut to this size. Left [whole], it only gets small enough to still fill it. */
@@ -505,7 +558,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
             val game = entry.game
             return Draft(
                 kindOf(game.shelf), game.title, game.year, game.steamAppId, game.igdbId, game.rawgId, game.tenths.takeIf { showScore }, entry.minutes.takeIf { showHours && it > 0 }, entry.platform,
-                game.review.trim(), spoilers && (game.review.isNotBlank() || pictured), cover, shot = shot?.first, shotSize = shot?.second ?: (16 to 9), rating = rating, progress = progressOf(entry), studio = tidy(game.studio, 80),
+                game.review.trim(), spoilers && (game.review.isNotBlank() || pictured), cover, shot = shot?.first, shotSize = shot?.second ?: (16 to 9), rating = rating, feels = if (rating) game.moodNames + listOfNotNull(game.pace?.english) else emptyList(), progress = progressOf(entry), studio = tidy(game.studio, 80),
             )
         }
 
@@ -518,7 +571,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         /** The newest post about a game says where it stood, and its rating what the user thought of it. The public shelves know the rest. */
         fun missingFrom(posts: List<Post>, page: PublicPage?, library: List<GameEntry>): Missing {
             val here = library.groupBy { core(it.game.title) }
-            val told = posts.filter { it.ofGame }.groupBy { it.about }.mapValues { (_, all) ->
+            val told = posts.filter { it.ofGame && it.kind != Kind.ALONG }.groupBy { it.about }.mapValues { (_, all) ->
                 val sorted = all.sortedByDescending { it.at }; val last = sorted.first(); val opinion = sorted.find { it.rating } ?: sorted.find { it.tenths != null || it.words.isNotEmpty() }
                 Returned(last.title, last.year, shelfOf(last.kind), opinion?.tenths, opinion?.words.orEmpty(), sorted.mapNotNull { it.minutes }.maxOrNull() ?: 0, sorted.firstOrNull { it.platform.isNotEmpty() }?.platform.orEmpty(), last.progress, last.at, last.studio, last.igdb, last.rawg)
             }
@@ -531,6 +584,12 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         private fun shelfOf(kind: Kind) = when (kind) { Kind.STARTED -> Shelf.PLAYING; Kind.FINISHED -> Shelf.FINISHED; Kind.WISHED -> Shelf.WISHLIST; Kind.DROPPED -> Shelf.DROPPED; else -> Shelf.BACKLOG }
 
         /** What the user said, or else what the hours and the usual length come to. */
+        /** What the user played of a game since [starts], and how far they are. */
+        fun reached(entry: GameEntry, starts: Long): Reached {
+            val done = entry.playthroughs.any { p -> p.playthrough.state == PlayState.FINISHED && (p.playthrough.endDay ?: Long.MIN_VALUE) >= starts }
+            return Reached(progressOf(entry).takeIf { !done }, entry.playthroughs.sumOf { p -> p.sessions.filter { it.playedOn >= starts }.sumOf { it.minutes } }.takeIf { it > 0 }, done)
+        }
+
         private fun progressOf(entry: GameEntry): Int? = if (entry.game.shelf != Shelf.PLAYING) null else entry.game.progress?.takeIf { it in 1..100 } ?: entry.game.times.first()?.takeIf { it > 0 && entry.minutes > 0 }?.let { (entry.minutes * 100 / it).coerceIn(1, 99) }
 
         /** What others see of the library. A score is only on it when that is public. */
@@ -545,7 +604,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
 
         /** The text of a post on Bluesky, where nobody can fold spoilers away, so they stay out. */
         fun wordsFor(draft: Draft): String {
-            val lead = when (draft.kind) { Kind.STARTED -> tr("Playing"); Kind.FINISHED -> tr("Finished"); Kind.DROPPED -> tr("Dropped"); Kind.PLANNED -> tr("Next up:"); Kind.WISHED -> tr("On my wishlist:"); Kind.LIST, Kind.GOAL, Kind.VOTE -> "" }
+            val lead = when (draft.kind) { Kind.STARTED -> tr("Playing"); Kind.FINISHED -> tr("Finished"); Kind.DROPPED -> tr("Dropped"); Kind.PLANNED -> tr("Next up:"); Kind.WISHED -> tr("On my wishlist:"); Kind.LIST, Kind.GOAL, Kind.VOTE, Kind.ALONG, Kind.YEAR -> "" }
             val on = draft.platform.takeIf { it.isNotBlank() && draft.kind != Kind.PLANNED && draft.kind != Kind.WISHED }?.let { " " + tr("on {1}", it) }.orEmpty()
             val time = draft.minutes?.let { if (draft.kind == Kind.STARTED) ", " + tr("{1} so far", hours(it)) else " " + if (draft.kind == Kind.FINISHED) tr("in {1}", hours(it)) else tr("after {1}", hours(it)) }.orEmpty()
             val points = draft.tenths?.let { ", " + tr("{1} out of 10", score(it)) }.orEmpty()

@@ -301,7 +301,7 @@ class FlowTest {
             waitFor("Find in your library")
             // Above, a swipe turns to the next game being played.
             ui.onRoot().performTouchInput { swipe(Offset(width * .9f, height * .75f), Offset(width * .1f, height * .75f), 200) }
-            waitFor("Search your notes")
+            waitFor("Statistics")
             ui.onRoot().performTouchInput { swipeRight() }
             waitFor("Find in your library")
             ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
@@ -371,7 +371,7 @@ class FlowTest {
             ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().assertIsDisplayed()
 
             ui.onNodeWithContentDescription("Profile").performClick()
-            waitFor("Search your notes")
+            waitFor("Statistics")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
             waitFor("Goals")
             ui.onNode(hasText("New goal") and hasClickAction()).press(ui)
@@ -427,7 +427,7 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
             ui.onNodeWithContentDescription("Profile").performClick()
-            waitFor("Search your notes")
+            waitFor("Statistics")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
             waitFor("in ${year.year}")
             if (year.minutes > 0 && year.finishes > 0) {
@@ -504,7 +504,7 @@ class FlowTest {
         val file = File(app.cacheDir, "share/backlit-recap-${YearReview.latest(app.sampleLibrary())}-0-all.png")
         ActivityScenario.launch(MainActivity::class.java).use { ui.shown();
             ui.onNodeWithContentDescription("Profile").performClick()
-            waitFor("Search your notes")
+            waitFor("Statistics")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
             waitFor("Share this year")
             ui.onNodeWithContentDescription("Share this year").performClick(); waitFor("Card 1 of")
@@ -924,7 +924,7 @@ class FlowTest {
         meanwhile { listOf("Braid", "Limbo").forEach { app.library.add(Game(title = it, shelf = Shelf.FINISHED)) } }
         meanwhile { app.library.add(Game(title = "Fez", shelf = Shelf.PLAYING), "PC").let { app.library.logSession(it, java.time.LocalDate.now().toEpochDay(), 240, ""); app.library.endCurrent(it, PlayState.FINISHED, java.time.LocalDate.now().toEpochDay()) } }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Home"); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
+            waitFor("Home"); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
             ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("New goal"); ui.onNode(hasText("New goal") and hasClickAction()).press(ui); waitFor("Save goal"); ui.onNode(hasText("Finish short games") and hasClickAction()).press(ui)
             ui.onNode(hasText("Save goal")).press(ui); waitFor("1 of 5")
             ui.onNode(hasText("Your awards") and hasClickAction()).press(ui); tap("Game of the year"); waitFor("Games you played in")
@@ -994,7 +994,7 @@ class FlowTest {
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
             back(); waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")
             ui.onAllNodes(hasText("Find the owl")).assertCountEquals(0)
-            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); waitFor("More appears here")
+            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); waitFor("More appears here")
             ui.onAllNodes(hasText("under 10 hours", substring = true)).assertCountEquals(0)
             ui.onAllNodes(hasText("Your awards")).assertCountEquals(0)
             ui.toLibrary(); ui.onAllNodes(hasText("Fez") and hasClickAction()).onFirst().performClick(); waitFor("Your log")
@@ -1040,7 +1040,7 @@ class FlowTest {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.toPlaying(); waitFor("Also playing")
-            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
+            ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
             ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).performClick(); tap("Celeste"); waitFor("More options")
             ui.onNode(hasText("Your log")).performClick(); waitFor("Second playthrough")
             tap("Play again"); waitFor("Platform")

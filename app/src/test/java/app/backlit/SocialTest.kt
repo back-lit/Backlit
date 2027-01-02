@@ -492,8 +492,8 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `joining and signing out leave the profile open`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); tab("Profile"); waitFor("Sign in or sign up")
-        net.joined(); becomeSignedIn(); waitFor("@robin.bsky.social"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Search your notes"); tab("Home"); waitFor("Following"); tab("Profile"); waitFor("@robin.bsky.social")
-        kotlinx.coroutines.runBlocking { app.social.leave(false) }; waitFor("Sign in or sign up"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Search your notes")
+        net.joined(); becomeSignedIn(); waitFor("@robin.bsky.social"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Statistics"); tab("Home"); waitFor("Following"); tab("Profile"); waitFor("@robin.bsky.social")
+        kotlinx.coroutines.runBlocking { app.social.leave(false) }; waitFor("Sign in or sign up"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Statistics")
     }
 
     @Test fun `the profile works with an empty library`() = open(before = { net.neighbourhood(); app.netUrl = net.url; Unit }, full = false) { waitFor("Profile"); tab("Profile"); waitFor("No entries yet"); waitFor("Sign in or sign up"); shoot("profile-empty") }
@@ -534,7 +534,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         }
     }
 
-    @Test fun `the dock jumps over what is between`() = joined { waitFor("Find people"); tab("Profile"); waitFor("Search your notes"); tab("Home"); ui.atHome(); tab("Library"); waitFor("Find in your library"); tab("Profile"); waitFor("Search your notes") }
+    @Test fun `the dock jumps over what is between`() = joined { waitFor("Find people"); tab("Profile"); waitFor("Statistics"); tab("Home"); ui.atHome(); tab("Library"); waitFor("Find in your library"); tab("Profile"); waitFor("Statistics") }
 
     // Ratings
 

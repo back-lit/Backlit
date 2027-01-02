@@ -505,3 +505,25 @@ body.in footer { display: none }
 .many .art:has(.chip) i { padding-bottom: 40px }
 [role=status] > .wide + input + .wide { margin-top: 12px }
 .mine .chips button:disabled[aria-pressed=false] { opacity: .5 }
+#toast .text { pointer-events: auto; margin-left: 12px; min-height: 32px; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px }
+.along { margin-top: 12px }
+.along > .line .button { flex: none }
+.along > .line .item, .along > .line .muted { display: block }
+.joined { padding: 8px 0 }
+.joined .bar { margin-top: 8px }
+.form > .labelled, .labelled > .chips { min-width: 0 }
+.little { display: flex; gap: 6px; margin-top: 6px }
+.little img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px }
+.covers img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; display: block }
+.covers button { opacity: 1 }
+.month { margin: 16px 0 }
+.month h2 { margin: 0 }
+.month .round:disabled { opacity: .3 }
+.many.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center }
+.day { min-height: 44px; border-radius: 12px; position: relative; isolation: isolate }
+.day::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ink); opacity: var(--heat, 0) }
+.day:disabled { color: var(--muted); cursor: default }
+.day[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: -2px }
+.over-day::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: var(--ink) }
+.mine > .chips + .labelled { margin-top: 16px }

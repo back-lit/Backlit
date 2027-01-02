@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.data.told
 import androidx.compose.ui.graphics.layer.drawLayer
 import app.backlit.Language
@@ -71,11 +74,18 @@ fun CardsScreen(model: BacklitViewModel, state: AppState, year: Int, month: Int,
     val pages = rememberPagerState { cards.size }
     val layers = List(Page.entries.size) { rememberGraphicsLayer() }
     val scope = rememberCoroutineScope()
+    val people by model.social.state.collectAsStateWithLifecycle()
+    var posting by rememberSaveable { mutableStateOf(false) }
+    if (posting) SheetFrame({ posting = false }) { leave ->
+        SheetTitle(tr("{1} in games", year), (recap.best + recap.most.map { it.first }).distinctBy { it.game.id }.take(4).joinToString(", ") { it.game.title })
+        ShareBar(model, people) { audience -> model.social.year(recap, audience, leave) }
+    }
     val c = Backlit.colors
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Ground()
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().systemBarsPadding()) {
             PageHeader(tr("Share"), back, Modifier.padding(horizontal = 20.dp)) {
+                if (year > 0 && month == 0 && people.signedIn && (recap.best.isNotEmpty() || recap.most.isNotEmpty())) Pill(tr("Post this year"), { posting = true })
                 if (cards.isNotEmpty()) RoundAction(Icons.Share, tr("Share this card"), {
                     val card = cards[pages.currentPage.coerceAtMost(cards.lastIndex)]
                     scope.launch { model.share(layers[card.ordinal].toImageBitmap().asAndroidBitmap(), "recap-$year-$month-${card.name.lowercase()}") }

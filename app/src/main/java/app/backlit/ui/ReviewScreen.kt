@@ -1,5 +1,14 @@
 package app.backlit.ui
 
+import app.backlit.data.Pace
+import app.backlit.data.MOODS
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import app.backlit.within
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
 import app.backlit.dates
@@ -128,10 +137,19 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                             }
                         },
                     )
-                    if (joined) {
+                    var feeling by rememberSaveable { mutableStateOf(false) }
+                    run {
                         FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                            Chip(spoilers, { spoilers = !spoilers }, tr("Spoilers"), small = true)
-                            if (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done) Chip(done, { done = !done }, tr("Finished"), small = true)
+                            val felt = (game.moodNames.map { tr(it) } + listOfNotNull(game.pace?.let { tr("{1} pace", it.label.within()) })).joinToString(", ")
+                            Chip(felt.isNotEmpty(), { feeling = !feeling }, felt.ifEmpty { tr("How it feels") }, small = true)
+                            if (joined) Chip(spoilers, { spoilers = !spoilers }, tr("Spoilers"), small = true)
+                            if (joined && (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done)) Chip(done, { done = !done }, tr("Finished"), small = true)
+                        }
+                        AnimatedVisibility(feeling, enter = expandVertically(Springs.fold) + fadeIn(tween(220)), exit = shrinkVertically(Springs.fold) + fadeOut(tween(120))) {
+                            Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(4.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MOODS.forEach { m -> val on = m in game.moodNames; Chip(on, { model.setFeel(game.id, if (on) game.moodNames - m else game.moodNames + m, game.pace) }, tr(m), small = true) } }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pace.entries.forEach { p -> val on = p == game.pace; Chip(on, { model.setFeel(game.id, game.moodNames, p.takeIf { !on }) }, tr("{1} pace", p.label), small = true) } }
+                            }
                         }
                     }
                 }

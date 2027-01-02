@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.within
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.shrinkVertically
@@ -120,6 +121,7 @@ internal fun OnBacklit(model: BacklitViewModel, game: Game, open: (String) -> Un
             Spread(tally.spread, people.rated(game.title)?.takeIf { !it.friends }?.tenths, Modifier.weight(1f), 56, digits = false)
         } else Muted(tr("{1} on Backlit so far", ratings(tally.count)))
     }
+    people.felt(game.title)?.most?.takeIf { it.isNotEmpty() }?.let { most -> Muted(tr("People find it {1}", most.joinToString(", ") { feelWord(it) }), modifier.padding(horizontal = 20.dp), Backlit.body) }
     if (friends.isNotEmpty()) Friends(people, friends, open, modifier.padding(horizontal = 20.dp))
     val wanting = remember(people.known, game.title) { people.wanting(game.title) }
     if (wanting.isNotEmpty()) {
@@ -133,6 +135,9 @@ internal fun OnBacklit(model: BacklitViewModel, game: Game, open: (String) -> Un
 }
 
 internal fun SocialState.reviewCount(title: String): Int = reviews(title).size.let { here -> if (here == 0) 0 else maxOf(here, talks[markOf(title)]?.total ?: 0) }
+
+/** "calm", and "slow-paced" for what is about the pace. */
+internal fun feelWord(feel: String): String = Pace.entries.find { it.english == feel }?.let { tr("{1}-paced", it.label.within()) } ?: tr(feel).within()
 
 /** The people someone follows who played it, as one line that folds out. */
 @Composable
@@ -272,8 +277,16 @@ internal fun Progress(post: Post) {
 }
 
 @Composable
-private fun Bar(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Backlit.colors.quiet)) {
+internal fun Bar(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Backlit.colors.quiet)) {
     Box(Modifier.fillMaxHeight().fillMaxWidth(part.coerceIn(0f, 1f)).clip(CircleShape).background(Backlit.colors.main))
+}
+
+/** A year, and the games that made it. */
+@Composable
+internal fun YearCard(model: BacklitViewModel, mine: OwnGames, post: Post) = Column(Modifier.fillMaxWidth()) {
+    Text(post.title, style = Backlit.section)
+    yearFacts(post).takeIf { it.isNotEmpty() }?.let { Muted(it, Modifier.padding(top = 4.dp)) }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { post.games.forEach { g -> Cover(artOf(model, mine, g.title, g.cover, post), g.title, 10.dp, Modifier.weight(1f, fill = false).widthIn(max = 96.dp).aspectRatio(2 / 3f), small = true) } }
 }
 
 /** The year's goal, reached. */

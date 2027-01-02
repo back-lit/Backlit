@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.data.Pace
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
@@ -80,7 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /** What there is to look at before anything is searched for. */
-private enum class Wall(val english: String) { NOW(mark("Played now")), BEST(mark("Best rated")), LOVED(mark("Loved")), LISTS(mark("Lists")), KNOWN(mark("Well known")); val label get() = tr(english) }
+private enum class Wall(val english: String) { NOW(mark("Played now")), BEST(mark("Best rated")), LOVED(mark("Loved")), MOOD(mark("By mood")), LISTS(mark("Lists")), KNOWN(mark("Well known")); val label get() = tr(english) }
 
 /** Made once. The list never changes. */
 private val wellKnown by lazy { popularGames.map { Tile(it.title, artOf(it.title, it.coverUrl), Game(title = it.title, year = it.year, priceId = it.appId, coverUrl = it.coverUrl), null, null) } }
@@ -107,9 +109,12 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
     val (people, ideas) = rememberDiscover(model, state)
     val wait = rememberWait()
     val mine = rememberMine(state)
-    val tabs = Wall.entries.filter { when (it) { Wall.NOW -> ideas.played.isNotEmpty(); Wall.BEST -> ideas.best.isNotEmpty(); Wall.LOVED -> ideas.loved.isNotEmpty(); Wall.LISTS -> ideas.lists.isNotEmpty(); Wall.KNOWN -> true } }
+    val tabs = Wall.entries.filter { when (it) { Wall.NOW -> ideas.played.isNotEmpty(); Wall.BEST -> ideas.best.isNotEmpty(); Wall.LOVED -> ideas.loved.isNotEmpty(); Wall.MOOD -> people.moods.isNotEmpty(); Wall.LISTS -> ideas.lists.isNotEmpty(); Wall.KNOWN -> true } }
     var chosen by rememberSaveable { mutableStateOf<Wall?>(null) }
     val tab = chosen?.takeIf { it in tabs } ?: tabs.first()
+    var mood by rememberSaveable { mutableStateOf<String?>(null) }
+    val feel = (mood ?: people.moods.firstOrNull()).takeIf { tab == Wall.MOOD }
+    LaunchedEffect(feel) { feel?.let { model.social.feeling(it) } }
     fun choose(game: Game) { val had = state.entries.having(game)?.game?.id; if (had != null) openGame(had) else placing = game }
     @Composable fun tile(post: Post, badge: String?, said: String?) = Tile(post.title, artOf(model, mine, post.title, post.cover, post), gameOf(post), badge, said)
 
@@ -120,7 +125,9 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             IconAction(Icons.Close, tr("Close"), back)
         }
         if (search == SearchState.Idle && tab != Wall.LISTS && tab != Wall.LOVED) {
+            if (feel != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) { people.moods.forEach { m -> Chip(m == feel, { mood = m }, Pace.entries.find { it.english == m }?.let { tr("{1} pace", it.label) } ?: tr(m), small = true) } }
             val tiles = when (tab) {
+                Wall.MOOD -> people.feeling[feel].orEmpty().map { tile(it, null, null) }
                 Wall.NOW -> ideas.played.map { (post, n) -> tile(post, null, trn(n, "1 person", "{n} people")) }
                 Wall.BEST -> ideas.best.map { (post, tally) -> tile(post, score(tally.average), ratings(tally.count)) }
                 else -> wellKnown

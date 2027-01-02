@@ -174,7 +174,7 @@ private fun Line(model: BacklitViewModel, people: SocialState, mine: OwnGames, o
 internal fun namesOf(names: List<String>) = when (names.size) { 1 -> names[0]; 2 -> tr("{1} and {2}", names[0], names[1]); else -> tr("{1} and {2} others", names[0], names.size - 1) }
 
 internal fun didWhat(one: Happening): String = when (one.what) {
-    What.LIKED_POST -> if (one.post!!.kind == Kind.VOTE) tr("voted on what you play next") else tr("liked {1}", thing(one.post))
+    What.LIKED_POST -> if (one.post!!.kind == Kind.VOTE) tr("voted on what you play next") else if (one.post.kind == Kind.ALONG) tr("plays {1} along with you", one.post.title) else tr("liked {1}", thing(one.post))
     What.LIKED_COMMENT -> tr("liked your comment")
     What.COMMENTED -> tr("commented on {1}", thing(one.post!!))
     What.ANSWERED -> tr("replied to your comment")

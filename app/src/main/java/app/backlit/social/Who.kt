@@ -108,6 +108,19 @@ class AddressBook(private val hosts: Hosts) {
     /** How many of the others voted for each game of a vote. [me] is left out, and so is their own vote, [mine], where only sums are to be had. */
     suspend fun votes(post: String, collection: String, me: String?, mine: Int?): Map<Int, Int>? = tally(post, "$collection:subject.uri", "choice", ::choiceIn, me, mine)
 
+    /** How a game felt. Only what each person said last counts, and nobody counts twice. */
+    suspend fun feels(game: String, collection: String): Felt? = try {
+        val some = mutableListOf<Triple<String, String, String>>()
+        var on: String? = null
+        for (page in 0 until 5) {
+            val json = ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToMany?" + query(listOf("subject" to game, "source" to "$collection:about", "pathToOther" to "feels[]", "limit" to "100") + listOfNotNull(on?.let { "cursor" to it }))).orThrow().json
+            json.all("items").forEach { r -> val by = r["linkRecord"].obj(); by?.text("did")?.let { did -> feelIn(r.text("otherSubject").orEmpty())?.let { some += Triple(did, by.text("rkey").orEmpty(), it) } } }
+            on = json.text("cursor") ?: break
+        }
+        val each = some.groupBy { it.first }.values.map { all -> all.maxOf { it.second }.let { last -> all.filter { it.second == last }.map { it.third }.toSet() } }
+        Felt(each.size, each.flatten().groupingBy { it }.eachCount())
+    } catch (e: IOException) { null }
+
     private suspend fun tally(subject: String, source: String, path: String, read: (String) -> Int?, me: String? = null, mine: Int? = null): Map<Int, Int>? = try {
         val asked = listOf("subject" to subject, "source" to source, "pathToOther" to path, "limit" to "100")
         val some = mutableListOf<kotlinx.serialization.json.JsonObject>()

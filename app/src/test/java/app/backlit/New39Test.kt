@@ -15,8 +15,8 @@ class New39Test : Renders(Look.DARK) {
     private fun all() = meanwhile { app.library.all() }
 
     @Test fun `a session is dialed, typed and put on a day of the week`() = open {
-        ui.toPlaying(); waitFor("Log session"); val before = all().flatMap { it.playthroughs }.flatMap { it.sessions }.map { it.id }.toSet()
-        ui.onNodeWithText("Log session").press(ui); waitFor("Where did you leave off?")
+        ui.toPlaying(); waitFor("Log"); val before = all().flatMap { it.playthroughs }.flatMap { it.sessions }.map { it.id }.toSet()
+        ui.onAllNodes(hasText("Log") and hasClickAction()).onFirst().press(ui); waitFor("Where did you leave off?")
         val dial = ui.onNodeWithContentDescription("Time played")
         dial.performSemanticsAction(SemanticsActions.SetProgress) { it(95f) }; ui.waitForIdle(); dial.assert(hasStateDescription("1\u00A0h\u00A035\u00A0m"))
         // A finger to the left turns it on, five minutes at a time.

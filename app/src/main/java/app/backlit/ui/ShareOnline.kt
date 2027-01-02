@@ -70,6 +70,10 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
     var time by rememberSaveable { mutableStateOf(true) }
     var spoilers by rememberSaveable { mutableStateOf(false) }
     val photos = remember(entry) { entry.playthroughs.flatMap { it.sessions }.sortedWith(compareByDescending<app.backlit.data.Session> { it.playedOn }.thenByDescending { it.id }).flatMap { it.photoFiles }.distinct().filter(model.covers::has).take(MOST_SHOWN) }
+    // A game still ahead, or only just begun, can be played along with others.
+    val can = game.shelf != Shelf.FINISHED && game.shelf != Shelf.DROPPED
+    var along by rememberSaveable { mutableStateOf(false) }
+    var starts by rememberSaveable { mutableStateOf(java.time.LocalDate.now().toEpochDay()) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
     val shot = photo?.takeIf { it in photos }
     val draft = SocialModel.draftOf(entry, points, time, spoilers, pictured = shot != null)
@@ -83,22 +87,26 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
                     Text(tr("Share"), Modifier.weight(1f), style = Backlit.currentTitle)
                     Pill(tr("Send as image"), { open("card/${game.id}") })
                 }
-                if (people.known.audience == Audience.BLUESKY) BlueskyPost(people, SocialModel.wordsFor(draft), art, game.title, shot?.takeIf { !spoilers }?.let(model.covers::file))
+                if (people.known.audience == Audience.BLUESKY) BlueskyPost(people, if (along) app.backlit.social.fitting(tr("I start {1} on {2}. Who plays along?", game.title, longDay(starts))) else SocialModel.wordsFor(draft), art, game.title, shot?.takeIf { !spoilers }?.let(model.covers::file))
                 else SceneCard(art.boxes, {}, height = 520.dp) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         GameTitle(game.title, listOf(36, 28, 24), Modifier.weight(1f), isHeading = false)
-                        draft.tenths?.let { Text(score(it), style = Backlit.numeral(44)) }
+                        draft.tenths?.takeIf { !along }?.let { Text(score(it), style = Backlit.numeral(44)) }
                     }
-                    Muted(joinDetails(draft.kind.alone, draft.platform, draft.minutes?.let(::hours)), Modifier.padding(top = 4.dp))
-                    if (draft.spoilers) Muted(if (draft.words.isEmpty()) tr("Your screenshot waits behind a tap") else if (shot == null) tr("Your review waits behind a tap") else tr("Your review and screenshot wait behind a tap"), Modifier.padding(top = 12.dp), Backlit.body)
+                    if (along) Muted(tr("Play along, starts {1}", longDay(starts)), Modifier.padding(top = 4.dp))
+                    else Muted(joinDetails(draft.kind.alone, draft.platform, draft.minutes?.let(::hours)), Modifier.padding(top = 4.dp))
+                    if (along) Unit
+                    else if (draft.spoilers) Muted(if (draft.words.isEmpty()) tr("Your screenshot waits behind a tap") else if (shot == null) tr("Your review waits behind a tap") else tr("Your review and screenshot wait behind a tap"), Modifier.padding(top = 12.dp), Backlit.body)
                     else if (draft.words.isNotEmpty()) Text(draft.words, Modifier.padding(top = 12.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (game.tenths != null) Chip(points, { points = !points }, tr("Score"))
-                    if (entry.minutes > 0) Chip(time, { time = !time }, tr("Hours"))
-                    if (game.review.isNotBlank() || shot != null) Chip(spoilers, { spoilers = !spoilers }, tr("Hide spoilers"))
+                    if (can) Chip(along, { along = !along }, tr("Play along"))
+                    if (!along && game.tenths != null) Chip(points, { points = !points }, tr("Score"))
+                    if (!along && entry.minutes > 0) Chip(time, { time = !time }, tr("Hours"))
+                    if (!along && (game.review.isNotBlank() || shot != null)) Chip(spoilers, { spoilers = !spoilers }, tr("Hide spoilers"))
                 }
-                if (photos.isNotEmpty()) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                if (along) DateField(tr("Starts"), starts, { it?.let { day -> starts = day } }, future = true)
+                if (!along && photos.isNotEmpty()) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                     Text(tr("Add a screenshot"), style = Backlit.item)
                     LazyRow(Modifier.fillMaxWidth().height(96.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(photos) { i, name ->
@@ -111,7 +119,7 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
                     }
                 }
             }
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) { if (people.signedIn) ShareBar(model, people) { model.social.share(entry, points, time, spoilers, it, shot, back) } else Ended(model, people) }
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) { if (people.signedIn) ShareBar(model, people) { if (along) model.social.along(entry, starts, it, back) else model.social.share(entry, points, time, spoilers, it, shot, back) } else Ended(model, people) }
         }
     }
 }

@@ -112,12 +112,12 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun tabs() = open {
         ui.atHome(); shoot("playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("library")
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); shoot("diary")
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); shoot("diary")
     }
 
     /** What stands under the favorites changes in place, and a list opens in the library. */
     @Test fun sides() = open(before = { meanwhile { app.library.all().filter { it.game.title in setOf("Hades", "Celeste", "Balatro") }.forEach { app.library.update(it.game.copy(lists = "Rainy days")) } } }) {
-        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
+        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); shoot("profile-statistics")
         ui.onNode(hasText("Lists") and hasClickAction()).press(ui); waitFor("Rainy days"); waitFor("3 games"); ui.mainClock.advanceTimeBy(1_000); ui.waitForIdle(); Thread.sleep(500); ui.waitForIdle(); shoot("profile-lists-own")
         ui.onNode(hasText("Rainy days") and hasClickAction()).press(ui); waitFor("Edit list"); ui.onNodeWithContentDescription("Library").assertIsSelected()
@@ -136,13 +136,13 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     }
 
     @Test fun logging() = open {
-        ui.toPlaying(); waitFor("Log session")
-        ui.onNodeWithText("Log session").press(ui); waitFor("Where did you leave off?"); shoot("log")
+        ui.toPlaying(); waitFor("Log")
+        ui.onAllNodes(hasText("Log") and hasClickAction()).onFirst().press(ui); waitFor("Where did you leave off?"); shoot("log")
     }
 
     @Test fun finishing() = open {
-        ui.toPlaying(); waitFor("Log session")
-        ui.onNode(hasText("Finish") and hasClickAction()).press(ui); waitFor("Move to Finished"); shoot("finish")
+        ui.toPlaying(); waitFor("Log")
+        ui.onNode((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).press(ui); waitFor("Move to Finished"); shoot("finish")
         ui.onNodeWithText("Move to Finished").press(ui); waitFor("moved to Finished"); shoot("finished")
     }
 
@@ -254,7 +254,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
                 if (minutes > 0 && i < today.dayOfMonth) app.library.logSession(ids[i / 3 % ids.size], today.toEpochDay() - i, minutes, "", emptyList())
             }
         }
-        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); shoot("diary-busy")
+        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); shoot("diary-busy")
     }
 
     @Test fun empty() = open(full = false) {
@@ -301,7 +301,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
     @Test fun year() = open {
         meanwhile { app.settings.setGoal(12) }
         ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
         waitFor("Goals"); shoot("year")
         // The month of the last evening, whatever day this runs on.
@@ -326,7 +326,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
 
     private fun reflect(row: String) {
         ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes")
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
         ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20")
         ui.onNode(hasText("Taste") and hasClickAction()).press(ui); waitFor("average over")
         if (row != "Taste") ui.onNode(hasText(row) and hasClickAction()).press(ui)
@@ -380,7 +380,7 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
             app.library.all().first { it.game.title == "Outer Wilds" }.current!!.sessions.single().let { app.library.updateSession(it.copy(photos = photos)) }
         }
         ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Search your notes"); ui.diary(); waitFor("Your picture 1 of 3"); shoot("diary-moments")
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); ui.diary(); waitFor("Your picture 1 of 3"); shoot("diary-moments")
         ui.onNodeWithContentDescription("Your picture 1 of 3").press(ui); waitFor("Close"); shoot("moment")
         ui.onNodeWithContentDescription("Close").performClick(); ui.waitForIdle()
         ui.cover("Outer Wilds").performClick(); waitFor("Edit session"); shoot("session-moments")
