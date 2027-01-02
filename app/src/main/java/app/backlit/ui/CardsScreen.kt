@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.told
 import androidx.compose.ui.graphics.layer.drawLayer
 import app.backlit.Language
 import app.backlit.tr
@@ -54,16 +55,16 @@ import java.time.format.TextStyle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Page { ALL, HOURS, MOST, FINISHED, BEST, LONGEST, AWARDS }
+private enum class Page { ALL, HOURS, MOST, NEW, FINISHED, BEST, LONGEST, AWARDS }
 
 /** A year or a month as cards, each of which can be sent on its own. */
 @Composable
 fun CardsScreen(model: BacklitViewModel, state: AppState, year: Int, month: Int, back: () -> Unit) {
-    val recap = remember(state.seen, year, month) { Recap(state.seen, year, month.takeIf { it > 0 }) }
-    val name = if (month == 0) "$year" else "${monthName(month)} $year"
+    val recap = remember(state.seen, year, month) { Recap(state.seen.told, year, month.takeIf { it > 0 }) }
+    val name = if (year == 0) tr("All time") else if (month == 0) "$year" else "${monthName(month)} $year"
     val cards = remember(recap) {
         listOfNotNull(
-            Page.ALL.takeIf { !recap.empty }, Page.HOURS.takeIf { recap.minutes > 0 }, Page.MOST.takeIf { recap.most.isNotEmpty() }, Page.FINISHED.takeIf { recap.finished.isNotEmpty() },
+            Page.ALL.takeIf { !recap.empty }, Page.HOURS.takeIf { recap.minutes > 0 }, Page.MOST.takeIf { recap.most.isNotEmpty() }, Page.NEW.takeIf { recap.minutes >= 300 && (recap.freshShare ?: 0) in 1..99 }, Page.FINISHED.takeIf { recap.finished.isNotEmpty() },
             Page.BEST.takeIf { recap.best.isNotEmpty() }, Page.LONGEST.takeIf { recap.daysPlayed > 1 }, Page.AWARDS.takeIf { recap.awards.isNotEmpty() },
         )
     }
@@ -110,6 +111,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
     val c = Backlit.colors
     val about = when (card) {
         Page.HOURS, Page.MOST -> recap.most.firstOrNull()?.first
+        Page.NEW -> recap.fresh.first().first
         Page.FINISHED -> recap.finished.lastOrNull()
         Page.BEST -> recap.best.first()
         Page.LONGEST -> recap.longestGame
@@ -132,7 +134,8 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 Page.HOURS -> {
                     val (value, unit) = hoursAndUnit(recap.minutes)
                     Text(value, Modifier.snug(104), style = Backlit.numeral(104), maxLines = 1)
-                    Text(if (unit == "h") if (value == "1") tr("hour played in {1}", name) else tr("hours played in {1}", name) else tr("minutes played in {1}", name), Modifier.padding(top = 16.dp), style = Backlit.section)
+                    if (recap.year == 0) Text(if (unit == "h") trn(value.replace(Regex("\\D"), "").toIntOrNull() ?: 2, "hour played", "hours played") else tr("minutes played"), Modifier.padding(top = 16.dp), style = Backlit.section)
+                    else Text(if (unit == "h") if (value == "1") tr("hour played in {1}", name) else tr("hours played in {1}", name) else tr("minutes played in {1}", name), Modifier.padding(top = 16.dp), style = Backlit.section)
                                         if (recap.minutesBefore > 0) Muted(against(recap.minutes, recap.minutesBefore, if (recap.month == null) "${recap.year - 1}" else null).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp), Backlit.body)
                     Muted(joinDetails(trn(recap.daysPlayed, "On 1 day", "On {n} days"), recap.genre?.let { tr("most of it {1}", tr(it.first)) }), Modifier.padding(top = 4.dp), Backlit.body)
                 }
@@ -142,6 +145,11 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                     GameTitle(entry.game.title, listOf(52, 44, 36, 28), Modifier.padding(top = 4.dp), isHeading = false)
                     hoursAndUnit(minutes).let { (value, unit) -> Numeral(value, unit, 52, Modifier.padding(top = 8.dp)) }
                     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.most.drop(1).take(4).forEach { (e, m) -> Fact(e.game.title, hours(m)) } }
+                }
+                Page.NEW -> {
+                    Numeral("${recap.freshShare}%", tr("of your time went to new games"), 104, unitStyle = Backlit.section)
+                    Muted(trn(recap.fresh.size, "1 game you had never played before", "{n} games you had never played before"), Modifier.padding(top = 8.dp), Backlit.body)
+                    Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.fresh.take(4).forEach { (e, m) -> Fact(e.game.title, hours(m)) } }
                 }
                 Page.FINISHED -> {
                     Numeral("${recap.finishes}", trn(recap.finishes, "game finished", "games finished"), 88, unitStyle = Backlit.section)
@@ -155,7 +163,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 }
                 Page.BEST -> {
                     val best = recap.best.first()
-                    Muted(tr("Best of {1}", name), style = Backlit.section)
+                    Muted(if (recap.year == 0) tr("Your best") else tr("Best of {1}", name), style = Backlit.section)
                     GameTitle(best.game.title, listOf(52, 44, 36, 28), Modifier.padding(top = 4.dp), isHeading = false)
                     Numeral(score(best.game.tenths!!), tr("out of 10"), 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
                     ScoreBlocks(best.game.tenths, Modifier.clearAndSetSemantics {})
@@ -175,7 +183,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                     }
                 }
                 Page.ALL -> {
-                    Text(name, style = Backlit.numeral(if (recap.month == null) 88 else 44))
+                    Text(name, style = Backlit.numeral(if (recap.month == null && recap.year > 0) 88 else 44))
                     Muted(joinDetails(recap.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, if (recap.finishes == 0) null else trn(recap.finishes, "1 game finished", "{n} games finished")).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
                     val shown = (recap.best + recap.most.map { it.first }).distinctBy { it.game.id }.take(6)
                     // Alone, it is the picture behind all of this already.
@@ -192,7 +200,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                     }
                 }
             }
-            Muted(if (card == Page.ALL) "Backlit" else tr("Backlit, {1}", name), Modifier.padding(top = 20.dp), Backlit.meta)
+            Muted(if (card == Page.ALL || recap.year == 0) "Backlit" else tr("Backlit, {1}", name), Modifier.padding(top = 20.dp), Backlit.meta)
         }
     }
 }

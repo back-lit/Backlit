@@ -6,7 +6,9 @@ import kotlin.random.Random
 
 /** How much time there is, by a game's usual length. */
 enum class Room(val english: String, val hours: IntRange?) {
-    ANY(mark("Any length"), null), SHORT(mark("Under 10 hours"), 0..9), MIDDLE(mark("10 to 40 hours"), 10..40), LONG(mark("Over 40 hours"), 41..Int.MAX_VALUE);
+    ANY(mark("Any length"), null), SHORT(mark("Under 10 hours"), 0..9), MIDDLE(mark("10 to 40 hours"), 10..40), LONG(mark("Over 40 hours"), 41..Int.MAX_VALUE),
+    /** These two go by the hours the user really has, which [Forecast] knows. */
+    WEEKEND(mark("Fits this weekend"), null), BEFORE(mark("Before the next release"), null);
 
     val label get() = tr(english)
 }
@@ -42,12 +44,13 @@ object Picks {
     /** [liked] is a genre in this game that the user rates above their average, with that genre's average. */
     data class Pick(val entry: GameEntry, val liked: Taste.Group?)
 
-    fun of(entries: List<GameEntry>, room: Room, mood: Mood, seed: Int, pace: Pace? = null): List<Pick> {
+    fun of(entries: List<GameEntry>, room: Room, mood: Mood, seed: Int, pace: Pace? = null, /** In minutes, for this player. */ most: Int? = null, tempo: Double? = null): List<Pick> {
         val taste = Taste(entries)
         val average = taste.average ?: 0
         val chance = Random(seed)
         return entries.filter { it.game.shelf == Shelf.BACKLOG }.sortedBy { it.game.id }.map { it to chance.nextInt(20) }
             .filter { (e, _) -> room.hours == null || e.game.lengthHours?.let { it in room.hours } == true }
+            .filter { (e, _) -> most == null || e.leftFor(tempo)?.let { it <= most } == true }
             .filter { (e, _) -> mood == Mood.ANY || (e.game.genreNames + e.game.traitNames).any { it in mood.kinds } || e.game.moodNames.any { it in mood.moods } }
             .filter { (e, _) -> pace == null || e.game.pace == pace }
             .map { (e, luck) ->

@@ -343,9 +343,15 @@ enum class Rough { MONTH, YEAR }
 /** One copy of a game: what it is for, and how it is owned. */
 data class GameCopy(val platform: String, val ownership: Ownership?) { val line get() = "$platform|${ownership?.name.orEmpty()}" }
 
+/** Without the games the user keeps to themselves. Whatever others get to see is made of these. */
+val List<GameEntry>.told: List<GameEntry> get() = if (none { it.game.secret }) this else filter { !it.game.secret }
+
 /** Every copy the user has, the one the game page names first. */
 val Game.copies: List<GameCopy> get() = listOf(GameCopy(ownedOn, ownership)).filter { it.platform.isNotBlank() || it.ownership != null } +
-    moreCopies.lines().filter { it.isNotBlank() }.map { line -> GameCopy(line.substringBeforeLast("|"), Ownership.entries.find { it.name == line.substringAfterLast("|") }) }
+    moreCopies.lines().filter { it.isNotBlank() }.map(::copyIn)
+
+/** A copy from its [GameCopy.line]. */
+fun copyIn(line: String) = GameCopy(line.substringBeforeLast("|"), Ownership.entries.find { it.name == line.substringAfterLast("|") })
 
 /** Every day this may have ended on. One, unless only the month or the year is known. */
 val Playthrough.span: LongRange? get() = endedOn?.let { on ->
@@ -535,6 +541,12 @@ data class GameEntry(
     /** The latest thing the user wrote down about where they are. What an automatic read wrote does not count. */
     val lastNote: Session?
         get() = (current ?: playthroughs.maxByOrNull { it.playthrough.id })?.sessions?.filter { it.note.isNotBlank() }?.maxWithOrNull(compareBy({ it.playedOn }, { it.id }))
+
+    /** [timeLeft] for someone who takes [tempo] times as long as most. */
+    fun leftFor(tempo: Double?): Int? = timeLeft?.let { left ->
+        val usual = game.lengthHours?.let { it * 60 } ?: return left
+        if (tempo == null || left != usual - (current?.minutes ?: 0)) left else ((usual * tempo).toInt() - (current?.minutes ?: 0)).takeIf { it > 0 } ?: left
+    }
 
     /** Minutes still to go. Null when there is no telling, as for a game without an end. */
     val timeLeft: Int?

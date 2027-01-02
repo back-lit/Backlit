@@ -148,6 +148,9 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
     val backup = if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved) }
     val files = if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) }
+    // The account keeps everything. A table is for doing something else with it.
+    val tableOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(model::exportTable) }
+    val table = if (!copy.safe || state.entries.isEmpty()) null else Setting(tr("Save as a spreadsheet"), null, tr("file spreadsheet csv excel sheets export"), { tableOut.launch("backlit-${LocalDate.now()}.csv") })
     val alerts = Setting(tr("Alerts"), null, tr("notifications remind replies likes ask sales steam after play note monthly recap")) { Alerts(model, state) }
     val shown = Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) }
     // Only where Android sends them to the browser.
@@ -180,7 +183,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
         if (part == SettingsPart.ACCOUNT) LaunchedEffect(people.joined) { if (!people.joined) back() }
         return SettingsPage(part.title, back) {
             when (part) {
-                SettingsPart.ACCOUNT -> account?.body?.invoke(this)
+                SettingsPart.ACCOUNT -> { account?.body?.invoke(this); table?.let { Column(Modifier.outset(20.dp)) { rows(listOf(it), null) } } }
                 SettingsPart.CONNECTIONS -> Column(Modifier.outset(20.dp)) { rows(linked + others, null) }
                 SettingsPart.ALERTS -> alerts.body(this)
                 SettingsPart.SHOW -> { shown.body(this); Slab(Modifier.fillMaxWidth()) { tiltRow(0.dp) } }
@@ -198,7 +201,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     fun page(to: SettingsPart) = { open("settings/${to.name}") }
     val typed = find.trim().lowercase()
     fun Setting.fits() = typed.isEmpty() || typed in "$title $words".lowercase()
-    val left = (listOfNotNull(account) + linked + others + listOfNotNull(updates, backup, files, alerts, shown, links, language, recent, tidy, removing, tour, credits)).filter { it.fits() }
+    val left = (listOfNotNull(account) + linked + others + listOfNotNull(updates, backup, files, table, alerts, shown, links, language, recent, tidy, removing, tour, credits)).filter { it.fits() }
     // With only one row left, there is nothing else to tap.
     val only = left.singleOrNull()?.takeIf { typed.isNotEmpty() }
     val focus = remember { FocusRequester() }
@@ -220,7 +223,8 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
                 Slab(Modifier.fillMaxWidth(), PaddingValues(16.dp), page(SettingsPart.ACCOUNT)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Face(me, 48)
-                        Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item); Muted(if (people.signedIn) me.at else tr("Needs a look")) }
+                        Column(Modifier.weight(1f)) { Text(me.short, style = Backlit.item); Muted(if (people.signedIn) me.at else tr("Needs a look"))
+                            if (people.signedIn && copy.on) Muted(if (copy.waiting || copy.busy || !copy.safe) tr("Saving your library") else tr("Library saved {1}", lately(copy.at)), style = Backlit.meta) }
                         Icon(Icons.Next, null, Modifier.size(20.dp), Backlit.colors.muted)
                     }
                 }
@@ -349,6 +353,9 @@ private fun Changes(model: BacklitViewModel, changes: List<Change>) = Slab(Modif
     }
     if (changes.size > most) TextButton({ most += 20 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Show older changes"), color = Backlit.colors.ink) }
 }
+
+/** The same, in minutes while it is that fresh. */
+private fun lately(at: Long): String = ((System.currentTimeMillis() - at) / 60_000).let { if (it < 1) tr("just now") else if (it < 60) trn(it.toInt(), "1 minute ago", "{n} minutes ago") else ago(at) }
 
 /** "14:05" today, and the day for anything older. */
 private fun ago(at: Long): String {

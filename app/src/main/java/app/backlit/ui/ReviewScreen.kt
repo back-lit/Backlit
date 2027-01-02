@@ -69,7 +69,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
     val scored = rememberSaveable { mutableStateOf(game.tenths) }.value
     val people by model.social.state.collectAsStateWithLifecycle()
     // Without an account there is nobody to choose between, and the page is only about the words.
-    val joined = people.joined && people.signedIn
+    val joined = people.joined && people.signedIn && !entry.game.secret
     val now = people.rated(game.title)
     var picked by rememberSaveable { mutableStateOf<Seen?>(null) }
     val seen = picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE

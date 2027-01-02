@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import app.backlit.within
+import app.backlit.data.copyIn
+import app.backlit.data.GameCopy
+import app.backlit.data.copies
+import kotlin.math.abs
 import app.backlit.dates
 import app.backlit.Language
 import app.backlit.mark
@@ -207,7 +212,7 @@ internal fun marksOf(game: Game): List<Mark> = listOf(tr("Story"), tr("With extr
 
 /** How long others took on one line, with the user's own hours running along it. */
 @Composable
-internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier) {
+internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier, tempo: Double? = null) {
     val game = entry.game
     val marks = marksOf(game)
     if (marks.isEmpty()) return
@@ -239,6 +244,10 @@ internal fun TimeToBeat(entry: GameEntry, modifier: Modifier = Modifier) {
             if (mine != null || fromIgdb) FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
                 if (mine != null) Text(mine, style = Backlit.meta.copy(fontWeight = Backlit.nav.fontWeight))
                 if (fromIgdb) Muted(tr("Times from IGDB"), style = Backlit.meta)
+            }
+            // Close to what most take, it says nothing new.
+            if (tempo != null && abs(tempo - 1) >= .1 && !game.lengthSet && game.shelf != Shelf.FINISHED) game.lengthHours?.let {
+                Text(tr("Usually {1}\u00A0h, about {2}\u00A0h for you", it, (it * tempo).roundToInt().coerceAtLeast(1)), Modifier.padding(top = 8.dp), style = Backlit.meta.copy(fontWeight = Backlit.nav.fontWeight))
             }
             if (fromIgdb && game.lengthSet && game.typicalHours != null) Muted(tr("You set its usual length to {1}\u00A0h", game.typicalHours), Modifier.padding(top = 4.dp), Backlit.meta)
         }
@@ -286,6 +295,7 @@ internal fun DetailsTable(entry: GameEntry, modifier: Modifier = Modifier, openC
     Lines(tr("Your copy"), listOf(
         tr("Played on") to entry.platform.ifBlank { if (openCopy != null) tr("Set platform") else "" },
         tr("Owned as") to (copyOf(game) ?: if (openCopy != null) tr("Set copy") else ""),
+        tr("Also on") to game.copies.drop(1).joinToString(", ") { joinWords(it.platform, it.ownership?.let { o -> "(${o.label.within()})" }).trim() },
         tr("Edition") to game.edition, tr("Condition") to game.condition?.label.orEmpty(), tr("Lent to") to game.lentTo,
         tr("Paid") to game.paid?.let { paid -> joinDetails(money(paid), perHour(paid, entry.minutes)?.let { tr("{1} an hour", money(it)) }) }.orEmpty(),
         tr("Leaves") to game.leavesOn?.takeIf { game.ownership == Ownership.SUBSCRIPTION }?.let(::fullDay).orEmpty(),
@@ -433,28 +443,40 @@ private val FactsSaver = Saver<Game, String>({ Json.encodeToString(it) }, { Json
 
 /** What it is played on and how the user has it, together. */
 @Composable
-internal fun CopyForm(entry: GameEntry, save: (String, Ownership?, Game) -> Unit) {
+internal fun CopyForm(entry: GameEntry, save: (List<GameCopy>, Game) -> Unit) {
     var facts by rememberSaveable(stateSaver = FactsSaver) { mutableStateOf(entry.game) }
-    var platform by rememberSaveable { mutableStateOf(entry.platform) }
-    var ownership by rememberSaveable { mutableStateOf(entry.game.ownership) }
+    // One line for each copy. The first is the one the game page names.
+    var copies by rememberSaveable { mutableStateOf(ArrayList((if (entry.game.moreCopies.isBlank()) listOf(GameCopy(entry.platform, entry.game.ownership)) else entry.game.copies).map { it.line })) }
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    val all = copies.map(::copyIn)
+    val here = all[at.coerceAtMost(all.lastIndex)]
+    fun change(to: GameCopy) { copies = ArrayList(copies.mapIndexed { i, line -> if (i == at) to.line else line }) }
     SheetTitle(tr("Your copy"), entry.game.title)
+    if (all.size > 1) Strip(8.dp) { items(all.size) { i -> Chip(i == at, { at = i }, all[i].platform.ifBlank { tr("Copy {1}", i + 1) }, small = true, role = Role.RadioButton) } }
     SectionTitle(tr("Played on"))
     // A system outside the six stands beside them under its own name.
-    val odd = entry.platform.takeIf { it.isNotBlank() && Platform.of(it) == null }
+    val odd = remember(at) { here.platform.takeIf { it.isNotBlank() && Platform.of(it) == null } }
+    val exact = remember(at) { here.platform }
+    val platform = here.platform
     Options(Platform.entries.map { Triple(it.label, iconOf(it.usual), Platform.of(platform) == it) } + listOfNotNull(odd?.let { Triple(it, Icons.Pad, platform == it) })) { i ->
         val to = Platform.entries.getOrNull(i)
-        platform = when {
+        change(here.copy(platform = when {
             to == null -> if (platform == odd) "" else odd!!
             Platform.of(platform) == to -> ""
             // Keep the more exact name that is already there.
-            Platform.of(entry.platform) == to -> entry.platform
+            Platform.of(exact) == to -> exact
             else -> to.nameFor(entry.game)
-        }
+        }))
     }
     SectionTitle(tr("Owned as"), Modifier.padding(top = 8.dp))
-    Options(Ownership.entries.map { Triple(it.label, iconOf(it), ownership == it) }) { i -> ownership = Ownership.entries[i].takeIf { it != ownership } }
-    CopyFacts(facts, ownership) { facts = it }
-    MainButton(tr("Save"), { save(platform, ownership, facts) }, Modifier.fillMaxWidth().padding(top = 8.dp))
+    Options(Ownership.entries.map { Triple(it.label, iconOf(it), here.ownership == it) }) { i -> change(here.copy(ownership = Ownership.entries[i].takeIf { it != here.ownership })) }
+    if (at == 0) CopyFacts(facts, here.ownership) { facts = it }
+    FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
+        // An empty one to fill in is enough.
+        if (all.none { it.platform.isBlank() && it.ownership == null }) TextButton({ copies = ArrayList(copies + GameCopy("", null).line); at = copies.lastIndex }, Modifier.heightIn(min = 48.dp)) { Text(tr("Another copy"), color = Backlit.colors.ink) }
+        if (all.size > 1) TextButton({ copies = ArrayList(copies.filterIndexed { i, _ -> i != at }); at = 0 }, Modifier.heightIn(min = 48.dp)) { Text(tr("Remove this copy"), color = Backlit.colors.ink) }
+    }
+    MainButton(tr("Save"), { save(all, facts) }, Modifier.fillMaxWidth().padding(top = 8.dp))
 }
 
 @Composable

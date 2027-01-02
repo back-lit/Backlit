@@ -81,7 +81,7 @@ fun StatisticsPart(model: BacklitViewModel, state: AppState, openGame: (Long, St
     val parts = @Composable { if (all.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(8.dp)) { all.forEach { Chip(it == part, { chosen = it }, it.label, small = true, role = Role.Tab) } } }
     when (part) {
         StatPart.YEAR -> YearPart(model, state, openGame, open, complete = all.size == StatPart.entries.size, parts)
-        StatPart.HABITS -> HoursPart(model, state, openGame, parts)
+        StatPart.HABITS -> HoursPart(model, state, openGame, open, parts)
         StatPart.TASTE -> TastePart(model, state, openGame, ranked, parts)
     }
 }
@@ -92,12 +92,15 @@ internal fun Unready(parts: @Composable () -> Unit) = Box(Modifier.fillMaxWidth(
 
 /** Figures over the whole log, or one year of it. One chart, and the rest as lists. */
 @Composable
-private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, parts: @Composable () -> Unit) {
+private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, open: (String) -> Unit, parts: @Composable () -> Unit) {
     var year by rememberSaveable { mutableIntStateOf(0) }
     val years = remember(state.entries) { YearReview.years(state.entries) }
     val seen = rememberWorked(model.worked, "hours $year", state.entries.size, state.entries) { Statistics(state.entries, year.takeIf { it > 0 }) } ?: return Unready(parts)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
-        parts()
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { parts() }
+            if (seen.minutes > 0) IconAction(Icons.Share, if (year == 0) tr("Share all of it") else tr("Share this year"), { open("cards/$year/0") })
+        }
         if (seen.years.isEmpty() && seen.platforms.isEmpty()) Empty(tr("Nothing to count yet"), tr("Log a few sessions first."))
         else {
             if (years.size > 1) Strip(8.dp) {

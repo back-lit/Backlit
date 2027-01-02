@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.told
 import app.backlit.tr
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,7 @@ private const val MOST = 16
 @Composable
 fun ShareListScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     val (name, ids) = remember { model.sharing }
-    val games = ids.mapNotNull(state::entry)
+    val games = ids.mapNotNull(state::entry).told
     LaunchedEffect(games.isEmpty()) { if (games.isEmpty()) back() }
     if (games.isEmpty()) return
     val scored = games.any { it.game.tenths != null }

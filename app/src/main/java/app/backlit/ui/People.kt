@@ -167,7 +167,7 @@ fun ListsScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -> Uni
 }
 
 @Composable
-fun FindPeopleScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -> Unit) {
+fun FindPeopleScreen(model: BacklitViewModel, state: AppState, open: (String) -> Unit, back: () -> Unit) {
     val people by model.social.state.collectAsStateWithLifecycle()
     val suggested by model.social.suggested.collectAsStateWithLifecycle()
     var words by rememberSaveable { mutableStateOf("") }
@@ -189,7 +189,14 @@ fun FindPeopleScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -
                 val now = suggested
                 if (now == null) Waiting(tr("Looking for people you know"), wait, Modifier.fillMaxWidth()) { FaintPeople() }
                 else Column(Modifier.after(wait)) {
-                    if (now.fromBluesky.isEmpty() && now.followedBy == null) Muted(tr("Nobody you follow on Bluesky uses Backlit yet"), style = Backlit.body)
+                    val who = remember(people.known, people.tastes) { (people.known.posts.keys + people.tastes.keys).filter { it != people.known.me && it !in people.known.follows && !people.known.hidden(it) && now.fromBluesky.none { p -> p.did == it } } }
+                    val alike = rememberAlike(state, people, who).filterValues { it >= ALIKE }.entries.sortedByDescending { it.value }.take(5)
+                    if (alike.isNotEmpty()) {
+                        SectionTitle(tr("People who score like you"), Modifier.padding(bottom = 8.dp))
+                        alike.forEachIndexed { i, (did, much) -> if (i > 0) HorizontalDivider(color = Backlit.colors.line); PersonRow(model, people, people.person(did), true, open, tr("{1}% alike", much)) }
+                        if (now.fromBluesky.isNotEmpty() || now.followedBy != null) Spacer(Modifier.height(32.dp))
+                    }
+                    if (now.fromBluesky.isEmpty() && now.followedBy == null && alike.isEmpty()) Muted(tr("Nobody you follow on Bluesky uses Backlit yet"), style = Backlit.body)
                     if (now.fromBluesky.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { SectionTitle(tr("Already on your Bluesky"), Modifier.weight(1f)); Muted("${now.fromBluesky.size}") }
                         Muted(tr("Follows here stay in Backlit"), Modifier.padding(top = 4.dp, bottom = 8.dp))
@@ -211,10 +218,10 @@ fun FindPeopleScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -
 }
 
 @Composable
-private fun PersonRow(model: BacklitViewModel, people: SocialState, person: Person, here: Boolean, open: (String) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+private fun PersonRow(model: BacklitViewModel, people: SocialState, person: Person, here: Boolean, open: (String) -> Unit, said: String? = null) = Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).then(if (here) Modifier.clickable(role = Role.Button) { open("person/${person.did}") } else Modifier).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Face(person, 48)
-        Column { Text(person.short, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis); Muted(if (here) person.at else tr("{1}, not on Backlit", person.at), maxLines = 1) }
+        Column { Text(person.short, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis); Muted(said ?: if (here) person.at else tr("{1}, not on Backlit", person.at), maxLines = 1) }
     }
     if (here) FollowButton(model, people, person)
 }

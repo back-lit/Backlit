@@ -325,7 +325,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("card/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack -> ShareScreen(model, state.entry(stack.arguments?.getLong("id") ?: 0), back) }
                     composable("join") { JoinScreen(model, { if (!nav.popBackStack("home", false)) back() }, back) }
                     composable("activity") { ActivityScreen(model, state, open, back) }
-                    composable("people") { FindPeopleScreen(model, open, back) }
+                    composable("people") { FindPeopleScreen(model, state, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
                     composable("person/{did}/{what}") { stack -> PersonShares(model, stack.arguments?.getString("did").orEmpty(), stack.arguments?.getString("what").orEmpty(), open, back) }
                     composable("lists") { ListsScreen(model, open, back) }

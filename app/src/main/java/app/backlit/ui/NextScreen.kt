@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.told
 import androidx.compose.runtime.derivedStateOf
 import app.backlit.data.GameEntry
 import androidx.compose.foundation.layout.asPaddingValues
@@ -115,9 +116,12 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
     val any = room == Room.ANY && mood == Mood.ANY && pace == null
     // What the user put first goes first, until they ask for something else.
     val leads = saved.firstOrNull { it.game.shelf == Shelf.BACKLOG }?.game?.id?.takeIf { any }
-    val picks = remember(state.seen, room, mood, pace, leads) { Picks.of(state.seen, room, mood, seed, pace).sortedBy { it.entry.game.id != leads } }
-    val pick = picks.getOrNull(if (picks.isEmpty()) 0 else at % picks.size)
     val seen = remember(state.entries) { Forecast(state.entries, LocalDate.now().toEpochDay()) }
+    val next = remember(state.seen) { state.seen.filter { e -> e.game.shelf == Shelf.WISHLIST && e.game.releasedOn?.let { it - seen.today in 2..120 } == true }.minByOrNull { it.game.releasedOn!! }?.game }
+    fun most(of: Room) = when (of) { Room.WEEKEND -> seen.weekend; Room.BEFORE -> next?.let { seen.until(it.releasedOn!!) }; else -> null }?.takeIf { it >= 60 }
+    fun named(of: Room) = if (of == Room.BEFORE && next != null) tr("Before {1} is out", next.title) else of.label
+    val picks = remember(state.seen, room, mood, pace, leads) { Picks.of(state.seen, room, mood, seed, pace, most(room), seen.tempo).sortedBy { it.entry.game.id != leads } }
+    val pick = picks.getOrNull(if (picks.isEmpty()) 0 else at % picks.size)
     // While a game is dragged, the order lives here. It is saved when the finger lifts.
     var order by remember(saved) { mutableStateOf(saved) }
     var dragged by remember { mutableStateOf<Long?>(null) }
@@ -135,7 +139,7 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
 
     var asking by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    if (asking) SheetFrame({ asking = false }) { leave -> AskForm(model, people, remember { (listOfNotNull(pick?.entry) + saved + picks.map { it.entry } + backlog).filter { it.game.shelf == Shelf.BACKLOG }.distinctBy { it.game.id }.take(60) }, leave) }
+    if (asking) SheetFrame({ asking = false }) { leave -> AskForm(model, people, remember { (listOfNotNull(pick?.entry) + saved + picks.map { it.entry } + backlog).told.filter { it.game.shelf == Shelf.BACKLOG }.distinctBy { it.game.id }.take(60) }, leave) }
     if (adding) SheetFrame({ adding = false }) { LineUp(model, backlog) }
     val art = pick?.let { model.covers.art(it.entry.game) }
     val scroll = rememberLazyListState()
@@ -176,12 +180,17 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
                         }
                         // Only what the backlog can answer.
                         Box(Modifier.padding(top = 12.dp)) { Strip(8.dp) {
-                            item { Choice(room.label, Room.entries.filter { r -> r == Room.ANY || r == room || backlog.any { it.game.lengthHours != null && it.game.lengthHours in r.hours!! } }.map { it.label to (it == room) }, room != Room.ANY) { label -> room = Room.entries.first { it.label == label }; at = 0 } }
+                            item { Choice(
+                                named(room),
+                                Room.entries.filter { r -> r == Room.ANY || r == room || (if (r.hours != null) backlog.any { it.game.lengthHours != null && it.game.lengthHours in r.hours } else most(r)?.let { much -> backlog.any { e -> e.leftFor(seen.tempo)?.let { it <= much } == true } } == true) }
+                                    .map { named(it) to (it == room) },
+                                room != Room.ANY,
+                            ) { label -> room = Room.entries.first { named(it) == label }; at = 0 } }
                             item { Choice(mood.label, Mood.entries.filter { m -> m == Mood.ANY || m == mood || backlog.any { e -> (e.game.genreNames + e.game.traitNames).any { it in m.kinds } || e.game.moodNames.any { it in m.moods } } }.map { it.label to (it == mood) }, mood != Mood.ANY) { label -> mood = Mood.entries.first { it.label == label }; at = 0 } }
                             val paces = Pace.entries.filter { p -> backlog.any { it.game.pace == p } }
                             if (paces.isNotEmpty()) item { Choice(pace?.let { tr("{1} pace", it.label) } ?: tr("Any pace"), listOf(tr("Any pace") to (pace == null)) + paces.map { it.label to (it == pace) }, pace != null) { label -> pace = paces.find { it.label == label }; at = 0 } }
                         } }
-                        if (people.signedIn && backlog.size >= 2) OpenRow(tr("Ask others"), null, { asking = true }, Modifier.padding(top = 8.dp), tr("Let people on Backlit vote"), 0.dp)
+                        if (people.signedIn && backlog.told.size >= 2) OpenRow(tr("Ask others"), null, { asking = true }, Modifier.padding(top = 8.dp), tr("Let people on Backlit vote"), 0.dp)
                     }
                 }
             }

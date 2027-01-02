@@ -62,7 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
-import app.backlit.data.Device
+import app.backlit.data.Platform
+import app.backlit.data.ownSystems
 import app.backlit.data.GameEntry
 import app.backlit.data.LibraryView
 import app.backlit.data.OwnList
@@ -102,11 +103,12 @@ private val byTitle = compareBy<GameEntry, String>(String.CASE_INSENSITIVE_ORDER
 /** What the library shows. The bar at the bottom sets it, and the page above follows. */
 @Stable
 internal class Finder(
-    shelf: MutableState<Shelf?>, device: MutableState<Device?>, list: MutableState<String?>, automatic: MutableState<String?>,
+    shelf: MutableState<Shelf?>, system: MutableState<Platform?>, list: MutableState<String?>, automatic: MutableState<String?>,
     find: MutableState<String>, finding: MutableState<Boolean>, open: MutableState<Boolean>, shaping: MutableState<String?>,
 ) {
     var shelf by shelf
-    var device by device
+    /** What the user has or played it on. */
+    var system by system
     var list by list
     var automatic by automatic
     var find by find
@@ -133,11 +135,11 @@ internal class Finder(
     }
 
     /** What can be chosen from, and how many each choice would leave, follows the shelf. */
-    fun here(state: AppState) = state.seen.filter { (shelf == null || it.game.shelf == shelf) && (device == null || device in it.devices) }
+    fun here(state: AppState) = state.seen.filter { (shelf == null || it.game.shelf == shelf) && (system == null || system in it.ownSystems) }
 
     /** A list begins with all of its games. A shelf chosen after it narrows it down. */
-    fun pick(list: OwnList) { choose(list = list.name.takeIf { this.list != it }); shelf = null; device = null }
-    fun all() { list = null; automatic = null; device = null }
+    fun pick(list: OwnList) { choose(list = list.name.takeIf { this.list != it }); shelf = null; system = null }
+    fun all() { list = null; automatic = null; system = null }
     fun choose(list: String? = null, automatic: String? = null) { this.list = list; this.automatic = automatic }
 }
 
@@ -147,14 +149,14 @@ private const val TURN = 60f
 @Composable
 internal fun rememberFinder(): Finder {
     val shelf = rememberSaveable { mutableStateOf<Shelf?>(null) }
-    val device = rememberSaveable { mutableStateOf<Device?>(null) }
+    val system = rememberSaveable { mutableStateOf<Platform?>(null) }
     val list = rememberSaveable { mutableStateOf<String?>(null) }
     val automatic = rememberSaveable { mutableStateOf<String?>(null) }
     val find = rememberSaveable { mutableStateOf("") }
     val finding = rememberSaveable { mutableStateOf(false) }
     val open = rememberSaveable { mutableStateOf(false) }
     val shaping = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember { Finder(shelf, device, list, automatic, find, finding, open, shaping) }
+    return remember { Finder(shelf, system, list, automatic, find, finding, open, shaping) }
 }
 
 /** Search, shelves and the user's own lists in one row, where the thumb is. [modifier] brings the glass. */
@@ -221,7 +223,7 @@ private fun RowScope.Shelves(state: AppState, finder: Finder, gap: Dp = 8.dp, on
         if (state.lists.isNotEmpty()) item { Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 28.dp).background(Backlit.colors.line)) }
         items(state.lists, key = { "list-${it.name}" }) { l -> one(finder.list == l.name, { finder.pick(l) }, l.name, counts[l.name] ?: 0) }
     }
-    val narrowed = finder.automatic != null || finder.device != null
+    val narrowed = finder.automatic != null || finder.system != null
     Box {
         IconAction(Icons.Sort, tr("Sort and filter"), { finder.open = true }, Modifier.semantics { if (narrowed) stateDescription = tr("Filter on") })
         if (narrowed) Box(Modifier.align(Alignment.TopEnd).offset((-10).dp, 10.dp).size(8.dp).clip(CircleShape).background(Backlit.colors.edge))
@@ -243,7 +245,7 @@ internal fun FinderSheets(model: BacklitViewModel, state: AppState, finder: Find
 private fun draft(finder: Finder, here: List<GameEntry>): SmartList {
     val automatic = finder.automatic
     return SmartList(
-        name = "", shelves = finder.shelf?.name.orEmpty(), tags = automatic?.takeIf { a -> here.any { a in it.game.genreNames || a in it.game.traitNames || a in it.game.moodNames } }.orEmpty(),
+        name = "", shelves = finder.shelf?.name.orEmpty(), platforms = finder.system?.name.orEmpty(), tags = automatic?.takeIf { a -> here.any { a in it.game.genreNames || a in it.game.traitNames || a in it.game.moodNames } }.orEmpty(),
         longest = 10.takeIf { automatic == "Under 10 hours" }, shortest = 40.takeIf { automatic == "Over 40 hours" }, service = Service.entries.find { it.label == automatic },
     ).let { if (automatic == "10 to 40 hours") it.copy(shortest = 10, longest = 40) else it }
 }
@@ -264,15 +266,20 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         state.lists.forEach { l -> Chip(finder.list == l.name, { finder.pick(l); leave() }, l.name, count = state.seen.count(l::has), small = true) }
     }
     // Only worth the room once there is something to tell apart.
-    val devices = Device.entries.filter { d -> state.seen.any { d in it.devices } }
-    if (devices.size > 1 || finder.device != null) Part(tr("Played on")) { devices.forEach { d -> Chip(finder.device == d, { finder.device = d.takeIf { finder.device != it }; leave() }, d.label, small = true) } }
+    val systems = Platform.entries.filter { p -> state.seen.any { p in it.ownSystems } }
+    if (systems.size > 1 || finder.system != null) Part(tr("Played on")) {
+        // Counted without this choice, or every other one would say 0.
+        val open = state.seen.filter { finder.shelf == null || it.game.shelf == finder.shelf }
+        systems.forEach { p -> Chip(finder.system == p, { finder.system = p.takeIf { finder.system != it }; leave() }, p.label, count = open.count { p in it.ownSystems }, small = true) }
+    }
     automaticCounts(here).forEach { (title, names) ->
         Part(title) { names.forEach { (name, games) -> Chip(finder.automatic == name, { finder.choose(automatic = name.takeIf { finder.automatic != it }); leave() }, tr(name), count = games, small = true) } }
     }
     val series = rememberSeries(state).size
     Column(Modifier.fillMaxWidth().acrylic()) {
         if (series > 0) { OpenRow(tr("Series"), trn(series, "1 series", "{n} series"), { go("series") }); Line() }
-        val kept = finder.automatic?.let { name -> joinDetails(tr(name), finder.shelf?.label?.within()) }
+        // A list has no rule for what is paused or has no end.
+        val kept = joinDetails(finder.automatic?.takeIf { it !in MODES }?.let { tr(it) }, finder.system?.label, finder.shelf?.label?.within()).takeIf { finder.automatic !in MODES && (finder.automatic != null || finder.system != null) }
         if (kept != null && state.lists.none { it.name == kept }) { OpenRow(tr("Keep this filter as a list"), null, { model.save(draft(finder, here).copy(name = kept)); leave() }, under = kept); Line() }
         OpenRow(tr("New list"), null, { finder.open = false; finder.shaping = "" })
         Line()

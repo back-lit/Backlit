@@ -96,11 +96,13 @@ class Library(
     suspend fun setProgress(gameId: Long, percent: Int?) = edit(gameId) { it.copy(progress = percent?.coerceIn(0, 100)) }
 
     /** What it is played on and how the user has it. A playthrough that says otherwise is corrected with it. */
-    suspend fun setCopy(gameId: Long, platform: String, ownership: Ownership?) = db.withTransaction {
+    suspend fun setCopy(gameId: Long, platform: String, ownership: Ownership?, /** Other copies of the same game. */ more: List<GameCopy> = emptyList()) = db.withTransaction {
         val entry = dao.entry(gameId) ?: return@withTransaction
-        dao.update(entry.game.copy(ownedOn = platform.trim(), ownership = ownership))
+        val others = more.map { GameCopy(it.platform.trim(), it.ownership) }.filter { it.platform.isNotEmpty() || it.ownership != null }
+        dao.update(entry.game.copy(ownedOn = platform.trim(), ownership = ownership, moreCopies = others.joinToString("\n") { it.line }))
         val latest = (entry.current ?: entry.playthroughs.maxByOrNull { it.playthrough.id })?.playthrough
-        if (latest != null && latest.platform != platform.trim()) dao.update(latest.copy(platform = platform.trim()))
+        // Played on one of the other copies, it stays there.
+        if (latest != null && latest.platform != platform.trim() && others.none { it.platform.equals(latest.platform, true) }) dao.update(latest.copy(platform = platform.trim()))
     }
 
     /** What was shared about a game that lost it here. It is no change of mind, so it leaves no trace among the scores. */
@@ -949,6 +951,8 @@ class Library(
     }
 
     // Collection and what it cost
+
+    suspend fun setSecret(gameId: Long, on: Boolean) = edit(gameId) { it.copy(secret = on) }
 
     suspend fun setCollection(gameId: Long, change: (Game) -> Game) = edit(gameId, change)
 

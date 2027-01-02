@@ -1,5 +1,7 @@
 package app.backlit.social
 
+import androidx.compose.foundation.layout.size
+import app.backlit.data.told
 import app.backlit.careful
 import app.backlit.trn
 import app.backlit.tr
@@ -147,7 +149,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
 
     private val suggestedNow = MutableStateFlow<Suggestions?>(null)
     val suggested = suggestedNow.asStateFlow()
-    fun suggest() = doing { suggestedNow.value = social.suggestions() }
+    fun suggest() { doing { suggestedNow.value = social.suggestions() }; doing { social.tasteAround() } }
     /** Null when Bluesky did not answer. */
     suspend fun search(words: String): List<Found>? = try { social.search(words) } catch (e: SocialException) { null }
 
@@ -183,6 +185,9 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     fun wayOf(query: String?) = Way.read(query, social.client.share)
     fun send(link: String) = graph.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     fun remove(reply: Reply) = doing { social.remove(reply) }
+    /** What the user shared about one game, in any place. */
+    fun about(people: SocialState, title: String): List<Post> = people.known.let { k -> k.posts[k.me].orEmpty() }.filter { it.ofGame && it.about == core(title) }
+    fun remove(posts: List<Post>) = doing { posts.forEach { social.remove(it) }; say(Message(trn(posts.size, "Post deleted", "{n} posts deleted"))) }
     fun remove(post: Post, then: () -> Unit = {}) = doing { social.remove(post); then(); say(Message(if (post.bluesky != null) tr("Deleted here and on Bluesky") else tr("Post deleted"))) }
     fun setAudience(audience: Audience) = social.setAudience(audience)
 
@@ -229,7 +234,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         val titles by lazy { all.mapTo(HashSet()) { core(it.game.title) } }
         for (e in all) {
             val old = prev[e.game.id] ?: continue
-            if (old === e || said(old) == said(e)) continue
+            if (old === e || e.game.secret || said(old) == said(e)) continue
             val shared = state.value.rated(old.game.title)
             val rates = state.value.known.rates
             val first = old.game.tenths == null && e.game.tenths != null && rates != null && rates != Seen.PHONE
@@ -252,7 +257,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     private suspend fun settle() = turn.withLock {
         games@ for ((id, new) in state.value.known.owed) {
             if (id in writing.value) continue
-            var entry = graph.library.entry(id)
+            var entry = graph.library.entry(id)?.takeIf { !it.game.secret }
             var told = false
             var last: GameEntry? = null
             while (entry != null) {
@@ -266,7 +271,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
                 // Changed on this phone while it was on its way.
                 val sent = entry
                 last = sent
-                entry = graph.library.entry(id)?.takeIf { said(it) != said(sent) }
+                entry = graph.library.entry(id)?.takeIf { !it.game.secret && said(it) != said(sent) }
                 if (entry != null && id in writing.value) continue@games
             }
             social.paid(id)
@@ -290,7 +295,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     /** The user changed their mind about a game, which others see as a post of its own. */
     suspend fun again(entry: GameEntry) {
         val title = entry.game.title
-        if (!posts(state.value, title)) return
+        if (entry.game.secret || !posts(state.value, title)) return
         val had = state.value.rated(title)
         social.owe(mapOf(entry.game.id to true), mapOf(entry.game.id to Due(if (had != null) state.value.seen(title) else state.value.known.rates!!, had?.spoilers ?: false, again = true)))
         social.keepOwed()
@@ -298,6 +303,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
 
     /** What the user decided about one rating, which is also what happens with the next ones. */
     fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false, /** As a post of its own, as the user changed their mind. */ again: Boolean = false) = scope.launch {
+        if (entry.game.secret) return@launch
         social.setRates(to)
         turn.withLock { try {
             // With nothing said here there is nothing to show, and what was shared before stays as it is.
@@ -387,7 +393,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
             if (page.plain != shown.plain) publish(page)
             val goal = page.goal ?: return
             if (goal.done < goal.target || goal.year in state.value.known.told || state.value.known.let { k -> k.posts[k.me].orEmpty().any { it.kind == Kind.GOAL && it.year == goal.year } }) return
-            val best = YearReview(graph.library.entries.first(), goal.year).finished.mapNotNull { e -> state.value.rated(e.game.title)?.takeIf { !it.friends }?.tenths?.let { e to it } }.maxByOrNull { it.second }
+            val best = YearReview(graph.library.entries.first().told, goal.year).finished.mapNotNull { e -> state.value.rated(e.game.title)?.takeIf { !it.friends }?.tenths?.let { e to it } }.maxByOrNull { it.second }
             social.tell(Draft(Kind.GOAL, "", goal.year, size = goal.target, done = goal.done, games = listOfNotNull(best?.let { (e, t) -> Listed(e.game.title, e.game.year, t) to jpeg(graph.covers.art(e.game), 240, 360, 80) })))
         } catch (e: SocialException) { }
     }
@@ -399,7 +405,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
 
     /** [shot] is the file of one of the pictures on the log of the game. */
     fun share(entry: GameEntry, showScore: Boolean, showHours: Boolean, spoilers: Boolean, audience: Audience, shot: String? = null, then: () -> Unit) {
-        if (sharingNow.value) return
+        if (sharingNow.value || entry.game.secret) return
         sharingNow.value = true
         doing {
             try {
@@ -415,8 +421,9 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     }
 
     /** A list, with the covers of its first games. [image] is the picture of it for a post. */
-    fun share(name: String, games: List<GameEntry>, scores: Boolean, audience: Audience, image: Bitmap?, then: () -> Unit) {
-        if (sharingNow.value) return
+    fun share(name: String, all: List<GameEntry>, scores: Boolean, audience: Audience, image: Bitmap?, then: () -> Unit) {
+        val games = all.told
+        if (sharingNow.value || games.isEmpty()) return
         sharingNow.value = true
         doing {
             try {
@@ -435,7 +442,7 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         sharingNow.value = true
         doing {
             try {
-                val some = games.take(MOST_CHOICES)
+                val some = games.told.take(MOST_CHOICES)
                 val named = some.map { it.game.title }.let { tr("{1} or {2}", it.dropLast(1).joinToString(", "), it.last()) }
                 social.share(Draft(Kind.VOTE, "", games = some.map { Listed(it.game.title, it.game.year) to jpeg(graph.covers.art(it.game), 240, 360, 80) }, size = some.size), audience, fitting(tr("What should I play next: {1}?", named)))
                 then()
@@ -529,10 +536,10 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
         /** What others see of the library. A score is only on it when that is public. */
         fun pageFor(entries: List<GameEntry>, target: Int, year: Int, publicScore: (String) -> Int?): PublicPage {
             fun listed(e: GameEntry, tenths: Int? = null) = Listed(e.game.title, e.game.year, tenths)
-            val lately = entries.sortedWith(compareByDescending<GameEntry> { it.lastPlayedOn ?: Long.MIN_VALUE }.thenByDescending { it.game.id })
+            val lately = entries.told.sortedWith(compareByDescending<GameEntry> { it.lastPlayedOn ?: Long.MIN_VALUE }.thenByDescending { it.game.id })
             val shelves = listOf("playing" to setOf(Shelf.PLAYING), "want" to setOf(Shelf.WISHLIST, Shelf.BACKLOG), "finished" to setOf(Shelf.FINISHED)).mapNotNull { (id, of) -> lately.filter { it.game.shelf in of }.takeIf { it.isNotEmpty() }?.let { ShelfPage(id, it.size, it.take(MOST_SHELVED).map(::listed)) } }
-            val chosen = entries.favored().sortedWith(rankOrder)
-            val best = chosen.ifEmpty { entries.filter { publicScore(it.game.title) != null }.sortedByDescending { publicScore(it.game.title) } }.take(4)
+            val chosen = entries.told.favored().sortedWith(rankOrder)
+            val best = chosen.ifEmpty { entries.told.filter { publicScore(it.game.title) != null }.sortedByDescending { publicScore(it.game.title) } }.take(4)
             return PublicPage(target.takeIf { it > 0 }?.let { Goal(year, it, YearReview(entries, year).finishes) }, shelves, best.map { listed(it, publicScore(it.game.title)) })
         }
 

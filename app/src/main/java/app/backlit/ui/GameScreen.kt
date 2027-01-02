@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import app.backlit.trn
+import androidx.compose.material3.AlertDialog
+import app.backlit.data.tempo
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -151,13 +154,14 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                     when (tab) {
                         GameTab.ABOUT -> {
                             val loading = visit?.loading ?: (game.id in lookingUp)
+                            val tempo = remember(state.entries) { tempo(state.entries) }
                             val seen = shown.without(state.preferences.hidden)
                             val about = @Composable {
                                 if (game.about.isNotEmpty() || loading) About(game, loading, inner)
                                 else if (visit == null) trouble[game.id]?.let { Trouble(it, { model.refreshAbout(shown) }, { openSheet(Sheet(Sheet.Kind.MATCH, game.id)) }, inner.padding(horizontal = 20.dp)) }
                                 ScreenshotRow(game, loading && game.about.isEmpty(), inner)
                             }
-                            val length = @Composable { TimeToBeat(shown, inner) }
+                            val length = @Composable { TimeToBeat(shown, inner, tempo) }
                             val here = @Composable { OnBacklit(model, game, open, inner) }
                             val others = @Composable { Others(game, inner) }
                             val rating = @Composable {
@@ -244,7 +248,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                 // Capitals leave the bottom of their line empty, so the next one moves up into it.
                 Modifier.layout { words, room -> words.measure(room).let { layout(it.width, it.height - 8.dp.roundToPx()) { it.place(0, 0) } } },
             )
-            val made = madeBy(game)
+            val made = joinDetails(madeBy(game), tr("Private").takeIf { visit == null && game.secret })
             if (made.isNotEmpty()) Muted(made, Modifier.padding(top = 4.dp), Backlit.body)
             // What it comes down to stands on the first screen, before anything that can be changed.
             if (visit == null && (game.tenths != null || shown.minutes > 0 && !along)) Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(24.dp)) {
@@ -426,7 +430,7 @@ private fun Countdown(model: BacklitViewModel, game: Game, change: () -> Unit, m
             else -> Text(if (days == 1L) tr("Tomorrow") else if (days == 0L) tr("Out today") else tr("Out now"), style = Backlit.numeral(56))
         }
         Row(Modifier.fillMaxWidth().padding(top = if (days == null) 0.dp else 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Muted(if (past != null) tr("The day is not known") else if (on == null) tr("Set one to count down to it") else if (days!! < 0) tr("Since {1}", longDay(on)) else longDay(on), Modifier.weight(1f), Backlit.body)
+            Muted(if (past != null) tr("The day is not known") else if (on == null) tr("Set one to count down to it") else if (days!! < 0) tr("Since {1}", longDay(on)) else joinDetails(longDay(on), moved(game)), Modifier.weight(1f), Backlit.body)
             Pill(if (on == null) tr("Set a day") else tr("Change"), change, does = tr("Change the release day"))
         }
         if (game.price != null) Text(
@@ -505,18 +509,29 @@ fun ScoreSteps(tenths: Int, onChange: (Int?) -> Unit, round: Boolean = false, sc
 @Composable
 private fun GameMenu(model: BacklitViewModel, entry: GameEntry, openSheet: (Sheet) -> Unit, openShare: () -> Unit, onArt: Boolean, visit: Visit?) {
     var open by remember { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val people by model.social.state.collectAsStateWithLifecycle()
+    val shared = remember(people.known.posts, entry.game.title) { model.social.about(people, entry.game.title) }
     Box {
         if (visit != null && visit.leave == null) return@Box
         RoundAction(Icons.More, tr("More options"), { open = true }, onArt = onArt)
         if (visit != null) DropdownMenu(open, { open = false }) { DropdownMenuItem({ Text(tr("Not part of this series")) }, { open = false; visit.leave?.invoke() }) }
         else DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text(tr("Share")) }, { open = false; openShare() })
+            if (!entry.game.secret) DropdownMenuItem({ Text(tr("Share")) }, { open = false; openShare() })
             DropdownMenuItem({ Text(tr("Edit details")) }, { open = false; openSheet(Sheet(Sheet.Kind.DETAILS, entry.game.id)) })
             DropdownMenuItem({ Text(if (entry.game.aboutSource == null) tr("Find description") else tr("Update description")) }, { open = false; model.refreshAbout(entry) })
             if (entry.game.aboutSource != null) DropdownMenuItem({ Text(tr("Remove description")) }, { open = false; model.removeAbout(entry.game.id) })
             if (entry.game.phonePackage != null) DropdownMenuItem({ Text(tr("Stop counting phone play time")) }, { open = false; model.stopPhone(entry.game.id) })
+            DropdownMenuItem({ Text(if (entry.game.secret) tr("Stop keeping it private") else tr("Keep private")) }, { open = false; model.setSecret(entry, !entry.game.secret); if (!entry.game.secret && shared.isNotEmpty()) asking = true })
             DropdownMenuItem({ Text(tr("Delete game")) }, { open = false; model.deleteGame(entry) })
         }
+        if (asking) AlertDialog(
+            { asking = false },
+            title = { Text(trn(shared.size, "Delete your post about it too?", "Delete your {n} posts about it too?")) },
+            text = { Text(tr("Others can still see what you shared before.")) },
+            confirmButton = { TextButton({ asking = false; model.social.remove(shared) }, enabled = shared.isNotEmpty()) { Text(tr("Delete"), color = Backlit.colors.ink) } },
+            dismissButton = { TextButton({ asking = false }) { Text(tr("Keep"), color = Backlit.colors.ink) } },
+        )
     }
 }
 

@@ -71,9 +71,12 @@ class OwnList(val name: String, private val kept: List<SmartList>) {
 fun ownLists(entries: List<GameEntry>, kept: List<SmartList>): List<OwnList> =
     (kept.map { it.name } + entries.flatMap { it.game.listNames }).distinctBy { it.lowercase() }.sortedBy { it.lowercase() }.map { name -> OwnList(name, kept.filter { it.name.equals(name, ignoreCase = true) }) }
 
+/** What the user has it on or played it on. Empty when they never said. */
+val GameEntry.ownSystems: Set<Platform> get() = (playthroughs.map { it.playthrough.platform } + game.copies.map { it.platform }).mapNotNullTo(mutableSetOf(), Platform::of)
+
 /** The user's own copies when they are known, and otherwise everything the game came out on. */
 fun GameEntry.systems(): Set<Platform> =
-    (playthroughs.map { it.playthrough.platform } + game.ownedOn).filter { it.isNotBlank() }.ifEmpty { game.platforms.split("|") }.mapNotNullTo(mutableSetOf(), Platform::of)
+    (playthroughs.map { it.playthrough.platform } + game.copies.map { it.platform }).filter { it.isNotBlank() }.ifEmpty { game.platforms.split("|") }.mapNotNullTo(mutableSetOf(), Platform::of)
 
 /** The user's own games just above and just below a score. */
 class Neighbours(val above: GameEntry?, val same: List<GameEntry>, val below: GameEntry?) {

@@ -1,5 +1,6 @@
 package app.backlit
 
+import app.backlit.data.GameCopy
 import app.backlit.data.Backup
 import app.backlit.data.Rough
 import android.app.Application
@@ -405,10 +406,16 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setProgress(gameId: Long, percent: Int?) = run { noted(gameId, percent?.let { tr("{1}% done", it) } ?: tr("Progress removed"), "progress") { library.setProgress(gameId, percent) } }
 
+    /** Nothing about a private game leaves the phone, apart from the copy of the library that only the user can read. */
+    fun setSecret(entry: GameEntry, on: Boolean) = run {
+        val undo = reversible(entry.game.id, if (on) tr("Made private") else tr("No longer private")) { library.setSecret(entry.game.id, on) }
+        outbox.send(Message(if (on) tr("Only you see {1} now", entry.game.title) else tr("{1} is no longer private", entry.game.title), undo))
+    }
+
     /** [facts] holds what goes with the copy: its price, condition or subscription. */
-    fun setCopy(gameId: Long, platform: String, ownership: Ownership?, facts: Game) = run {
+    fun setCopy(gameId: Long, platform: String, ownership: Ownership?, facts: Game, more: List<GameCopy> = emptyList()) = run {
         noted(gameId, tr("Your copy changed"), "copy") {
-            library.setCopy(gameId, platform, ownership)
+            library.setCopy(gameId, platform, ownership, more)
             library.setCollection(gameId) { it.copy(paid = facts.paid, condition = facts.condition, edition = facts.edition.trim(), lentTo = facts.lentTo.trim(), service = facts.service, leavesOn = facts.leavesOn) }
         }
     }

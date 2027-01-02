@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.told
 import androidx.compose.foundation.layout.width
 import app.backlit.data.steamPage
 import app.backlit.data.Game
@@ -282,7 +283,7 @@ internal fun LibraryScreen(
     val finding = find.isNotBlank()
     val shelf = finder.shelf.takeIf { !finding }
     val order = Order.of(state.preferences.order)
-    val here = remember(state.seen, shelf, finder.device, finding) { if (finding) state.seen else finder.here(state) }
+    val here = remember(state.seen, shelf, finder.system, finding) { if (finding) state.seen else finder.here(state) }
     val list = state.lists.find { it.name == finder.list && !finding }
     LaunchedEffect(here, state.lists, finding) {
         if (finding) return@LaunchedEffect
@@ -308,13 +309,13 @@ internal fun LibraryScreen(
     val written = remember(state.seen, find, finding, selecting) { if (finding && !selecting) search(state.seen, find).distinctBy { listOf(it.entry.game.id, it.kind, it.day, it.at.first, it.text) } else emptyList() }
     val behind = remember(state.seen) { state.seen.mapNotNull { it.game.parentId }.groupingBy { it }.eachCount() }
 
-    val filter = joinDetails(finder.device?.label?.takeIf { !finding }, list?.name ?: automatic?.let { tr(it) }).ifEmpty { null }
+    val filter = joinDetails(finder.system?.label?.takeIf { !finding }, list?.name ?: automatic?.let { tr(it) }).ifEmpty { null }
     // The wishlist begins with what is on sale. Then comes what is not out yet, and last what only waits for a better price.
     val wishes = remember(shown, shelf, selecting) { if (shelf == Shelf.WISHLIST && !selecting) Wishlist(shown, java.time.LocalDate.now()) else null }
     // What was typed or chosen starts at its first game.
     val grid = rememberLazyGridState()
     OnAgain(Tab.LIBRARY) { if (grid.firstVisibleItemIndex > 12) grid.scrollToItem(12); grid.animateScrollToItem(0) }
-    val asked = listOf(shelf, finder.device, list?.name, automatic, order, find)
+    val asked = listOf(shelf, finder.system, list?.name, automatic, order, find)
     var before by rememberSaveable { mutableStateOf(asked.toString()) }
     LaunchedEffect(asked) { if (before != asked.toString()) { before = asked.toString(); grid.scrollToItem(0) } }
     val view = state.preferences.view
@@ -353,7 +354,7 @@ internal fun LibraryScreen(
                             val all = ids.isNotEmpty() && chosen.orEmpty().containsAll(ids)
                             TextButton({ model.choose(if (all) chosen.orEmpty() - ids.toSet() else chosen.orEmpty() + ids) }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp), shown.isNotEmpty()) { Text(if (all) tr("Select none") else tr("Select all"), color = Backlit.colors.ink, style = Backlit.nav) }
                         }
-                        else (filter ?: shelf?.label)?.takeIf { shown.isNotEmpty() }?.let { name -> IconAction(Icons.Share, tr("Share this list"), { model.sharing = name to shown.map { it.game.id }; open("sharelist") }) }
+                        else (filter ?: shelf?.label)?.takeIf { shown.told.isNotEmpty() }?.let { name -> IconAction(Icons.Share, tr("Share this list"), { model.sharing = name to shown.map { it.game.id }; open("sharelist") }) }
                         if (selecting) Unit
                         else if (list != null) TextButton({ finder.shaping = list.name }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Edit list"), color = Backlit.colors.ink, style = Backlit.nav) }
                         else if (filter != null) TextButton({ finder.all() }, Modifier.offset(x = if (staged) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(tr("Show every game"), color = Backlit.colors.ink, style = Backlit.nav) }

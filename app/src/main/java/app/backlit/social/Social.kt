@@ -233,6 +233,13 @@ data class SocialState(
     fun friendsOn(title: String): List<Post> = core(title).let { about ->
         known.follows.filter { !known.hidden(it) }.mapNotNull { did -> known.posts[did].orEmpty().filter { it.ofGame && it.about == about }.let { all -> all.find { it.rating } ?: all.firstOrNull() } }.sortedWith(compareByDescending<Post> { it.tenths ?: -1 }.thenByDescending { it.at })
     }
+    /** Those the user follows who have this game on their list of games to play. */
+    fun wanting(title: String): List<Person> = core(title).let { about ->
+        val told = friendsOn(title).associateBy { it.by }
+        known.follows.filter { !known.hidden(it) }.filter { did ->
+            told[did]?.let { it.kind == Kind.WISHED || it.kind == Kind.PLANNED } ?: known.pages[did]?.shelves?.find { it.id == "want" }?.games.orEmpty().any { core(it.title) == about }
+        }.map(::person)
+    }
     fun reviews(title: String): List<Post> = known.let { k -> talks[markOf(title)]?.uris.orEmpty().filter { fit(it.removePrefix("at://").substringBefore("/")) }.mapNotNull(::post).filter { it.words.isNotEmpty() } }
     val activity: List<Happening> by lazy { happenings(known) }
     /** How much of it the user has not looked at. */
@@ -1321,6 +1328,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** Reads the scores of a few people, once while the app is open. Those of the people followed are here already. */
+    suspend fun tasteAround() = taste(known.let { k -> (k.near + k.others).filter { k.posts[it].orEmpty().count { p -> p.tenths != null } < 3 } + k.near })
+
     private suspend fun taste(who: List<String>) = coroutineScope {
         val asked = who.distinct().filter { it != known.me && it !in known.follows && it !in live.value.tastes && !known.hidden(it) }.take((TASTED - live.value.tastes.size).coerceIn(0, 20))
         asked.map { did -> async { limit.withPermit { try {

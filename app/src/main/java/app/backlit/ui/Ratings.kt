@@ -121,6 +121,15 @@ internal fun OnBacklit(model: BacklitViewModel, game: Game, open: (String) -> Un
         } else Muted(tr("{1} on Backlit so far", ratings(tally.count)))
     }
     if (friends.isNotEmpty()) Friends(people, friends, open, modifier.padding(horizontal = 20.dp))
+    val wanting = remember(people.known, game.title) { people.wanting(game.title) }
+    if (wanting.isNotEmpty()) {
+        val names = when (wanting.size) { 1 -> wanting[0].short; 2 -> tr("{1} and {2}", wanting[0].short, wanting[1].short); else -> tr("{1} and {2} others", wanting[0].short, wanting.size - 1) }
+        val too = game.shelf == Shelf.WISHLIST || game.shelf == Shelf.BACKLOG
+        Muted(
+            if (wanting.size == 1) { if (too) tr("{1} wants to play it too", names) else tr("{1} wants to play it", names) } else if (too) tr("{1} want to play it too", names) else tr("{1} want to play it", names),
+            modifier.clickable(role = Role.Button, onClickLabel = tr("Open the page of {1}", wanting[0].short)) { open("person/${wanting[0].did}") }.heightIn(min = 48.dp).padding(horizontal = 20.dp).wrapContentHeight(), Backlit.body,
+        )
+    }
 }
 
 internal fun SocialState.reviewCount(title: String): Int = reviews(title).size.let { here -> if (here == 0) 0 else maxOf(here, talks[markOf(title)]?.total ?: 0) }
@@ -161,7 +170,7 @@ private fun Friends(people: SocialState, friends: List<Post>, open: (String) -> 
 @Composable
 internal fun ReviewsPart(model: BacklitViewModel, state: AppState, people: SocialState, game: Game, open: (String) -> Unit, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(12.dp)) {
     val total = people.reviewCount(game.title)
-    val alike = rememberAlike(state, people, people.reviews(game.title))
+    val alike = rememberAlike(state, people, people.reviews(game.title).map { it.by })
     people.reviews(game.title).popular(people).closest(alike).take(5).forEach { ReviewCard(model, people, it, open, alike[it.by]) }
     if (total > 2) QuietButton(tr("All {1} reviews", total), { open("reviews/${Uri.encode(game.title)}") }, Modifier.fillMaxWidth())
 }
@@ -170,8 +179,8 @@ private fun List<Post>.popular(people: SocialState) = sortedWith(compareByDescen
 
 /** How alike the user and each of these reviewers score, in percent. Only those with enough games in common are in it. */
 @Composable
-internal fun rememberAlike(state: AppState, people: SocialState, reviews: List<Post>): Map<String, Int> {
-    val who = reviews.map { it.by }.toSet() - people.known.me
+internal fun rememberAlike(state: AppState, people: SocialState, others: Collection<String>): Map<String, Int> {
+    val who = others.toSet() - people.known.me
     val mine = remember(state.entries) { state.entries.filter { it.game.tenths != null }.associate { core(it.game.title) to (it.game.id to it.game.tenths!!) } }
     return remember(who, mine, people.tastes, people.known.posts) {
         who.mapNotNull { did -> did?.let { common(people.tastes[it] ?: people.postsBy(it), mine) }?.takeIf { it.enough }?.let { did to it.agree } }.toMap()
@@ -179,7 +188,7 @@ internal fun rememberAlike(state: AppState, people: SocialState, reviews: List<P
 }
 
 /** From here on two people are taken to like the same things. */
-private const val ALIKE = 80
+internal const val ALIKE = 80
 
 /** Reviews by those who score like the user come first, and the rest stay as they are. */
 private fun List<Post>.closest(alike: Map<String, Int>) = sortedByDescending { alike[it.by]?.takeIf { much -> much >= ALIKE } ?: 0 }
@@ -221,7 +230,7 @@ fun ReviewsScreen(model: BacklitViewModel, state: AppState, title: String, open:
     val talk = people.talks[markOf(title)]
     val all = people.reviews(title)
     val words = search?.trim().orEmpty()
-    val alike = rememberAlike(state, people, all)
+    val alike = rememberAlike(state, people, all.map { it.by })
     val shown = all.filter { only.holds(it) && (!finished || it.kind == Kind.FINISHED) && (order != Order29.FOLLOWING || people.follows(it.by)) && (words.length < 2 || !it.spoilers && it.words.contains(words, true) || people.person(it.by).short.contains(words, true)) }
         .let { if (order == Order29.POPULAR) it.popular(people).closest(alike) else it.sortedByDescending(Post::at) }
     val wait = rememberWait()

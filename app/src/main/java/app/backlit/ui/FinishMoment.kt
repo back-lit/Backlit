@@ -80,7 +80,7 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
     val people by model.social.state.collectAsStateWithLifecycle()
     val now = people.rated(game.title)
     var picked by rememberSaveable { mutableStateOf<Seen?>(null) }
-    val seen = (picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE).takeIf { people.joined && people.signedIn && game.tenths != null }
+    val seen = (picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE).takeIf { people.joined && people.signedIn && game.tenths != null && !game.secret }
     var dating by rememberSaveable { mutableStateOf(false) }
     // It brings its own light, and leaves that of the page beneath as it was. What lies under it is out of reach.
     CompositionLocalProvider(LocalLastLight provides null) { OnArt {
@@ -125,7 +125,7 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
             }
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween) {
                 RoundAction(Icons.Close, tr("Close"), over, onArt = true)
-                RoundAction(Icons.Share, tr("Share"), { leave("share/$id") }, onArt = true)
+                if (!game.secret) RoundAction(Icons.Share, tr("Share"), { leave("share/$id") }, onArt = true)
             }
         }
     } }

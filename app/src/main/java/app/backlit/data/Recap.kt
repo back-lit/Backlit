@@ -4,10 +4,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** A year, or one month of it, told in a few facts. Hours are logged sessions only. */
+/** A year, one month of it, or with the year 0 everything there is, told in a few facts. Hours are logged sessions only. */
 class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
-    val days: LongRange = if (month == null) yearDays(year) else YearMonth.of(year, month).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
-    private val before: LongRange = if (month == null) yearDays(year - 1) else YearMonth.of(year, month).minusMonths(1).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
+    val days: LongRange = if (year == 0) Long.MIN_VALUE..Long.MAX_VALUE else if (month == null) yearDays(year) else YearMonth.of(year, month).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
+    private val before: LongRange = if (year == 0) LongRange.EMPTY else if (month == null) yearDays(year - 1) else YearMonth.of(year, month).minusMonths(1).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
     private val sessions = entries.sessions(days)
 
     val minutes: Int = sessions.sumOf { it.second.minutes }
@@ -16,6 +16,10 @@ class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
 
     /** Most played first, with the minutes. */
     val most: List<Pair<GameEntry, Int>> = sessions.groupBy({ it.first }, { it.second.minutes }).map { (e, all) -> e to all.sum() }.sortedByDescending { it.second }
+    /** The same for games that were new to the user in this time. */
+    val fresh: List<Pair<GameEntry, Int>> = if (year == 0) emptyList() else most.filter { (e, _) -> e.began in days }
+    /** How much of the time went to them, in percent. */
+    val freshShare: Int? = if (fresh.isEmpty() || minutes == 0) null else (fresh.sumOf { it.second } * 100L / minutes).toInt()
     val finishes: Int = entries.finishes(days).size
     val finished: List<GameEntry> = entries.finishes(days).map { it.entry }.distinctBy { it.game.id }
     /** The best rated of what was played or finished. */
@@ -36,6 +40,12 @@ class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
         }
     }
 }
+
+/** The first day it was played. Hours from before logging, without a day, lie before everything else. */
+val GameEntry.began: Long get() = playthroughs.minOfOrNull { p ->
+    val first = listOfNotNull(p.playthrough.startedOn, p.sessions.minOfOrNull { it.playedOn }).minOrNull()
+    if (p.playthrough.startingMinutes > 0) p.playthrough.startedOn ?: Long.MIN_VALUE else first ?: Long.MAX_VALUE
+} ?: Long.MAX_VALUE
 
 /** Figures over the whole log, or one year of it. */
 class Statistics(entries: List<GameEntry>, year: Int? = null) {

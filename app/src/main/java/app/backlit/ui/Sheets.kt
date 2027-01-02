@@ -157,7 +157,7 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds wha
                 Sheet.Kind.HELD -> QuickForm(model, entry, state.preferences.countedBy(entry) != null, { model.choose(setOf(entry.game.id)); leave() }, change)
                 Sheet.Kind.RELEASE -> ReleaseForm(model, entry.game, leave)
                 Sheet.Kind.PROGRESS -> ProgressForm(model, entry.game) { model.setProgress(entry.game.id, it); leave() }
-                Sheet.Kind.COPY -> CopyForm(entry) { platform, ownership, facts -> model.setCopy(entry.game.id, platform, ownership, facts); leave() }
+                Sheet.Kind.COPY -> CopyForm(entry) { all, facts -> model.setCopy(entry.game.id, all.first().platform, all.first().ownership, facts, all.drop(1)); leave() }
                 Sheet.Kind.LISTS -> ListsForm(entry.without(state.preferences.hidden), state) { model.setLists(entry.game.id, it); leave() }
                 Sheet.Kind.DETAILS -> {
                     DetailsForm(model, entry.game, tr("Edit details"), tr("Save")) { model.update(it); leave() }
