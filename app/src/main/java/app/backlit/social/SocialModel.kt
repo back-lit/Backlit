@@ -154,6 +154,8 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     private val suggestedNow = MutableStateFlow<Suggestions?>(null)
     val suggested = suggestedNow.asStateFlow()
     fun suggest() { doing { suggestedNow.value = social.suggestions() }; doing { social.tasteAround() } }
+    /** What people near the user score, for suggestions. */
+    fun tastes() = doing { social.tasteAround() }
     /** Null when Bluesky did not answer. */
     suspend fun search(words: String): List<Found>? = try { social.search(words) } catch (e: SocialException) { null }
 

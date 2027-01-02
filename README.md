@@ -14,7 +14,7 @@ Your video game log. Track what you play, rate it, review it, and see what other
 [![Android 8 or newer](https://img.shields.io/badge/android-8%2B-3f6fd8?style=flat-square&labelColor=1b1f27)](#install)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3f6fd8?style=flat-square&labelColor=1b1f27)](LICENSE)
 
-<img src="https://back-lit.github.io/backlit/screens.webp" alt="Three screens of Backlit: posts on Home, the library, and a profile" width="840">
+<img src="https://back-lit.github.io/backlit/screens.webp" alt="Three screens of Backlit: Home with suggestions, the library, and a profile" width="840">
 
 </div>
 
@@ -23,6 +23,7 @@ Your video game log. Track what you play, rate it, review it, and see what other
 - **Log everything.** Playthroughs, play time, reviews, lists and goals, for games on any platform.
 - **Import your games.** Steam and Xbox bring in games, hours and achievements. Backlit can also count play time on your phone.
 - **Decide what's next.** Put your backlog in order, or have Backlit or other people pick.
+- **Find something new.** Suggestions from your own scores and hours, each with the reason why, and what is climbing on Steam this week.
 - **See your year.** Statistics by year and month, a diary, and cards to share.
 - **Share if you want to.** Post ratings and reviews, follow people, comment, and play a game along with others.
 - **No account needed.** Everything except sharing works without one.
@@ -51,6 +52,7 @@ Steam and Xbox share total hours, not single sessions. Backlit works out the day
 
 - **Without an account,** your library stays on your phone, apart from Android's own backup if you use it.
 - **Signed in with Bluesky,** a copy is kept in your account and comes back on a new phone. Other people can't see it, but whoever runs your Bluesky server technically could.
+- **Suggestions** are worked out on your phone or in your browser. Your scores and hours aren't sent anywhere for them.
 - **Posts** go to everyone on Backlit, to friends only, or to Bluesky as well. You choose each time. Anything shared with everyone on Backlit is stored publicly, even though Bluesky doesn't show it.
 
 ## Contributing

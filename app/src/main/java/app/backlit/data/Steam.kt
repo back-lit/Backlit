@@ -51,6 +51,12 @@ fun sharpBox(url: Any?): String? = (url as? String)?.takeIf(::isSteamBox)?.repla
 fun steamHeader(url: Any?): String? =
     (url as? String)?.takeIf(::isSteamBox)?.replace(steamBox) { "${it.groupValues[1]}header.jpg" }
 
+/** A game as Steam's shop knows it: what its players call it, with how many said so, and how they like it. */
+@Serializable
+data class ShopGame(val appId: Long, val title: String, val year: Int? = null, val tags: Map<Int, Int> = emptyMap(), /** The share of reviews in favor, in percent. */ val liked: Int = 0, val votes: Int = 0, val box: String? = null) {
+    val game get() = Game(title = title, year = year, priceId = appId, coverUrl = box ?: SteamGame(appId).coverUrl, platforms = "PC")
+}
+
 /** Where Steam keeps a game's tall box art and its wide art without a logo. */
 data class SteamArt(val box: String?, val hero: String?)
 
@@ -143,6 +149,47 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
             item.release?.takeIf { it.at > 0 && (!it.soon || it.shown == "date_full") }?.let { item.appid to Instant.ofEpochSecond(it.at).atZone(STORE).toLocalDate().toEpochDay() }
         }
     }.toMap()
+
+    @Serializable private data class Shop(@SerialName("store_items") val items: List<One> = emptyList()) {
+        @Serializable data class One(
+            val appid: Long = 0, val name: String = "", val type: Int = -1, val tags: List<Tag> = emptyList(), val assets: Items.Assets? = null, val release: Out? = null,
+            val reviews: Votes = Votes(), @SerialName("content_descriptorids") val warns: List<Int> = emptyList(),
+        )
+        @Serializable data class Tag(@SerialName("tagid") val id: Int = 0, val weight: Int = 0)
+        @Serializable data class Votes(@SerialName("summary_filtered") val all: Sum = Sum())
+        @Serializable data class Sum(@SerialName("review_count") val count: Int = 0, @SerialName("percent_positive") val liked: Int = 0)
+
+        /** Only games. What the shop sells to adults alone is left out, as are demos, films and programs. */
+        fun games() = items.filter { it.appid > 0 && it.type == 0 && it.name.isNotBlank() && it.warns.none { w -> w == 3 || w == 4 } && it.tags.none { t -> t.id == 9130 } }.map { one ->
+            ShopGame(
+                one.appid, one.name.replace(Regex("[™®©]"), "").replace(Regex("\\s+"), " ").trim(), one.release?.at?.takeIf { it > 0 }?.let { Instant.ofEpochSecond(it).atZone(STORE).year },
+                one.tags.associate { it.id to it.weight }, one.reviews.all.liked, one.reviews.all.count, one.assets?.let { it.address(it.box) },
+            )
+        }
+    }
+
+    /** What the shop says about these games. Needs no key. */
+    suspend fun shop(appIds: Collection<Long>): List<ShopGame> = appIds.distinct().chunked(50).flatMap { some ->
+        val ask = """{"ids":[${some.joinToString(",") { "{\"appid\":$it}" }}],$SHOP}"""
+        parse<Reply<Shop>>(lookup("$baseUrl/IStoreBrowseService/GetItems/v1/?input_json=${ask.encoded()}")).response.games()
+    }
+
+    /** Games that players gave all of these [tags], the most played first. Needs no key. */
+    suspend fun tagged(tags: List<Int>, from: Int = 0, count: Int = 50): List<ShopGame> {
+        val must = tags.joinToString(",") { "{\"tagids\":[\"$it\"]}" }
+        val ask = """{"query":{"start":$from,"count":$count,"sort":11,"filters":{"released_only":true,"type_filters":{"include_games":true},"tagids_must_match":[$must]}},$SHOP}"""
+        return parse<Reply<Shop>>(lookup("$baseUrl/IStoreQueryService/Query/v1/?input_json=${ask.encoded()}")).response.games()
+    }
+
+    @Serializable private data class Chart(@SerialName("rollup_date") val on: Long = 0, val ranks: List<Place> = emptyList()) {
+        @Serializable data class Place(val rank: Int = 0, @SerialName("appid") val appId: Long = 0, @SerialName("last_week_rank") val before: Int = 0)
+    }
+
+    /** The most played games with how many places each has gained since last week. One that was not among them gained as if it came from just below. Needs no key. */
+    suspend fun climbs(): Map<Long, Int> = parse<Reply<Chart>>(lookup("$baseUrl/ISteamChartsService/GetMostPlayedGames/v1/")).response.ranks.filter { it.appId > 0 && it.rank > 0 }.let { all ->
+        val end = all.maxOfOrNull { it.rank } ?: 0
+        all.associate { it.appId to (if (it.before > 0) it.before else end + 1) - it.rank }
+    }
 
     @Serializable private data class Out(@SerialName("steam_release_date") val at: Long = 0, @SerialName("is_coming_soon") val soon: Boolean = false, @SerialName("coming_soon_display") val shown: String = "")
 
@@ -243,6 +290,8 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
         }
     }
 }
+
+private const val SHOP = """"context":{"language":"english","country_code":"US"},"data_request":{"include_assets":true,"include_release":true,"include_tag_count":20,"include_reviews":true}"""
 
 /** What Steam writes where the name of the file goes. */
 private const val NAME = "\${FILENAME}"

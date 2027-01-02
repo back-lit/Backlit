@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -120,7 +122,7 @@ data class Sheet(val kind: Kind, val id: Long) {
 }
 
 enum class Tab(val english: String, val icon: ImageVector) {
-    HOME(mark("Home"), Icons.Home), LIBRARY(mark("Library"), Icons.Library),
+    HOME(mark("Home"), Icons.Home), SEARCH(mark("Search"), Icons.Search), COMMUNITY(mark("Community"), Icons.People), LIBRARY(mark("Library"), Icons.Library),
     /** The diary and the statistics, for everyone, and with them what the user shared or the way to sign in. */
     PROFILE(mark("Profile"), Icons.Person),;
 
@@ -217,12 +219,13 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
         open("activity")
     }
 
+    val toSearch = { model.tabRequest.value = Tab.SEARCH.name; nav.popBackStack("home", false); Unit }
     val findRequest by model.findRequest.collectAsStateWithLifecycle()
     LaunchedEffect(findRequest) {
         val title = findRequest ?: return@LaunchedEffect
         model.findRequest.value = null
         model.query.value = title
-        open("add")
+        toSearch()
     }
 
     // A link from outside. It only ever holds the page of a person or a post.
@@ -262,7 +265,13 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                                 model, state,
                                 openGame = openGame,
                                 openSheet = ask,
-                                openAdd = { nav.navigate("add") { launchSingleTop = true } },
+                                ways = listOf(
+                                    tr("From Steam") to { if (state.preferences.steamConnected) open("steam") else connect(Connection.STEAM) },
+                                    tr("Steam wishlist") to { if (state.preferences.steamConnected) open("wishes") else connect(Connection.STEAM) },
+                                    tr("From Xbox") to { if (state.preferences.xboxConnected) open("xbox") else connect(Connection.XBOX) },
+                                    tr("From this phone") to { if (model.phone.value.allowed) open("phone") else connect(Connection.PHONE) },
+                                ),
+                                openKeys = { connect(Connection.SEARCH) },
                                 openSettings = { nav.navigate("settings") { launchSingleTop = true } },
                                 open = open,
                                 lift = { lifted = it },
@@ -291,19 +300,6 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("review/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack ->
                         ReviewScreen(model, state, state.entry(stack.arguments?.getLong("id") ?: 0), back)
                     }
-                    composable("add") {
-                        AddScreen(
-                            model, state,
-                            openSettings = { connect(Connection.SEARCH) },
-                            openSteam = { if (state.preferences.steamConnected) open("steam") else connect(Connection.STEAM) },
-                            openWishes = { if (state.preferences.steamConnected) open("wishes") else connect(Connection.STEAM) },
-                            openXbox = { if (state.preferences.xboxConnected) open("xbox") else connect(Connection.XBOX) },
-                            openPhone = { if (model.phone.value.allowed) open("phone") else connect(Connection.PHONE) },
-                            openGame = { id -> nav.navigate("game/$id?from=add") { popUpTo("home") } },
-                            open = open,
-                            back = back,
-                        )
-                    }
                     composable("settings") { SettingsScreen(model, state, open, back) }
                     composable("settings/{part}") { stack -> SettingsScreen(model, state, open, back, SettingsPart.valueOf(stack.arguments?.getString("part") ?: SettingsPart.ABOUT.name)) }
                     composable("connect/{to}") { stack ->
@@ -318,7 +314,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("card/{id}", listOf(navArgument("id") { type = NavType.LongType })) { stack -> ShareScreen(model, state.entry(stack.arguments?.getLong("id") ?: 0), back) }
                     composable("join") { JoinScreen(model, { if (!nav.popBackStack("home", false)) back() }, back) }
                     composable("activity") { ActivityScreen(model, state, open, back) }
-                    composable("people") { FindPeopleScreen(model, state, open, back) }
+                    composable("people") { FindPeopleScreen(model, state, { model.query.value = ""; model.searchRequest.value = true; toSearch() }, open, back) }
                     composable("person/{did}") { stack -> PersonScreen(model, state, stack.arguments?.getString("did").orEmpty(), open, back) }
                     composable("person/{did}/{what}") { stack -> PersonShares(model, stack.arguments?.getString("did").orEmpty(), stack.arguments?.getString("what").orEmpty(), open, back) }
                     composable("lists") { ListsScreen(model, open, back) }
@@ -337,13 +333,14 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             openSeries = { back() }, open = open, back = back,
                         )
                     }
-                    composable("look/{title}?year={year}&igdb={igdb}", listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 }, navArgument("igdb") { type = NavType.LongType; defaultValue = 0L })) { stack ->
+                    composable("look/{title}?year={year}&igdb={igdb}&steam={steam}", listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 }, navArgument("igdb") { type = NavType.LongType; defaultValue = 0L }, navArgument("steam") { type = NavType.LongType; defaultValue = 0L })) { stack ->
                         val asked = remember(stack) { Volume("", stack.arguments?.getString("title").orEmpty(), year = stack.arguments?.getInt("year")?.takeIf { it > 0 }, igdbId = stack.arguments?.getLong("igdb")?.takeIf { it > 0 }) }
                         VolumeScreen(
-                            model, state, asked, added = { nav.navigate("game/$it?from=volume") { popUpTo("look/{title}?year={year}&igdb={igdb}") { inclusive = true }; launchSingleTop = true } },
-                            openSeries = { back() }, open = open, back = back,
+                            model, state, asked, added = { nav.navigate("game/$it?from=volume") { popUpTo("look/{title}?year={year}&igdb={igdb}&steam={steam}") { inclusive = true }; launchSingleTop = true } },
+                            openSeries = { back() }, open = open, back = back, steam = stack.arguments?.getLong("steam")?.takeIf { it > 0 },
                         )
                     }
+                    composable("find/{what}") { stack -> WallScreen(model, state, stack.arguments?.getString("what").orEmpty(), open, back) }
                     composable("tidy") { TidyScreen(model, state, openSheet = ask, open = open, back = back) }
                     composable("sharelist") { ShareListScreen(model, state, back) }
                     composable("releases") { ReleasesScreen(model, state, openGame, ask, back) }
@@ -383,13 +380,16 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.arrive(from: Int):
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.leave(to: Int): ExitTransition =
     fadeOut(tween(180, easing = TouchEasing)) + if (ledByPicture()) ExitTransition.None else slideOutHorizontally(Springs.slide) { it / 5 * to }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Home(
     model: BacklitViewModel,
     state: AppState,
     openGame: (Long, String) -> Unit,
     openSheet: (Sheet) -> Unit,
-    openAdd: () -> Unit,
+    /** Where games can be brought in from. */
+    ways: List<Pair<String, () -> Unit>>,
+    openKeys: () -> Unit,
     openSettings: () -> Unit,
     open: (String) -> Unit,
     lift: (Boolean) -> Unit,
@@ -399,8 +399,9 @@ fun Home(
     val tabs = Tab.entries
     // Back where it was closed.
     val pages = rememberPagerState(tabs.indexOfFirst { it.name == model.tab }.coerceAtLeast(0)) { tabs.size }
-    LaunchedEffect(pages) { snapshotFlow { pages.settledPage }.collect { model.setTab(tabs[it].name) } }
+    LaunchedEffect(pages) { snapshotFlow { pages.settledPage }.collect { model.setTab(tabs[it].name); if (tabs[it] != Tab.SEARCH) model.placed = null } }
     val dock = rememberDock(pages, tabs)
+    LaunchedEffect(people.fresh) { dock.fresh = mapOf(Tab.COMMUNITY to people.fresh) }
     val scope = rememberCoroutineScope()
     val haze = rememberHazeState()
     val behind = rememberBehind()
@@ -411,6 +412,13 @@ fun Home(
 
     val again = remember { MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     val go = { tab: Tab -> if (pages.settledPage == tabs.indexOf(tab)) again.tryEmit(tab); model.choose(null); dock.leaveFor(tabs.indexOf(tab)); scope.launch { pages.animateScrollToPage(tabs.indexOf(tab), animationSpec = Springs.scroll) }; Unit }
+    val openSearch = { model.searchRequest.value = true; go(Tab.SEARCH) }
+    val wanted by model.tabRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted) {
+        val tab = tabs.find { it.name == wanted } ?: return@LaunchedEffect
+        model.tabRequest.value = null
+        pages.scrollToPage(tabs.indexOf(tab))
+    }
     val rail = railed
     val ranking by model.rankingRequest.collectAsStateWithLifecycle()
     LaunchedEffect(ranking) {
@@ -439,10 +447,12 @@ fun Home(
             Ground()
             HorizontalPager(pages, Modifier.fillMaxSize().fadesFoot(stays) { (foot + 64 * nearness()).dp.toPx() }.then(if (rail) Modifier.windowInsetsPadding(SIDES).padding(start = 88.dp) else Modifier), userScrollEnabled = chosen == null) { page ->
                 // A page fades a little on its way out, so the one arriving leads.
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f) * .6f }.semantics { tabs.getOrNull(page)?.let { paneTitle = it.label } }) { when (tabs.getOrNull(page)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f) * .6f }.semantics { tabs.getOrNull(page)?.let { paneTitle = it.label } }) { if (!dock.passes(page)) when (tabs.getOrNull(page)) {
                     null -> Unit
-                    Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openAdd, openSettings, open) { finder.shelf = null; go(Tab.LIBRARY) }
-                    Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openAdd, openSettings, openSheet, open)
+                    Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openSearch, openSettings, open)
+                    Tab.SEARCH -> SearchScreen(model, state, people, ways, openKeys, { openGame(it, "add") }, open)
+                    Tab.COMMUNITY -> CommunityScreen(model, state, people, open)
+                    Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openSearch, openSettings, openSheet, open)
                     Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; go(Tab.LIBRARY) })
                 } }
             }
@@ -453,7 +463,7 @@ fun Home(
         DisposableEffect(Unit) { onDispose { lifts(false) } }
         if (near) FinderSheets(model, state, finder, open)
         val pane = Modifier.widthIn(max = 480.dp).fillMaxWidth()
-        if (rail) Rail(dock, behind, haze, go, openAdd.takeIf { chosen == null && state.entries.isNotEmpty() }, Modifier.align(Alignment.CenterStart).windowInsetsPadding(SIDES))
+        if (rail) Rail(dock, behind, haze, go, Modifier.align(Alignment.CenterStart).windowInsetsPadding(SIDES))
         Column(
             // Typing lifts the bar above the keyboard, and the tabs step aside.
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(start = if (rail) 104.dp else 16.dp, end = 16.dp, bottom = 16.dp),
@@ -464,10 +474,7 @@ fun Home(
         if (chosen != null) Liquid(behind, haze, 30.dp, pane) { SelectPanel(
             chosen.size, { asking = "move" }, { asking = "lists" }, { asking = "copy" }, { val ids = chosen.mapTo(mutableSetOf()) { it.game.id }; model.choose(null); model.deleteAll(ids) }, { model.choose(null) }, Modifier.fillMaxWidth(),
         ) }
-        else if (!rail && !(near && finder.finding)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Liquid(behind, haze, 30.dp, Modifier.weight(1f, fill = false)) { DockTabs(dock, Modifier.padding(6.dp), go) }
-            if (state.entries.isNotEmpty()) AddButton(behind, haze, openAdd)
-        }
+        else if (!rail && !(near && finder.finding) && !(tabs[pages.currentPage] == Tab.SEARCH && WindowInsets.isImeVisible)) Liquid(behind, haze, 30.dp) { DockTabs(dock, Modifier.padding(6.dp), go) }
         }
     }
     }
@@ -492,18 +499,11 @@ internal fun OnAgain(tab: Tab, toTop: suspend () -> Unit) {
     LaunchedEffect(again) { again.collect { if (it == tab) latest() } }
 }
 
-@Composable
-private fun AddButton(behind: Behind, page: HazeState, add: () -> Unit) {
-    val touch = remember { MutableInteractionSource() }
-    Liquid(behind, page, 30.dp, Modifier.pressScale(touch).size(60.dp).clip(CircleShape).clickable(touch, ripple(), role = Role.Button, onClick = add), Alignment.Center) { Icon(Icons.Add, tr("Add a game"), Modifier.size(24.dp), Backlit.colors.ink) }
-}
-
 /** Bars and cameras at the sides, for a phone lying down. */
 private val SIDES @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
 /** The same tabs at the side, where the thumbs are on something wide. Here each one has its name under it. */
 @Composable
-private fun Rail(dock: DockState, behind: Behind, page: HazeState, go: (Tab) -> Unit, add: (() -> Unit)?, modifier: Modifier) = Column(modifier.padding(start = 16.dp).width(72.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+private fun Rail(dock: DockState, behind: Behind, page: HazeState, go: (Tab) -> Unit, modifier: Modifier) = Column(modifier.padding(start = 16.dp).width(72.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
     Liquid(behind, page, 30.dp, Modifier.fillMaxWidth()) { DockColumn(dock, Modifier.fillMaxWidth().padding(6.dp), go) }
-    if (add != null) AddButton(behind, page, add)
 }

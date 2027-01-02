@@ -211,7 +211,7 @@ abstract class ExtrasTest(look: Look) : ExtrasBase(look) {
         desc("Share this year").press(ui); waitFor("Card 1 of"); shoot("n-recap-1")
         val cards = ui.onAllNodes(hasContentDescription("Card ", substring = true)).fetchSemanticsNodes().first().config[SemanticsProperties.ContentDescription].first().substringAfter("of ").toInt()
         for (i in 2..cards) {
-            ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Backlit", substring = true))).performScrollToIndex(i - 1)
+            ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Backlit"))).performScrollToIndex(i - 1)
             waitFor("Card $i of"); shoot("n-recap-$i")
         }
     }
@@ -237,7 +237,7 @@ abstract class ExtrasTest(look: Look) : ExtrasBase(look) {
 
     @Test fun again22() = open(before = ::past) {
         fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
-        waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Statistics"); shoot("p-diary"); up(2); shoot("p-diary-end")
+        ui.atHome(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("On this day", substring = true)); ui.waitForIdle(); shoot("p-home"); desc("Profile").performClick(); waitFor("Statistics"); shoot("p-diary"); up(2); shoot("p-diary-end")
         // On a wide screen the calendar is always there.
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
             ui.chooseDay(); waitFor("Previous month"); shoot("p-diary-month")
@@ -341,7 +341,7 @@ abstract class ExtrasTest(look: Look) : ExtrasBase(look) {
         fun fold(row: String, shows: String, name: String) { ui.part(row); waitFor(shows); shoot(name); back() }
         fold("What to show", "deletes nothing", "n-shown"); fold("Backup", "Spreadsheet", "n-backup"); ui.part("Connections"); waitFor("Xbox"); ui.onNode(hasText("Xbox") and hasClickAction()).press(ui); waitFor("OpenXBL key"); shoot("n-xbox"); back()
         back(); ui.atHome()
-        desc("Add a game").performClick(); waitFor("Import"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
+        ui.toSearch(); waitFor("Import"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
     }
 
     /** The faint shapes that hold a place, and a score halfway between two others. */

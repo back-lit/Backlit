@@ -80,7 +80,7 @@ class New45Test : SocialScreens(Look.DARK) {
         assertTrue(shadowOf(note.contentIntent).savedIntent.getBooleanExtra(MainActivity.ACTIVITY, false))
         app.getSystemService(NotificationManager::class.java).cancelAll(); meanwhile { Reminder.replies(app) }; assertEquals("Once", 0, notes.size())
         meanwhile { app.settings.setReplies(false); app.settings.setRepliesTold(0); Reminder.replies(app) }; assertEquals("Turned off", 0, notes.size())
-        tab("Home"); ui.onNode(hasContentDescription("Activity", substring = true)).press(ui); waitFor("Tell me about replies and likes"); shoot("activity-offer")
+        tab("Community"); ui.onNode(hasContentDescription("Activity", substring = true)).press(ui); waitFor("Tell me about replies and likes"); shoot("activity-offer")
         ui.onNodeWithText("Tell me about replies and likes").press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.replies }
     }
 

@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import app.backlit.R
+import androidx.compose.ui.res.painterResource
 import app.backlit.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -504,3 +506,8 @@ fun FoldRow(label: String, detail: String?, open: Boolean, toggle: () -> Unit, c
         CompositionLocalProvider(LocalInPane provides true) { Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), content = content) }
     }
 }
+
+/** The name, drawn with the B of the logo. */
+@Composable
+fun Wordmark(width: Dp, modifier: Modifier = Modifier, color: Color = Backlit.colors.ink) =
+    Icon(painterResource(R.drawable.wordmark), "Backlit", modifier.size(width, width * 56 / 289), color)

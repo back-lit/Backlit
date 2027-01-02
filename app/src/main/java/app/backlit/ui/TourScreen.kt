@@ -241,7 +241,7 @@ private fun Sources(
                     val light = remember { Animatable(if (lit) 100f else 0f) }
                     LaunchedEffect(Unit) { light.animateTo(100f, tween(900, 200, EnterEasing)); lit = true }
                     ScoreBlocks(light.value.toInt(), Modifier.padding(top = 12.dp).clearAndSetSemantics {})
-                    Text("Backlit", Modifier.padding(top = 24.dp).semantics { heading() }, style = Backlit.numeral(64))
+                    Wordmark(232.dp, Modifier.padding(top = 28.dp).semantics { heading() })
                     Muted(tr("What you play, how long, and what you thought of it, kept on this phone"), Modifier.padding(top = 12.dp), Backlit.body)
                 } else {
                     val shown by animateIntAsState(found, tween(700, easing = EnterEasing), label = "found")

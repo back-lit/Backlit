@@ -567,10 +567,10 @@ internal fun Modifier.outset(by: Dp) = layout { part, room ->
 
 /** A row that scrolls out to both edges of the screen, past the page's own margin. */
 @Composable
-internal fun Strip(gap: Dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+internal fun Strip(gap: Dp, state: LazyListState = rememberLazyListState(), align: Alignment.Vertical = Alignment.CenterVertically, content: LazyListScope.() -> Unit) {
     LazyRow(
         Modifier.outset(20.dp),
-        state, PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content,
+        state, PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = align, content = content,
     )
 }
 
@@ -614,7 +614,8 @@ private fun LibraryRow(model: BacklitViewModel, entry: GameEntry, place: Int?, b
 fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, /** Set where the field itself can go away again. */ close: (() -> Unit)? = null) {
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value, onChange, modifier,
+        // With words in it, the hint is gone from the screen, and the field would be read out without a name.
+        value, onChange, if (value.isEmpty()) modifier else modifier.semantics { contentDescription = hint },
         placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Search, null) },
         trailingIcon = if (close != null) ({ IconAction(Icons.Close, tr("Close search"), close) }) else if (value.isEmpty()) null else ({ IconAction(Icons.Close, tr("Clear"), { onChange("") }) }),

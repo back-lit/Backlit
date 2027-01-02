@@ -385,8 +385,8 @@ abstract class MoreScreensTest(look: Look) : ScreensBase(look) {
         app.rawgUrl = server.url
         open(key = "key") {
             ui.atHome()
-            ui.onNodeWithContentDescription("Add a game").performClick()
-            waitFor("Search any game"); shoot("add-wall")
+            ui.toSearch()
+            waitFor("Games, people and lists"); shoot("add-wall")
             ui.onNodeWithText("Import").performClick(); waitFor("From this phone"); shoot("search-import")
             androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
             ui.onNode(hasSetTextAction()).performTextInput("hollow")
@@ -445,8 +445,8 @@ abstract class MoreScreensTest(look: Look) : ScreensBase(look) {
 
     @Test fun empty() = open(full = false) {
         ui.atHome(); shoot("empty-playing")
-        ui.onNodeWithText("Add a game").performClick(); waitFor("Search any game"); shoot("empty-add")
-        ui.onNode(hasSetTextAction()).performTextInput("Outer Wilds"); waitFor("Add manually"); shoot("search-failed"); ui.onNodeWithText("Add manually").performClick(); waitFor("Enter a game"); shoot("by-hand")
+        ui.onNodeWithText("Add a game").performClick(); waitFor("Games, people and lists"); shoot("empty-add")
+        ui.onNode(hasSetTextAction()).performTextInput("Outer Wilds"); waitFor("Add it yourself"); shoot("search-failed"); ui.onNodeWithText("Not here? Add it yourself").performClick(); waitFor("Enter a game"); shoot("by-hand")
     }
 
     @Test fun steam() {

@@ -358,42 +358,23 @@ internal fun ShelfScreen(model: BacklitViewModel, state: AppState, people: Socia
 
 // Finding a game
 
-/** How many lists stand on the page before the row that leads to all of them. */
-private const val LISTS = 3
-
-/** What people on Backlit play, rate and love, for someone who does not know yet what to look for. */
-class Discover(val played: List<Pair<Post, Int>>, val best: List<Pair<Post, Tally>>, val loved: List<Pair<Post, List<Post>>>, val lists: List<Post> = emptyList()) { val empty get() = played.isEmpty() && best.isEmpty() && loved.isEmpty() && lists.isEmpty() }
+/** What people on Backlit play, rate and put on lists, for someone who does not know yet what to look for. */
+class Discover(val played: List<Pair<Post, Int>> = emptyList(), val best: List<Pair<Post, Tally>> = emptyList(), val lists: List<Post> = emptyList())
 
 @Composable
-internal fun rememberDiscover(model: BacklitViewModel, state: AppState): Pair<SocialState, Discover> {
+internal fun rememberDiscover(model: BacklitViewModel): Pair<SocialState, Discover> {
     val people by model.social.state.collectAsStateWithLifecycle()
     if (people.joined) LaunchedEffect(Unit) { model.social.refresh().join(); model.social.findBest() }
-    val mine = rememberMine(state)
-    return people to remember(people, mine) { if (!people.joined) Discover(emptyList(), emptyList(), emptyList()) else Discover(playedNow((people.everyone + people.following).distinctBy { it.uri }, System.currentTimeMillis()), people.best?.games.orEmpty().filter { !people.known.quiet(it.first) }, lovedBy(people) { mine.find(it) != null }, (people.saved + people.lists).distinctBy { it.uri }) }
+    return people to remember(people) { if (!people.joined) Discover() else Discover(playedNow((people.everyone + people.following).distinctBy { it.uri }, System.currentTimeMillis()), people.best?.games.orEmpty().filter { !people.known.quiet(it.first) }, (people.saved + people.lists).distinctBy { it.uri }) }
 }
 
 internal fun gameOf(post: Post) = Game(title = post.title, year = post.year, steamAppId = null, priceId = post.steam, igdbId = post.igdb, rawgId = post.rawg)
 
+/** A list somebody shared: what is on it, and whose it is. */
 @Composable
-internal fun FoundLoved(model: BacklitViewModel, mine: OwnGames, people: SocialState, loved: List<Pair<Post, List<Post>>>, pick: (Post) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-    loved.forEach { (post, by) ->
-        Row(Modifier.fillMaxWidth().acrylic().clickable(role = Role.Button) { pick(post) }.padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Cover(artOf(model, mine, post.title, post.cover, post), post.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
-            Column(Modifier.weight(1f)) { Text(post.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(by.take(3).joinToString(", ") { "${people.person(it.by).short} ${score(it.tenths!!)}" }, maxLines = 2) }
-            Pill(tr("Want to play"), { model.wishFor(gameOf(post)) })
-        }
+internal fun ListRow(model: BacklitViewModel, mine: OwnGames, people: SocialState, list: Post, open: (String) -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { open("post/${Uri.encode(list.uri)}") }.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        list.games.firstOrNull()?.let { Cover(artOf(model, mine, it.title, it.cover, list), it.title, 12.dp, Modifier.size(48.dp, 72.dp), small = true) }
+        Column(Modifier.weight(1f)) { Text(list.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(joinDetails(gameCount(list.size), tr("by {1}", people.person(list.by).short)), maxLines = 1) }
+        Icon(if (people.saved(list.uri)) Icons.SaveFull else Icons.Next, if (people.saved(list.uri)) tr("Saved") else null, Modifier.size(20.dp), tint = Backlit.colors.muted)
     }
-}
-
-/** Lists that people shared, and those the user saved. */
-@Composable
-internal fun FoundLists(model: BacklitViewModel, mine: OwnGames, people: SocialState, lists: List<Post>, open: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    lists.take(LISTS).forEach { list ->
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open("post/${Uri.encode(list.uri)}") }.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            list.games.firstOrNull()?.let { Cover(artOf(model, mine, it.title, it.cover, list), it.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true) }
-            Column(Modifier.weight(1f)) { Text(list.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(joinDetails(people.person(list.by).short, gameCount(list.size)), maxLines = 1) }
-            if (people.saved(list.uri)) Icon(Icons.SaveFull, tr("Saved"))
-        }
-    }
-    if (lists.size > LISTS) { Line(); OpenRow(tr("All lists"), "${lists.size}", { open("lists") }, edge = 0.dp) }
-}

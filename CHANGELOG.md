@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 5.1
+
+Five tabs: Home, Search, Community, Library and Profile. Home now shows what you are playing, one game from your backlog, and games you may like, each with the reason why. The feed moved to Community.
+
+Search finds games, people and lists in one place, and has genres and moods for when you have no title in mind. The + on a cover puts the game in your backlog.
+
+Suggestions go by your scores, moods, hours and the games you dropped. They are worked out on your phone, so none of that is sent anywhere. The web app has the same five tabs.
+
 ## 5.0
 
 Fewer steps. Finish takes one tap and opens one page for the score and the words. Library search also finds your notes, and a game starts right away when its system is known.

@@ -87,7 +87,7 @@ class TestApp : BacklitApp() {
     /** Covers from the internet are read from a folder when one is given, so the screens show what a phone shows. */
     override fun newImageLoader(context: Context) = pictures(context) {
         add(Mapper<String, Uri> { address, _ ->
-            Regex("steam/apps/(\\d+)/(?:\\w+/)?library").find(address)?.let { File(System.getenv("BACKLIT_COVERS") ?: return@Mapper null, "${it.groupValues[1]}.jpg") }?.takeIf { it.exists() }?.let { "file://$it".toUri() }
+            Regex("steam/apps/(\\d+)/(?:\\w+/)?library").find(address)?.let { File(System.getenv("BACKLIT_COVERS") ?: return@Mapper null, "${it.groupValues[1]}.jpg").let { box -> File(box.path.replace(".jpg", "-hero.jpg")).takeIf { wide -> "library_hero" in address && wide.exists() } ?: box } }?.takeIf { it.exists() }?.let { "file://$it".toUri() }
         })
     }
         .fetcherCoroutineContext(Dispatchers.Unconfined).decoderCoroutineContext(Dispatchers.Unconfined)

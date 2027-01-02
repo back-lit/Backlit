@@ -30,13 +30,11 @@ msgid "Redo"
 msgstr ""
 
 #. {1} is game.title
+#. {2} is game.shelf.label
 #. {1} is exactly(gap.minutes)
-#. {1} is games(picked.size)
-#. {1} is games(more)
-#. {1} is games(games.size)
-#. {1} is games(added)
+#. {2} is entry.game.title
 #: BacklitViewModel.kt
-msgid "{1} added"
+msgid "{1} added to {2}"
 msgstr ""
 
 #: BacklitViewModel.kt HomeWidget.kt Components.kt QuickSheet.kt
@@ -44,9 +42,12 @@ msgid "Open"
 msgstr ""
 
 #. {1} is exactly(gap.minutes)
-#. {2} is entry.game.title
+#. {1} is games(picked.size)
+#. {1} is games(more)
+#. {1} is games(games.size)
+#. {1} is games(added)
 #: BacklitViewModel.kt
-msgid "{1} added to {2}"
+msgid "{1} added"
 msgstr ""
 
 #: BacklitViewModel.kt
@@ -671,7 +672,7 @@ msgstr ""
 msgid "Open Backlit"
 msgstr ""
 
-#: HomeWidget.kt GameScreen.kt HomeScreens.kt QuickSheet.kt
+#: HomeWidget.kt GameScreen.kt HomeFeed.kt HomeScreens.kt
 msgid "Add a note"
 msgstr ""
 
@@ -689,7 +690,7 @@ msgstr ""
 
 #. {1} is exactly(timer.minutes())
 #. {1} is it
-#: HomeWidget.kt PlayTimer.kt HomeScreens.kt
+#: HomeWidget.kt PlayTimer.kt HomeFeed.kt HomeScreens.kt
 msgid "Paused at {1}"
 msgstr ""
 
@@ -762,7 +763,7 @@ msgstr ""
 msgid "{1} so far"
 msgstr ""
 
-#: HomeWidget.kt HomeScreens.kt
+#: HomeWidget.kt HomeFeed.kt HomeScreens.kt
 msgid "Just started"
 msgstr ""
 
@@ -784,7 +785,7 @@ msgstr ""
 msgid "Playing now"
 msgstr ""
 
-#: PlayTimer.kt HomeScreens.kt
+#: PlayTimer.kt HomeFeed.kt HomeScreens.kt
 msgid "Stop and log"
 msgstr ""
 
@@ -957,7 +958,7 @@ msgstr ""
 msgid "the App Store"
 msgstr ""
 
-#: About.kt Automatic.kt
+#: About.kt Suggest.kt Automatic.kt
 msgid "RPG"
 msgstr ""
 
@@ -965,7 +966,7 @@ msgstr ""
 msgid "Online"
 msgstr ""
 
-#: About.kt Automatic.kt
+#: About.kt Suggest.kt Automatic.kt
 msgid "Platformer"
 msgstr ""
 
@@ -989,7 +990,7 @@ msgstr ""
 msgid "VR"
 msgstr ""
 
-#: About.kt Model.kt
+#: About.kt Model.kt Suggest.kt
 msgid "Cozy"
 msgstr ""
 
@@ -997,7 +998,7 @@ msgstr ""
 msgid "Story rich"
 msgstr ""
 
-#: About.kt
+#: About.kt Suggest.kt
 msgid "Open world"
 msgstr ""
 
@@ -1013,7 +1014,7 @@ msgstr ""
 msgid "Soulslike"
 msgstr ""
 
-#: About.kt
+#: About.kt Suggest.kt
 msgid "Horror"
 msgstr ""
 
@@ -1117,7 +1118,7 @@ msgstr ""
 msgid "In progress"
 msgstr ""
 
-#: Model.kt GamePage.kt PlayLog.kt
+#: Model.kt Suggest.kt GamePage.kt PlayLog.kt
 msgid "Story"
 msgstr ""
 
@@ -1197,7 +1198,7 @@ msgstr ""
 msgid "No time for it"
 msgstr ""
 
-#: Model.kt NextScreen.kt
+#: Model.kt HomeFeed.kt NextScreen.kt
 msgid "Another"
 msgstr ""
 
@@ -1405,7 +1406,7 @@ msgstr ""
 msgid "10 to 40 hours"
 msgstr ""
 
-#: Picks.kt
+#: Picks.kt HomeFeed.kt
 msgid "Fits this weekend"
 msgstr ""
 
@@ -1425,7 +1426,7 @@ msgstr ""
 msgid "A story"
 msgstr ""
 
-#: Picks.kt Automatic.kt
+#: Picks.kt Suggest.kt Automatic.kt
 msgid "Action"
 msgstr ""
 
@@ -1575,6 +1576,182 @@ msgstr ""
 msgid "Checklist"
 msgstr ""
 
+#: Suggest.kt Automatic.kt
+msgid "Strategy"
+msgstr ""
+
+#: Suggest.kt Automatic.kt
+msgid "Puzzle"
+msgstr ""
+
+#: Suggest.kt Automatic.kt
+msgid "Adventure"
+msgstr ""
+
+#: Suggest.kt
+msgid "atmospheric"
+msgstr ""
+
+#: Suggest.kt
+msgid "relaxing"
+msgstr ""
+
+#: Suggest.kt
+msgid "cozy"
+msgstr ""
+
+#: Suggest.kt
+msgid "difficult"
+msgstr ""
+
+#: Suggest.kt
+msgid "funny"
+msgstr ""
+
+#: Suggest.kt
+msgid "emotional"
+msgstr ""
+
+#: Suggest.kt
+msgid "dark"
+msgstr ""
+
+#: Suggest.kt
+msgid "cute"
+msgstr ""
+
+#: Suggest.kt
+msgid "story-rich"
+msgstr ""
+
+#: Suggest.kt
+msgid "open world"
+msgstr ""
+
+#: Suggest.kt
+msgid "thoughtful"
+msgstr ""
+
+#: Suggest.kt
+msgid "turn-based"
+msgstr ""
+
+#: Suggest.kt
+msgid "retro"
+msgstr ""
+
+#: Suggest.kt
+msgid "roguelike"
+msgstr ""
+
+#: Suggest.kt
+msgid "metroidvania"
+msgstr ""
+
+#: Suggest.kt
+msgid "soulslike"
+msgstr ""
+
+#: Suggest.kt
+msgid "deckbuilding"
+msgstr ""
+
+#: Suggest.kt
+msgid "survival"
+msgstr ""
+
+#: Suggest.kt
+msgid "building"
+msgstr ""
+
+#: Suggest.kt
+msgid "city building"
+msgstr ""
+
+#: Suggest.kt
+msgid "farming"
+msgstr ""
+
+#: Suggest.kt
+msgid "Japanese role-playing"
+msgstr ""
+
+#: Suggest.kt
+msgid "role-playing"
+msgstr ""
+
+#: Suggest.kt
+msgid "mystery"
+msgstr ""
+
+#: Suggest.kt
+msgid "science fiction"
+msgstr ""
+
+#: Suggest.kt
+msgid "fantasy"
+msgstr ""
+
+#: Suggest.kt
+msgid "horror"
+msgstr ""
+
+#: Suggest.kt
+msgid "co-op"
+msgstr ""
+
+#: Suggest.kt
+msgid "shooter"
+msgstr ""
+
+#: Suggest.kt
+msgid "fighting"
+msgstr ""
+
+#: Suggest.kt
+msgid "racing"
+msgstr ""
+
+#: Suggest.kt
+msgid "sports"
+msgstr ""
+
+#: Suggest.kt
+msgid "rhythm"
+msgstr ""
+
+#: Suggest.kt
+msgid "management"
+msgstr ""
+
+#: Suggest.kt
+msgid "stealth"
+msgstr ""
+
+#: Suggest.kt
+msgid "puzzle"
+msgstr ""
+
+#: Suggest.kt
+msgid "platform"
+msgstr ""
+
+#: Suggest.kt
+msgid "strategy"
+msgstr ""
+
+#: Suggest.kt
+msgid "automation"
+msgstr ""
+
+#: Suggest.kt
+msgid "point and click"
+msgstr ""
+
+#: Suggest.kt
+msgid "exploration"
+msgstr ""
+
 #: Records.kt FeedPost.kt ProfileScreen.kt Ratings.kt
 msgid "finished"
 msgstr ""
@@ -1639,7 +1816,7 @@ msgstr ""
 msgid "Year"
 msgstr ""
 
-#: Records.kt HomeFeed.kt
+#: Records.kt CommunityScreen.kt
 msgid "Everyone"
 msgstr ""
 
@@ -1902,7 +2079,7 @@ msgstr ""
 msgid "Shared on Backlit and Bluesky"
 msgstr ""
 
-#: SocialModel.kt People.kt
+#: SocialModel.kt SearchScreen.kt
 msgid "Bluesky did not answer. Try again in a moment"
 msgstr ""
 
@@ -1939,7 +2116,8 @@ msgid "on {1}"
 msgstr ""
 
 #. {1} is hours(it)
-#: SocialModel.kt
+#. {1} is it.game.shelf.label
+#: SocialModel.kt SearchScreen.kt
 msgid "in {1}"
 msgstr ""
 
@@ -1949,9 +2127,9 @@ msgid "after {1}"
 msgstr ""
 
 #. {1} is score(it)
-#. {1} is it
 #. {1} is score(tenths)
-#: SocialModel.kt AddScreen.kt Banner.kt Components.kt
+#. {1} is it
+#: SocialModel.kt Banner.kt Components.kt FeedPost.kt
 msgid "{1} out of 10"
 msgstr ""
 
@@ -1987,7 +2165,7 @@ msgstr ""
 msgid "Find the right game"
 msgstr ""
 
-#: About.kt AddScreen.kt GamePage.kt LinkScreens.kt
+#: About.kt GamePage.kt LinkScreens.kt Matching.kt
 msgid "Try again"
 msgstr ""
 
@@ -2040,7 +2218,7 @@ msgstr ""
 msgid "{1} {2} of {3}"
 msgstr ""
 
-#: About.kt AddScreen.kt Components.kt FinishMoment.kt
+#: About.kt Components.kt FinishMoment.kt Ratings.kt
 msgid "Close"
 msgstr ""
 
@@ -2207,203 +2385,6 @@ msgstr ""
 msgid "your post about {1}"
 msgstr ""
 
-#: AddScreen.kt
-msgid "Played now"
-msgstr ""
-
-#: AddScreen.kt YearScreen.kt
-msgid "Best rated"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Loved"
-msgstr ""
-
-#: AddScreen.kt TasteScreen.kt
-msgid "By mood"
-msgstr ""
-
-#: AddScreen.kt GamePage.kt People.kt ProfileScreen.kt
-msgid "Lists"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Well known"
-msgstr ""
-
-#: AddScreen.kt HomeFeed.kt HomeScreens.kt Root.kt
-msgid "Add a game"
-msgstr ""
-
-#. {1} is it.label
-#. {1} is it.label.within()
-#. {1} is p.label
-#: AddScreen.kt GameScreen.kt NextScreen.kt ReviewScreen.kt
-msgid "{1} pace"
-msgstr ""
-
-#: AddScreen.kt ShareOnline.kt
-msgctxt "With: {n} people"
-msgid "1 person"
-msgid_plural "{n} people"
-msgstr[0] ""
-msgstr[1] ""
-
-#: AddScreen.kt Matching.kt People.kt TourScreen.kt
-msgid "Searching"
-msgstr ""
-
-#: AddScreen.kt
-msgid "No games found"
-msgstr ""
-
-#: AddScreen.kt
-msgid "The games database did not answer, so console games may be missing. Try again in a moment."
-msgstr ""
-
-#: AddScreen.kt
-msgid "Check the spelling."
-msgstr ""
-
-#: AddScreen.kt
-msgid "In library"
-msgstr ""
-
-#. {1} is game.title
-#. {2} is shelfFor(game, last ?: Shelf.BACKLOG).label
-#: AddScreen.kt
-msgid "Add {1} to {2}"
-msgstr ""
-
-#: AddScreen.kt TourScreen.kt
-msgid "No connection"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Check your internet connection."
-msgstr ""
-
-#: AddScreen.kt
-msgid "Search is not responding"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Try again in a few minutes."
-msgstr ""
-
-#: AddScreen.kt
-msgid "RAWG refused your key"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Your RAWG key is used up for now"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Console games may be missing"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Some games may be missing"
-msgstr ""
-
-#: AddScreen.kt
-msgid "RAWG is not responding"
-msgstr ""
-
-#: AddScreen.kt
-msgid "The games database did not answer. Tap to try again"
-msgstr ""
-
-#: AddScreen.kt
-msgid "A store did not answer. Tap to try again"
-msgstr ""
-
-#. {1} is if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")
-#: AddScreen.kt
-msgid "Results from {1}"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Steam and the App Store"
-msgstr ""
-
-#: AddScreen.kt
-msgid "the other databases"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From Steam"
-msgstr ""
-
-#: AddScreen.kt LinkScreens.kt
-msgid "Steam wishlist"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From Xbox"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From this phone"
-msgstr ""
-
-#: AddScreen.kt
-msgid "From a spreadsheet"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Search any game"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Enter a game"
-msgstr ""
-
-#: AddScreen.kt Timer.kt TourScreen.kt
-msgid "Next"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Don't see it?"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Add manually"
-msgstr ""
-
-#: AddScreen.kt SettingsScreen.kt
-msgid "Import"
-msgstr ""
-
-#: AddScreen.kt
-msgid "Choose where from"
-msgstr ""
-
-#: AddScreen.kt Banner.kt FeedPost.kt HomeFeed.kt
-msgid "Open game"
-msgstr ""
-
-#. {1} is to.label
-#. {1} is shelf.label
-#: AddScreen.kt Sheets.kt
-msgid "Add to {1}"
-msgstr ""
-
-#. {1} is tile.title
-#: AddScreen.kt
-msgid "{1} is in your library"
-msgstr ""
-
-#. {1} is tile.title
-#. {1} is game.name
-#. {1} is fresh
-#. {1} is hours(gap.minutes)
-#. {1} is wanted
-#: AddScreen.kt HomeScreens.kt PhotoForm.kt PlayLog.kt
-msgid "Add {1}"
-msgstr ""
-
 #. {1} is day(starts).midway()
 #: Along.kt
 msgid "Starts {1}"
@@ -2456,14 +2437,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: Automatic.kt
-msgid "Adventure"
-msgstr ""
-
-#: Automatic.kt
-msgid "Strategy"
-msgstr ""
-
-#: Automatic.kt
 msgid "Shooter"
 msgstr ""
 
@@ -2473,10 +2446,6 @@ msgstr ""
 
 #: Automatic.kt
 msgid "Simulation"
-msgstr ""
-
-#: Automatic.kt
-msgid "Puzzle"
 msgstr ""
 
 #: Automatic.kt
@@ -2537,6 +2506,10 @@ msgstr ""
 
 #: Automatic.kt GamePage.kt
 msgid "Your copy"
+msgstr ""
+
+#: Banner.kt FeedPost.kt Looking.kt NextScreen.kt
+msgid "Open game"
 msgstr ""
 
 #: CardsScreen.kt StatisticsScreen.kt
@@ -2665,13 +2638,8 @@ msgstr ""
 #. {1} is it
 #. {1} is unit
 #. {1} is hours(entry.minutes)
-#: CardsScreen.kt GamePage.kt GameScreen.kt HomeFeed.kt
+#: CardsScreen.kt GamePage.kt GameScreen.kt PlayLog.kt
 msgid "{1} played"
-msgstr ""
-
-#. {1} is name
-#: CardsScreen.kt
-msgid "Backlit, {1}"
 msgstr ""
 
 #: Checklist.kt
@@ -2801,6 +2769,42 @@ msgstr ""
 msgid "One more, {1}"
 msgstr ""
 
+#: CommunityScreen.kt
+msgid "Some posts may be missing. Pull down to try again."
+msgstr ""
+
+#: CommunityScreen.kt
+msgid "Looking for what is new"
+msgstr ""
+
+#: CommunityScreen.kt People.kt
+msgid "Nothing shared yet"
+msgstr ""
+
+#: CommunityScreen.kt
+msgid "To share a game, open its menu."
+msgstr ""
+
+#: CommunityScreen.kt People.kt
+msgid "Find people"
+msgstr ""
+
+#: CommunityScreen.kt
+msgid "Nobody to follow yet"
+msgstr ""
+
+#: CommunityScreen.kt
+msgid "Older posts did not load. Try again"
+msgstr ""
+
+#: CommunityScreen.kt
+msgid "Loading older posts"
+msgstr ""
+
+#: CommunityScreen.kt People.kt Ratings.kt
+msgid "Following"
+msgstr ""
+
 #: Components.kt Following.kt GameScreen.kt NextScreen.kt
 msgid "Back"
 msgstr ""
@@ -2815,6 +2819,12 @@ msgstr ""
 
 #: Components.kt Ratings.kt
 msgid "Closed"
+msgstr ""
+
+#. {1} is tab.label
+#. {2} is it
+#: Dock.kt
+msgid "{1}, {2} new"
 msgstr ""
 
 #: Faces.kt
@@ -2947,7 +2957,8 @@ msgstr ""
 
 #. {1} is it
 #. {1} is "\u0000"
-#: FeedPost.kt Following.kt
+#. {1} is people.person(list.by).short
+#: FeedPost.kt Following.kt Ratings.kt
 msgid "by {1}"
 msgstr ""
 
@@ -3024,7 +3035,7 @@ msgstr ""
 msgid "Find in your library"
 msgstr ""
 
-#: Finder.kt
+#: Finder.kt SearchScreen.kt
 msgid "All"
 msgstr ""
 
@@ -3555,6 +3566,10 @@ msgstr ""
 msgid "Take out of Up next"
 msgstr ""
 
+#: GamePage.kt People.kt ProfileScreen.kt SearchScreen.kt
+msgid "Lists"
+msgstr ""
+
 #. {1} is lists.size
 #: GamePage.kt
 msgid "Lists, {1}"
@@ -3714,7 +3729,7 @@ msgstr ""
 msgid "Publisher"
 msgstr ""
 
-#: GamePage.kt GoalsScreen.kt
+#: GamePage.kt GoalsScreen.kt SearchScreen.kt
 msgid "Genres"
 msgstr ""
 
@@ -3824,7 +3839,7 @@ msgstr ""
 msgid "Stop at {1}"
 msgstr ""
 
-#: GameScreen.kt HomeScreens.kt QuickSheet.kt
+#: GameScreen.kt HomeFeed.kt HomeScreens.kt QuickSheet.kt
 msgid "Log"
 msgstr ""
 
@@ -3877,12 +3892,19 @@ msgstr ""
 msgid "Change your score"
 msgstr ""
 
-#: GameScreen.kt HomeFeed.kt
+#: GameScreen.kt
 msgid "Change"
 msgstr ""
 
 #: GameScreen.kt
 msgid "Edit parts and mood"
+msgstr ""
+
+#. {1} is it.label.within()
+#. {1} is it.label
+#. {1} is p.label
+#: GameScreen.kt NextScreen.kt ReviewScreen.kt SearchScreen.kt
+msgid "{1} pace"
 msgstr ""
 
 #: GameScreen.kt
@@ -4065,7 +4087,7 @@ msgstr ""
 msgid "Days"
 msgstr ""
 
-#: GoalsScreen.kt
+#: GoalsScreen.kt SearchScreen.kt
 msgid "Games"
 msgstr ""
 
@@ -4108,52 +4130,58 @@ msgstr ""
 msgid "Your shelves are empty"
 msgstr ""
 
-#: HomeFeed.kt
-msgid "Nothing new today"
+#: HomeFeed.kt HomeScreens.kt
+msgid "Add a game"
 msgstr ""
 
+#. {1} is from.game.title
+#. {2} is score(score)
 #: HomeFeed.kt
-msgid "Wishlist sales, what to play next and memories show up here."
+msgid "Because you gave {1} {2}"
 msgstr ""
 
+#. {1} is from.game.title
 #: HomeFeed.kt
-msgid "Open the Library"
+msgid "Because you played {1}"
 msgstr ""
 
+#. {1} is ideas.liking
 #: HomeFeed.kt
-msgid "Some posts may be missing. Pull down to try again."
-msgstr ""
-
-#: HomeFeed.kt
-msgid "Looking for what is new"
-msgstr ""
-
-#: HomeFeed.kt People.kt
-msgid "Nothing shared yet"
+msgid "You like {1} games"
 msgstr ""
 
 #: HomeFeed.kt
-msgid "To share a game, open its menu."
-msgstr ""
-
-#: HomeFeed.kt People.kt
-msgid "Find people"
+msgid "Loved by people who score like you"
 msgstr ""
 
 #: HomeFeed.kt
-msgid "Nobody to follow yet"
+msgid "Loved by people you follow"
 msgstr ""
 
 #: HomeFeed.kt
-msgid "Older posts did not load. Try again"
+msgid "Popular this week"
 msgstr ""
 
 #: HomeFeed.kt
-msgid "Loading older posts"
+msgid "on Steam"
 msgstr ""
 
-#: HomeFeed.kt People.kt Ratings.kt
-msgid "Following"
+#: HomeFeed.kt
+msgctxt "With: Up {n} places"
+msgid "Up 1 place"
+msgid_plural "Up {n} places"
+msgstr[0] ""
+msgstr[1] ""
+
+#. {1} is day(it).midway()
+#. {1} is it.midway()
+#: HomeFeed.kt PickScreen.kt ReviewScreen.kt
+msgid "last played {1}"
+msgstr ""
+
+#. {1} is exactly(usual)
+#: HomeFeed.kt HomeScreens.kt
+msgid "Log {1} for today"
 msgstr ""
 
 #: HomeFeed.kt
@@ -4161,20 +4189,12 @@ msgid "From your backlog"
 msgstr ""
 
 #: HomeFeed.kt
-msgid "Pick for me"
-msgstr ""
-
-#: HomeFeed.kt
-msgid "Line up"
+msgid "Time and mood"
 msgstr ""
 
 #. {1} is it
 #: HomeFeed.kt NextScreen.kt
 msgid "about {1} h"
-msgstr ""
-
-#: HomeFeed.kt
-msgid "Finished last"
 msgstr ""
 
 #: HomeFeed.kt
@@ -4367,8 +4387,17 @@ msgstr ""
 msgid "Played on Steam, {1} lately"
 msgstr ""
 
-#: HomeScreens.kt
+#: HomeScreens.kt SearchScreen.kt
 msgid "Add"
+msgstr ""
+
+#. {1} is game.name
+#. {1} is fresh
+#. {1} is hours(gap.minutes)
+#. {1} is tile.title
+#. {1} is wanted
+#: HomeScreens.kt PhotoForm.kt PlayLog.kt SearchScreen.kt
+msgid "Add {1}"
 msgstr ""
 
 #. {1} is game.name
@@ -4447,11 +4476,6 @@ msgstr ""
 
 #: HomeScreens.kt QuickSheet.kt
 msgid "Finish"
-msgstr ""
-
-#. {1} is exactly(usual)
-#: HomeScreens.kt
-msgid "Log {1} for today"
 msgstr ""
 
 #: HomeScreens.kt Releases.kt
@@ -4597,6 +4621,10 @@ msgstr ""
 
 #: LinkScreens.kt
 msgid "Every game on your Xbox account is already in your library"
+msgstr ""
+
+#: LinkScreens.kt Root.kt
+msgid "Steam wishlist"
 msgstr ""
 
 #: LinkScreens.kt
@@ -4875,6 +4903,10 @@ msgstr ""
 
 #: Matching.kt
 msgid "Type a title to look for"
+msgstr ""
+
+#: Matching.kt SearchScreen.kt TourScreen.kt
+msgid "Searching"
 msgstr ""
 
 #: Matching.kt
@@ -5347,11 +5379,7 @@ msgid "From others"
 msgstr ""
 
 #: People.kt
-msgid "Name or Bluesky handle"
-msgstr ""
-
-#: People.kt
-msgid "Nobody on Bluesky has this name"
+msgid "Search by name or handle"
 msgstr ""
 
 #: People.kt
@@ -5596,12 +5624,6 @@ msgstr ""
 msgid "Never played"
 msgstr ""
 
-#. {1} is day(it).midway()
-#. {1} is it.midway()
-#: PickScreen.kt ReviewScreen.kt
-msgid "last played {1}"
-msgstr ""
-
 #: PickScreen.kt
 msgid "Games from the last two weeks go to Playing, the rest to Backlog."
 msgstr ""
@@ -5614,7 +5636,7 @@ msgstr ""
 msgid "Pick all"
 msgstr ""
 
-#: PickScreen.kt
+#: PickScreen.kt SearchScreen.kt
 msgid "Loading games"
 msgstr ""
 
@@ -6074,10 +6096,6 @@ msgstr ""
 msgid "Shelves"
 msgstr ""
 
-#: Ratings.kt
-msgid "All lists"
-msgstr ""
-
 #: Releases.kt
 msgid "Games on your wishlist that are not out yet line up here."
 msgstr ""
@@ -6153,12 +6171,182 @@ msgstr ""
 msgid "Home"
 msgstr ""
 
+#: Root.kt TourScreen.kt
+msgid "Search"
+msgstr ""
+
+#: Root.kt
+msgid "Community"
+msgstr ""
+
 #: Root.kt
 msgid "Library"
 msgstr ""
 
 #: Root.kt
 msgid "Profile"
+msgstr ""
+
+#: Root.kt
+msgid "From Steam"
+msgstr ""
+
+#: Root.kt
+msgid "From Xbox"
+msgstr ""
+
+#: Root.kt
+msgid "From this phone"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Games, people and lists"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "From a spreadsheet"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "No games found. The games database did not answer, so console games may be missing. Try again in a moment."
+msgstr ""
+
+#: SearchScreen.kt
+msgid "No games found"
+msgstr ""
+
+#. {1} is score(given)
+#: SearchScreen.kt
+msgid "you gave it {1}"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "In library"
+msgstr ""
+
+#. {1} is game.title
+#. {2} is shelfFor(game, to).label
+#: SearchScreen.kt
+msgid "Add {1} to {2}"
+msgstr ""
+
+#: SearchScreen.kt TourScreen.kt
+msgid "No connection"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Check your internet connection."
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Search is not responding"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Try again in a few minutes."
+msgstr ""
+
+#: SearchScreen.kt
+msgid "RAWG refused your key"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Your RAWG key is used up for now"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Console games may be missing"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Some games may be missing"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "RAWG is not responding"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "The games database did not answer. Tap to try again"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "A store did not answer. Tap to try again"
+msgstr ""
+
+#. {1} is if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")
+#: SearchScreen.kt
+msgid "Results from {1}"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Steam and the App Store"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "the other databases"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "People"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Not here? Add it yourself"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Enter a game"
+msgstr ""
+
+#: SearchScreen.kt Timer.kt TourScreen.kt
+msgid "Next"
+msgstr ""
+
+#: SearchScreen.kt YearScreen.kt
+msgid "Best rated"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Played now"
+msgstr ""
+
+#: SearchScreen.kt TasteScreen.kt
+msgid "By mood"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Well known"
+msgstr ""
+
+#: SearchScreen.kt ShareOnline.kt
+msgctxt "With: {n} people"
+msgid "1 person"
+msgid_plural "{n} people"
+msgstr[0] ""
+msgstr[1] ""
+
+#: SearchScreen.kt
+msgid "Steam did not answer"
+msgstr ""
+
+#: SearchScreen.kt SettingsScreen.kt
+msgid "Import"
+msgstr ""
+
+#: SearchScreen.kt
+msgid "Choose where from"
+msgstr ""
+
+#. {1} is to.label
+#. {1} is shelf.label
+#: SearchScreen.kt Sheets.kt
+msgid "Add to {1}"
+msgstr ""
+
+#. {1} is tile.title
+#: SearchScreen.kt
+msgid "{1} is in your library"
 msgstr ""
 
 #: Selecting.kt
@@ -7760,10 +7948,6 @@ msgid "You pick these on the next page"
 msgstr ""
 
 #: TourScreen.kt
-msgid "Search"
-msgstr ""
-
-#: TourScreen.kt
 msgid "Already marked, or in your library"
 msgstr ""
 
@@ -8020,13 +8204,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Fewer steps. Finish takes one tap and opens one page for the score and the words. Library search also finds your notes, and a game starts right away when its system is known."
+msgid "Five tabs: Home, Search, Community, Library and Profile. Home now shows what you are playing, one game from your backlog, and games you may like, each with the reason why. The feed moved to Community."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "New: play a game along with others, share your year as a post, keep a game private, and see how a game feels to everyone who rated it. What to play next can look for something that fits this weekend, and a game can say \"finished in 2019\" without a day."
+msgid "Search finds games, people and lists in one place, and has genres and moods for when you have no title in mind. The + on a cover puts the game in your backlog."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "Synced hours, covers, imports and the feed had some sixty fixes, the web app got a diary, lists and covers of your own, and the background is plain now."
+msgid "Suggestions go by your scores, moods, hours and the games you dropped. They are worked out on your phone, so none of that is sent anywhere. The web app has the same five tabs."
 msgstr ""

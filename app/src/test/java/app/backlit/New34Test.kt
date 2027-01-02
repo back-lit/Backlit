@@ -53,9 +53,9 @@ class New34Test : SocialRenders(Look.DARK) {
         val jonas = net.did("Jonas"); val mira = net.did("Mira")
         repeat(3) { i -> net.share(mira, "Short and sweet $i", 6 + i, "list", games = listOf("Celeste" to "celeste", "Tunic" to "tunic")) }; net.like(mira, list().uri); net.like(net.did("Noor"), list().uri)
         runBlocking { app.social.refresh(force = true) }; ui.waitUntil(PATIENCE) { state.lists.size == 4 }; assertEquals("The best liked first", rainy, state.lists.first().title)
-        ui.onAllNodesWithContentDescription("Add a game").onLast().performClick(); waitFor("Best rated"); ui.onNode(hasText("Lists") and isSelectable()).press(ui); ui.waitForIdle()
-        ui.onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("All lists"))).performScrollToNode(hasText("All lists")); shoot("lists-found"); ui.onNodeWithText("All lists").performClick(); waitFor("Short and sweet 0")
+        ui.toSearch(); waitFor("Best rated"); ui.onNodeWithText("Lists").performScrollTo(); shoot("lists-found"); ui.onNodeWithText("Lists").performClick(); waitFor("Short and sweet 0")
         ui.onAllNodesWithText("Saved").assertCountEquals(0); assertEquals(jonas, state.lists.first().by)
+        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Genres"); ui.onNode(hasSetTextAction()).performTextInput("short and"); waitFor("Short and sweet 2"); shoot("lists-typed")
     }
 
     // Mute
@@ -67,7 +67,7 @@ class New34Test : SocialRenders(Look.DARK) {
         assertTrue("Nobody is told", net.sent.none { "mute" in it.second.lowercase() })
         ui.onNodeWithText("Undo").performClick(); ui.waitUntil(PATIENCE) { state.everyone.any { it.by == mira } }
         runBlocking { app.social.mute(mira, true) }; ui.waitUntil("Kept", 8_000) { java.io.File(app.filesDir, "accounts").walk().any { it.isFile && "\"muted\":[\"" in it.readText() } }
-        ui.onAllNodesWithContentDescription("Settings").onFirst().press(ui); ui.waitForIdle(); ui.seek("mute"); waitFor("Muted")
+        tab("Home"); ui.atHome(); ui.onAllNodesWithContentDescription("Settings").onFirst().press(ui); ui.waitForIdle(); ui.seek("mute"); waitFor("Muted")
         shoot("muted"); ui.onNode(clicks("Unmute Mira")).performClick(); ui.waitUntil(PATIENCE) { state.known.muted.isEmpty() }
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -213,7 +215,10 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                     }
                 }
             }
-            Muted(if (card == Page.ALL || recap.year == 0) "Backlit" else tr("Backlit, {1}", name), Modifier.padding(top = 20.dp), Backlit.meta)
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Wordmark(74.dp, color = Backlit.colors.muted)
+                if (card != Page.ALL && recap.year != 0) Muted(name, Modifier.weight(1f), Backlit.meta.copy(textAlign = TextAlign.End))
+            }
         }
     }
 }

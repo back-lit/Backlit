@@ -31,7 +31,7 @@ class New39Test : Renders(Look.DARK) {
     }
 
     @Test fun `a cover on the wall is added with one tap, and says that it is there`() = open {
-        ui.atHome(); ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("Well known"); val had = all().size
+        ui.atHome(); ui.toSearch(); ui.onNodeWithText("Well known").performScrollTo().press(ui); until { ui.onAllNodes(hasContentDescription("Add ", substring = true)).fetchSemanticsNodes().size > 3 }; val had = all().size
         val first = ui.onAllNodes(SemanticsMatcher("adds a game") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Add to Backlog" }).onFirst()
         val name = first.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().removePrefix("Add "); first.performClick()
         until { all().size == had + 1 }; assertEquals(Shelf.BACKLOG, all().single { it.game.title == name }.game.shelf)

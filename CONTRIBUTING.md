@@ -19,6 +19,7 @@ Without a signing key in `signing/`, the build uses a debug key.
 |:--|:--|
 | `app/` | The Android app, in Kotlin and Jetpack Compose |
 | `site/page/` | The web app, in plain JavaScript |
+| `site/games.mjs` | Asks Steam what the web app suggests games from |
 | `site/make.py` | Puts the web app and the sign-in files together |
 | `languages/` | Translations |
 | `BRAND.md` | The visual design |
@@ -34,5 +35,6 @@ GitHub builds and publishes a release when the version in `app/build.gradle.kts`
 3. Upload what it puts in `site/upload/`, hidden files too, to your GitHub Pages repository.
 4. Add the line it prints to `gradle.properties`.
 5. Set `backlit.releases` there to your own repository, or leave it empty to turn off updates.
+6. For suggestions in the web app, run `node site/games.mjs games.json` once a week and put the file next to the web app's `index.html`.
 
 Bluesky sign-in and shared links depend on that page.

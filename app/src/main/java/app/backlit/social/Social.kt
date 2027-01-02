@@ -912,14 +912,17 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     /** The next page, for someone who reached the end of the last one. */
     suspend fun more() {
         val on = known.next ?: return
-        if (!turning.tryLock()) return
-        live.update { it.copy(further = true, stuck = false) }
-        try {
-            val came = page(on)
-            try { meet() } catch (e: IOException) { }
-            storeSoon()
-            live.update { it.copy(stuck = !came) }
-        } finally { live.update { it.copy(further = false) }; turning.unlock() }
+        turning.withLock {
+            // Whoever waited here may find that it has come already. Not waiting would lose the page after one that is still being finished.
+            if (known.next != on) return
+            live.update { it.copy(further = true, stuck = false) }
+            try {
+                val came = page(on)
+                try { meet() } catch (e: IOException) { }
+                storeSoon()
+                live.update { it.copy(stuck = !came) }
+            } finally { live.update { it.copy(further = false) } }
+        }
     }
 
     private val heardAt = java.util.concurrent.ConcurrentHashMap<String, Long>()

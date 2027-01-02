@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import app.backlit.tr
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +76,10 @@ internal class DockState(private val pages: PagerState, val tabs: List<Tab>) {
     /** The first and last tab of a jump over others, while it lasts. */
     var leap by mutableStateOf<IntRange?>(null)
     val target get() = pages.targetPage
+    /** How much is new on the page of a tab. Its icon carries a dot until the user has looked. */
+    var fresh by mutableStateOf(emptyMap<Tab, Int>())
+    /** A page that a jump only passes stays empty, so the jump is as smooth as a step. */
+    fun passes(page: Int) = leap?.let { page > it.first && page < it.last } == true
 
     fun leaveFor(page: Int) { leap = pages.currentPage.let { minOf(it, page)..maxOf(it, page) }.takeIf { it.last - it.first > 1 } }
 
@@ -106,7 +115,7 @@ internal fun rememberDock(pages: PagerState, tabs: List<Tab>): DockState {
 private val HIGH = 48.dp
 /** A closed tab: the icon with 14 dp on each side. */
 private val CLOSED = 50.dp
-private val TIGHT = 44.dp
+private val TIGHT = 40.dp
 private val GAP = 4.dp
 
 /** The tabs of the bar. Only the open one spells out its name, and the others say theirs to a screen reader. */
@@ -116,7 +125,7 @@ internal fun DockTabs(dock: DockState, modifier: Modifier = Modifier, go: (Tab) 
     val style = Backlit.nav
     val density = LocalDensity.current
     val extra = remember(style, density, dock.tabs) { with(density) { dock.tabs.map { measurer.measure(it.label, style, maxLines = 1, softWrap = false).size.width + 12.dp.toPx() } } }.let { needed ->
-        // Four tabs move together a little on a small phone. When a name still does not fit, there are only icons.
+        // The tabs move together a little on a small phone. When a name still does not fit, as on one 320 dp wide or with large text, there are only icons.
         with(density) { needed.takeIf { it.max() + (TIGHT * it.size + GAP * (it.size - 1)).toPx() <= constraints.maxWidth } }
     } ?: dock.tabs.map { 0f }
     val closed = with(density) { ((constraints.maxWidth - extra.max() - (GAP * (extra.size - 1)).toPx()) / extra.size).coerceIn(TIGHT.toPx(), CLOSED.toPx()) }
@@ -126,7 +135,7 @@ internal fun DockTabs(dock: DockState, modifier: Modifier = Modifier, go: (Tab) 
         dock.tabs.forEachIndexed { i, one ->
             tab(one) {
                 Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = (closed.toInt() / density.density).dp / 2 - 11.dp).height(HIGH), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(one.icon, null, tint = color)
+                    DockIcon(one, dock, color)
                     Text(
                         one.label, Modifier.padding(start = 8.dp, end = 20.dp).clearAndSetSemantics {}.graphicsLayer { alpha = if (extra[i] == 0f) 0f else ((places(this)[i].second - closed) / extra[i] * 2 - 1).coerceIn(0f, 1f) },
                         color, style = style, maxLines = 1, softWrap = false,
@@ -161,7 +170,7 @@ internal fun DockColumn(dock: DockState, modifier: Modifier = Modifier, go: (Tab
                     Modifier.fillMaxWidth().height(60.dp).then(if (over) Modifier else Modifier.clip(RoundedCornerShape(22.dp)).tab(tab, dock, go)),
                     Arrangement.Center, Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon, null, tint = color)
+                    DockIcon(tab, dock, color)
                     Text(tab.label, Modifier.padding(top = 2.dp).clearAndSetSemantics {}, color, style = Backlit.meta, maxLines = 1, softWrap = false)
                 }
             }
@@ -169,7 +178,13 @@ internal fun DockColumn(dock: DockState, modifier: Modifier = Modifier, go: (Tab
     }
 }
 
-private fun Modifier.tab(tab: Tab, dock: DockState, go: (Tab) -> Unit) = this.selectable(dock.tabs.indexOf(tab) == dock.target, role = Role.Tab) { go(tab) }.semantics { contentDescription = tab.label }
+@Composable
+private fun DockIcon(tab: Tab, dock: DockState, color: Color) = Box {
+    Icon(tab.icon, null, tint = color)
+    if ((dock.fresh[tab] ?: 0) > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-1).dp).size(7.dp).clip(CircleShape).background(color))
+}
+
+private fun Modifier.tab(tab: Tab, dock: DockState, go: (Tab) -> Unit) = this.selectable(dock.tabs.indexOf(tab) == dock.target, role = Role.Tab) { go(tab) }.semantics { contentDescription = dock.fresh[tab]?.takeIf { it > 0 }?.let { tr("{1}, {2} new", tab.label, it) } ?: tab.label }
 
 /** Draws the tabs, the highlight over them, and inside it the tabs again in the ink that reads on it. So a half covered icon is half in each. */
 @Composable

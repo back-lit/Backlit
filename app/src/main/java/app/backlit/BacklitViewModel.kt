@@ -51,6 +51,7 @@ import app.backlit.data.RawgProblem
 import app.backlit.data.Releases
 import app.backlit.data.Session
 import app.backlit.data.Shelf
+import app.backlit.data.ShopGame
 import app.backlit.data.SmartList
 import app.backlit.data.SteamException
 import app.backlit.data.SteamGame
@@ -258,7 +259,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** The same from the search, where the user may have more to add. The way to the new game waits in the message. */
     fun addAndStay(game: Game, platform: String, startingMinutes: Int, done: () -> Unit) = add(game, platform, startingMinutes) { id ->
         done()
-        run { outbox.send(Message(tr("{1} added", game.title), { openRequest.value = id }, tr("Open"))) }
+        run { outbox.send(Message(tr("{1} added to {2}", game.title, game.shelf.label), { openRequest.value = id }, tr("Open"))) }
     }
 
     /** Takes over the hours a service knows of and the log does not have. */
@@ -288,6 +289,29 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun loadAbout(entry: GameEntry) = run { graph.lookups.about(entry) }
 
     suspend fun live(game: Game) = graph.lookups.live(game)
+    /** What the home page suggests. */
+    val ideas = graph.suggest.now
+    fun suggest(again: Boolean = false) = run { graph.suggest.look(library.all(), LocalDate.now().toEpochDay(), again) }
+    /** Pages of games of one kind, by Steam's number for it, for as long as the app runs. */
+    val kinds = MutableStateFlow(emptyMap<Int, Kind>())
+    /** [next] is where the next page starts, or null after the last one. */
+    data class Kind(val games: List<ShopGame> = emptyList(), val next: Int? = 0, val busy: Boolean = false, val failed: Boolean = false)
+    fun moreOf(tag: Int) {
+        val had = kinds.value[tag] ?: Kind()
+        val from = had.next?.takeIf { !had.busy } ?: return
+        kinds.value += tag to had.copy(busy = true, failed = false)
+        run {
+            kinds.value += tag to try { graph.suggest.kind(tag, from).let { more -> Kind((had.games + more).distinctBy { it.appId }, (from + 50).takeIf { it < 400 }) } } catch (e: IOException) { had.copy(failed = true) }
+        }
+    }
+
+    /** A tab that something outside the tabs leads to, by its name. */
+    val tabRequest = MutableStateFlow<String?>(null)
+    /** Set for the search to open with the keyboard. */
+    val searchRequest = MutableStateFlow(false)
+    /** The shelf the last game went to. Whoever adds thirty finished games says so once, until they leave the search. */
+    var placed: Shelf? = null
+
     suspend fun similar(game: Game) = graph.lookups.similar(game.igdbId)
 
     fun refreshAbout(entry: GameEntry) = run {
@@ -352,10 +376,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private val visited = mutableMapOf<String, Game>()
 
     /** A game of a series as its own page, filled in piece by piece. The second value is true while more may come. */
-    fun visit(volume: Volume): Flow<Pair<Game, Boolean>> = flow {
+    fun visit(volume: Volume, /** Its number on Steam, where that is known. */ steam: Long? = null): Flow<Pair<Game, Boolean>> = flow {
         val key = "${volume.series}|${volume.title}"
         visited[key]?.let { emit(it to false); return@flow }
-        var last = volume.toGame()
+        var last = volume.toGame().copy(priceId = steam)
         graph.lookups.preview(last).collect { last = it; emit(it to true) }
         if (last.about.isNotEmpty()) visited[key] = last
         emit(last to false)

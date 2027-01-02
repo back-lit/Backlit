@@ -96,7 +96,7 @@ class Dark40Test : Renders40(Look.DARK) {
         shares(); val post = app.social.state.value.known.posts[net.me]!!.first { it.title == "Celeste" }; net.say(net.did("Mira"), post.uri, "How did you do it?", 0)
         val teo = app.social.state.value.known.followers.firstOrNull { it !in app.social.state.value.known.follows }
         ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); app.social.state.value.fresh > 0 }
-        tab("Home"); ui.atHome(); ui.onNodeWithContentDescription("Activity, ", substring = true).press(ui); waitFor("How did you do it?"); shoot("activity-answer")
+        tab("Community"); ui.onNodeWithContentDescription("Activity, ", substring = true).press(ui); waitFor("How did you do it?"); shoot("activity-answer")
         if (teo != null) { ui.onAllNodesWithText("Follow back").onFirst().press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.follows.size > 0 && app.social.state.value.follows(teo) || ui.onAllNodesWithText("Follow back").fetchSemanticsNodes().isEmpty() } }
         ui.onNode(hasSetTextAction()).performTextInput("Slowly"); ui.onNodeWithContentDescription("Send comment").performClick()
         ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.replies(post.uri).any { it.by == net.me && it.text == "Slowly" && it.parent != null } }; waitFor("Slowly")

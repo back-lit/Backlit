@@ -81,12 +81,12 @@ class LanguageTest : Renders(Look.DARK) {
         fun page(name: String) { ui.waitForIdle(); shoot("language-$name"); assertEquals(name, emptyList<String>(), left()) }
         fun go(name: String) = ui.onAllNodes(hasContentDescription("[$name", substring = true) and hasClickAction()).onFirst().performClick()
         open(before = { Language.use(Locale.GERMANY, words) }) {
-            waitFor("[Line up"); ui.mainClock.advanceTimeBy(1_000); page("home")
+            waitFor("[From your backlog"); ui.mainClock.advanceTimeBy(1_000); page("home")
             go("Library"); waitFor("Celeste"); page("library")
             ui.cover("Celeste").performClick(); waitFor("[More options"); page("game"); go("Back")
             ui.waitForIdle(); go("Profile"); ui.waitForIdle(); page("profile")
             go("Settings"); waitFor("[What to show"); page("settings"); go("Back"); ui.waitForIdle()
-            go("Add a game"); waitFor("[Search any game"); page("add")
+            go("Search"); waitFor("[Games, people"); page("add"); go("Community"); waitFor("[Share what"); page("community")
         }
     }
 }

@@ -80,10 +80,10 @@ class FlowTest {
     @Test fun `add by hand, log in two taps, finish, delete and undo`() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.atHome()
-            tap("Add a game")
+            ui.toSearch()
             // No store answers here, and that is no reason not to add a game.
-            type("Search any game", "Outer Wilds")
-            tap("Add manually")
+            type("Games, people and lists", "Outer Wilds")
+            tap("Not here? Add it yourself")
             waitFor("Enter a game")
             tap("Next")
             waitFor("Add to Playing")
@@ -95,9 +95,9 @@ class FlowTest {
             assertEquals("PC", only().current!!.playthrough.platform)
             ui.onAllNodes(hasText("playthrough", substring = true)).assertCountEquals(0)
 
-            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search any game")
-            ui.onNodeWithContentDescription("Close").performClick()
-            ui.atHome()
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Games, people and lists")
+            ui.onNodeWithContentDescription("Clear").performClick()
+            ui.onNodeWithContentDescription("Home").performClick(); ui.atHome()
 
             // Two taps from the Library.
             ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).performClick()
@@ -170,11 +170,11 @@ class FlowTest {
         app.rawgUrl = server.url
         meanwhile { app.settings.setRawgKey("key") }
         ActivityScenario.launch(MainActivity::class.java).use {
-            tap("Add a game")
-            waitFor("Search any game")
+            ui.toSearch()
+            waitFor("Games, people and lists")
             ui.onNode(hasSetTextAction()).performTextInput("tun")
             waitFor("TUNIC")
-            ui.onNodeWithText("Don't see it? Add manually").assertIsDisplayed()
+            ui.onNodeWithText("Not here? Add it yourself").assertIsDisplayed()
             ui.onAllNodes(hasText("RAWG", substring = true)).assertCountEquals(0)
             tap("TUNIC")
             tap("Backlog")
@@ -184,11 +184,11 @@ class FlowTest {
             ui.onAllNodes(hasText("RAWG", substring = true)).assertCountEquals(0)
             assertEquals(Shelf.BACKLOG, only().game.shelf)
             assertEquals(5L, only().game.rawgId)
-            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Search any game")
-            ui.onNodeWithContentDescription("Close").performClick()
-            ui.atHome(); waitFor("From your backlog")
-            ui.onNodeWithContentDescription("Add a game").performClick()
-            waitFor("Search any game")
+            ui.onNodeWithContentDescription("Back").performClick(); waitFor("Games, people and lists")
+            ui.onNodeWithContentDescription("Clear").performClick()
+            ui.onNodeWithContentDescription("Home").performClick(); ui.atHome(); waitFor("From your backlog")
+            ui.toSearch()
+            waitFor("Games, people and lists")
             ui.onNode(hasSetTextAction()).performTextInput("tun")
             waitFor("In library")
             // The shops still answer when the key does not.
@@ -204,7 +204,7 @@ class FlowTest {
         app.steamUrl = server.url
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
-            tap("Add a game")
+            ui.toSearch()
             tap("Import")
             tap("From Steam")
             waitFor("Profile link or Steam ID")
@@ -236,7 +236,7 @@ class FlowTest {
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.atHome()
-            tap("Add a game")
+            ui.toSearch()
             tap("Import")
             tap("From this phone")
             waitFor("Turn on usage access")
@@ -296,6 +296,10 @@ class FlowTest {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
+            ui.onRoot().performTouchInput { swipeLeft() }
+            waitFor("Games, people and lists")
+            ui.onRoot().performTouchInput { swipeLeft() }
+            waitFor("Share what you play")
             ui.onRoot().performTouchInput { swipeLeft() }
             waitFor("Find in your library")
             // Above, a swipe turns to the next game being played.
@@ -917,7 +921,7 @@ class FlowTest {
         server.routes["/player/titleHistory"] = """{"xuid":"99","titles":[{"titleId":"1","name":"Halo Infinite","type":"Game","titleHistory":{"lastTimePlayed":"2026-05-01T20:00:00Z"}}]}"""
         server.routes["/player/stats"] = """{"statlistscollection":[{"stats":[{"name":"MinutesPlayed","titleid":"1","value":"754"}]}]}"""
         ActivityScenario.launch(MainActivity::class.java).use {
-            tap("Add a game"); tap("Import"); tap("From Xbox"); waitFor("OpenXBL key")
+            ui.toSearch(); tap("Import"); tap("From Xbox"); waitFor("OpenXBL key")
             type("OpenXBL key", "key"); ui.onNode(hasText("Connect Xbox")).press(ui); waitFor("Sync now")
             tap("Add games"); tap("Halo Infinite"); tap("Add 1 game")
             until { meanwhile { app.library.all() }.singleOrNull()?.minutes == 754 }
@@ -1010,7 +1014,7 @@ class FlowTest {
 
     @Test fun `a shared title can be looked for in the search`() {
         meanwhile { app.settings.setRawgKey("k") }
-        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.FIND, "Tunic"))).use { waitFor("Add a game"); waitFor("Tunic") }
+        ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.FIND, "Tunic"))).use { waitFor("Games, people and lists"); waitFor("Tunic") }
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land") fun `a tablet shows two panes, and everything in them works`() {

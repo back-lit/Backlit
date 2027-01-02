@@ -12,7 +12,9 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -25,9 +27,10 @@ import androidx.test.espresso.Espresso
 abstract class SocialScreens(look: Look) : Renders(look) {
     protected val net = FakeNet(app)
     @After fun end() = net.stop()
-    protected fun tab(name: String) { ui.shown(name); ui.onNode(hasContentDescription(name) and isSelectable()).performClick() }
+    protected fun tabNamed(name: String) = (hasContentDescription(name) or hasContentDescription("$name, ", substring = true)) and isSelectable()
+    protected fun tab(name: String) { val it = tabNamed(name); ui.waitUntil(PATIENCE) { ui.onAllNodes(it).fetchSemanticsNodes().isNotEmpty() }; ui.onNode(it).performClick() }
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
-    protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
+    protected fun toFeed() { tab("Community"); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
     protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished"); block() }
     protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.cover(title).performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
@@ -135,13 +138,13 @@ abstract class SocialRenders(look: Look) : SocialBase(look) {
         shares(); val post = mine("Celeste").uri; val mira = net.did("Mira"); val jonas = net.did("Jonas"); val noor = net.did("Noor")
         net.say(net.me, post, "Which chapter did you like best?", 50); look()
         listOf(mira, jonas, noor).forEach { net.like(it, post) }; net.say(mira, post, "The one with the wind. It made me stop and listen for a while.", 30, replyOf(net.me, "Which chapter")); net.say(jonas, post, "Adding it to my list", 20); net.like(mira, replyOf(net.me, "Which chapter")); net.follow(net.did("Ada"), net.me)
-        look(); tab("Home"); ui.atHome(); waitFor("Activity, "); shoot("bell")
+        look(); tab("Community"); waitFor("Activity, "); shoot("bell")
         ui.onNodeWithContentDescription("Activity, ", substring = true).press(ui); waitFor("Reply to"); shoot("activity"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Mira replied to your comment", substring = true))
         ui.onNodeWithText("Mira replied to your comment").press(ui); waitFor("The one with the wind"); shoot("conversation")
         ui.onAllNodesWithText("Reply").onFirst().press(ui); waitFor("Replying to"); shoot("conversation-replying")
     }
 
-    @Test fun people() = following { ui.onNodeWithContentDescription("Find people").performClick(); waitFor("Followed by Mira"); shoot("social-people") }
+    @Test fun people() = following { ui.toSearch(); ui.onNodeWithText("People").performScrollTo().performClick(); waitFor("Followed by Mira"); shoot("social-people") }
 
     @Test fun share() = joined {
         menuOf("Celeste"); waitFor("Everyone on Backlit"); shoot("social-share")
@@ -181,7 +184,7 @@ abstract class SocialRenders(look: Look) : SocialBase(look) {
         fun bar(name: String): Int {
             shoot(name)
             val picture = android.graphics.BitmapFactory.decodeFile("build/screens/${look.name.lowercase()}/$name.png") ?: return -1
-            val add = ui.onNodeWithContentDescription("Add a game").fetchSemanticsNode().boundsInRoot
+            val add = ui.onNode(hasContentDescription("Search") and isSelectable()).fetchSemanticsNode().boundsInRoot
             return picture.getPixel((add.center.x).toInt(), (add.bottom - add.height * .2f).toInt())
         }
         if (look != Look.LIGHT) return@inTown
@@ -199,8 +202,8 @@ abstract class SocialRenders(look: Look) : SocialBase(look) {
     }
 
     @Test fun `finding a game`() = inTown {
-        ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("Best rated"); ui.waitForIdle(); shoot("r-find")
-        listOf("Best rated", "Lists", "Well known").forEach { ui.onNode(hasText(it) and isSelectable()).press(ui); ui.waitForIdle(); shoot("r-find-${it.lowercase().replace(' ', '-')}") }
+        ui.toSearch(); waitFor("Best rated"); ui.waitForIdle(); shoot("r-find")
+        listOf("Best rated", "Lists", "Well known").forEach { ui.onNodeWithText(it).performScrollTo().performClick(); ui.waitForIdle(); waitFor("Back"); shoot("r-find-${it.lowercase().replace(' ', '-')}"); ui.onNodeWithContentDescription("Back").performClick(); waitFor("Genres") }
     }
 
     @Test fun `the library starts with what is being played`() = open { ui.atHome(); shoot("home-quiet"); ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).assertIsDisplayed(); shoot("library-now") }
@@ -237,11 +240,11 @@ class SocialFlowTest : SocialBase(Look.DARK) {
         ui.waitUntil(PATIENCE) { net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } }; waitFor("On my list now"); ui.waitUntil(PATIENCE) { ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }; ui.onAllNodesWithText("On my list now").assertCountEquals(1); shoot("social-commented")
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); waitFor("Delete your comment?"); shoot("social-delete-comment"); ui.onNodeWithText("Cancel").performClick(); ui.waitForIdle(); assertTrue(net.records[net.me]!!.any { it.key.startsWith(net.client.reply) })
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(PATIENCE) { net.records[net.me]!!.none { it.key.startsWith(net.client.reply) } }
-        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished"); tab("Home"); waitFor("Find people")
-        ui.onNodeWithContentDescription("Find people").performScrollTo().performClick(); waitFor("Follow Ada")
+        ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished"); ui.toSearch()
+        ui.onNodeWithText("People").performScrollTo().performClick(); waitFor("Follow Ada")
         ui.onNodeWithContentDescription("Follow Ada").performScrollTo().performClick()
         ui.waitUntil(PATIENCE) { net.records[net.me]!!.containsKey("${net.client.follow}/${net.did("Ada")}") }
-        ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("teo"); waitFor("@teo.bsky.social")
+        ui.onNodeWithContentDescription("Search by name or handle").performClick(); waitFor("Genres"); ui.onNode(hasSetTextAction()).assertIsFocused(); ui.onNode(hasSetTextAction()).performTextInput("teo"); waitFor("@teo.bsky.social")
     }
 
     @Test fun `a game goes to Backlit, to Bluesky or to friends`() = joined {
@@ -270,14 +273,14 @@ class SocialFlowTest : SocialBase(Look.DARK) {
     @Test fun `the bell counts what is new, once, and never what was there before or what the user did`() = joined {
         val state = { app.social.state.value }; val mira = net.did("Mira"); val jonas = net.did("Jonas")
         shares(); look(); assertEquals("People who followed before are no news", 0, state().fresh); assertTrue(state().activity.any { it.what == What.FOLLOWED && it.at == 0L })
-        val post = mine("Celeste"); ui.onNodeWithContentDescription("Activity").assertExists()
+        val post = mine("Celeste"); tab("Community"); ui.waitForIdle(); ui.onNodeWithContentDescription("Activity").assertExists(); ui.onNodeWithContentDescription("Community").assertExists()
         runBlocking { app.social.like(post, true); app.social.reply(post, "Mine") }; look(); assertEquals(0, state().fresh)
         net.like(mira, post.uri); net.like(net.did("Teo"), post.uri); look()
         val likes = state().activity.first { it.what == What.LIKED_POST }; assertEquals("Two likes, one line", setOf(mira, net.did("Teo")), likes.by.toSet()); assertEquals(1, state().fresh)
         assertEquals("Likes counted once", 3, state().hearts(post.uri))
-        waitFor("Activity, 1 new"); ui.onNodeWithContentDescription("Activity, 1 new").press(ui); waitFor("liked your post about Celeste"); ui.waitUntil(PATIENCE) { ui.waitForIdle(); state().fresh == 0 }
+        waitFor("Activity, 1 new"); ui.onNodeWithContentDescription("Community, 1 new").assertExists(); ui.onNodeWithContentDescription("Activity, 1 new").press(ui); waitFor("liked your post about Celeste"); ui.waitUntil(PATIENCE) { ui.waitForIdle(); state().fresh == 0 }
         ui.onAllNodes(hasStateDescription("New")).assertCountEquals(1)
-        ui.onNodeWithText("liked your post about Celeste", substring = true).performClick(); waitFor("Add comment..."); ui.onNodeWithContentDescription("Back").performClick(); waitFor("follows you"); ui.onNodeWithContentDescription("Back").performClick(); ui.atHome()
+        ui.onNodeWithText("liked your post about Celeste", substring = true).performClick(); waitFor("Add comment..."); ui.onNodeWithContentDescription("Back").performClick(); waitFor("follows you"); ui.onNodeWithContentDescription("Back").performClick(); waitFor("Everyone")
         look(); assertEquals("Reading again makes nothing new", 0, state().fresh); ui.onNodeWithContentDescription("Activity").assertExists()
         // A like taken back and given again does not ring twice, and nobody blocked is in it.
         net.records[mira]!!.keys.filter { it.startsWith(net.client.like) && post.uri in net.records[mira]!![it].toString() }.forEach { net.records[mira]!!.remove(it) }; look(); assertEquals(1, state().activity.first { it.what == What.LIKED_POST }.by.size)
@@ -438,6 +441,15 @@ class SocialFlowTest : SocialBase(Look.DARK) {
         net.refuse = null; ui.onNodeWithText("Older posts did not load. Try again").press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); "Game 90" in titles() }
     }
 
+    @Test fun `a page asked for while the one before is still being finished comes too`() = open(before = { net.neighbourhood(); people(90, true); net.joined() }) {
+        ui.atHome(); toFeed(); net.meanwhile = "getProfiles" to { Thread.sleep(500) }
+        kotlinx.coroutines.runBlocking {
+            val before = app.social.state.value.known.next!!; val one = launch(Dispatchers.IO) { app.social.more() }
+            val then = app.social.state.first { it.known.next != before }.known.next!!; assertTrue(one.isActive); app.social.more(); one.join()
+            assertNotEquals(then, app.social.state.value.known.next)
+        }
+    }
+
     @Test fun `while the index is away, or for shares from before the mark, people are asked one by one`() {
         open(before = { net.neighbourhood(); people(90, false); net.joined(); net.refuse = "getBacklinks" to 503 }) {
             ui.atHome(); toFeed(); assertNull(app.social.state.value.known.next); assertEquals((1..90).toSet(), titles().filter { it.startsWith("Game ") }.map { it.drop(5).toInt() }.toSet())
@@ -503,7 +515,7 @@ class SocialFlowTest : SocialBase(Look.DARK) {
 
     @Test fun `joining and signing out leave the profile open`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); tab("Profile"); waitFor("Sign in or sign up")
-        net.joined(); becomeSignedIn(); waitFor("@robin.bsky.social"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Statistics"); tab("Home"); waitFor("Following"); tab("Profile"); waitFor("@robin.bsky.social")
+        net.joined(); becomeSignedIn(); waitFor("@robin.bsky.social"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Statistics"); tab("Community"); waitFor("Following"); tab("Profile"); waitFor("@robin.bsky.social")
         kotlinx.coroutines.runBlocking { app.social.leave(false) }; waitFor("Sign in or sign up"); ui.onNode(hasContentDescription("Profile") and isSelectable()).assertIsSelected(); waitFor("Statistics")
     }
 
@@ -538,14 +550,19 @@ class SocialFlowTest : SocialBase(Look.DARK) {
 
     @Test fun `the pictures have names that never clash`() { assertEquals(Faces.all.size, Faces.all.map { it.id }.toSet().size); assertEquals(24, Faces.all.size); assertTrue(Faces.all.all { it.id.matches(Regex("[a-z]{2,20}")) }) }
 
-    @Test fun `the add button keeps its size beside the tabs`() {
+    @Test fun `five tabs fit on a narrow phone, and nearly all have room for a name`() {
         for (size in listOf("+w390dp-h844dp", "+w360dp-h740dp", "+w320dp-h640dp")) {
             org.robolectric.RuntimeEnvironment.setQualifiers(size)
-            joined { ui.onNodeWithContentDescription("Add a game").assertWidthIsAtLeast(24.dp); shoot("social-dock$size".replace("+", "-")); ui.onNode(hasClickAction() and (hasContentDescription("Add a game") or hasAnyDescendant(hasContentDescription("Add a game")))).assertWidthIsEqualTo(60.dp) }
+            joined {
+                tab("Community"); ui.waitForIdle(); shoot("social-dock$size".replace("+", "-"))
+                val places = listOf("Home", "Search", "Community", "Library", "Profile").map { ui.onNode(tabNamed(it)).assertWidthIsAtLeast(40.dp).assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot() }
+                places.zipWithNext { a, b -> assertTrue("$a $b", a.right <= b.left + 1.dp) }; assertTrue("$places", places.first().left >= 8.dp && places.last().right <= (size.substring(2, 5).toInt() - 8).dp)
+                if (size != "+w320dp-h640dp") assertTrue("The open one has room for its name: $places", places[2].right - places[2].left > 100.dp)
+            }
         }
     }
 
-    @Test fun `the dock jumps over what is between`() = joined { waitFor("Find people"); tab("Profile"); waitFor("Statistics"); tab("Home"); ui.atHome(); tab("Library"); waitFor("Find in your library"); tab("Profile"); waitFor("Statistics") }
+    @Test fun `the dock jumps over what is between`() = joined { ui.atHome(); tab("Profile"); waitFor("Statistics"); tab("Home"); ui.atHome(); tab("Library"); waitFor("Find in your library"); tab("Profile"); waitFor("Statistics") }
 
     // Ratings
 

@@ -434,11 +434,16 @@ dialog::backdrop { background: var(--veil) }
 .icons .face { width: 48px; height: 48px }
 
 /* The same floating glass as the app's own bar. */
-#dock { position: sticky; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 2; align-self: center; display: grid; --wide: 112px; grid-template-columns: repeat(3, var(--wide)); padding: 6px; border-radius: 34px; background: var(--glass); border: 1px solid var(--edge); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6) }
+#dock { position: sticky; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 2; align-self: center; display: grid; --wide: 54px; --open: 136px; grid-template-columns: repeat(5, var(--wide)); padding: 6px; border-radius: 34px; background: var(--glass); border: 1px solid var(--edge); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6) }
 #dock a { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 26px; font-weight: 500; text-decoration: none; transition: color .2s }
+#dock:not(.none) { grid-template-columns: var(--cells) }
+#dock a span { display: none }
+#dock [aria-current] span { display: inline }
+#dock .new::after { content: ''; position: absolute; top: 12px; left: 50%; margin-left: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose) }
+#dock .new[aria-current]::after { left: 28px; margin: 0 }
 #dock [aria-current] { color: var(--on-main) }
-#dock::before { content: ''; position: absolute; left: 6px; top: 6px; width: var(--wide); height: 52px; border-radius: 26px; background: var(--main); transition: transform .35s var(--out), opacity .2s }
-#dock::before { transform: translateX(calc(var(--at, 0) * 100%)) }
+#dock::before { content: ''; position: absolute; left: 6px; top: 6px; width: var(--open); height: 52px; border-radius: 26px; background: var(--main); transition: transform .35s var(--out), opacity .2s }
+#dock::before { transform: translateX(calc(var(--at, 0) * var(--wide))) }
 #dock.none::before { opacity: 0 }
 #toast { position: fixed; left: 20px; right: 20px; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 4; display: grid; justify-items: center; pointer-events: none }
 #toast p { padding: 12px 20px; border-radius: 24px; background: var(--main); color: var(--on-main); font-weight: 500; animation: rise .3s var(--out) }
@@ -464,15 +469,19 @@ body.in footer { display: none }
 @media (max-width: 819px) {
   /* The place to write needs the foot of the page for itself. */
   body.in[data-at=post] #dock, body:not(.in):is([data-at=you], [data-at=library]) #dock { display: none }
-  body.in:is([data-at=home], [data-at=you], [data-at=library]) header { display: none }
-  body.in:is([data-at=home], [data-at=you], [data-at=library]) main { padding-top: 12px }
+  body.in:is([data-at=home], [data-at=search], [data-at=community], [data-at=library], [data-at=you]) header { display: none }
+  body.in:is([data-at=home], [data-at=search], [data-at=community], [data-at=library], [data-at=you]) main { padding-top: 12px }
 }
-@media (max-width: 359px) { .fan { zoom: .86 } .said.under { margin-left: 20px } .tabs { gap: 12px } #dock { --wide: 96px } }
+@media (max-width: 359px) { .fan { zoom: .86 } .said.under { margin-left: 20px } .tabs { gap: 12px } }
+@media (max-width: 389px) { #dock { --wide: 48px; --open: 130px } }
+@media (max-width: 359px) { #dock { --wide: 42px; --open: 124px } #dock a { gap: 6px } .now { gap: 12px; padding-right: 12px } .now .button { padding: 8px 12px } }
 @media (min-width: 820px) {
   header { min-height: 88px }
   header, main, footer, #hello { padding-left: 32px; padding-right: 32px }
   /* The rail at the side, as on a tablet. */
-  #dock { position: fixed; left: 24px; top: 50%; bottom: auto; transform: translateY(-50%); grid-template-columns: 80px; border-radius: 32px }
+  #dock { position: fixed; left: 24px; top: 50%; bottom: auto; transform: translateY(-50%); border-radius: 32px }
+  #dock, #dock:not(.none) { grid-template-columns: 80px }
+  #dock a span, #dock [aria-current] span { display: inline }
   #dock a { flex-direction: column; gap: 4px; min-height: 72px; font-size: 14px; line-height: 20px }
   #dock::before { width: 80px; height: 72px }
   #dock::before { transform: translateY(calc(var(--at, 0) * 100%)) }
@@ -527,3 +536,71 @@ body.in footer { display: none }
 .day[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: -2px }
 .over-day::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: var(--ink) }
 .mine > .chips + .labelled { margin-top: 16px }
+
+/* Home */
+.top { display: flex; align-items: baseline; gap: 12px; min-height: 48px }
+.top > h2 { flex: 1; min-width: 0 }
+.top + .rows { margin-top: 0 }
+.text { min-height: 48px; display: inline-flex; align-items: center; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none }
+.text:hover { color: var(--ink) }
+.home > section + section { margin-top: 24px }
+.playing { display: grid; grid-auto-flow: column; grid-auto-columns: min(308px, 82%); gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px; scroll-snap-type: x proximity; scroll-padding: 20px }
+.playing.one { grid-auto-columns: 100% }
+.now { display: flex; gap: 16px; padding: 0 16px 0 0; overflow: hidden; scroll-snap-align: start }
+.now > a { flex: none; width: 84px }
+.now .art { height: 100%; min-height: 126px; aspect-ratio: auto; border-radius: 0 }
+.now > div { flex: 1; min-width: 0; padding: 12px 0; align-self: center }
+.now .item { display: block; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.duo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.ahead { position: relative; border-radius: 24px; overflow: hidden; background: var(--pane) }
+.ahead .scene { aspect-ratio: 16 / 10; border-radius: 0 }
+.ahead .over { display: block; position: relative; margin-top: -64px; padding: 0 20px }
+.ahead .title { display: block; text-decoration: none }
+.ahead .duo { position: relative; padding: 0 20px 20px; margin-top: 16px }
+.ideas .top { align-items: baseline }
+.ideas .row { grid-auto-columns: 124px; margin: 0 -20px; padding: 4px 20px; gap: 8px; align-items: start }
+.idea { position: relative; min-width: 0 }
+.idea p { margin-top: 8px; font-size: 14px; line-height: 20px }
+.idea p > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.idea .spot { position: absolute; right: 0; bottom: 0 }
+.idea:has(p) .spot { bottom: 48px }
+.plus { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50% }
+.plus::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: background-color .15s }
+.plus:hover::before { background: var(--chip) }
+.plus .icon { position: relative; width: 20px; height: 20px }
+.plus.on { color: var(--on-main) }
+.plus.on::before { background: var(--main) }
+.hit { display: flex; align-items: center; gap: 4px }
+.hit .result { flex: 1; min-width: 0 }
+.hit .plus:not(.on)::before { background: var(--pane); -webkit-backdrop-filter: none; backdrop-filter: none }
+.hit .plus:hover:not(.on)::before { background: var(--off) }
+.ideas-only { padding-top: 24px }
+
+/* Search */
+.chips.links { align-items: center }
+.chips.links > * { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 24px; background: var(--pane); font-weight: 500; text-decoration: none; font-size: 16px }
+.chips.links > :hover { background: var(--off) }
+.genres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px }
+.genres a { position: relative; display: block; aspect-ratio: 15 / 8; border-radius: 20px; overflow: hidden; color: #f4f5f7; font-weight: 500; text-decoration: none; background: #1b1d21 }
+.genres .scene { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0 }
+.genres .scene img { width: 100%; height: 100%; object-fit: cover; transition: opacity .25s, transform .35s var(--out) }
+.genres a:hover img { transform: scale(1.03) }
+.genres .right img { object-position: 100% 50% }
+.genres a::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 20%, rgb(9 10 12 / 76%)) }
+.genres a > span:last-child { position: absolute; left: 16px; bottom: 12px; z-index: 1 }
+.links ~ h2 { margin: 24px 0 0 }
+.by-hand { margin-top: 20px }
+.column > [role=status] > div + div { margin-top: 20px }
+h1 + div:has(> .stack), h1 + div:has(> .faint) { margin-top: 16px }
+.home .empty { margin-bottom: 24px }
+.pair-of .button { margin-top: 0 }
+.ends { display: none; gap: 4px; align-self: center }
+.ends .round { width: 40px; height: 40px }
+.ends .icon { width: 20px; height: 20px }
+@media (hover: hover) and (pointer: fine) { .ends:not([hidden]) { display: flex } }
+@media (min-width: 820px) {
+  .genres { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+  .genres a { aspect-ratio: 4 / 3 }
+  .ahead .scene { aspect-ratio: 16 / 7 }
+  .home .row, .home .playing, .ideas-only .row { margin: 0; padding: 4px 0; scroll-padding: 0 }
+}

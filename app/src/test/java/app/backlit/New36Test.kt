@@ -86,7 +86,7 @@ class New36Test : SocialScreens(Look.DARK) {
         server.routes["/player/titleHistory"] = """{"xuid":"99","titles":[{"titleId":"1","name":"Halo Infinite","type":"Game","titleHistory":{"lastTimePlayed":"2026-05-01T20:00:00Z"}}]}"""
         server.routes["/player/stats"] = """{"statlistscollection":[{"stats":[{"name":"MinutesPlayed","titleid":"1","value":"754"}]}]}"""
         open(full = false, before = { meanwhile { app.settings.setXbox("key", "99") } }) {
-            ui.atHome(); shoot("empty-home-36"); ui.onNodeWithText("Add a game").performClick(); waitFor("Search any game"); ui.onNodeWithText("Import").performClick(); waitFor("From Xbox"); ui.onNodeWithText("From Xbox").performClick(); waitFor("Halo Infinite"); ui.onNodeWithText("Last played May 1", substring = true).assertExists(); ui.onNode(hasText("Halo Infinite") and hasClickAction()).press(ui); ui.onNodeWithText("Add 1 game").performClick()
+            ui.atHome(); shoot("empty-home-36"); ui.onNodeWithText("Add a game").performClick(); waitFor("Games, people and lists"); ui.onNodeWithText("Import").performClick(); waitFor("From Xbox"); ui.onNodeWithText("From Xbox").performClick(); waitFor("Halo Infinite"); ui.onNodeWithText("Last played May 1", substring = true).assertExists(); ui.onNode(hasText("Halo Infinite") and hasClickAction()).press(ui); ui.onNodeWithText("Add 1 game").performClick()
             until("added") { meanwhile { app.library.all() }.singleOrNull()?.minutes == 754 }; waitFor("1 game added"); ui.onNodeWithText("Undo").performClick(); until("undone") { meanwhile { app.library.all() }.isEmpty() }
         }
         server.stop()

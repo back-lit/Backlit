@@ -396,12 +396,17 @@ const ORDERS = { recent: ['Last played', (a, b) => b.at - a.at], title: ['Title'
 const shown_ = some => { const here = new Set(some.map(x => x.key)); return some.filter(x => !here.has(x.v.parent)) }
 const addOns = x => { const main_ = L.games.get(x.v.parent), some = [...L.games.values()].filter(o => o.v.parent === x.key); return main_ || some.length ? el('div', 'pane', el('span', 'item', main_ ? 'Part of' : 'Add-ons'), el('div', 'entries', (main_ ? [main_] : some).map(o => el('a', { class: 'entry', href: toMine(o) }, el('span', 'item', o.title), el('span', 'muted', [SHELF[o.shelf], o.score && points(o.score)].filter(Boolean).join(', ')))))) : '' }
 const backlogOf = () => { const all = shown_([...L.games.values()].filter(x => x.shelf === 'BACKLOG')), next = x => num(x.g.upNext, 0, 1e6) ?? 1e7; return all.sort((a, b) => next(a) - next(b) || b.at - a.at) }
-/** One game to play now. What the user put first goes first, and the rest come by taste and luck. */
+/** The backlog in the order to suggest it. What the user put first goes first, and the rest come by taste and luck, which stays the same until the page is loaded again. */
+const luck = new Map(), likedKinds = () => { const loved = new Map(); for (const x of L.games.values()) if (x.score >= 75) x.genres.forEach(g => loved.set(g, (loved.get(g) || 0) + 1)); return loved }
+const lineUp = () => {
+  const loved = likedKinds(), like = x => x.genres.reduce((n, g) => n + (loved.get(g) || 0), 0) / (x.genres.length || 1), first = turns().find(x => x.shelf === 'BACKLOG'), much = x => { if (!luck.has(x.key)) luck.set(x.key, Math.random()); return x === first ? 1e9 : luck.get(x.key) * (1 + like(x)) }
+  return backlogOf().map(x => [much(x), x]).sort((a, b) => b[0] - a[0]).map(p => p[1])
+}
+/** One game to play now. */
 const oneToPlay = () => {
-  const from = backlogOf(), loved = new Map(); for (const x of L.games.values()) if (x.score >= 75) x.genres.forEach(g => loved.set(g, (loved.get(g) || 0) + 1))
-  const like = x => x.genres.reduce((n, g) => n + (loved.get(g) || 0), 0) / (x.genres.length || 1), first = turns().find(x => x.shelf === 'BACKLOG'), line_ = from.map(x => [x === first ? 1e9 : Math.random() * (1 + like(x)), x]).sort((a, b) => b[0] - a[0]).map(p => p[1]); let i = 0; const into = el('div', 'picked')
+  const line_ = lineUp(), loved = likedKinds(), first = turns().find(x => x.shelf === 'BACKLOG'); let i = 0; const into = el('div', 'picked')
   const show = () => { const x = line_[i % line_.length], why = x === first ? 'First in Up next' : x.genres.find(g => loved.has(g)); into.replaceChildren(tile(x), el('h3', '', x.title), el('p', 'muted small', [why && x !== first ? 'You like ' + why : why, lengthOf(x.g) && lengthOf(x.g) + ' h'].filter(Boolean).join(', ')), el('div', 'answers', el('button', { class: 'button quiet', disabled: line_.length < 2, onclick: () => { i++; show() } }, 'Another'), el('button', { class: 'button', onclick: async () => { if (await doing(() => change(x.key, (v, g) => setShelf(v, g, 'PLAYING')))) go(toMine(x)) } }, 'Play this'))); return into }
-  return from.length ? show() : ''
+  return line_.length ? show() : ''
 }
 /** Draws a page from what this browser kept, and again when the account has news. */
 const opened = async (live, draw, hold, anew) => {
@@ -422,10 +427,10 @@ const shelves = q => {
     const more = (from, to) => { grid.append(...found.slice(from, to).map(x => el('a', { href: toMine(x) }, tile(x, x.score ? points(x.score) : shelf_ === 'ALL' ? SHELF[x.shelf] : '')))); if (found.length > to) seen(grid.lastChild, () => { many_ = to + 60; note(); more(to, to + 60) }) }; more(0, many_)
     const top = stage && el('div', 'stage', scene(wideOf(stage)), el('div', 'over', el('div', '', el('a', { class: 'title', href: toMine(stage) }, stage.title), el('p', 'muted', [stage.platform, stage.minutes && time(stage.minutes)].filter(Boolean).join(', '))), L.off ? '' : el('button', { class: 'button', onclick: () => logTime(stage) }, 'Log time')))
     const next = shelf_ === 'BACKLOG' && !w && count('BACKLOG') ? el('a', { class: 'button quiet wide', href: '?show=next' }, 'What to play next') : null
-    into.replaceChildren(...[top, next, found.length ? grid : empty(games.length ? 'Nothing here' : 'Your library is empty', games.length ? '' : 'Add the games you play, or open Backlit on your phone and it brings its library here.', games.length ? '' : el('div', 'pair-of', el('a', { class: 'button', href: '?show=add' }, 'Add a game'), ...importButton()))].filter(Boolean)); const t = into.querySelector('.stage .title'); if (t) t.style.fontSize = Math.min(48, 760 / Math.sqrt(stage.title.length + 6) / 2) + 'px'
+    into.replaceChildren(...[top, next, found.length ? grid : empty(games.length ? 'Nothing here' : 'Your library is empty', games.length ? '' : 'Add the games you play, or open Backlit on your phone and it brings its library here.', games.length ? '' : el('div', 'pair-of', el('a', { class: 'button', href: '?show=search' }, 'Add a game'), ...importButton()))].filter(Boolean)); const t = into.querySelector('.stage .title'); if (t) t.style.fontSize = Math.min(48, 760 / Math.sqrt(stage.title.length + 6) / 2) + 'px'
   }
   field_.oninput = () => paint(true); only.onchange = () => paint(true); order.onchange = () => { shelf('order', order.value); paint(true) }
-  main.replaceChildren(el('div', 'column wide', el('h1', 'unseen', 'Library'), el('div', 'tools', el('div', 'search', icon('Search'), field_), round('More', 'More', () => libraryMenu()), L.off ? '' : round('Add', 'Add a game', () => go('?show=add'))), L.off ? offline() : '', pickOne([['ALL', 'All ' + whole.length], ...Object.entries(SHELF).map(([id, label]) => [id, label + ' ' + count(id)])], shelf_, id => { shelf_ = id; shelf('shelf', id); paint(true) }, 'Shelf'), games.length ? el('div', 'selects', order, only) : '', into)); paint()
+  main.replaceChildren(el('div', 'column wide', el('h1', 'unseen', 'Library'), el('div', 'tools', el('div', 'search', icon('Search'), field_), round('More', 'More', () => libraryMenu())), L.off ? offline() : '', pickOne([['ALL', 'All ' + whole.length], ...Object.entries(SHELF).map(([id, label]) => [id, label + ' ' + count(id)])], shelf_, id => { shelf_ = id; shelf('shelf', id); paint(true) }, 'Shelf'), games.length ? el('div', 'selects', order, only) : '', into)); paint()
 }
 const askOthers = async () => {
   const from = backlogOf().filter(x => !x.g.secret).slice(0, 60), chosen = new Set(from.slice(0, Math.min(3, from.length)).map(x => x.key))
@@ -438,27 +443,6 @@ Object.assign(views, {
     document.title = 'Your library on Backlit'
     if (!S.me) { try { sessionStorage.setItem('back', '?show=library') } catch (e) { } return views.you(q, live) }
     return opened(live, () => shelves(q), () => main.replaceChildren(el('div', 'column wide', el('h1', 'unseen', 'Library'), faint(2))), anew)
-  },
-
-  async add(q, live) {
-    if (needs()) return
-    document.title = 'Add a game to Backlit'
-    const into = el('div', { role: 'status' }), f = el('input', { type: 'search', placeholder: 'Name of a game', 'aria-label': 'Name of a game', enterkeyhint: 'search' }); f.value = cut(q.get('find'), 200)
-    main.replaceChildren(el('div', 'column', el('h1', '', 'Add a game'), el('div', 'search', icon('Search'), f), into))
-    try { await library() } catch (e) { if (live()) main.replaceChildren(el('div', 'column', noLibrary(e))); return }
-    const byHand = async () => { const t = field(f.value.trim(), { required: true }), y = el('input', { type: 'number', min: 1950, max: 2100 }), [on, onField] = platformField(''); if (await asking('Add manually', [labelled('Title', t), labelled('Year', y), onField], () => !!t.value.trim(), 'Next') === true) addIt({ title: t.value.trim(), year: y.value ? num(+y.value, 1950, 2100) : null, platform: on.value.trim() }) }
-    let n = 0; const manual = () => el('button', { class: 'button quiet wide', onclick: byHand }, 'Don\u2019t see it? Add manually')
-    const search = async () => {
-      const text = f.value.trim(), mineNow = ++n; if (text.length < 2) return into.replaceChildren(manual(), ...importButton('wide'))
-      into.replaceChildren(faint(4, 'low')); await new Promise(go => setTimeout(go, 600)); if (mineNow !== n) return
-      const [a, b] = await Promise.all([wiki(text).catch(() => new Promise(go => setTimeout(go, 2500)).then(() => mineNow === n ? wiki(text) : null)).catch(none), phones(text).catch(none)]); if (!live() || mineNow !== n) return
-      // A game that several know is one result, the one that says more. What people here shared is known without asking anyone.
-      const known = new Set((a || []).map(g => core(g.title))), here = new Map(); for (const p of S.posts.values()) if (ofGame(p) && p.steam && p.title.toLowerCase().includes(text.toLowerCase())) here.set(core(p.title), { title: p.title, year: p.year, steam: p.steam, studio: p.studio, cover: steamArt(p.steam, 'library_600x900') })
-      for (const k of known) here.delete(k); for (const k of here.keys()) known.add(k)
-      const near = g => core(g.title) === core(text) ? 0 : core(g.title).startsWith(core(text)) ? 1 : 2, found = [...(a || []), ...here.values(), ...(b || []).filter(g => !known.has(core(g.title)))].map((g, i) => [near(g), i, g]).sort((x, y) => x[0] - y[0] || (x[0] === 1 ? x[2].title.length - y[2].title.length : 0) || x[1] - y[1]).map(x => x[2])
-      into.replaceChildren(el('div', 'rows', found.map(g => { let has = mineOf(g.title, null, g.year); const end = el('span', 'muted small'), b = el('button', { class: 'result', onclick: () => has ? go(toMine(has)) : addIt(g, x => { has = x; end.replaceChildren(SHELF[x.shelf]); b.focus() }) }, boxed(g.title, [g.cover, g.icon]), el('span', '', el('span', 'item', g.title), el('span', 'muted small', [g.year, g.says || g.studio, g.phone && 'phone game'].filter(Boolean).join(', '))), end); end.append(has ? 'In your library' : icon('Add')); return b })), found.length && a ? '' : el('p', 'muted', a ? 'No game found' : b ? 'Only phone games answered. Try again in a minute for the rest' : 'The search did not answer. Try again in a minute'), manual())
-    }
-    f.oninput = search; f.focus(); return search()
   },
 
   async next(q, live) {

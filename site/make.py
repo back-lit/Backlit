@@ -44,7 +44,7 @@ places = {
 parts = pathlib.Path(__file__).parent / "page"
 # Where the source is, and the releases the page offers for download.
 source = "https://github.com/back-lit/Backlit"
-script = (parts / "script.js").read_text().replace("%LIBRARY%", (parts / "library.js").read_text() + (parts / "diary.js").read_text()).replace("%CSV%", (parts / "csv.js").read_text()).replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
+script = (parts / "script.js").read_text().replace("%LIBRARY%", (parts / "library.js").read_text() + (parts / "diary.js").read_text() + (parts / "home.js").read_text()).replace("%CSV%", (parts / "csv.js").read_text()).replace("%ROOT%", root).replace("%SCHEME%", owner).replace("%SOURCE%", source).replace("%PLACES%", json.dumps(places)).replace("%FACES%", (parts / "faces.json").read_text())
 allowed = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 words = {"%ALLOWED%": allowed, "%SOURCE%": source, "%HOME%": home, "%STYLE%": (parts / "style.css").read_text(), "%SCRIPT%": script}
 text = (parts / "index.html").read_text()

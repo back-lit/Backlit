@@ -9,6 +9,15 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 /** The Home page has come up. It carries its name only for whoever listens. */
 fun ComposeTestRule.atHome() { waitUntil(PATIENCE) { onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home")).fetchSemanticsNodes().isNotEmpty() }; waitForIdle(); mainClock.advanceTimeBy(400); waitForIdle() }
 
+/** To the page that finds and adds games. */
+fun ComposeTestRule.toSearch() {
+    val tab = hasContentDescription("Search") and isSelectable()
+    waitUntil(PATIENCE) { onAllNodes(tab).fetchSemanticsNodes().isNotEmpty() }
+    onNode(tab).performClick()
+    waitUntil(PATIENCE) { onAllNodes(hasText("Games, people and lists", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
+}
+
 /** To the Library, where what is being played stands at the top. */
 fun ComposeTestRule.toLibrary() {
     waitUntil(PATIENCE) { onAllNodes(hasContentDescription("Library") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }

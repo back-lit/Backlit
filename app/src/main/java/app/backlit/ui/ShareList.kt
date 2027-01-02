@@ -88,6 +88,6 @@ private fun Covers(model: BacklitViewModel, name: String, games: List<GameEntry>
     }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Muted(if (games.size > MOST) tr("The first {1} of {2} games", MOST, games.size) else gameCount(games.size), Modifier.weight(1f), Backlit.meta)
-        Muted("Backlit", style = Backlit.meta)
+        Wordmark(74.dp, color = Backlit.colors.muted)
     }
 }

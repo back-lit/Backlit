@@ -37,7 +37,7 @@ class New50SocialTest : SocialScreens(Look.DARK) {
         toFeed(); app.social.state.value.let { assertTrue("${it.moods}", "Cozy" in it.moods) }
         tab("Library"); waitFor("Find in your library"); ui.cover("Celeste").performClick(); waitFor("People find it"); ui.onNodeWithText("People find it tense, fast-paced").performScrollTo(); ui.waitForIdle(); shoot("felt")
         assertEquals(5, people().felt("Celeste")!!.people); ui.onNodeWithContentDescription("Back").performClick(); ui.waitForIdle()
-        ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("By mood"); ui.onNodeWithText("By mood").performScrollTo().performClick(); waitFor("Cozy"); ui.onNodeWithText("Cozy").performClick()
+        ui.toSearch(); waitFor("By mood"); ui.onNodeWithText("By mood").performScrollTo().performClick(); waitFor("Cozy"); ui.onNodeWithText("Cozy").performClick()
         ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().feeling["Cozy"]?.any { it.title == "A Short Hike" } == true }; ui.waitForIdle(); shoot("by-mood")
     }
 

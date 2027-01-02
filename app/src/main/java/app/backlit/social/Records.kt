@@ -308,12 +308,6 @@ fun spreadOf(all: List<Int>): List<Int> = IntArray(10).also { n -> all.forEach {
 fun playedNow(posts: List<Post>, now: Long): List<Pair<Post, Int>> = posts.filter { it.kind == Kind.STARTED && now - it.at < 7 * 24 * 60 * 60_000L }.groupBy { it.about }.values
     .map { all -> (all.find { it.cover != null } ?: all.first()) to all.distinctBy { it.by }.size }.sortedByDescending { it.second }.take(9)
 
-/** Games that people the user follows scored 9 or higher, less those the user has. Each comes with who they are. */
-fun lovedBy(state: SocialState, has: (String) -> Boolean): List<Pair<Post, List<Post>>> = state.known.let { k -> k.follows.filter { !k.hidden(it) }.flatMap { k.posts[it].orEmpty() } }
-    .filter { it.ofGame && (it.tenths ?: 0) >= 90 && !state.known.quiet(it) }.sortedByDescending { it.at }.groupBy { it.about }.values.filter { !has(it.first().title) }
-    .map { all -> (all.find { it.cover != null } ?: all.first()) to all.distinctBy { it.by }.sortedByDescending { it.tenths } }
-    .sortedWith(compareByDescending<Pair<Post, List<Post>>> { it.second.size }.thenByDescending { it.second.first().tenths }).take(4)
-
 /** One line of the feed: a share, or several ratings somebody gave in one go. */
 class Bundle(val posts: List<Post>) { val first get() = posts.first(); val key get() = first.uri }
 

@@ -33,6 +33,7 @@ import app.backlit.data.Phone
 import app.backlit.data.Rawg
 import app.backlit.data.Settings
 import app.backlit.data.Steam
+import app.backlit.data.Suggest
 import app.backlit.data.SteamStore
 import app.backlit.data.Sync
 import app.backlit.data.Wikidata
@@ -152,6 +153,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val timing = Mutex()
     val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json"), wikipedia, wikidata) }
     val search by lazy { Search(settings, rawg, igdb, steamStore, appStore, wikidata, wikipedia, steam) }
+    val suggest by lazy { Suggest(steam, java.io.File(cacheDir, "ideas.json")) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore, wikidata) }
     /** A number for this phone, made once. It stays here when Android copies the rest to another one. */
     private val device by lazy { java.io.File(noBackupFilesDir, "device").let { file -> file.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString().take(8).also { file.writeText(it) } } }
