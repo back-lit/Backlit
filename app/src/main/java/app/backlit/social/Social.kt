@@ -823,9 +823,11 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
      * The index only says where a share is. What it says comes from the server of whoever shared it. False when the index is away.
      */
     private suspend fun page(on: String?): Boolean {
+        val at = now()
         val links = book.pointers(MARK, client.share, "app", PAGE, on) ?: return false
         val some = links.from.groupBy { it.first }.flatMap { (did, all) -> if (did == known.me || did in known.follows) all else all.take(SHARE) }.toSet()
-        val found = fetch(Links(links.total, links.from.filter { it in some }))
+        // What the user changed or deleted meanwhile is known better here.
+        val found = fetch(Links(links.total, links.from.filter { it in some })).filter { !later(it.uri, at) }
         // A date is only what someone wrote down, so a few that are far off do not decide.
         val reach = found.map { it.at }.sortedDescending().let { it.getOrNull(it.size * 9 / 10) }
         val uris = found.map { it.uri }.toSet()
