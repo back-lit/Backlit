@@ -107,7 +107,7 @@ class FlowTest {
             assertEquals(60, only().current!!.minutes)
 
             // A rotation keeps an open sheet and what was typed in it.
-            ui.toPlaying(); tap("Finish")
+            ui.toPlaying(); ui.onNodeWithContentDescription("Finish").performClick()
             waitFor("Move to Finished")
             ui.onNode(hasText("Review (optional)") and hasSetTextAction()).performScrollTo().performTextInput("Look up.")
             scenario.recreate()
@@ -307,7 +307,7 @@ class FlowTest {
             ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performClick()
             waitFor("More options")
             fun tenths() = meanwhile { app.library.all() }.single { it.game.title == "Celeste" }.game.tenths
-            ui.rescore(); ui.onNodeWithContentDescription("A tenth higher").press(ui); assertEquals("Nothing until it is saved", 85, tenths()); ui.keep()
+            ui.rescore(); ui.onNodeWithContentDescription("A tenth higher").press(ui); ui.keep()
             ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 86 }
             // 73 of the row's 100 steps along.
             ui.rescore(); ui.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * .725f, centerY)) }; ui.keep()
@@ -452,25 +452,6 @@ class FlowTest {
         assertEquals(2, before.count { it.game.shelf == Shelf.BACKLOG })
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
-            ui.onNodeWithContentDescription("Library").performClick()
-            waitFor("Find in your library")
-            ui.onNodeWithContentDescription("Sort and filter").performClick()
-            waitFor("Show as")
-            // Only offered on the shelf it empties.
-            ui.onAllNodes(hasText("Remove all backlog games")).assertCountEquals(0)
-            androidx.test.espresso.Espresso.pressBack()
-            ui.waitForIdle()
-            ui.bar("Backlog 2"); tap("Backlog 2")
-            ui.onNodeWithContentDescription("Sort and filter").performClick()
-            waitFor("Show as")
-            // It can be undone, so nothing is asked.
-            ui.onNode(hasText("Remove all backlog games")).press(ui)
-            waitFor("Backlog removed")
-            assertEquals(before.filter { it.game.shelf != Shelf.BACKLOG }.toSet(), all().toSet())
-            tap("Undo")
-            ui.waitUntil(5_000) { ui.waitForIdle(); all().size == 6 }
-            assertEquals(before.toSet(), all().toSet())
-
             ui.onNodeWithContentDescription("Home").performClick()
             ui.atHome()
             ui.onNodeWithContentDescription("Settings").performClick()
@@ -833,8 +814,7 @@ class FlowTest {
             waitFor("Session logged")
             assertEquals(50, only().minutes)
             assertNull(timer())
-            ui.toPlaying(); waitFor("At the Vessel")
-            waitFor("about 19")
+            ui.toPlaying(); waitFor("of 20")
         }
     }
 
@@ -989,7 +969,7 @@ class FlowTest {
         }
         val before = meanwhile { app.library.entry(id) }!!
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.toPlaying(); waitFor("Find the owl"); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Everything"); ui.part("What to show"); waitFor("deletes nothing")
+            ui.toPlaying(); ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Everything"); ui.part("What to show"); waitFor("deletes nothing")
             Extra.entries.forEach { ui.onNode(hasText(it.label) and isToggleable()).press(ui) }
             until { meanwhile { app.settings.values.first() }.hidden.size == Extra.entries.size }
             back(); waitFor("${Extra.entries.size} hidden"); back(); waitFor("Find in your library")

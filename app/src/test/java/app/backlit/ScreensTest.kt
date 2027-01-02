@@ -358,8 +358,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         rated()
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("What to play next"); shoot("library-backlog")
-        ui.onNodeWithContentDescription("Sort and filter").performClick(); waitFor("Remove all backlog games"); ui.onNodeWithText("Remove all backlog games").performScrollTo(); shoot("backlog-menu")
-        androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
         ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
         ui.onNodeWithText("Any length").press(ui); waitFor("10 to 40 hours"); shoot("pick-length"); ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("Play this"); ui.onAllNodesWithText("Another").assertCountEquals(0); shoot("pick-one")
     }

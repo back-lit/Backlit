@@ -363,7 +363,7 @@ class Settings(private val context: Context) {
 
     /** The first run is over. Someone [new] starts with fewer extras. */
     suspend fun greet(new: Boolean) { context.store.edit { if (new && it[welcomed] != true && it[plain] == null) it[plain] = true; it[welcomed] = true } }
-    internal suspend fun asNew() { context.store.edit { it.remove(plain); it.remove(hidden); it[welcomed] = false } }
+    internal suspend fun asNew() { context.store.edit { it.remove(plain); it.remove(hidden); it.remove(asked); it[welcomed] = false } }
     /** A library from before was found, in an account or a backup, so everything stays as it was there. */
     suspend fun knownBefore() { context.store.edit { it[plain] = false } }
 

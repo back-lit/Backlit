@@ -39,6 +39,8 @@ class LookupsTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val stores = FakeRawg()
     private val rawg = FakeRawg()
+    /** Wikipedia has no article about any of them. */
+    private val wiki = FakeRawg(body = """{"query":{"pages":[]}}""")
     private val library get() = app.library
 
     private val portal = """{"400":{"success":true,"data":{"name":"Portal","short_description":"A test &amp; a lie.","screenshots":[
@@ -53,11 +55,12 @@ class LookupsTest {
     @Before fun start() = runBlocking {
         app.storesUrl = stores.url
         app.rawgUrl = rawg.url
+        app.wikiUrl = wiki.url
         app.settings.setRawgKey("")
         app.settings.setGridKey("")
     }
 
-    @After fun stop() { stores.stop(); rawg.stop() }
+    @After fun stop() { stores.stop(); rawg.stop(); wiki.stop() }
 
     private suspend fun ask(id: Long) = library.entry(id)!!.let { app.lookups.about(it) }.let { library.entry(id)!!.game }
     private suspend fun steamGame() = library.addFromSteam(listOf(SteamGame(400, "Portal"))).let { library.all().single().game.id }
@@ -152,7 +155,7 @@ class LookupsTest {
         app.lookups.covers()
         assertEquals("https://cdn2.steamgriddb.com/grid/a.png", library.entry(wide)!!.game.coverUrl)
         assertEquals("mine.jpg", library.entry(chosen)!!.game.coverFile)
-        assertNull(library.entry(removed)!!.game.coverUrl)
+        assertEquals("It was taken off on purpose", "", library.entry(removed)!!.game.coverUrl)
         assertTrue(stores.asked, stores.asked.contains("/grids/game/8?"))
         assertTrue(stores.headers.contains("Authorization: Bearer secret"))
         val asked = stores.all.size

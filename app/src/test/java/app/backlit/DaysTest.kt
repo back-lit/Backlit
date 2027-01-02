@@ -41,6 +41,8 @@ import org.robolectric.Shadows.shadowOf
 /** On which day synced time lands, what can be undone, and what is asked after playing. */
 @RunWith(AndroidJUnit4::class)
 class DaysTest {
+    @org.junit.Before fun noon() { Evening.hour = { 12 }; runBlocking { app.settings.asNew() } }
+
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val zone = ZoneId.systemDefault()
     private val monday = LocalDate.of(2026, 3, 9)
@@ -186,8 +188,8 @@ class DaysTest {
     @Test fun `Steam says which game is running`() = runBlocking<Unit> {
         val server = FakeRawg(body = """{"response":{"players":[{"steamid":"1","gameid":"400"}]}}""")
         try {
-            assertEquals(400L, Steam(server.url).playing("1", "k"))
-            server.body = """{"response":{"players":[{"steamid":"1"}]}}"""; assertNull(Steam(server.url).playing("1", "k"))
+            assertEquals(400L, Steam(server.url).playing("1", "k").game)
+            server.body = """{"response":{"players":[{"steamid":"1"}]}}"""; assertNull(Steam(server.url).playing("1", "k").game)
             server.status = 500; assertEquals(SteamProblem.SERVER, try { Steam(server.url).playing("1", "k"); null } catch (e: SteamException) { e.problem })
         } finally { server.stop() }
     }

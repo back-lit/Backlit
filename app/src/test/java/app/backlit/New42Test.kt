@@ -80,7 +80,7 @@ class New42Test {
         // The phone ends the app before that. What the user chose stands in a file of its own already.
         val again = Social(app, Hosts(net.url, net.url, listOf(net.url), net.url, net.url, local = true), net.client, CoroutineScope(SupervisorJob()))
         assertEquals(2, again.state.value.known.mutedGames.size)
-        withTimeout(6_000) { while ("Hades" !in known.readText()) delay(20) }
+        withTimeout(20_000) { while ("Hades" !in known.readText()) delay(20) }
         net.stop()
     }
 

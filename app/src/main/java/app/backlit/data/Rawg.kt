@@ -98,7 +98,7 @@ class Rawg(private val baseUrl: String = "https://api.rawg.io/api") {
         val others = parse<Page>(lookup("$baseUrl/games/$id/game-series?key=${key.trim().encoded()}&page_size=40")).results.filter { it.id != id }
         if (others.isEmpty()) return null
         val name = seriesName(game.title, others.map { it.name })
-        val self = Volume(name, game.title, game.releasedOn, game.year, game.wideUrl ?: game.coverUrl, id)
+        val self = Volume(name, game.title, game.releasedOn, game.year, game.wideUrl ?: game.coverUrl?.ifEmpty { null }, id)
         return FoundSeries(name, (listOf(self) + others.map { Volume(name, it.name, it.released?.let(::dayOf), it.year, it.image, it.id) }).distinctBy { plain(it.title) })
     }
 

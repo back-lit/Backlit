@@ -231,7 +231,7 @@ fun CoverForm(model: BacklitViewModel, entry: GameEntry, hasKey: Boolean, leave:
         if (note != null) Muted(note, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
     }
     QuietButton(tr("Use a photo"), { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth())
-    if (game.coverFile != null || game.coverUrl != null) TextButton({ model.setCover(game.id, null, null); leave() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    if (game.coverFile != null || !game.coverUrl.isNullOrEmpty()) TextButton({ model.setCover(game.id, null, null); leave() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(tr("Remove cover"), color = Backlit.colors.ink)
     }
 }

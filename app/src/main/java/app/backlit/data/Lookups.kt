@@ -555,7 +555,7 @@ class Lookups(
         var problem: String? = null
         val choices = buildList {
             if (game.coverFile != null) add(CoverChoice(tr("Saved"), file = game.coverFile))
-            if (game.coverUrl != null) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if (isWikiBox(game.coverUrl)) "Wikipedia" else if ("rawg.io" in game.coverUrl) tr("Game search") else "Steam", game.coverUrl))
+            if (!game.coverUrl.isNullOrEmpty()) add(CoverChoice(if ("steamgriddb.com" in game.coverUrl) GRID else if (isWikiBox(game.coverUrl)) "Wikipedia" else if ("rawg.io" in game.coverUrl) tr("Game search") else "Steam", game.coverUrl))
             val told = (game.storeId ?: game.priceId)?.let { id -> try { steamWeb.art(listOf(id))[id]?.box } catch (e: IOException) { null } }
             (told ?: game.steamAppId?.takeIf { !isSteamBox(game.coverUrl) }?.let { SteamGame(it).coverUrl })?.let { add(CoverChoice("Steam", it)) }
             if (game.iconFile != null) add(CoverChoice(tr("App icon"), icon = game.iconFile))

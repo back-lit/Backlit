@@ -420,7 +420,7 @@ fun DetailsForm(model: BacklitViewModel, game: Game, title: String, action: Stri
     if (game.id == 0L) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(model.covers.art(game.copy(title = name, coverFile = cover)), name, 18.dp, Modifier.size(88.dp, 132.dp))
         Column {
-            QuietButton(if (cover == null && game.coverUrl == null) tr("Choose a cover") else tr("Change cover"), {
+            QuietButton(if (cover == null && game.coverUrl.isNullOrEmpty()) tr("Choose a cover") else tr("Change cover"), {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             })
             if (cover != null) TextButton({ cover = null }, Modifier.heightIn(min = 48.dp)) { Text(tr("Remove"), color = Backlit.colors.ink) }

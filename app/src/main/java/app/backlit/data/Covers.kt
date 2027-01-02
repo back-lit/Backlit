@@ -34,7 +34,7 @@ class Covers(private val context: Context) {
     fun art(game: Game): GameArt {
         val icon = game.iconFile?.let(::file)
         val own = game.coverFile?.let(::file)
-        val covers = listOfNotNull(own ?: game.coverUrl, steamHeader(game.coverUrl.takeIf { own == null }))
+        val covers = listOfNotNull(own ?: game.coverUrl?.ifEmpty { null }, steamHeader(game.coverUrl.takeIf { own == null }))
         // Phone screenshots are tall and full of slogans, so they only ever serve out of focus.
         val shot = game.screenshotUrls.firstOrNull()
         val scenes = if (own != null) listOf(own) else listOfNotNull(

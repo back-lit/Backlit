@@ -857,7 +857,8 @@ class Library(
     /** A cover the user chose, or none when all are null. No lookup replaces it. */
     suspend fun setCover(gameId: Long, url: String?, file: String?, icon: String? = null): suspend () -> Unit = db.withTransaction {
         val before = dao.entry(gameId)?.game ?: return@withTransaction {}
-        dao.update(before.copy(coverUrl = url, coverFile = file, iconFile = icon ?: before.iconFile, wideUrl = before.wideUrl ?: rawgPicture(before), coverSettled = true))
+        // Nothing at all is a choice as well, and not the same as a cover that was never found.
+        dao.update(before.copy(coverUrl = url ?: "".takeIf { file == null && icon == null }, coverFile = file, iconFile = icon ?: before.iconFile, wideUrl = before.wideUrl ?: rawgPicture(before), coverSettled = true))
         suspend { edit(gameId) { it.copy(coverUrl = before.coverUrl, coverFile = before.coverFile, iconFile = before.iconFile, coverSettled = before.coverSettled) } }
     }
 
