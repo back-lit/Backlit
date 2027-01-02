@@ -7,7 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
 
 /** The Home page has come up. It carries its name only for whoever listens. */
-fun ComposeTestRule.atHome() { waitUntil(PATIENCE) { onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home")).fetchSemanticsNodes().isNotEmpty() }; waitForIdle() }
+fun ComposeTestRule.atHome() { waitUntil(PATIENCE) { onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home")).fetchSemanticsNodes().isNotEmpty() }; waitForIdle(); mainClock.advanceTimeBy(400); waitForIdle() }
 
 /** To the Library, where what is being played stands at the top. */
 fun ComposeTestRule.toLibrary() {

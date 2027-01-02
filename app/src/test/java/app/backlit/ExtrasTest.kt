@@ -403,7 +403,7 @@ abstract class MoreExtrasTest(look: Look) : ExtrasBase(look) {
     @Test fun calendar22() = open(before = ::past) {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
         shelf("Wishlist"); waitFor("3 days set"); shoot("p-wishlist")
-        ui.onNode(hasText("Release calendar") and hasClickAction()).performClick(); waitFor("No day yet"); shoot("p-releases")
+        ui.onNode(hasText("Release calendar") and hasClickAction()).press(ui); waitFor("No day yet"); shoot("p-releases")
     }
 
     /** A series game the user does not have opens like any other. */

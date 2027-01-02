@@ -2,6 +2,14 @@
 
 The part for the newest version is shown once on Home after an update, and stands on its release page.
 
+## 5.0
+
+Fewer steps. Finish takes one tap and opens one page for the score and the words. Library search also finds your notes, and a game starts right away when its system is known.
+
+New: play a game along with others, share your year as a post, keep a game private, and see how a game feels to everyone who rated it. What to play next can look for something that fits this weekend, and a game can say "finished in 2019" without a day.
+
+Synced hours, covers, imports and the feed got about fifty fixes, the web app has a diary, lists and covers of your own, and the background is plain now.
+
 ## 4.9.1
 
 A note, review or comment you were typing is still there when you come back to it. Finishing a game says so when it also posts your score.

@@ -8,7 +8,9 @@ import app.backlit.tr
 import app.backlit.data.PlayState
 import app.backlit.data.Playthrough
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.WeekFields
 import java.util.Currency
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -114,3 +116,6 @@ fun clock(millis: Long): String {
     val s = millis / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(Locale.ROOT, s / 60, s % 60)
 }
+
+/** The day a week starts with where the phone is, whatever language the app speaks. */
+internal fun weekStart(): DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek

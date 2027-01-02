@@ -23,7 +23,7 @@ Your video game log. Track what you play, rate it, review it, and see what other
 - **Import your games.** Steam and Xbox bring in games, hours and achievements. Backlit can also count play time on your phone.
 - **Decide what's next.** Put your backlog in order, or have Backlit or other people pick.
 - **See your year.** Statistics by year and month, a diary, and cards to share.
-- **Share if you want to.** Post ratings and reviews, follow people, like and comment.
+- **Share if you want to.** Post ratings and reviews, follow people, comment, and play a game along with others.
 - **No account needed.** Everything except sharing works without one.
 
 ## Install
@@ -40,7 +40,7 @@ All optional, in Settings. Searching for games works without any of them.
 |:--|:--|:--|
 | Steam | Games, hours, achievements | [Steam key](https://steamcommunity.com/dev/apikey) and public game details |
 | Xbox | Games, hours, achievements | [xbl.io key](https://xbl.io) |
-| RAWG | Descriptions and release dates of console games | [RAWG key](https://rawg.io/apidocs) |
+| RAWG | More descriptions, release dates and scores | [RAWG key](https://rawg.io/apidocs) |
 | IGDB | Time to beat, series, similar games | [Twitch client ID and secret](https://dev.twitch.tv/console/apps) |
 | SteamGridDB | More box art | [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) |
 

@@ -105,8 +105,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -447,7 +445,7 @@ private fun Calendar(model: BacklitViewModel, days: Map<Long, DiaryDay>, now: Ye
 
 @Composable
 private fun Month(model: BacklitViewModel, month: YearMonth, days: Map<Long, DiaryDay>, selected: Long?, today: Long, pick: (Long) -> Unit) {
-    val starts = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val starts = weekStart()
     val first = month.atDay(1)
     val before = Math.floorMod(first.dayOfWeek.value - starts.value, 7)
     Column(Modifier.fillMaxWidth()) {

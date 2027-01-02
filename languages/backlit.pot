@@ -1101,7 +1101,7 @@ msgstr ""
 msgid "Playing"
 msgstr ""
 
-#: Model.kt Records.kt SocialModel.kt FinishMoment.kt
+#: Model.kt Records.kt SocialModel.kt Along.kt
 msgid "Finished"
 msgstr ""
 
@@ -1623,6 +1623,22 @@ msgstr ""
 msgid "Vote"
 msgstr ""
 
+#: Records.kt
+msgid "starts a play along"
+msgstr ""
+
+#: Records.kt ShareOnline.kt
+msgid "Play along"
+msgstr ""
+
+#: Records.kt
+msgid "looks back on a year"
+msgstr ""
+
+#: Records.kt StatisticsScreen.kt
+msgid "Year"
+msgstr ""
+
 #: Records.kt HomeFeed.kt
 msgid "Everyone"
 msgstr ""
@@ -1670,6 +1686,11 @@ msgstr ""
 
 #. {1} is year
 #: Records.kt
+msgid "looks back on {1}"
+msgstr ""
+
+#. {1} is year
+#: Records.kt
 msgid "reached a goal for {1}"
 msgstr ""
 
@@ -1697,6 +1718,11 @@ msgstr ""
 #. {2} is goal.target
 #: Records.kt
 msgid "{1} of {2} games finished"
+msgstr ""
+
+#. {1} is year
+#: Records.kt CardsScreen.kt
+msgid "{1} in games"
 msgstr ""
 
 #: Records.kt Votes.kt
@@ -1823,6 +1849,7 @@ msgid "{1} brought back"
 msgstr ""
 
 #. {1} is entry.game.title
+#. {1} is game.title
 #: SocialModel.kt
 msgid "Cover of {1}"
 msgstr ""
@@ -1849,6 +1876,18 @@ msgstr ""
 #. {1} is named
 #: SocialModel.kt
 msgid "What should I play next: {1}?"
+msgstr ""
+
+#. {1} is game.title
+#. {2} is longDay(starts)
+#: SocialModel.kt ShareOnline.kt
+msgid "I start {1} on {2}. Who plays along?"
+msgstr ""
+
+#. {1} is recap.year
+#. {2} is best.joinToString(", ") { it.game.title }
+#: SocialModel.kt
+msgid "My {1} in games: {2}"
 msgstr ""
 
 #: SocialModel.kt
@@ -2114,6 +2153,11 @@ msgstr ""
 msgid "voted on what you play next"
 msgstr ""
 
+#. {1} is one.post.title
+#: ActivityScreen.kt
+msgid "plays {1} along with you"
+msgstr ""
+
 #. {1} is thing(one.post)
 #: ActivityScreen.kt
 msgid "liked {1}"
@@ -2175,6 +2219,10 @@ msgstr ""
 msgid "Loved"
 msgstr ""
 
+#: AddScreen.kt TasteScreen.kt
+msgid "By mood"
+msgstr ""
+
 #: AddScreen.kt GamePage.kt People.kt ProfileScreen.kt
 msgid "Lists"
 msgstr ""
@@ -2185,6 +2233,13 @@ msgstr ""
 
 #: AddScreen.kt HomeFeed.kt HomeScreens.kt Root.kt
 msgid "Add a game"
+msgstr ""
+
+#. {1} is it.label
+#. {1} is it.label.within()
+#. {1} is p.label
+#: AddScreen.kt GameScreen.kt NextScreen.kt ReviewScreen.kt
+msgid "{1} pace"
 msgstr ""
 
 #: AddScreen.kt ShareOnline.kt
@@ -2349,6 +2404,57 @@ msgstr ""
 msgid "Add {1}"
 msgstr ""
 
+#. {1} is day(starts).midway()
+#: Along.kt
+msgid "Starts {1}"
+msgstr ""
+
+#. {1} is day(starts).midway()
+#: Along.kt
+msgid "Started {1}"
+msgstr ""
+
+#: Along.kt
+msgctxt "With: {n} people are in"
+msgid "1 person is in"
+msgid_plural "{n} people are in"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Along.kt
+msgid "Leave"
+msgstr ""
+
+#: Along.kt
+msgid "I’m in"
+msgstr ""
+
+#. {1} is post.title
+#: Along.kt
+msgid "Stop playing {1} along"
+msgstr ""
+
+#. {1} is post.title
+#: Along.kt
+msgid "Play {1} along"
+msgstr ""
+
+#. {1} is it
+#: Along.kt
+msgid "about {1}%"
+msgstr ""
+
+#: Along.kt
+msgid "Not started yet"
+msgstr ""
+
+#: Along.kt CardsScreen.kt StatisticsScreen.kt
+msgctxt "With: {n} games finished"
+msgid "1 game finished"
+msgid_plural "{n} games finished"
+msgstr[0] ""
+msgstr[1] ""
+
 #: Automatic.kt
 msgid "Adventure"
 msgstr ""
@@ -2439,6 +2545,10 @@ msgstr ""
 
 #: CardsScreen.kt FinishMoment.kt GameScreen.kt ShareOnline.kt
 msgid "Share"
+msgstr ""
+
+#: CardsScreen.kt
+msgid "Post this year"
 msgstr ""
 
 #: CardsScreen.kt
@@ -2558,13 +2668,6 @@ msgstr ""
 #: CardsScreen.kt GamePage.kt GameScreen.kt HomeFeed.kt
 msgid "{1} played"
 msgstr ""
-
-#: CardsScreen.kt StatisticsScreen.kt
-msgctxt "With: {n} games finished"
-msgid "1 game finished"
-msgid_plural "{n} games finished"
-msgstr[0] ""
-msgstr[1] ""
 
 #. {1} is name
 #: CardsScreen.kt
@@ -3782,12 +3885,6 @@ msgstr ""
 msgid "Edit parts and mood"
 msgstr ""
 
-#. {1} is it.label.within()
-#. {1} is it.label
-#: GameScreen.kt NextScreen.kt
-msgid "{1} pace"
-msgstr ""
-
 #: GameScreen.kt
 msgid "Score its parts and mood"
 msgstr ""
@@ -3838,11 +3935,11 @@ msgstr ""
 msgid "Tap or drag to rate"
 msgstr ""
 
-#: GameScreen.kt
+#: GameScreen.kt ReviewScreen.kt
 msgid "Clear your rating"
 msgstr ""
 
-#: GameScreen.kt HomeScreens.kt PickScreen.kt Sheets.kt
+#: GameScreen.kt HomeScreens.kt PickScreen.kt ReviewScreen.kt
 msgid "Clear"
 msgstr ""
 
@@ -4931,7 +5028,7 @@ msgstr ""
 msgid "{1}, half a point higher"
 msgstr ""
 
-#: MoreForms.kt
+#: MoreForms.kt ReviewScreen.kt
 msgid "How it feels"
 msgstr ""
 
@@ -5845,6 +5942,11 @@ msgstr ""
 msgid "{1} on Backlit so far"
 msgstr ""
 
+#. {1} is most.joinToString(", ") { feelWord(it) }
+#: Ratings.kt
+msgid "People find it {1}"
+msgstr ""
+
 #. {1} is names
 #: Ratings.kt
 msgid "{1} wants to play it too"
@@ -5863,6 +5965,11 @@ msgstr ""
 #. {1} is names
 #: Ratings.kt
 msgid "{1} want to play it"
+msgstr ""
+
+#. {1} is it.label.within()
+#: Ratings.kt
+msgid "{1}-paced"
 msgstr ""
 
 #: Ratings.kt
@@ -6618,7 +6725,7 @@ msgid "Backlit has no ads or tracking. Your scores, reviews and hours stay here 
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Steam and OpenXBL are asked about your account only once you connect them. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
+msgid "Steam and OpenXBL are asked about your account only once you connect them. If you sign in with Bluesky, your library is also kept on your Bluesky server. Only you can see it there, apart from whoever runs the server. What you share, like, reply to and follow is kept there too, where anyone can read it unless it is for friends only. A score you share also carries the moods and pace you picked, and playing along shows how far you are. Posts and pictures come from their authors’ servers. Constellation, a public index, is asked who replied, and how others rate a game you open."
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6820,6 +6927,11 @@ msgstr ""
 msgid "Sharing"
 msgstr ""
 
+#. {1} is longDay(starts)
+#: ShareOnline.kt
+msgid "Play along, starts {1}"
+msgstr ""
+
 #: ShareOnline.kt
 msgid "Your screenshot waits behind a tap"
 msgstr ""
@@ -6838,6 +6950,10 @@ msgstr ""
 
 #: ShareOnline.kt
 msgid "Hide spoilers"
+msgstr ""
+
+#: ShareOnline.kt
+msgid "Starts"
 msgstr ""
 
 #: ShareOnline.kt
@@ -7104,10 +7220,6 @@ msgid "Finished or stopped"
 msgstr ""
 
 #: StatisticsScreen.kt
-msgid "Year"
-msgstr ""
-
-#: StatisticsScreen.kt
 msgid "Habits"
 msgstr ""
 
@@ -7316,10 +7428,6 @@ msgstr ""
 
 #: TasteScreen.kt
 msgid "By length"
-msgstr ""
-
-#: TasteScreen.kt
-msgid "By mood"
 msgstr ""
 
 #: TasteScreen.kt
@@ -7912,13 +8020,13 @@ msgid "of 12 finished"
 msgstr ""
 
 #: CHANGELOG.md
-msgid "A note, review or comment you were typing is still there when you come back to it. Finishing a game says so when it also posts your score."
+msgid "Fewer steps. Finish takes one tap and opens one page for the score and the words. Library search also finds your notes, and a game starts right away when its system is known."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "The copy in your account got safer. A new phone waits for its pictures, an old backup never replaces newer entries or counts an evening twice, and deleting the library while signed out leaves your account alone."
+msgid "New: play a game along with others, share your year as a post, keep a game private, and see how a game feels to everyone who rated it. What to play next can look for something that fits this weekend, and a game can say \"finished in 2019\" without a day."
 msgstr ""
 
 #: CHANGELOG.md
-msgid "On the web, a review you kept to yourself stays that way when you change it, and games you add there start with your Steam hours instead of logging them as one day."
+msgid "Synced hours, covers, imports and the feed had some sixty fixes, the web app got a diary, lists and covers of your own, and the background is plain now."
 msgstr ""

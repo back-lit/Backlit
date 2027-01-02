@@ -277,7 +277,7 @@ abstract class ScreensTest(look: Look) : ScreensBase(look) {
 
     @Test fun ranking() = open {
         rated(); reflect("Your ranking")
-        waitFor("Find in your library"); waitFor("Hollow Knight"); shoot("ranking")
+        waitFor("Find in your library"); shoot("ranking"); ui.cover("Hollow Knight")
     }
 
     @Test fun picking() = open {

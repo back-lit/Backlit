@@ -54,8 +54,6 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.Statistics
 import app.backlit.data.YearReview
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.flow.map
@@ -128,7 +126,7 @@ private fun HoursPart(model: BacklitViewModel, state: AppState, openGame: (Long,
 @Composable
 private fun Weekdays(seen: Statistics) {
     val c = Backlit.colors
-    val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val first = weekStart()
     val order = List(7) { first.plus(it.toLong()) }
     val most = seen.weekdays.max().coerceAtLeast(1)
     val busiest = seen.busiest ?: return

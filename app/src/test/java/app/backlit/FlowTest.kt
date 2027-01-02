@@ -1019,8 +1019,7 @@ class FlowTest {
             ui.toPlaying(); waitFor("Log")
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
             ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).performClick(); tap("Celeste"); waitFor("More options")
-            ui.onNode(hasText("Your log")).performClick(); waitFor("Second playthrough")
-            tap("Play again"); waitFor("Platform")
+            ui.onNode(hasText("Your log")).performClick(); waitFor("Second playthrough"); waitFor("First playthrough")
         }
     }
 
