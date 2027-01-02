@@ -424,10 +424,9 @@ private fun Countdown(model: BacklitViewModel, game: Game, change: () -> Unit, m
             Pill(if (on == null) tr("Set a day") else tr("Change"), change, does = tr("Change the release day"))
         }
         if (game.price != null) Text(
-            if (game.onSale) tr("{1} on {2} now, usually {3}", money(game.price, game.currency), game.shopName, money(game.fullPrice!!, game.currency)) else tr("{1} on {2}", money(game.price, game.currency), game.shopName),
+            if (game.onSale) tr("{1} on Steam now, usually {2}", money(game.price, game.currency), money(game.fullPrice!!, game.currency)) else tr("{1} on Steam", money(game.price, game.currency)),
             Modifier.padding(top = 8.dp), style = Backlit.body,
         )
-        game.shopLink?.let { TextLink(tr("Open in {1}", game.shopName), it) }
         if (days != null && days > 0) {
             HorizontalDivider(Modifier.padding(top = 8.dp), color = Backlit.colors.line)
             SwitchRow(tr("Remind me that morning"), game.remind, { wanted ->

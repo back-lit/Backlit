@@ -1,6 +1,7 @@
 package app.backlit.data
 
 import java.io.IOException
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -12,11 +13,11 @@ import kotlinx.coroutines.withContext
 /** [touched] are the entries that grew. */
 class XboxRead(val games: List<XboxGame>, val updated: Int, val touched: Set<Long> = emptySet())
 
-/** [playing] is the store number of the game the user is in at this moment, when Steam was asked. [sure] is false when it was asked and gave no answer. */
-class SteamRead(val owned: List<SteamGame>, val updated: Int, val playing: Long? = null, val sure: Boolean = true)
+/** [playing] is the store number of the game the user is in at this moment, when Steam was asked. [growing] are the entries that grew just now and may not be over, as Steam does not say who is in a game while they are invisible. */
+class SteamRead(val owned: List<SteamGame>, val updated: Int, val playing: Long? = null, val growing: Set<Long> = emptySet())
 
 /** Everything that brings play time in by itself. The screen and the daily job share it, so reads never overlap. */
-class Sync(private val library: Library, private val settings: Settings, private val steam: Steam, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val store: SteamStore) {
+class Sync(/** This phone, among the phones of one user. */ private val device: () -> String, private val library: Library, private val settings: Settings, private val steam: Steam, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val store: SteamStore) {
     private val turn = Mutex()
     private val asking = Mutex()
 
@@ -34,13 +35,12 @@ class Sync(private val library: Library, private val settings: Settings, private
         val started = System.currentTimeMillis()
         val all = steam.everything(steam.owned(saved.steamId, saved.steamKey), saved.steamKey)
         // Only worth a question when there is time to place, or an evening to ask about once it is over.
-        var sure = true
-        val playing = if (library.behind(all) || saved.toAsk.isNotEmpty()) try { steam.playing(saved.steamId, saved.steamKey) } catch (e: SteamException) { sure = false; null } else null
+        val now = if (library.behind(all) || saved.toAsk.isNotEmpty()) try { steam.playing(saved.steamId, saved.steamKey) } catch (e: SteamException) { null } else null
         val touched = mutableSetOf<Long>()
-        val updated = library.syncSteam(all, saved.steamSyncedAt, playing, touched)
+        val updated = library.syncSteam(all, saved.steamSyncedAt, now?.game, touched, saved.steamOther)
         settings.askLater(touched)
         settings.setSteamSyncedAt(started)
-        SteamRead(all.filter { it.name.isNotEmpty() }, updated, playing, sure)
+        SteamRead(all.filter { it.name.isNotEmpty() }, updated, now?.game, if (now?.seen == true) emptySet() else touched)
     }
 
     /** Returns how many games gained time. */
@@ -56,7 +56,7 @@ class Sync(private val library: Library, private val settings: Settings, private
     private suspend fun readPhone(): Int {
         val now = System.currentTimeMillis()
         val games = library.all().mapNotNull { it.game.phonePackage }.toSet()
-        val readTo = settings.values.first().phoneReadTo
+        val (readTo, zone) = settings.values.first().let { it.phoneReadTo to it.phoneZone }
         val allowed = phone.allowed()
         if (allowed != settings.values.first().phoneOn) settings.setPhoneOn(allowed)
         if (!allowed) return 0
@@ -65,7 +65,7 @@ class Sync(private val library: Library, private val settings: Settings, private
             return 0
         }
         val events = withContext(Dispatchers.IO) { phone.events(startOfDay(readTo), now) }
-        val updated = library.syncPhone(playTime(events, games, readTo, now))
+        val updated = library.syncPhone(playTime(events, games, readTo, now), device = device(), moved = zone.isNotEmpty() && zone != ZoneId.systemDefault().id)
         settings.setPhoneReadTo(now)
         return updated
     }
@@ -87,7 +87,7 @@ class Sync(private val library: Library, private val settings: Settings, private
         val due = library.wantingXbox(titles.games, saved.xboxSyncedAt - 86_400_000L)
         val minutes = if (due.isEmpty()) emptyMap() else xbox.minutes(saved.xboxKey, titles.player.ifEmpty { saved.xboxPlayer }, due)
         val touched = mutableSetOf<Long>()
-        val updated = library.syncXbox(titles.games.map { it.copy(minutes = minutes[it.id]) }, saved.xboxSyncedAt, touched)
+        val updated = library.syncXbox(titles.games.map { it.copy(minutes = minutes[it.id]) }, saved.xboxSyncedAt, touched, saved.xboxOther)
         settings.askLater(touched)
         settings.setXboxSyncedAt(started)
         XboxRead(titles.games, updated, touched)
@@ -115,7 +115,6 @@ class Sync(private val library: Library, private val settings: Settings, private
                 } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(pause)
             }
-            settings.setPricesReadAt(now)
         } catch (e: IOException) {
             // Another day.
         }

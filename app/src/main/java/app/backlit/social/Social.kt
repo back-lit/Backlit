@@ -209,6 +209,8 @@ data class SocialState(
     val saved: List<Post> by lazy { known.saved.filter { !known.hidden(it.by) }.map { here(it.uri) ?: it } }
     fun saved(uri: String) = known.saved.any { it.uri == uri }
     private fun proper(did: String) = known.people[did]?.let { it.handle.isNotEmpty() && !it.flagged } == true
+    /** Whether what someone says stands where everyone reads. Whom the user follows they know themselves. */
+    private fun fit(did: String) = !known.hidden(did) && (did == known.me || did in known.follows || known.people[did]?.flagged != true)
     fun postsBy(did: String) = known.posts[did].orEmpty()
     fun post(uri: String) = here(uri) ?: known.saved.find { it.uri == uri }
     private fun here(uri: String) = known.posts.values.firstNotNullOfOrNull { all -> all.find { it.uri == uri } }
@@ -231,14 +233,14 @@ data class SocialState(
     fun friendsOn(title: String): List<Post> = core(title).let { about ->
         known.follows.filter { !known.hidden(it) }.mapNotNull { did -> known.posts[did].orEmpty().filter { it.ofGame && it.about == about }.let { all -> all.find { it.rating } ?: all.firstOrNull() } }.sortedWith(compareByDescending<Post> { it.tenths ?: -1 }.thenByDescending { it.at })
     }
-    fun reviews(title: String): List<Post> = known.let { k -> talks[markOf(title)]?.uris.orEmpty().filter { !k.hidden(it.removePrefix("at://").substringBefore("/")) }.mapNotNull(::post).filter { it.words.isNotEmpty() } }
+    fun reviews(title: String): List<Post> = known.let { k -> talks[markOf(title)]?.uris.orEmpty().filter { fit(it.removePrefix("at://").substringBefore("/")) }.mapNotNull(::post).filter { it.words.isNotEmpty() } }
     val activity: List<Happening> by lazy { happenings(known) }
     /** How much of it the user has not looked at. */
     val fresh: Int by lazy { activity.count { it.found > known.lookedAt } }
     private val standing: Map<String, List<Reply>> by lazy { known.standing().groupBy { it.subject } }
-    fun replies(uri: String) = standing[uri].orEmpty().filter { !known.hidden(it.by) }.sortedBy { it.at }
+    fun replies(uri: String) = standing[uri].orEmpty().filter { fit(it.by) }.sortedBy { it.at }
     /** Everything said below a comment, by anyone. */
-    fun under(reply: Reply): List<Reply> = below(reply.uri, standing[reply.subject].orEmpty()).filter { !known.hidden(it.by) }
+    fun under(reply: Reply): List<Reply> = below(reply.uri, standing[reply.subject].orEmpty()).filter { fit(it.by) }
 }
 
 /** Reviews of one game that were read so far, newest first, out of [total]. [next] is where the rest starts. */
@@ -260,13 +262,13 @@ class Suggestions(val fromBluesky: List<Person>, val followedBy: Pair<Person, Li
  */
 class Social(context: Context, private val hosts: Hosts, val client: Client, private val scope: CoroutineScope,
     /** How long small changes wait for more of them before all that was read is written down again. */
-    private val pause: Long = 2_000,
+    private val pause: Long = 10_000,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val folder = File(context.filesDir, "social")
     /** One file for each person who has signed in here. */
     private val accounts = File(context.filesDir, "accounts")
-    private val pictures by lazy { File(context.cacheDir, "social").apply { mkdirs(); listFiles()?.forEach { if (it.isFile) it.delete() } } }
+    private val pictures by lazy { File(context.cacheDir, "social").apply { mkdirs(); listFiles()?.forEach { if (it.isFile) it.delete() }; roomy() } }
     private val book = AddressBook(hosts)
     private val signIn = SignIn(hosts, book, client, now)
     private val account = Account(signIn, { session }, { fresh -> if (session != null) keep(fresh) }, now)
@@ -702,13 +704,13 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     private class Read(val began: Long, val mark: String?, val posts: List<Post>, val from: String?, val likes: List<Like>, val replies: List<Reply>, val followsMe: Boolean, val front: Front?)
 
     /** Everything public by one person, or null when nothing changed since the last time. */
-    private suspend fun readPerson(did: String, always: Boolean): Read? {
+    private suspend fun readPerson(did: String, always: Boolean = false): Read? {
         val mark = try { ask("${book.server(did)}/xrpc/com.atproto.sync.getLatestCommit?did=${did.percent()}").takeIf { it.ok }?.json?.text("rev") } catch (e: IOException) { null }
         if (!always && mark != null && known.marks[did] == mark) return null
         val at = now()
         return coroutineScope {
             // All of the user's own, as a rating has to find the one before it.
-            val pages = if (did == known.me) 20 else if (always) 5 else 1
+            val pages = if (did == known.me) 20 else if (always || did !in known.marks) 5 else 1
             val shares = async { every(did, client.share, pages) }
             val likes = async { every(did, client.like, if (did == known.me) 20 else 1).mapNotNull { likeOf(uri(did, client.like, it.key), did, it.value) } }
             val replies = async { every(did, client.reply, if (did == known.me) 20 else 1).mapNotNull { replyOf(uri(did, client.reply, it.key), did, it.value, false, at, it.cid) } }
@@ -780,11 +782,20 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         /** One part that fails leaves the others standing. */
         suspend fun part(block: suspend () -> Unit) { try { block() } catch (e: CancellationException) { throw e } catch (e: AtpException) { if (e.code == Account.ENDED) trouble = Trouble.ENDED else if (trouble == null && e.status >= 500) trouble = Trouble.OFFLINE } catch (e: IOException) { if (trouble == null) trouble = Trouble.OFFLINE } catch (e: RuntimeException) { /* An answer nobody foresaw. */ } }
         try {
-            part { every(me, client.follow, 20).mapNotNull { it.value.text("subject")?.takeIf(AddressBook::isDid) }.toSet().let { all -> change { it.copy(follows = all - me) } } }
+            part {
+                val began = now()
+                val all = every(me, client.follow, 20).mapNotNull { it.value.text("subject")?.takeIf(AddressBook::isDid) }.toSet() - me
+                // Whoever was followed or let go meanwhile is as the user wants it, and not as the list still has it.
+                change { k -> (all + k.follows).filter { did -> did in (if (later(uri(me, client.follow, did), began)) k.follows else all) }.toSet().let { k.copy(follows = it) } }
+            }
             part { meet(anew = force) }
-            part { readPerson(me, always = force)?.let { read -> change { it.with(me, read) } } }
+            part { readPerson(me)?.let { read -> change { it.with(me, read) } } }
             part { every(me, "app.bsky.graph.block", 20).mapNotNull { it.value.text("subject")?.takeIf(AddressBook::isDid) }.toSet().let { all -> change { it.copy(barred = all) } } }
-            coroutineScope { known.follows.filter { !known.hidden(it) }.map { did -> async { limit.withPermit { part { readPerson(did, always = force)?.let { read -> change { it.with(did, read) } } } } } }.awaitAll() }
+            // A server of somebody else that is down for good is no trouble of the user's, but many at once are.
+            val lost = java.util.concurrent.atomic.AtomicInteger()
+            val theirs = known.follows.filter { !known.hidden(it) }
+            coroutineScope { theirs.map { did -> async { limit.withPermit { part { try { readPerson(did)?.let { read -> change { it.with(did, read) } } } catch (e: IOException) { if ((e as? AtpException)?.code == Account.ENDED) throw e; lost.incrementAndGet() } } } } }.awaitAll() }
+            if (trouble == null && lost.get() >= 3 && lost.get() * 2 > theirs.size) trouble = Trouble.OFFLINE
             var indexed = false
             part { book.pointers(me, client.follow, "subject")?.let { links -> indexed = true; change { it.copy(followers = it.followers + links.from.map { l -> l.first }.filter { d -> d !in it.follows }) } } }
             if (session != null) {
@@ -800,7 +811,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             part { hear((own.take(8) + own.drop(8).shuffled().sortedBy { heardAt[it.uri] ?: 0 }.take(6) + live.value.feed.take(8)).distinctBy { it.uri }) }
             part { listen(known.replies.filter { it.by == me && !it.friends }.sortedByDescending { it.at }.take(5)) }
             // Shares from before the mark, and all of them while the index is away.
-            if (known.everyone) part { crowd(force, if (named) CROWD else CROWD * 5) }
+            if (known.everyone) part { crowd(if (named) CROWD else CROWD * 5) }
             part { meet() }
             // What was for friends goes with the friendship, and people who were only visited are kept until the app closes.
             change { all -> val near = all.friends + me; all.copy(readAt = now(), posts = all.posts.filterKeys { it == me || it in all.follows || it in visited || it in all.others }.mapValues { (did, posts) -> if (did in near) posts else posts.filter { !it.friends } }) }
@@ -823,11 +834,20 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
      * The index only says where a share is. What it says comes from the server of whoever shared it. False when the index is away.
      */
     private suspend fun page(on: String?): Boolean {
-        val links = book.pointers(MARK, client.share, "app", PAGE, on) ?: return false
-        val some = links.from.groupBy { it.first }.flatMap { (did, all) -> if (did == known.me || did in known.follows) all else all.take(SHARE) }.toSet()
-        val found = fetch(Links(links.total, links.from.filter { it in some }))
-        // A date is only what someone wrote down, so a few that are far off do not decide.
-        val reach = found.map { it.at }.sortedDescending().let { it.getOrNull(it.size * 9 / 10) }
+        val at = now()
+        var links = book.pointers(MARK, client.share, "app", PAGE, on) ?: return false
+        fun fair() = links.from.groupBy { it.first }.flatMap { (did, all) -> if (did == known.me || did in known.follows) all else all.take(SHARE) }.toSet()
+        // Where one account fills page after page, the others come from further down.
+        var pages = 1
+        while (fair().size < PAGE / 2 && links.more != null && pages++ < FURTHER) { val next = book.pointers(MARK, client.share, "app", PAGE, links.more) ?: break; links = Links(next.total, links.from + next.from, next.more) }
+        val some = fair()
+        val lost = java.util.concurrent.atomic.AtomicInteger()
+        val found = fetch(Links(links.total, links.from.filter { it in some }), lost).filter { !later(it.uri, at) }
+        // Without a connection this page is asked for again, or it would be missing for good.
+        if (lost.get() * 2 > some.size) return false
+        val busy = links.from.groupingBy { it.first }.eachCount().filter { (did, n) -> n > SHARE && did != known.me && did !in known.follows }.keys
+        // A date is only what someone wrote down, so a few that are far off do not decide. Nor does someone who wrote more than is shown.
+        val reach = found.filter { it.by !in busy }.ifEmpty { found }.map { it.at }.sortedDescending().let { it.getOrNull(it.size * 9 / 10) }
         val uris = found.map { it.uri }.toSet()
         change { k ->
             if (on != null && k.next != on) return@change k
@@ -850,7 +870,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     }
 
     /** The shares behind some links, each from the server of whoever wrote it, unless it is known already. A rating can change, so it is read again. */
-    private suspend fun fetch(links: Links): List<Post> {
+    private suspend fun fetch(links: Links, lost: java.util.concurrent.atomic.AtomicInteger? = null): List<Post> {
         val at = now()
         return coroutineScope { links.from.distinct().filter { !known.hidden(it.first) }.map { (did, key) -> async {
             val uri = uri(did, client.share, key)
@@ -858,7 +878,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             had?.takeIf { !it.rating || did == known.me || did in known.follows } ?: limit.withPermit { try {
                 val answer = ask("${book.server(did)}/xrpc/com.atproto.repo.getRecord?" + query(listOf("repo" to did, "collection" to client.share, "rkey" to key)))
                 if (answer.ok) answer.json.let { r -> r["value"].obj()?.let { postOf(uri, r.text("cid").orEmpty(), did, it, false, at) } } else null
-            } catch (e: IOException) { had } }
+            } catch (e: IOException) { if (had == null) lost?.incrementAndGet(); had } }
         } }.awaitAll() }.filterNotNull()
     }
 
@@ -898,7 +918,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
      * The newest shares of people the user does not follow, asked of each of them. It looks at [most] of those who use Backlit:
      * whoever shared last, and each day different others.
      */
-    private suspend fun crowd(force: Boolean, most: Int) {
+    private suspend fun crowd(most: Int) {
         val all = users() ?: return
         val open = all.filter { it != known.me && it !in known.follows && !known.hidden(it) }
         val day = now() / (24 * 60 * 60_000)
@@ -908,7 +928,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         coroutineScope { some.map { did -> async { limit.withPermit { try {
             // Asked again only when something changed. The mark of a full reading is another one.
             val mark = ask("${book.server(did)}/xrpc/com.atproto.sync.getLatestCommit?did=${did.percent()}").takeIf { it.ok }?.json?.text("rev")
-            if (force || mark == null || known.marks["some $did"] != mark || did !in known.others) {
+            if (mark == null || known.marks["some $did"] != mark || did !in known.others) {
                 val rows = list(did, client.share, 20).records
                 val posts = rows.mapNotNull { postOf(uri(did, client.share, it.key), it.cid, did, it.value, false, now) }
                 learnIcons(listOf(did), waiting = false)
@@ -924,13 +944,13 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     /** A friend whose server has no such room, or who has not let the user in yet, simply has nothing there. */
     private suspend fun roomOf(did: String) { try { readRoom(did).let { heard -> change { it.withRoom(did, heard) } } } catch (e: AtpException) { if (e.code == "SpaceNotFound") change { it.withRoom(did, Heard(now())) } } catch (e: IOException) { } }
 
-    /** What people the user does not follow said about these. */
-    private suspend fun hear(posts: List<Post>) = coroutineScope {
+    /** What people the user does not follow said about these. Gives back those that could be asked about. */
+    private suspend fun hear(posts: List<Post>): Set<String> = coroutineScope {
         val at = now()
         posts.forEach { heardAt[it.uri] = at }
         posts.filter { !it.friends }.map { post ->
             async {
-                val likes = limit.withPermit { book.pointers(post.uri, client.like, "subject.uri") } ?: return@async
+                val likes = limit.withPermit { book.pointers(post.uri, client.like, "subject.uri") } ?: return@async null
                 val links = limit.withPermit { book.pointers(post.uri, client.reply, "subject.uri", 50) }
                 val said = answers(links, at) { it.subject == post.uri }
                 // Someone else's comment the index no longer has was deleted. It is some seconds behind, so what is new may stay.
@@ -939,12 +959,13 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
                 }
                 if (post.kind == Kind.VOTE) limit.withPermit { book.votes(post.uri, client.like, known.me, live.value.choice(post.uri)) }?.let { votes -> change { it.copy(polls = it.polls + (post.uri to votes)) } }
                 // The index is some seconds behind, so the user's own heart counts as it stands here.
-                change { it.copy(hearts = it.hearts + (post.uri to likes.total - likes.from.count { (did, _) -> did == it.me } + it.likes.count { l -> l.subject == post.uri && l.by == it.me }), replies = (said + it.replies).distinctBy { r -> r.uri }.filter { r -> r.uri !in lost },
+                change { it.copy(hearts = it.hearts + (post.uri to likes.people - (if (likes.from.any { (did, _) -> did == it.me }) 1 else 0) + it.likes.count { l -> l.subject == post.uri && l.by == it.me }), replies = (said + it.replies).distinctBy { r -> r.uri }.filter { r -> r.uri !in lost },
                     // Who liked something of the user's own is worth knowing by name.
                     likes = if (post.by != it.me) it.likes else it.likes.filter { l -> l.subject != post.uri || l.by == it.me || l.by in it.follows } + likedBy(it, post.uri, likes)).without(lost) }
                 seek(post, at)
+                post.uri.takeIf { links != null }
             }
-        }.awaitAll()
+        }.awaitAll().filterNotNull().toSet()
     }
 
     /** People the user follows were read already, one by one. */
@@ -983,7 +1004,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             val likes = limit.withPermit { book.pointers(reply.uri, client.like, "subject.uri") } ?: return@async
             val said = if (reply.by == known.me) answers(reply.uri, "parent.uri", at) { it.parent == reply.uri } else emptyList()
             change { it.copy(
-                hearts = it.hearts + (reply.uri to likes.total - likes.from.count { (did, _) -> did == it.me } + it.likes.count { l -> l.subject == reply.uri && l.by == it.me }), replies = (said + it.replies).distinctBy { r -> r.uri },
+                hearts = it.hearts + (reply.uri to likes.people - (if (likes.from.any { (did, _) -> did == it.me }) 1 else 0) + it.likes.count { l -> l.subject == reply.uri && l.by == it.me }), replies = (said + it.replies).distinctBy { r -> r.uri },
                 likes = if (reply.by != it.me) it.likes else it.likes.filter { l -> l.subject != reply.uri || l.by == it.me || l.by in it.follows } + likedBy(it, reply.uri, likes),
             ) }
         } }.awaitAll()
@@ -1046,6 +1067,12 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     /** The user has seen what is new. */
     suspend fun looked() { change { it.copy(lookedAt = now()) }; storeSoon() }
 
+    /** Pictures of other people are only here to be quick. When they are more than [SHELF] bytes, those not looked at for longest go. */
+    private fun File.roomy() {
+        val all = walkTopDown().filter { it.isFile }.sortedByDescending { it.lastModified() }
+        var size = 0L
+        all.forEach { size += it.length(); if (size > SHELF) it.delete() }
+    }
     private fun shelf(did: String) = File(pictures, fileOf(did)).apply { mkdirs() }
 
     /** The picture of a share as a file, or null when there is none. */
@@ -1053,11 +1080,14 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         // A server can call its picture anything, so each person has a place of their own.
         val place = shelf(by)
         val file = File(place, name)
-        if (file.exists()) return@withContext file
+        if (file.exists()) return@withContext file.also { if (it.lastModified() < now() - 24 * 60 * 60_000) it.setLastModified(now()) }
         try {
             limit.withPermit {
                 val bytes = if (friends) inRoom(by, "com.atproto.space.getBlob", listOf("repo" to by, "cid" to name), by, MOST_PICTURE).body
-                else ask("${book.server(by)}/xrpc/com.atproto.sync.getBlob?" + query(listOf("did" to by, "cid" to name)), most = MOST_PICTURE).orThrow().body
+                else ask("${book.server(by)}/xrpc/com.atproto.sync.getBlob?" + query(listOf("did" to by, "cid" to name)), most = MOST_PICTURE).let { first ->
+                    // Some servers keep their pictures elsewhere and only say where.
+                    first.header("location")?.takeIf { first.status in 301..308 && it.startsWith("https://") }?.let { ask(it, most = MOST_PICTURE) } ?: first
+                }.orThrow().body
                 val part = File.createTempFile("picture", null, place)
                 part.writeBytes(bytes)
                 part.renameTo(file)
@@ -1102,6 +1132,7 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
     suspend fun follow(person: Person) = doing {
         change { it.copy(people = it.people + (person.did to person)) }
         put(client.follow, person.did, buildJsonObject { put("\$type", client.follow); put("subject", person.did); put("createdAt", stamp()) })
+        touch(uri(known.me!!, client.follow, person.did))
         change { it.copy(follows = it.follows + person.did) }
         readPerson(person.did, always = true)?.let { read -> change { it.with(person.did, read) } }
         try { openRoom(); if (person.did in known.friends) roomOf(person.did) } catch (e: AtpException) { if (e.code == Account.ENDED) throw e }
@@ -1167,26 +1198,30 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     private fun ratingsOf(about: String) = known.posts[known.me].orEmpty().filter { it.rating && it.about == about }
 
-    /** The record behind a share, with everything in it that this version of the app may not know. */
+    /** The record behind a share, with everything in it that this version of the app may not know. Null when it is gone, which is more than a server that is busy. */
     private suspend fun raw(post: Post): JsonObject? =
         if (post.friends) roomRows(post.by, post.by, client.share).find { it.key == post.uri }?.value
-        else ask("${book.server(post.by)}/xrpc/com.atproto.repo.getRecord?" + query(listOf("repo" to post.by, "collection" to client.share, "rkey" to post.key))).takeIf { it.ok }?.json?.get("value").obj()
+        else ask("${book.server(post.by)}/xrpc/com.atproto.repo.getRecord?" + query(listOf("repo" to post.by, "collection" to client.share, "rkey" to post.key))).let { if (it.status == 400 || it.status == 404) null else it.orThrow().json["value"].obj() }
 
     private suspend fun overwrite(post: Post, record: JsonObject) = if (post.friends) inOwnRoom(client.share, post.key, record) else put(client.share, post.key, record)
 
     /** A score changed again within a day takes the place of the last one. */
     private val CORRECTS = 24 * 60 * 60_000L
 
-    /** Older ratings make room for a new one. What someone liked or answered stays as an ordinary share, and no longer counts. */
-    private suspend fun retire(old: List<Post>, keep: Boolean = false) {
-        if (old.isEmpty()) return
-        hear(old)
-        for (post in old) {
-            val kept = if (!keep && live.value.hearts(post.uri) + known.replies.count { it.subject == post.uri } == 0 && post.bluesky == null) null else raw(post)
+    /** Whether nobody would miss this share. Likes that could not be counted may be there. */
+    private suspend fun lonely(post: Post) = post.bluesky == null && (post.uri in hear(listOf(post)) || post.friends) && live.value.hearts(post.uri) + known.replies.count { it.subject == post.uri } == 0
+
+    /**
+     * Older ratings make room for a new one. What someone liked or answered stays as an ordinary share, and no longer counts.
+     * So does one with a screenshot, unless that [moved] to the new one.
+     */
+    private suspend fun retire(old: List<Post>, keep: Boolean = false, moved: Boolean = false) {
+        for (post in old) try {
+            val kept = if (!keep && (post.shot == null || moved) && lonely(post)) null else raw(post)
             if (kept == null) delete(post.uri) else overwrite(post, JsonObject(kept - "rating" - "scored" - "said"))
             touch(post.uri)
             change { k -> k.copy(posts = k.posts + (post.by to k.posts[post.by].orEmpty().mapNotNull { if (it.uri != post.uri) it else if (kept == null) null else it.copy(rating = false) })) }
-        }
+        } catch (e: IOException) { /* The new one is out. This one makes room the next time. */ }
     }
 
     /** The index needs a moment to notice, and the user should not have to wait for their own score. */
@@ -1213,7 +1248,9 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         val old = ratingsOf(core(draft.title))
         val friends = to == Seen.FRIENDS
         val same = old.find { it.friends == friends }?.takeIf { to != Seen.PHONE }
-        val gone = old.filter { it != same }
+        // One that was to make room before and could not.
+        val spare = old.filter { it != same && to != Seen.PHONE && it.friends == friends }
+        val gone = old.filter { it != same && it !in spare }
         var made: Post? = null
         if (to != Seen.PHONE) {
             val changed = again && same?.tenths != null && draft.tenths != null && same.tenths != draft.tenths
@@ -1222,13 +1259,15 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
             val had = same?.let { raw(it) }
             val cover = had?.get("cover").obj() ?: draft.cover?.let { upload(it) }
             // The screenshot stays with the rating, unless the one that has it goes on as a post of its own.
-            val shot = had?.get("shot").obj().takeIf { !changed || fresh }
+            val moves = news && !(changed && !fresh) && same?.shot != null && lonely(same)
+            val shot = had?.get("shot").obj().takeIf { !news || moves }
             val record = recordOf(draft, client.share, cover, emptyList(), same?.bluesky.takeIf { !news }, if (news) now() else same!!.at, marked = !friends, before = if (changed && !fresh) same!!.tenths else if (changed) same!!.before ?: same.tenths else same?.before, shot = shot).let { if (shot != null && same!!.spoilers && draft.words.isBlank()) JsonObject(it + ("spoilers" to JsonPrimitive(true))) else it }
             val answer = if (!news) overwrite(same!!, record) else create(client.share, record, me.takeIf { friends })
             made = postOf(if (news) answer.text("uri").orEmpty() else same!!.uri, answer.text("cid").orEmpty(), me, record, friends, now()) ?: throw AtpException(0, "Unreadable", "The rating cannot be read back")
             touch(made.uri)
             change { k -> k.copy(posts = k.posts + (me to (k.posts[me].orEmpty().filter { it.uri != made.uri } + made).sortedByDescending { it.at })) }
-            if (news) retire(listOfNotNull(same), keep = changed && !fresh)
+            if (news) retire(listOfNotNull(same), keep = changed && !fresh, moved = moves)
+            retire(spare)
         }
         // Someone who takes a score back wants all of it gone, whatever others said about it.
         gone.forEach { post -> delete(post.uri); change { k -> k.copy(posts = k.posts + (me to k.posts[me].orEmpty().filter { it.uri != post.uri })) } }
@@ -1270,7 +1309,8 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
         try {
             val links = book.pointers(mark, client.share, "said", PAGE, had?.next.takeIf { further })
             if (links == null) { set((had ?: Talk()).copy(busy = false)); return }
-            val found = fetch(links).filter { it.rating && it.words.isNotEmpty() && markOf(it.title) == mark }
+            val at = now()
+            val found = fetch(links).filter { !later(it.uri, at) && it.rating && it.words.isNotEmpty() && markOf(it.title) == mark }
             visited += found.map { it.by }
             change { k -> k.copy(posts = k.posts + found.groupBy { it.by }.mapValues { (did, all) -> (all + k.posts[did].orEmpty()).distinctBy { it.uri }.sortedByDescending { it.at } }) }
             set(Talk((if (further) had!!.uris else emptyList()).plus(found.map { it.uri }).distinct(), links.total, links.more, true, now()))
@@ -1403,12 +1443,15 @@ class Social(context: Context, private val hosts: Hosts, val client: Client, pri
 
     private companion object {
         const val MOST_PICTURE = 2_000_000
+        const val SHELF = 100_000_000L
         /** How many people are asked one by one, beside those the user follows. */
         const val CROWD = 40
         /** How many of the people followed are asked whom they follow, and how many of those are kept. */
         private const val CIRCLE = 40
         private const val NEAR = 1_000
         const val PAGE = 40
+        /** How many pages of the index are read at once when one account fills them. */
+        const val FURTHER = 5
         /** How many games of a shelf come with their picture. */
         const val PICTURED = 9
         const val CANDIDATES = 12

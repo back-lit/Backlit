@@ -15,6 +15,7 @@ import app.backlit.data.Shelf
 import app.backlit.ui.exactly
 import app.backlit.ui.hours
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
@@ -30,10 +31,13 @@ object PlayTimer {
     /** Starts on [gameId]. Time kept on another game is logged first, so it is never lost. */
     suspend fun start(app: BacklitApp, gameId: Long) = app.timing.withLock {
         val now = app.settings.values.first().timer
-        if (now?.gameId == gameId) { if (now.paused) app.settings.setTimer(now.copy(at = System.currentTimeMillis())) }
-        else {
+        val at = System.currentTimeMillis()
+        if (now?.gameId == gameId) {
+            // What was played before a night's pause belongs to its own day.
+            if (now.paused) if (day(now) < LocalDate.now().toEpochDay()) { log(app, now, ""); app.settings.setTimer(Running(gameId, at, 0, at)) } else app.settings.setTimer(now.copy(at = at))
+        } else {
             if (now != null) log(app, now, "")
-            app.settings.setTimer(System.currentTimeMillis().let { Running(gameId, it, 0, it) })
+            app.settings.setTimer(Running(gameId, at, 0, at))
         }
         shown(app)
     }
@@ -47,8 +51,9 @@ object PlayTimer {
     /** Ends it and logs the time. Returns the minutes, or null when nothing was running. Under half a minute is not logged. */
     suspend fun stop(app: BacklitApp, note: String = ""): Int? = app.timing.withLock {
         val now = app.settings.values.first().timer ?: return@withLock null
-        app.settings.setTimer(null)
+        // Logged before it is forgotten, so nothing is lost when Android ends the app in between.
         log(app, now, note)
+        app.settings.setTimer(null)
         shown(app)
         now.minutes()
     }

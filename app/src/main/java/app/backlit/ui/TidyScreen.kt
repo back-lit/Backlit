@@ -44,7 +44,7 @@ private const val FEW = 5
 /** Everything the library lacks, each with the shortest way to put it right. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TidyScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String) -> Unit, openSheet: (Sheet) -> Unit, open: (String) -> Unit, back: () -> Unit) {
+fun TidyScreen(model: BacklitViewModel, state: AppState, openSheet: (Sheet) -> Unit, open: (String) -> Unit, back: () -> Unit) {
     val left = remember(state.entries) { Untidy(state.entries) }
     var whole by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var several by rememberSaveable { mutableStateOf(false) }

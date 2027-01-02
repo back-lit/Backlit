@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 
 /** Which game this is, for when a lookup took it for another. */
 @Composable
-internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, preferences: Preferences, choose: (Match) -> Unit) {
+internal fun MatchForm(model: BacklitViewModel, entry: GameEntry, choose: (Match) -> Unit) {
     val game = entry.game
     var find by rememberSaveable { mutableStateOf(game.title) }
     var tries by remember { mutableIntStateOf(0) }

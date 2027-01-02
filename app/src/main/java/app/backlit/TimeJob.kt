@@ -44,12 +44,12 @@ class TimeJob : JobService() {
         suspend fun read(app: BacklitApp) = app.quiet.withLock {
             var gained = 0
             var playing: Long? = null
-            // Without an answer nobody knows whether the game is over, so the question waits.
-            val sure = try { app.sync.steam()?.let { gained += it.updated; playing = it.playing; it.sure } ?: true } catch (e: SteamException) { false }
-            // Xbox does not say who is playing. Time that still grew just now may not be over.
-            var growing = emptySet<Long>()
-            try { app.sync.xbox()?.let { gained += it.updated; growing = it.touched } } catch (e: LinkException) { /* The next read catches up. */ }
-            if (sure) Evening.ask(app, playing, growing)
+            // Time that still grew just now may not be over, unless Steam shows that nobody is playing. Xbox never does.
+            val growing = mutableSetOf<Long>()
+            // Without an answer nobody knows whether a game on Steam is over, so questions about those wait.
+            val silent = try { app.sync.steam()?.let { gained += it.updated; playing = it.playing; growing += it.growing }; false } catch (e: SteamException) { true }
+            try { app.sync.xbox()?.let { gained += it.updated; growing += it.touched } } catch (e: LinkException) { /* The next read catches up. */ }
+            Evening.ask(app, playing, growing, silent)
             if (gained > 0) HomeWidget.refresh(app)
         }
 

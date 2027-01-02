@@ -335,7 +335,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             openSeries = { back() }, open = open, back = back,
                         )
                     }
-                    composable("tidy") { TidyScreen(model, state, openGame, openSheet = { sheet = it }, open = open, back = back) }
+                    composable("tidy") { TidyScreen(model, state, openSheet = { sheet = it }, open = open, back = back) }
                     composable("backup") { BackupScreen(model, state, back) }
                     composable("sharelist") { ShareListScreen(model, state, back) }
                     composable("twins") { TwinsScreen(model, state, back) }

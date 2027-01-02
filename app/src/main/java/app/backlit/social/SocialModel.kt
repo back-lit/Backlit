@@ -8,6 +8,9 @@ import app.backlit.data.favored
 import app.backlit.data.rankOrder
 import app.backlit.data.Returned
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
 import app.backlit.data.YearReview
 import java.time.LocalDate
@@ -119,6 +122,17 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     }
 
     // Reading
+
+    private var leaned: Pair<List<Any?>, Leaning>? = null
+    /** Home's feed as it is shown, put together away from the screen. Null until that was done once. */
+    val lines: StateFlow<List<Bundle>?> = combine(state, graph.library.entries) { people, entries ->
+        // What the user cares about is looked at anew with each reading, or a post would move away under the finger that added its game.
+        val key = listOf(people.known.me, people.known.readAt, entries.isEmpty())
+        val leaning = leaned?.takeIf { it.first == key }?.second ?: Leaning(people.known.me, people.known.follows + people.known.near, entries.filter { it.game.shelf != Shelf.DROPPED }.map { core(it.game.title) }.toSet()).also { leaned = key to it }
+        Parts(people.feed, leaning, people.known.everyone, people.known.cuts)
+    }.distinctUntilChanged { a, b -> a.feed === b.feed && a.leaning === b.leaning && a.everyone == b.everyone }
+        .map { p -> bundled(p.feed).let { if (p.everyone) arranged(it, p.leaning, p.cuts) else it } }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+    private class Parts(val feed: List<Post>, val leaning: Leaning, val everyone: Boolean, val cuts: List<Long>)
 
     fun refresh(force: Boolean = false) = scope.launch {
         val copy = launch { graph.vault.sync(always = force); if (!lookingNow.value) graph.vault.state.value.let { if (it.on && it.safe && it.found && state.value.known.returning) social.returned() } }

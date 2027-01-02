@@ -501,8 +501,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Logs what the timer says, with the note, and ends it. [minutes] is what the user made of it. */
     fun logTimer(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
-        PlayTimer.clear(graph)
         noted(gameId, tr("Session logged, {1}", exactly(minutes))) { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
+        PlayTimer.clear(graph)
         outbox.send(Message(tr("Session logged")))
     }
 
@@ -592,6 +592,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             else if (!quiet) outbox.send(Message(tr("Xbox is up to date")))
         } catch (e: LinkException) {
             xboxNow.value = xboxNow.value.copy(busy = false, problem = e.problem)
+        } finally {
+            xboxNow.value = xboxNow.value.copy(busy = false)
         }
     }
 
@@ -616,6 +618,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun deletePlaythrough(gameId: Long, id: Long) = run { outbox.send(Message(tr("Playthrough deleted"), undoable(gameId, title(gameId), tr("Playthrough deleted")) { library.deletePlaythrough(id) })) }
 
     fun deleteGame(entry: GameEntry) = run {
+        // Time that is running goes into its log first, so that Undo brings it back as well.
+        settleTimer(entry.game.id)
         outbox.send(Message(tr("{1} deleted", entry.game.title), undoable(entry.game.id, entry.game.title, tr("Deleted")) { library.deleteGame(entry.game.id) }))
     }
 
@@ -648,7 +652,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         outbox.send(Message(tr("Entry put on its day"), reversible(gameId, tr("Entry put on its day")) { library.updateSession(session.copy(playedOn = day, since = null)) }))
     }
 
-    fun deleteAll(ids: Set<Long>) = run { outbox.send(Message(tr("{1} deleted", games(ids.size)), undoable(null, games(ids.size), tr("Deleted")) { library.deleteAll(ids) })) }
+    fun deleteAll(ids: Set<Long>) = run { ids.forEach { settleTimer(it) }; outbox.send(Message(tr("{1} deleted", games(ids.size)), undoable(null, games(ids.size), tr("Deleted")) { library.deleteAll(ids) })) }
 
     fun undo(message: Message) = run { message.undo?.invoke() }
 
@@ -916,6 +920,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             else if (!quiet) outbox.send(Message(tr("Steam is up to date")))
         } catch (e: SteamException) {
             steamNow.value = steamNow.value.copy(busy = false, problem = e.problem)
+        } finally {
+            // A refresh that took too long stops here, and the next one has to be able to start.
+            steamNow.value = steamNow.value.copy(busy = false)
         }
     }
 

@@ -145,7 +145,7 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds wha
                 }
                 Sheet.Kind.PARTS -> PartsForm(entry.game) { p, moods, pace -> model.setParts(entry.game.id, p[0], p[1], p[2], p[3]); model.setFeel(entry.game.id, moods, pace); leave() }
                 Sheet.Kind.PARENT -> ParentForm(model, entry.game, state.entries) { model.setParent(entry.game.id, it); leave() }
-                Sheet.Kind.MATCH -> MatchForm(model, entry, state.preferences) { model.rematch(entry, it); leave() }
+                Sheet.Kind.MATCH -> MatchForm(model, entry) { model.rematch(entry, it); leave() }
                 Sheet.Kind.MERGE -> CombineForm(model, entry, state.entries) { keep, gone -> model.merge(keep, gone); leave() }
                 Sheet.Kind.LINKS -> LinksForm(model, entry.game, leave)
                 Sheet.Kind.STEP -> entry.steps.first { it.id == sheet.id }.let { step -> StepForm(step, entry.game.title, { model.update(it); leave() }, { model.delete(step); leave() }) }

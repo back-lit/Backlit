@@ -33,6 +33,7 @@ class DailyJob : JobService() {
                 step { app.sync.steam() }
                 step { app.sync.xbox() }
                 step { app.vault.sync() }
+                step { Reminder.ended(app) }
                 step { app.autoBackup.runIfDue() }
                 step { Reminder.month(app) }
                 step { app.sync.releases() }

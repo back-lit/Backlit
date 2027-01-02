@@ -174,12 +174,14 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
     }
 
     @Serializable private data class Players(val players: List<Player> = emptyList()) {
-        @Serializable data class Player(@SerialName("gameid") val game: String? = null)
+        @Serializable data class Player(@SerialName("gameid") val game: String? = null, @SerialName("personastate") val state: Int = 0)
     }
 
-    /** The store number of the game this user is in at the moment. Null when there is none, or when Steam keeps it private. */
-    suspend fun playing(steamId: String, key: String): Long? =
-        get<Players>("/ISteamUser/GetPlayerSummaries/v2/?key=${key.trim().encoded()}&steamids=${steamId.encoded()}").players.firstOrNull()?.game?.toLongOrNull()
+    /** The store number of the [game] this user is in, or null when there is none. Someone who looks offline can be in one all the same, and then they are not [seen]. */
+    data class Now(val game: Long?, val seen: Boolean)
+
+    suspend fun playing(steamId: String, key: String): Now =
+        get<Players>("/ISteamUser/GetPlayerSummaries/v2/?key=${key.trim().encoded()}&steamids=${steamId.encoded()}").players.firstOrNull().let { Now(it?.game?.toLongOrNull(), it != null && (it.game != null || it.state > 0)) }
 
     /** How many are in the game right now. Needs no key. Throws IOException when Steam does not say. */
     suspend fun playingNow(appId: Long): Int? =

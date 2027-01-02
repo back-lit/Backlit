@@ -135,7 +135,9 @@ internal fun shownBanner(model: BacklitViewModel, banner: Listed, by: String): G
 @Composable
 internal fun Ended(model: BacklitViewModel, people: SocialState) = Slab(Modifier.fillMaxWidth()) {
     SectionTitle(tr("Your Bluesky sign-in has ended"))
-    Muted(tr("Sign in again to share, comment and follow."), Modifier.padding(top = 4.dp, bottom = 16.dp))
+    val copy by model.vault.collectAsStateWithLifecycle()
+    Muted(tr("Sign in again to share, comment and follow."), Modifier.padding(top = 4.dp, bottom = if (copy.ended) 4.dp else 16.dp))
+    if (copy.ended) Muted(tr("Until then, changes to your library are only on this phone."), Modifier.padding(bottom = 16.dp))
     MainButton(if (people.joining) tr("Opening Bluesky") else tr("Sign in again"), { model.social.join(people.me?.handle?.ifEmpty { null } ?: people.known.me) }, Modifier.fillMaxWidth(), !people.joining)
     people.joinProblem?.let { Muted(wordsFor(it), Modifier.padding(top = 12.dp)) }
 }
@@ -182,7 +184,8 @@ internal fun PostFrame(
         }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = content)
         Marks(model, people, post, true, comment = comment)
-        people.replies(post.uri).firstOrNull()?.let { first ->
+        // What is said below a review can give away what the review hides.
+        if (!post.spoilers) people.replies(post.uri).firstOrNull()?.let { first ->
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = tr("Open the comments"), onClick = go), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Face(people.person(first.by), 32)
                 Text(buildAnnotatedString { withStyle(SpanStyle(color = c.ink, fontWeight = Backlit.nav.fontWeight)) { append(if (first.by == people.known.me) tr("You") else people.person(first.by).short) }; append(" "); append(first.text) }, color = c.muted, style = Backlit.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)

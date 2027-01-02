@@ -182,7 +182,7 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         const val KEEP_FOR = 30 * 86_400_000L
         private const val KEEP_MOST = 300
         /** Where counting stands. Going back here would add the same hours a second time. */
-        private val COUNTS = mapOf("steamAppId" to listOf("steamMinutes", "steamAhead", "steamOffline"), "xboxId" to listOf("xboxMinutes", "xboxAhead"))
+        private val COUNTS = mapOf("steamAppId" to listOf("steamMinutes", "steamAhead", "steamOffline", "steamOwed", "steamLow"), "xboxId" to listOf("xboxMinutes", "xboxAhead", "xboxLow", "xboxPlayed"))
         private val KEPT = COUNTS.values.flatten().toSet()
         private val JSON = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     }

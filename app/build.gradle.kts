@@ -39,6 +39,8 @@ android {
         manifestPlaceholders["linkHost"] = page.removePrefix("https://").substringBefore("/").ifEmpty { "backlit.invalid" }
         manifestPlaceholders["linkPath"] = "/" + page.removePrefix("https://").substringAfter("/", "").substringBeforeLast("/", "").let { if (it.isEmpty()) "" else "$it/" }
     }
+    // The libraries bring their words in some 85 languages. The app speaks one. Add others here when it does.
+    androidResources { localeFilters += "en" }
     signingConfigs {
         if (signingFile.exists()) create("release") {
             storeFile = rootProject.file("signing/" + signing.getProperty("storeFile"))

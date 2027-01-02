@@ -137,8 +137,11 @@ internal fun loose(text: String) = plain(ACCENTS.replace(Normalizer.normalize(te
 /** Whether a title has what was typed in it. */
 internal fun String.holds(typed: String) = loose(typed) in loose(this)
 
-/** In hundredths of [currency]. [before] is the price without a discount. [shop] is empty for Steam. */
-data class StorePrice(val now: Int, val before: Int, val currency: String, val shop: String = "", val link: String? = null)
+/** In hundredths of [currency]. [before] is the price without a discount. */
+data class StorePrice(val now: Int, val before: Int, val currency: String)
+
+/** A game's page in the Steam store. */
+fun steamPage(appId: Long) = "https://store.steampowered.com/app/$appId"
 
 /** Steam's public store details. Needs no key. Valve does not document it, so every field is optional here. */
 class SteamStore(private val baseUrl: String = "https://store.steampowered.com") {
@@ -218,7 +221,7 @@ class SteamStore(private val baseUrl: String = "https://store.steampowered.com")
         }
         return About(
             Source.STEAM, together(tidy(data.short), tidy(data.long)), data.screenshots.map { it.full }.filter { it.startsWith("https://") }.take(MOST_SCREENSHOTS),
-            "https://store.steampowered.com/app/$appId",
+            steamPage(appId),
             Regex("\\b(19|20)\\d{2}\\b").find(data.release.date)?.value?.toInt(),
             data.genres.map { genre(it.description) }.distinct().take(2).joinToString(", "),
             Traits.from(data.categories.map { it.description }),

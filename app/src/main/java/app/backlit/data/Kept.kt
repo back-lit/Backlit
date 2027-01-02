@@ -21,8 +21,8 @@ object Kept {
 
     /** What stores and databases say of a game, and when they were asked. It is kept along, but it alone is no reason to write. */
     private val LOOKED_UP = setOf(
-        "price", "fullPrice", "currency", "priceAskedAt", "toldPrice", "toldLeaving", "shop", "shopLink", "others", "othersVotes", "othersAskedAt",
-        "igdbPlayers", "igdbVotes", "igdbScore", "metacritic", "liked", "igdbAskedAt", "aboutAskedAt", "seriesAskedAt", "detailsTried",
+        "price", "fullPrice", "currency", "priceAskedAt", "toldPrice", "toldLeaving", "others", "othersVotes", "othersAskedAt",
+        "igdbPlayers", "igdbVotes", "igdbScore", "metacritic", "liked", "igdbAskedAt", "aboutAskedAt", "seriesAskedAt", "detailsTried", "featsDone", "featsAll", "featsAskedAt", "steamLow", "xboxLow", "xboxPlayed",
     )
     /** These only ever go up, so the higher one is the later one. */
     private val COUNTERS = setOf("touchedAt", "steamMinutes", "xboxMinutes")
@@ -139,7 +139,7 @@ object Kept {
         } }
         COUNTERS.forEach { k -> listOfNotNull(m[k], t[k]).maxByOrNull { (it as? JsonPrimitive)?.longOrNull ?: 0 }?.let { all[k] = it } }
         // How far ahead this phone was, and what was played offline, belongs to the same count.
-        listOf(FROM_STEAM to "steamAhead", FROM_STEAM to "steamOffline", FROM_XBOX to "xboxAhead").forEach { (source, k) -> if (m[k] != t[k]) (if (behind[source] == true) t[k] else m[k]).let { if (it == null) all.remove(k) else all[k] = it } }
+        listOf(FROM_STEAM to "steamAhead", FROM_STEAM to "steamOffline", FROM_STEAM to "steamOwed", FROM_XBOX to "xboxAhead").forEach { (source, k) -> if (m[k] != t[k]) (if (behind[source] == true) t[k] else m[k]).let { if (it == null) all.remove(k) else all[k] = it } }
         return JsonObject(all)
     }
 

@@ -66,8 +66,13 @@ data class Preferences(
     val steamId: String = "",
     /** Epoch milliseconds of the last good sync, or 0. */
     val steamSyncedAt: Long = 0,
+    /** Another account than before was connected, and its totals have not been read yet. */
+    val steamOther: Boolean = false,
+    val xboxOther: Boolean = false,
     /** Phone play time has been counted up to here. Epoch milliseconds, or 0. */
     val phoneReadTo: Long = 0,
+    /** The time zone it was counted in. */
+    val phoneZone: String = "",
     /** Android let Backlit count play time at the last look. */
     val phoneOn: Boolean = false,
     /** Ask how it was once a game on Steam or Xbox is over. */
@@ -101,7 +106,6 @@ data class Preferences(
     val timer: Running? = null,
     /** The user wants to hear about sales on the wishlist. */
     val sales: Boolean = false,
-    val pricesReadAt: Long = 0,
     /** A key the user made at OpenXBL, and the number Xbox knows them by. */
     val xboxKey: String = "",
     val xboxPlayer: String = "",
@@ -136,6 +140,8 @@ data class Preferences(
     val updateLater: String = "",
     /** The version whose news the user has read. */
     val newsSeen: String = "",
+    /** The user was told that the sign-in to their account is over. */
+    val endedTold: Boolean = false,
 ) {
     /** The services that will not add time again until the user does something, or that have been silent for days. */
     fun stopped(now: Long = System.currentTimeMillis()): List<Stopped> = listOfNotNull(
@@ -173,7 +179,7 @@ private const val SILENT = 3 * 86_400_000L
 
 /** Keys of services Backlit no longer uses do not stay on the phone. */
 private object Gone : DataMigration<androidx.datastore.preferences.core.Preferences> {
-    private val names = setOf("retro_name", "retro_key", "retro_synced_at", "retro_trouble", "deal_key")
+    private val names = setOf("retro_name", "retro_key", "retro_synced_at", "retro_trouble", "deal_key", "prices_read_at")
     override suspend fun shouldMigrate(currentData: androidx.datastore.preferences.core.Preferences) = currentData.asMap().keys.any { it.name in names }
     override suspend fun migrate(currentData: androidx.datastore.preferences.core.Preferences) = currentData.toMutablePreferences().apply { asMap().keys.filter { it.name in names }.forEach { remove(it) } }.toPreferences()
     override suspend fun cleanUp() = Unit
@@ -189,6 +195,13 @@ class Settings(private val context: Context) {
     private val steamId = stringPreferencesKey("steam_id")
     private val steamSyncedAt = longPreferencesKey("steam_synced_at")
     private val phoneReadTo = longPreferencesKey("phone_read_to")
+    private val phoneZone = stringPreferencesKey("phone_zone")
+    /** The accounts that were read last, also once they are no longer connected. */
+    private val steamLast = stringPreferencesKey("steam_last")
+    private val xboxLast = stringPreferencesKey("xbox_last")
+    private val steamOther = booleanPreferencesKey("steam_other")
+    private val xboxOther = booleanPreferencesKey("xbox_other")
+    private val asked = stringSetPreferencesKey("asked")
     private val phoneOn = booleanPreferencesKey("phone_on")
     private val askAfter = booleanPreferencesKey("ask_after")
     private val toAsk = stringSetPreferencesKey("to_ask")
@@ -212,7 +225,6 @@ class Settings(private val context: Context) {
     private val timerSpent = longPreferencesKey("timer_spent")
     private val timerBegan = longPreferencesKey("timer_began")
     private val sales = booleanPreferencesKey("sales")
-    private val pricesReadAt = longPreferencesKey("prices_read_at")
     private val xboxKey = stringPreferencesKey("xbox_key")
     private val xboxPlayer = stringPreferencesKey("xbox_player")
     private val xboxSyncedAt = longPreferencesKey("xbox_synced_at")
@@ -238,6 +250,7 @@ class Settings(private val context: Context) {
     private val updateAsks = stringPreferencesKey("update_asks")
     private val updateLater = stringPreferencesKey("update_later")
     private val newsSeen = stringPreferencesKey("news_seen")
+    private val endedTold = booleanPreferencesKey("ended_told")
 
     val values: Flow<Preferences> = context.store.data.map { p ->
         Preferences(
@@ -247,7 +260,10 @@ class Settings(private val context: Context) {
             steamKey = p[steamKey].orEmpty(),
             steamId = p[steamId].orEmpty(),
             steamSyncedAt = p[steamSyncedAt] ?: 0,
+            steamOther = p[steamOther] ?: false,
+            xboxOther = p[xboxOther] ?: false,
             phoneReadTo = p[phoneReadTo] ?: 0,
+            phoneZone = p[phoneZone].orEmpty(),
             phoneOn = p[phoneOn] ?: false,
             askAfter = p[askAfter] ?: true,
             toAsk = p[toAsk].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
@@ -268,7 +284,6 @@ class Settings(private val context: Context) {
             igdbSecret = p[igdbSecret].orEmpty(),
             timer = p[timerGame]?.let { Running(it, p[timerAt] ?: 0, p[timerSpent] ?: 0, p[timerBegan] ?: 0) },
             sales = p[sales] ?: false,
-            pricesReadAt = p[pricesReadAt] ?: 0,
             xboxKey = p[xboxKey].orEmpty(),
             xboxPlayer = p[xboxPlayer].orEmpty(),
             xboxSyncedAt = p[xboxSyncedAt] ?: 0,
@@ -290,6 +305,7 @@ class Settings(private val context: Context) {
             updateAsks = p[updateAsks].orEmpty(),
             updateLater = p[updateLater].orEmpty(),
             newsSeen = p[newsSeen].orEmpty(),
+            endedTold = p[endedTold] ?: false,
         )
     }
 
@@ -357,12 +373,14 @@ class Settings(private val context: Context) {
         context.store.edit {
             // A new key for the same account carries on where the old one stopped.
             if (it[steamId] != id) it.remove(steamSyncedAt)
+            (it[steamId] ?: it[steamLast])?.let { last -> it[steamOther] = last != id }
+            it[steamLast] = id
             it[steamKey] = key.trim(); it[steamId] = id; it.remove(steamTrouble)
         }
     }
 
     suspend fun setSteamSyncedAt(value: Long) {
-        context.store.edit { it[steamSyncedAt] = value }
+        context.store.edit { it[steamSyncedAt] = value; it.remove(steamOther); it[steamId]?.let { id -> it[steamLast] = id } }
     }
 
     suspend fun disconnectSteam() {
@@ -377,16 +395,22 @@ class Settings(private val context: Context) {
         context.store.edit { it[askAfter] = value }
     }
 
+    /** An entry is asked about once, also when it grows after that. */
     suspend fun askLater(sessions: Collection<Long>) {
-        if (sessions.isNotEmpty()) context.store.edit { p -> p[toAsk] = p[toAsk].orEmpty() + sessions.map { "$it" } }
+        if (sessions.isNotEmpty()) context.store.edit { p -> p[toAsk] = p[toAsk].orEmpty() + sessions.map { "$it" } - p[asked].orEmpty() }
     }
 
     suspend fun asked(sessions: Collection<Long>) {
-        if (sessions.isNotEmpty()) context.store.edit { p -> p[toAsk] = p[toAsk].orEmpty() - sessions.map { "$it" }.toSet() }
+        if (sessions.isNotEmpty()) context.store.edit { p ->
+            val now = sessions.map { "$it" }.toSet()
+            p[toAsk] = p[toAsk].orEmpty() - now
+            // Numbers go up, so the highest are the latest.
+            p[asked] = (p[asked].orEmpty() + now).sortedByDescending { it.toLongOrNull() ?: 0 }.take(100).toSet()
+        }
     }
 
-    suspend fun setPhoneReadTo(value: Long) {
-        context.store.edit { it[phoneReadTo] = value }
+    suspend fun setPhoneReadTo(value: Long, zone: String = java.time.ZoneId.systemDefault().id) {
+        context.store.edit { it[phoneReadTo] = value; it[phoneZone] = zone }
     }
 
     /** An empty folder turns automatic backups off. */
@@ -414,20 +438,17 @@ class Settings(private val context: Context) {
         context.store.edit { it[sales] = value }
     }
 
-    suspend fun setPricesReadAt(value: Long) {
-        context.store.edit { it[pricesReadAt] = value }
-    }
-
     /** An empty key takes the link away. */
     suspend fun setXbox(key: String, player: String) {
         context.store.edit {
             if (key.isBlank() || it[xboxPlayer] != player) it.remove(xboxSyncedAt)
+            if (player.isNotEmpty()) { (it[xboxPlayer]?.ifEmpty { null } ?: it[xboxLast])?.let { last -> it[xboxOther] = last != player }; it[xboxLast] = player }
             it[xboxKey] = key.trim(); it[xboxPlayer] = player; it.remove(xboxTrouble)
         }
     }
 
     suspend fun setXboxSyncedAt(value: Long) {
-        context.store.edit { it[xboxSyncedAt] = value }
+        context.store.edit { it[xboxSyncedAt] = value; it.remove(xboxOther) }
     }
 
     /** An empty address stops writing to the file. */
@@ -469,6 +490,7 @@ class Settings(private val context: Context) {
     suspend fun setUpdateCheckedAt(value: Long) { context.store.edit { it[updateCheckedAt] = value } }
     suspend fun setUpdateAsks(version: String) = set(updateAsks, version)
     suspend fun setNewsSeen(version: String) = set(newsSeen, version)
+    suspend fun setEndedTold(value: Boolean) { context.store.edit { it[endedTold] = value } }
     suspend fun setUpdateLater(version: String) = set(updateLater, version)
 
     /** Null lets the widget follow the current game again. */

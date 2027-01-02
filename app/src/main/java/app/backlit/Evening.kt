@@ -61,15 +61,20 @@ object Evening {
     /** Shorter than this is a look, not an evening. */
     private const val WORTH_ASKING = 10
 
-    suspend fun ask(app: BacklitApp, playing: Long?, growing: Set<Long> = emptySet()) {
+    /** A question that comes up at night waits for the first look after this hour. */
+    private const val MORNING = 8
+    internal var hour: () -> Int = { LocalTime.now().hour }
+
+    /** With [silent], Steam gave no answer. */
+    suspend fun ask(app: BacklitApp, playing: Long?, growing: Set<Long> = emptySet(), silent: Boolean = false) {
         val saved = app.settings.values.first()
-        if (saved.toAsk.isEmpty()) return
+        if (saved.toAsk.isEmpty() || hour() < MORNING) return
         val today = LocalDate.now().toEpochDay()
         val entries = app.library.all()
         val over = saved.toAsk.filter { id ->
             val entry = entries.holding(id)
             val session = entry?.session(id)
-            if (id in growing || entry != null && playing != null && entry.game.steamAppId == playing) return@filter false
+            if (id in growing || entry != null && playing != null && entry.game.steamAppId == playing || silent && session?.source == FROM_STEAM) return@filter false
             // An old evening, or one that has its note already, is nothing to ask about.
             if (session != null && saved.askAfter && session.minutes >= WORTH_ASKING && session.playedOn >= today - 1 && session.since == null && session.bare && Reminder.allowed(app))
                 manager(app).apply { createNotificationChannel(NotificationChannel(CHANNEL, tr("After you play"), NotificationManager.IMPORTANCE_DEFAULT)) }.notify(TAG, id.toInt(), question(app, entry, session))

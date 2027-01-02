@@ -276,7 +276,7 @@ class Library(
      * What Steam counts apart, for offline play and for games the user does not own, can be years old when it is first
      * seen. It is no session then, and [gap] offers it. From there on it counts like the rest.
      */
-    suspend fun syncSteam(owned: List<SteamGame>, readAt: Long = 0, playing: Long? = null, touched: MutableCollection<Long> = mutableSetOf()): Int = db.withTransaction {
+    suspend fun syncSteam(owned: List<SteamGame>, readAt: Long = 0, playing: Long? = null, touched: MutableCollection<Long> = mutableSetOf(), /** The first read of another account. Its totals are where counting starts. */ other: Boolean = false): Int = db.withTransaction {
         val byId = owned.associateBy { it.appId }
         val entries = dao.all()
         val linked = entries.mapNotNull { it.game.steamAppId }.toMutableSet()
@@ -314,22 +314,31 @@ class Library(
             val apart = entry.game.steamOffline
             val offline = steam.offline ?: apart ?: 0
             val total = steam.minutes + offline
+            if (other) { dao.update(entry.game.copy(steamMinutes = total, steamOffline = steam.offline, steamAhead = maxOf(0, counted - total), steamOwed = 0, steamLow = null)); continue }
+            // Totals do not go down by themselves. Once can be a mistake, and believing it would bring old hours back as new ones.
+            if (total < entry.game.steamMinutes && entry.game.steamLow.let { it == null || total < it }) { dao.update(entry.game.copy(steamLow = total)); continue }
             val ahead = entry.game.steamAhead ?: maxOf(0, counted - total)
-            val game = entry.game.copy(steamMinutes = total, steamOffline = steam.offline ?: apart, steamAhead = ahead)
+            val grewBy = steam.minutes - (entry.game.steamMinutes - (apart ?: 0)); val offlineBy = offline - (apart ?: 0)
+            // Offline hours that are in the log already, and that Steam has now added to its total: they come without any play since the last look.
+            val owed = entry.game.steamOwed
+            val joined = if (owed > 0 && offlineBy <= 0 && grewBy >= owed && (grewBy == owed || grewBy * 60_000L > steam.lastPlayed * 1000 - readAt + 2 * STEAM_LAG)) owed else 0
+            var game = entry.game.copy(steamMinutes = total, steamOffline = steam.offline ?: apart, steamAhead = ahead - joined, steamOwed = owed - joined, steamLow = null)
             val gained = if (apart == null && steam.offline != null) {
                 if (steam.name.isBlank()) 0 else minOf(steam.minutes - entry.game.steamMinutes, steam.minutes + ahead - counted)
             } else {
-                val more = steam.minutes - (entry.game.steamMinutes - (apart ?: 0)); val moreOffline = offline - (apart ?: 0)
                 // Steam does not say whether offline time also joins the total later. What grew in both is counted once, and [gap] shows the rest.
-                minOf(more + moreOffline, maxOf(more, moreOffline), total + ahead - counted)
+                minOf(grewBy + offlineBy, maxOf(grewBy, offlineBy), total + ahead - counted) - joined
             }
+            val wasOffline = apart != null && offlineBy > 0
+            if (wasOffline && gained > 0) game = game.copy(steamOwed = game.steamOwed + minOf(gained, offlineBy - maxOf(0, grewBy)).coerceAtLeast(0))
             if (gained <= 0) {
                 if (game != entry.game) dao.update(game)
                 continue
             }
             // Steam says when a game was last played, and that is now while it runs.
             val last = if (playing == appId) now() else steam.lastPlayed * 1000
-            val parts = playDays(gained, last, readAt, now(), before(here), STEAM_LAG, startsToo = true)
+            // Nobody was there to say when offline time began, so it never runs on from the last time that is known.
+            val parts = playDays(gained, last, readAt, now(), before(here), STEAM_LAG, startsToo = !wasOffline)
             told(entry.game, FROM_STEAM, "Steam", parts) { record(game, here, STEAM_PLATFORM, parts, FROM_STEAM, last, touched) }
             added++
         }
@@ -386,16 +395,17 @@ class Library(
     }
 
     /** Adds newly played time, one session per game and day. The same no double counting rule as Steam. */
-    suspend fun syncPhone(uses: List<PhoneUse>, touched: MutableCollection<Long> = mutableSetOf()): Int = db.withTransaction {
+    suspend fun syncPhone(uses: List<PhoneUse>, touched: MutableCollection<Long> = mutableSetOf(), /** This phone, as [Session.device] knows it. */ device: String = "", /** The clock went to another time zone, so the days do not match what is in the log. */ moved: Boolean = false): Int = db.withTransaction {
         val games = mutableSetOf<Long>()
         for (use in uses.sortedBy { it.day }) {
             val entry = dao.games().find { it.phonePackage == use.packageName }?.let { dao.entry(it.id) } ?: continue
             val here = entry.playthroughs.filter { Device.of(it.playthrough.platform).let { d -> d == null || d == Device.MOBILE } }
-            val counted = here.sumOf { p -> p.sessions.filter { it.playedOn == use.day }.sumOf { it.minutes } }
-            val gained = minOf(use.newMinutes, use.totalMinutes - counted)
+            // What another phone of the same user counted that day is no part of what this one did.
+            val counted = here.sumOf { p -> p.sessions.filter { it.playedOn == use.day && (it.source != FROM_PHONE || it.device.isEmpty() || it.device == device) }.sumOf { it.minutes } }
+            val gained = if (moved) use.newMinutes else minOf(use.newMinutes, use.totalMinutes - counted)
             if (gained <= 0) continue
             val parts = listOf(PlayPart(use.day, gained))
-            told(entry.game, FROM_PHONE, "This phone", parts) { record(entry.game, here, PHONE_PLATFORM, parts, FROM_PHONE, use.lastAt, touched) }
+            told(entry.game, FROM_PHONE, "This phone", parts) { record(entry.game, here, PHONE_PLATFORM, parts, FROM_PHONE, use.lastAt, touched, device) }
             games += entry.game.id
         }
         games.size
@@ -406,15 +416,15 @@ class Library(
      * unless only one of the two is sure of its day. Another look at a finished game adds hours without reopening it.
      */
     private suspend fun record(
-        game: Game, here: List<PlaythroughWithSessions>, platform: String, parts: List<PlayPart>, source: String, at: Long, touched: MutableCollection<Long>,
+        game: Game, here: List<PlaythroughWithSessions>, platform: String, parts: List<PlayPart>, source: String, at: Long, touched: MutableCollection<Long>, device: String = "",
     ) {
         val done = game.shelf == Shelf.FINISHED || game.shelf == Shelf.DROPPED
         val into = here.filter { done || it.playthrough.state == PlayState.IN_PROGRESS }.maxByOrNull { it.playthrough.id }
         val id = into?.playthrough?.id ?: dao.insert(Playthrough(gameId = game.id, platform = platform, startedOn = parts.first().let { it.since ?: it.day }))
         parts.forEach { part ->
-            val there = into?.sessions?.find { it.playedOn == part.day && it.source == source && (it.since == part.since || it.minutes == 0) }
-            if (there != null) dao.update(there.copy(minutes = there.minutes + part.minutes, since = part.since))
-            touched += there?.id ?: dao.insert(Session(playthroughId = id, playedOn = part.day, minutes = part.minutes, source = source, since = part.since))
+            val there = into?.sessions?.find { it.playedOn == part.day && it.source == source && (it.device.isEmpty() || it.device == device) && (it.since == part.since || it.minutes == 0) }
+            if (there != null) dao.update(there.copy(minutes = there.minutes + part.minutes, since = part.since, device = device))
+            touched += there?.id ?: dao.insert(Session(playthroughId = id, playedOn = part.day, minutes = part.minutes, source = source, since = part.since, device = device))
         }
         dao.update(if (into != null && done) game else game.copy(shelf = Shelf.PLAYING, touchedAt = maxOf(game.touchedAt, at), upNext = null, dropReason = null, mode = game.status.takeIf { it != Mode.PAUSED }))
     }
@@ -446,18 +456,20 @@ class Library(
     }
 
     /** Hours Xbox gained since the last read become a session, by the same rule as Steam's. Returns how many games gained. */
-    suspend fun syncXbox(games: List<XboxGame>, readAt: Long = 0, touched: MutableCollection<Long> = mutableSetOf()): Int = db.withTransaction {
+    suspend fun syncXbox(games: List<XboxGame>, readAt: Long = 0, touched: MutableCollection<Long> = mutableSetOf(), other: Boolean = false): Int = db.withTransaction {
         val byId = games.associateBy { it.id }
         var added = 0
         for (entry in dao.all()) {
             val xbox = byId[entry.game.xboxId ?: continue] ?: continue
             // Some games never report time. One that said so is asked again only once it is played.
-            if (xbox.minutes == 0 && entry.game.xboxMinutes == UNREAD) { dao.update(entry.game.copy(xboxMinutes = NO_HOURS)); continue }
+            if (xbox.minutes == 0 && entry.game.xboxMinutes == UNREAD) { dao.update(entry.game.copy(xboxMinutes = NO_HOURS, xboxPlayed = xbox.lastPlayed)); continue }
             val total = xbox.minutes?.takeIf { it > 0 } ?: continue
             val here = entry.playthroughs.filter { it.playthrough.platform.isBlank() || Platform.of(it.playthrough.platform) == Platform.XBOX }
             val counted = here.sumOf { it.minutes }
+            if (other && entry.game.xboxMinutes >= 0) { dao.update(entry.game.copy(xboxMinutes = total, xboxAhead = maxOf(0, counted - total), xboxLow = null, xboxPlayed = xbox.lastPlayed)); continue }
+            if (total < entry.game.xboxMinutes && entry.game.xboxLow.let { it == null || total < it }) { dao.update(entry.game.copy(xboxLow = total)); continue }
             val ahead = entry.game.xboxAhead ?: maxOf(0, counted - total)
-            val game = entry.game.copy(xboxMinutes = total, xboxAhead = ahead)
+            val game = entry.game.copy(xboxMinutes = total, xboxAhead = ahead, xboxLow = null, xboxPlayed = xbox.lastPlayed)
             if (entry.game.xboxMinutes < 0) {
                 // The first total holds years of play, so it is where counting starts and not something played today.
                 val latest = here.maxByOrNull { it.playthrough.id }?.playthrough
@@ -477,10 +489,10 @@ class Library(
         added
     }
 
-    /** Games linked to Xbox whose hours may have changed since [since]: those played later, and those never read. */
+    /** Games linked to Xbox whose hours may have changed since [since]: those played later, those never read, and those played at another time than the last answer knew of, as play without a connection is reported days late. */
     suspend fun wantingXbox(games: List<XboxGame>, since: Long): List<String> {
         val linked = dao.games().filter { it.xboxId != null }.associateBy { it.xboxId }
-        return games.filter { g -> linked[g.id]?.let { it.xboxMinutes == UNREAD || g.lastPlayed >= since } == true }.map { it.id }
+        return games.filter { g -> linked[g.id]?.let { it.xboxMinutes == UNREAD || g.lastPlayed >= since || it.xboxPlayed != 0L && it.xboxPlayed != g.lastPlayed } == true }.map { it.id }
     }
 
     // Spreadsheets
@@ -585,7 +597,7 @@ class Library(
 
     /** Imported games whose year, genre or usual length RAWG may know. */
     suspend fun wantingDetails(): List<Game> = dao.games().filter {
-        !it.detailsTried && (it.steamAppId != null || it.phonePackage != null || it.rawgId != null || it.xboxId != null || it.retroId != null)
+        !it.detailsTried && (it.steamAppId != null || it.phonePackage != null || it.rawgId != null || it.xboxId != null)
     }
 
     /** Fills gaps only. Nothing the user or an import already set is replaced. */
@@ -622,7 +634,7 @@ class Library(
                 // Back to what was known, with what the user did since.
                 before.copy(
                     shelf = now.shelf, tenths = now.tenths, ratedOn = now.ratedOn, place = now.place, review = now.review, touchedAt = now.touchedAt, lists = now.lists, progress = now.progress,
-                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamAhead = now.steamAhead, steamOffline = now.steamOffline, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes, xboxAhead = now.xboxAhead,
+                    mode = now.mode, upNext = now.upNext, sorted = now.sorted, steamAppId = now.steamAppId, steamMinutes = now.steamMinutes, steamAhead = now.steamAhead, steamOffline = now.steamOffline, steamOwed = now.steamOwed, steamLow = now.steamLow, steamOff = now.steamOff, xboxMinutes = now.xboxMinutes, xboxAhead = now.xboxAhead, xboxLow = now.xboxLow, xboxPlayed = now.xboxPlayed,
                     links = now.links, apart = now.apart, moods = now.moods, pace = now.pace,
                 )
             }
@@ -632,8 +644,8 @@ class Library(
     /** Steam adds no more hours to this game, and does not find it again by its title. */
     suspend fun unlinkSteam(gameId: Long): suspend () -> Unit = db.withTransaction {
         val before = dao.entry(gameId)?.game ?: return@withTransaction {}
-        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamAhead = null, steamOffline = null, steamOff = true))
-        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamAhead = before.steamAhead, steamOffline = before.steamOffline, steamOff = before.steamOff) } }
+        dao.update(before.copy(steamAppId = null, steamMinutes = 0, steamAhead = null, steamOffline = null, steamOwed = 0, steamLow = null, steamOff = true))
+        suspend { edit(gameId) { it.copy(steamAppId = before.steamAppId, steamMinutes = before.steamMinutes, steamAhead = before.steamAhead, steamOffline = before.steamOffline, steamOwed = before.steamOwed, steamOff = before.steamOff) } }
     }
 
     // Two that are one
@@ -947,13 +959,10 @@ class Library(
     /** Wishes and queued games whose price was not read since [before]. */
     suspend fun wantingPrices(before: Long): List<Game> = dao.games().filter { it.shelf == Shelf.WISHLIST && it.priceAskedAt < before }
 
-    /** Every price is read again at the next chance. What is known stays until then. */
-    suspend fun forgetPrices() = db.withTransaction { dao.games().filter { it.priceAskedAt > 0 }.forEach { dao.update(it.copy(priceAskedAt = 0)) } }
-
     /** [found] is null when no shop sells it, or not yet. */
     suspend fun fillPrice(gameId: Long, storeId: Long?, found: StorePrice?) = edit(gameId) {
         it.copy(
-            priceId = storeId ?: it.priceId, priceAskedAt = now(), price = found?.now, fullPrice = found?.before, currency = found?.currency.orEmpty(), shop = found?.shop.orEmpty(), shopLink = found?.link,
+            priceId = storeId ?: it.priceId, priceAskedAt = now(), price = found?.now, fullPrice = found?.before, currency = found?.currency.orEmpty(),
             // A sale that ended may be told again when it comes back.
             toldPrice = it.toldPrice.takeIf { found != null && found.now < found.before },
         )
@@ -1250,7 +1259,7 @@ internal fun Game.rematched(match: Match): Game {
         igdbScore = null, igdbPlayers = null, igdbVotes = null, toStory = null, toExtras = null, toAll = null, igdbAskedAt = 0,
         others = from?.others, othersVotes = from?.othersVotes, othersAskedAt = from?.othersAskedAt ?: 0,
         typicalHours = if (lengthSet) typicalHours else from?.typicalHours,
-        price = null, fullPrice = null, currency = "", shop = "", shopLink = null, priceAskedAt = 0, toldPrice = null,
+        price = null, fullPrice = null, currency = "", priceAskedAt = 0, toldPrice = null,
         series = if (seriesSet) series else "", seriesAskedAt = 0,
         coverUrl = if (photo) coverUrl else match.picture ?: from?.coverUrl, coverSettled = photo && coverSettled, wideUrl = from?.coverUrl,
         // An app icon found by the title belongs to the wrong game too. One from this phone does not.

@@ -33,7 +33,7 @@ class ContrastTest {
         assertTrue("$name is ${ratio(text, on)} on ${Integer.toHexString(on.toArgb())}", ratio(text, on) >= least)
 
     @Test fun `text passes on the page, bare and on glass`() = rooms.forEach { c ->
-        for (light in listOf(c.ground, c.lampA, c.lampB, c.sheet)) {
+        for (light in listOf(c.ground, c.sheet)) {
             check("ink", c.ink, light)
             check("muted", c.muted, light)
             for (pane in listOf(c.pane, c.paneLow)) {
@@ -62,7 +62,7 @@ class ContrastTest {
     /** The glass has light of its own on top, so it is measured where that is brightest. */
     @Test fun `text passes where the glass is brightest`() = listOf(true, false).forEach { dark ->
         val c = smokeOf(dark)
-        for (light in listOf(c.ground, c.lampA, c.lampB, c.sheet)) for (pane in listOf(c.pane, c.paneLow)) {
+        for (light in listOf(c.ground, c.sheet)) for (pane in listOf(c.pane, c.paneLow)) {
             val glass = c.bloom.compositeOver(pane.compositeOver(light))
             check("ink", c.ink, glass)
             check("muted", c.muted, glass)

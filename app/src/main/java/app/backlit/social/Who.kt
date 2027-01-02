@@ -102,7 +102,7 @@ class AddressBook(private val hosts: Hosts) {
         Links(answer.number("total")?.toInt() ?: 0, answer.all("records").mapNotNull { r -> r.text("did")?.takeIf(::isDid)?.let { did -> r.text("rkey")?.let { did to it } } }, answer.text("cursor"))
     } catch (e: IOException) { null }
 
-    /** Every rating of a game: how many people gave each score. Null when the index is away. Up to five hundred are counted by person, so nobody counts twice. */
+    /** Every rating of a game: how many people gave each score. Null when the index is away. Up to five hundred are counted by person, so nobody counts twice, and beyond that those who did are taken off again. */
     suspend fun scores(game: String, collection: String): Map<Int, Int>? = tally(game, "$collection:about", "scored", ::scoreIn)
 
     /** How many of the others voted for each game of a vote. [me] is left out, and so is their own vote, [mine], where only sums are to be had. */
@@ -113,12 +113,14 @@ class AddressBook(private val hosts: Hosts) {
         val some = mutableListOf<kotlinx.serialization.json.JsonObject>()
         var on: String? = null
         for (page in 0 until 5) { val json = ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToMany?" + query(asked + listOfNotNull(on?.let { "cursor" to it }))).orThrow().json; some += json.all("items"); on = json.text("cursor"); if (on == null) break }
-        if (on == null) some
+        val each = some
             .mapNotNull { r -> val by = r["linkRecord"].obj(); by?.text("did")?.takeIf { it != me }?.let { did -> read(r.text("otherSubject").orEmpty())?.let { Triple(did, by.text("rkey").orEmpty(), it) } } }
             // Keys go up with time, so the last word of each person counts.
-            .groupBy { it.first }.values.map { all -> all.maxBy { it.second }.third }.groupingBy { it }.eachCount()
-        else ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToManyCounts?" + query(asked)).orThrow().json.all("counts_by_other_subject")
-            .mapNotNull { c -> read(c.text("subject").orEmpty())?.let { s -> s to ((c.number("distinct") ?: 0) - if (s == mine) 1 else 0).coerceIn(0, 10_000_000).toInt() } }.toMap()
+            .groupBy { it.first }.values
+        // Of the sums, what the people read so far gave beside their last word is taken off, or one account could count once for every score.
+        if (on == null) each.map { all -> all.maxBy { it.second }.third }.groupingBy { it }.eachCount()
+        else each.flatMap { all -> all.map { it.third }.toSet() - all.maxBy { it.second }.third }.groupingBy { it }.eachCount().let { twice -> ask("${hosts.links}/xrpc/blue.microcosm.links.getManyToManyCounts?" + query(asked)).orThrow().json.all("counts_by_other_subject")
+            .mapNotNull { c -> read(c.text("subject").orEmpty())?.let { s -> s to ((c.number("distinct") ?: 0) - (if (s == mine) 1 else 0) - (twice[s] ?: 0)).coerceIn(0, 10_000_000).toInt() } }.filter { it.second > 0 }.toMap() }
     } catch (e: IOException) { null }
 
     private fun personOf(it: kotlinx.serialization.json.JsonObject, now: Long): Person? {
@@ -145,7 +147,10 @@ class AddressBook(private val hosts: Hosts) {
 }
 
 /** What points at something, newest first, and where the next page starts. */
-class Links(val total: Int, val from: List<Pair<String, String>>, val more: String? = null)
+class Links(val total: Int, val from: List<Pair<String, String>>, val more: String? = null) {
+    /** How many people that is. Beyond one page there is only the sum, in which someone can count more than once. */
+    val people: Int get() = if (more == null) from.distinctBy { it.first }.size else total
+}
 
 /** Text by someone else, without what could upset a screen: no odd marks, no tower of lines, no more than fits. */
 internal fun tidy(text: String?, most: Int, lines: Boolean = false): String {

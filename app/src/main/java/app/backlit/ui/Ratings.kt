@@ -294,10 +294,6 @@ internal fun FavoritesShown(model: BacklitViewModel, mine: OwnGames, did: String
     BestFour(games.take(4).map { BestCard(artOf(model, mine, it.title, it.cover, did), it.title, it.tenths) }, Modifier.padding(top = 20.dp))
 }
 
-/** With large text a title needs a wider cover, or its words break in the middle. */
-@Composable
-internal fun coversAcross() = if (LocalDensity.current.fontScale > 1.15f) 3 else 4
-
 /** One shelf of someone who shows theirs. */
 @Composable
 internal fun ShelfScreen(model: BacklitViewModel, state: AppState, people: SocialState, did: String, id: String, open: (String) -> Unit, back: () -> Unit) {

@@ -56,6 +56,10 @@ data class Copy(
     val declined: Boolean = false,
     /** There was a library in the account already. */
     val found: Boolean = false,
+    /** It was kept in an account whose sign-in has run out, so what changes now is only on this phone. */
+    val ended: Boolean = false,
+    /** When all of it was there last. */
+    val at: Long = 0,
 )
 
 /**
@@ -83,7 +87,7 @@ class Vault(
     private data class Index(
         val did: String, val open: Boolean = false, /** When the server said it keeps no such thing. */ val refusedAt: Long = 0, val rev: String = "", val games: Map<String, Held> = emptyMap(), val extras: Held = Held(),
         /** Pictures the server has, by the name of their file. */
-        val blobs: Map<String, JsonObject> = emptyMap(), val done: Boolean = false, val declined: Boolean = false, /** The last number a game had. */ val high: Long = 0,
+        val blobs: Map<String, JsonObject> = emptyMap(), val done: Boolean = false, val declined: Boolean = false, val at: Long = 0, /** The last number a game had. */ val high: Long = 0,
     )
 
     // Files
@@ -130,11 +134,14 @@ class Vault(
     /** Follows the library for as long as the app is open. */
     @OptIn(FlowPreview::class)
     suspend fun watch() = coroutineScope {
-        launch { social.state.map { if (it.keeps) it.known.me else null }.distinctUntilChanged().collectLatest { did -> live.value = if (did == null) Copy() else withContext(Dispatchers.IO) { load(did) }.let { Copy(it.open, it.done && owner == did, declined = it.declined) } } }
+        launch { social.state.map { (if (it.keeps) it.known.me else null) to it.signedIn }.distinctUntilChanged().collectLatest { (did, _) -> live.value = if (did == null) Copy(ended = ended()) else withContext(Dispatchers.IO) { load(did) }.let { Copy(it.open && !it.declined, it.done && owner == did, declined = it.declined, at = it.at) } } }
         merge(library.entries, library.challenges, library.smartLists, library.volumes, settings.look, social.state.map { it.known.choices to it.keeps }.distinctUntilChanged()).collectLatest { dirty = true; delay(settles); soon() }
     }
 
     private fun soon() = scope.launch { sync(look = false) }
+
+    /** Whether this library was kept in an account that the user has to sign in to again. */
+    suspend fun ended(): Boolean = social.state.value.let { s -> s.known.me?.takeIf { !s.signedIn } }?.let { me -> withContext(Dispatchers.IO) { owner == me && load(me).let { it.done && !it.declined } } } ?: false
 
     /** The app is out of sight, and Android may end it any moment. */
     fun left() { if (dirty) soon() }
@@ -161,7 +168,9 @@ class Vault(
                 live.update { it.copy(on = true, busy = true, stranger = false, declined = false) }
                 work.run()
                 lookedAt = now()
-                live.value = Copy(true, work.index.done, waiting = !work.index.done, found = work.found)
+                if (work.index.declined) { live.value = Copy(declined = true); return@withContext null }
+                if (work.index.done) save(work.index.copy(at = now()))
+                live.value = Copy(true, work.index.done, waiting = !work.index.done, found = work.found, at = if (work.index.done) now() else 0)
                 work.count
             } catch (e: Exception) {
                 if (!e.noRoom) throw e
@@ -212,6 +221,7 @@ class Vault(
             if (index.refusedAt > now() - 7 * 86_400_000L) { live.value = Copy(); return false }
             val whose = owner
             if (whose.isNotEmpty() && whose != did && library.all().isNotEmpty()) { live.value = Copy(on = index.open, stranger = !index.declined, declined = index.declined); return false }
+            if (index.declined) { live.value = Copy(declined = true); return false }
             return true
         }
 
@@ -225,9 +235,12 @@ class Vault(
             repeat(3) { round ->
                 again = false; whole = true
                 try { once() } catch (e: AtpException) {
-                    // Deleted from another phone, so it is made anew.
                     if (e.code != "SpaceNotFound" || round > 0) throw e
-                    placeOf(did).deleteRecursively(); index = Index(did); again = true
+                    val there = index.done
+                    placeOf(did).deleteRecursively(); index = Index(did)
+                    // Deleted from another phone. Whoever asked for that does not want it back from this one, and can say so here.
+                    if (there) { index = index.copy(declined = true); save(index); return }
+                    again = true
                 }
                 if (!again) return
             }

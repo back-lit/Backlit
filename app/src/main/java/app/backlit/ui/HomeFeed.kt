@@ -83,21 +83,19 @@ fun HomeScreen(
         }
     }
     val wait = rememberWait()
-    // What the user cares about is looked at anew with each reading, or a post would move away under the finger that added its game.
-    val leaning = remember(people.known.me, people.known.readAt, state.entries.isEmpty()) { Leaning(people.known.me, people.known.follows + people.known.near, state.entries.filter { it.game.shelf != Shelf.DROPPED }.map { core(it.game.title) }.toSet()) }
-    val lines = remember(people.feed, leaning, people.known.everyone) { bundled(people.feed).let { if (people.known.everyone) arranged(it, leaning, people.known.cuts) else it } }
+    val feed by model.social.lines.collectAsStateWithLifecycle()
     fun LazyListScope.feed() {
         if (!people.joined) return
-        val feed = people.feed
+        val lines = feed ?: return
         if (!people.signedIn) item(key = "ended") { Box(fits) { Ended(model, people) } }
         else if (people.trouble == Trouble.OFFLINE && !people.busy) item(key = "trouble") { Muted(tr("Some posts may be missing. Pull down to try again."), fits) }
-        if (feed.isEmpty()) item(key = "empty") {
+        if (lines.isEmpty()) item(key = "empty") {
             if (people.busy) Waiting(tr("Looking for what is new"), wait, fits.fillMaxWidth().padding(top = 8.dp)) { FaintPosts() }
             else if (people.known.everyone || people.known.follows.isNotEmpty()) Empty(tr("Nothing shared yet"), tr("To share a game, open its menu."), fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
             else Empty(tr("Nobody to follow yet"), "", fits) { MainButton(tr("Find people"), { open("people") }, Modifier.fillMaxWidth()) }
         }
         items(lines, { it.key }) { some -> Box(fits.outset(12.dp).padding(bottom = 4.dp).after(wait)) { if (some.posts.size > 1) RatedPost(model, people, mine, some.posts, open) else FeedPost(model, people, mine, some.first, open) } }
-        if (people.known.everyone && people.known.next != null && feed.isNotEmpty()) item(key = "more") {
+        if (people.known.everyone && people.known.next != null && lines.isNotEmpty()) item(key = "more") {
             // Reaching the end asks for the next page, and so does its arrival when all of it is hidden.
             LaunchedEffect(people.known.next) { model.social.more() }
             Box(fits.fillMaxWidth().heightIn(min = 48.dp), Alignment.Center) {
@@ -164,7 +162,7 @@ private fun Wishes(model: BacklitViewModel, wishes: List<GameEntry>, today: Long
                 Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
                 Column(Modifier.weight(1f)) {
                     Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Muted(if (game.onSale) tr("{1}, was {2}", money(game.price!!, game.currency), money(game.fullPrice!!, game.currency)) + if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop) else release(game.releasedOn!!, LocalDate.ofEpochDay(today)), Modifier.padding(top = 2.dp))
+                    Muted(if (game.onSale) tr("{1}, was {2}", money(game.price!!, game.currency), money(game.fullPrice!!, game.currency)) else release(game.releasedOn!!, LocalDate.ofEpochDay(today)), Modifier.padding(top = 2.dp))
                 }
             }
         }

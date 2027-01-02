@@ -431,7 +431,7 @@ fun ScoreBlocks(tenths: Int, modifier: Modifier = Modifier) = Row(modifier.fillM
 }
 
 @Composable
-fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit, modifier: Modifier = Modifier, under: String = "", edge: Dp = 20.dp) {
+fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit, modifier: Modifier = Modifier, under: String = "") {
     Row(
         modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).padding(vertical = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

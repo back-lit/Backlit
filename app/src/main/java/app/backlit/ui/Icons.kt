@@ -19,7 +19,6 @@ object Icons {
     val Pen = icon("Pen", "M5 19l.8-3.800L16 5l3 3L8.800 18.200z")
     val Play = icon("Play", "M7 5l12 7-12 7z")
     val Library = icon("Library", "M5 4v16M10 4v16M14 5l5 15")
-    val Diary = icon("Diary", "M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M8 3v4M16 3v4")
     val Calendar = icon("Calendar", "M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM4 10h16M8 3v4M16 3v4")
     val CalendarAdd = icon("CalendarAdd", "M20 11V8a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h5M4 10h16M8 3v4M16 3v4M18 14.500v6M15 17.500h6")
     val Add = icon("Add", "M12 5v14M5 12h14")
@@ -50,11 +49,8 @@ object Icons {
     val Bell = icon("Bell", "M6 16h12l-1.500-2.500V10a4.500 4.500 0 0 0-9 0v3.500zM10.500 19h3")
     val Share = icon("Share", "M12 15V4M8 8l4-4 4 4M5 13v6h14v-6")
 
-    val Flag = icon("Flag", "M6 21V4M6 5h11l-2.500 4 2.500 4H6")
-    val Box = icon("Box", "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4")
     /** Leads out of the app, to a page in the browser. */
     val Out = icon("Out", "M7 17L17 7M9 7h8v8")
-    val Clock = icon("Clock", "M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0zM12 7.500V12l3 2")
     val Computer = icon("Computer", "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 16H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 5zM9 20h6M12 16v4")
     val Disc = icon("Disc", "M3.500 12a8.500 8.500 0 1 0 17 0 8.500 8.500 0 1 0-17 0zM9.800 12a2.200 2.200 0 1 0 4.400 0 2.200 2.200 0 1 0-4.400 0z")
     val Cloud = icon("Cloud", "M7 17a4 4 0 0 1-.500-8 5.500 5.500 0 0 1 10.600 1A3.600 3.600 0 0 1 17 17M12 11v8M9 16.500l3 3 3-3")

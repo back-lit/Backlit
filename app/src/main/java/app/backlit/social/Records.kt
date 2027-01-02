@@ -282,8 +282,8 @@ fun lovedBy(state: SocialState, has: (String) -> Boolean): List<Pair<Post, List<
 /** One line of the feed: a share, or several ratings somebody gave in one go. */
 class Bundle(val posts: List<Post>) { val first get() = posts.first(); val key get() = first.uri }
 
-/** A score and nothing else, for everyone. Several of these become one card. */
-private val Post.quick get() = rating && words.isEmpty() && tenths != null && !friends
+/** A score and nothing else, not even a screenshot, for everyone. Several of these become one card. */
+private val Post.quick get() = rating && words.isEmpty() && tenths != null && !friends && shot == null
 
 /** How much of someone the user does not follow stands in Everyone: this many cards out of any day. */
 const val DAILY = 3
@@ -399,7 +399,6 @@ class Common(val pairs: List<Pair>) {
     /** How far apart the scores are on average, in tenths. */
     val average: Double get() = pairs.map { it.apart }.average()
     val closest get() = pairs.first()
-    val furthest get() = pairs.last()
     /** One or two games say nothing about two people. */
     val enough get() = pairs.size >= 3
 }

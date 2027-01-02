@@ -146,7 +146,9 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json"), wikipedia, wikidata) }
     val search by lazy { Search(settings, rawg, igdb, steamStore, appStore, wikidata, wikipedia) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore, wikidata) }
-    val sync by lazy { Sync(library, settings, steam, phone, rawg, xbox, steamStore) }
+    /** A number for this phone, made once. It stays here when Android copies the rest to another one. */
+    private val device by lazy { java.io.File(noBackupFilesDir, "device").let { file -> file.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString().take(8).also { file.writeText(it) } } }
+    val sync by lazy { Sync({ device }, library, settings, steam, phone, rawg, xbox, steamStore) }
 
     private companion object { /** How many games are asked about at a time on a connection that is paid for by use. */ const val COUNTED = 40 }
 }

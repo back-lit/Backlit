@@ -60,7 +60,6 @@ internal fun combined(keep: Game, other: Game, now: Long): Game {
     val pictured = if (keep.coverUrl == null && keep.coverFile == null) other else keep
     val played = if (keep.steamAppId != null) keep else other
     val boxed = if (keep.xboxId != null) keep else other
-    val retro = if (keep.retroId != null) keep else other
     return keep.copy(
         year = keep.year ?: other.year, genres = keep.genres.ifEmpty { other.genres }, platforms = names(keep.platforms, other.platforms),
         rawgId = keep.rawgId ?: other.rawgId.takeIf { !keep.matched }, rawgSlug = keep.rawgSlug ?: other.rawgSlug.takeIf { !keep.matched },
@@ -68,9 +67,8 @@ internal fun combined(keep: Game, other: Game, now: Long): Game {
         shelf = shelf, tenths = keep.tenths ?: other.tenths, ratedOn = if (keep.tenths != null) keep.ratedOn else other.ratedOn, place = if (keep.tenths != null) keep.place else other.place,
         review = listOf(keep.review, other.review).filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
         touchedAt = maxOf(keep.touchedAt, other.touchedAt).coerceAtMost(now),
-        steamAppId = played.steamAppId, steamMinutes = played.steamMinutes, steamAhead = null, steamOffline = played.steamOffline, steamOff = keep.steamOff && other.steamAppId == null,
-        phonePackage = keep.phonePackage ?: other.phonePackage, xboxId = boxed.xboxId, xboxMinutes = boxed.xboxMinutes, xboxAhead = null,
-        retroId = retro.retroId, retroDone = retro.retroDone, retroTotal = retro.retroTotal,
+        steamAppId = played.steamAppId, steamMinutes = played.steamMinutes, steamAhead = null, steamOffline = played.steamOffline, steamOwed = played.steamOwed, steamLow = null, steamOff = keep.steamOff && other.steamAppId == null,
+        phonePackage = keep.phonePackage ?: other.phonePackage, xboxId = boxed.xboxId, xboxMinutes = boxed.xboxMinutes, xboxAhead = null, xboxLow = null, xboxPlayed = boxed.xboxPlayed,
         typicalHours = if (keep.lengthSet || !other.lengthSet) keep.typicalHours ?: other.typicalHours else other.typicalHours, lengthSet = keep.lengthSet || other.lengthSet,
         sorted = keep.sorted || other.sorted, lists = names(keep.lists, other.lists), traits = names(keep.traits, other.traits),
         about = told.about, screenshots = told.screenshots, aboutSource = told.aboutSource, aboutLink = told.aboutLink, aboutAskedAt = told.aboutAskedAt,

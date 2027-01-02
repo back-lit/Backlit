@@ -39,9 +39,6 @@ import app.backlit.data.ThemeChoice
 data class Smoke(
     val dark: Boolean,
     val ground: Color,
-    /** Light from the top right and the left. */
-    val lampA: Color,
-    val lampB: Color,
     val ink: Color,
     val muted: Color,
     /** The accent: rating blocks, the open tab, the tallest bar. */
@@ -84,7 +81,7 @@ private const val SMOKED = .48f
 /** Slate has no hue of its own: black in the dark theme and white in the light one, so the covers and the aurora are the only colour. */
 private fun slate(dark: Boolean): Smoke = if (dark) Smoke(
     dark = true,
-    ground = Color(0xFF090A0C), lampA = Color(0xFF282D35), lampB = Color(0xFF1F2329),
+    ground = Color(0xFF090A0C),
     ink = Color(0xFFF4F5F7), muted = Color(0xFFCDD1D8),
     edge = Color(0xFFF4F5F7), onEdge = Color(0xFF0E1013),
     main = Color(0xFFF4F5F7), onMain = Color(0xFF0E1013),
@@ -96,7 +93,7 @@ private fun slate(dark: Boolean): Smoke = if (dark) Smoke(
     bloom = Color.White.copy(alpha = .11f), sheen = Color.White.copy(alpha = .07f),
 ) else Smoke(
     dark = false,
-    ground = Color(0xFFE6E8EC), lampA = Color(0xFFFAFBFC), lampB = Color(0xFFD3D7DD),
+    ground = Color(0xFFE6E8EC),
     ink = Color(0xFF111316), muted = Color(0xFF474C54),
     edge = Color(0xFF111316), onEdge = Color.White,
     main = Color(0xFF111316), onMain = Color.White,

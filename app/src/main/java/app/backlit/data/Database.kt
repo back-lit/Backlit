@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
+import androidx.room.DeleteColumn
 import androidx.room.DeleteTable
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -87,6 +88,18 @@ interface LibraryDao {
     @Insert suspend fun insert(opinion: Opinion): Long
     @Insert suspend fun insertOpinions(opinions: List<Opinion>)
     @Delete suspend fun delete(opinion: Opinion)
+
+    /** What was unlocked from [since] on, the latest first. */
+    @Query("SELECT * FROM feats WHERE doneOn >= :since ORDER BY doneOn DESC")
+    fun observeFeats(since: Long): Flow<List<Feat>>
+
+    @Query("SELECT * FROM feats WHERE gameId = :gameId")
+    suspend fun feats(gameId: Long): List<Feat>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertFeats(feats: List<Feat>)
+
+    @Query("DELETE FROM feats WHERE gameId = :gameId")
+    suspend fun clearFeats(gameId: Long)
 
     @Query("SELECT * FROM volumes")
     fun observeVolumes(): Flow<List<Volume>>
@@ -198,7 +211,7 @@ class AskForVotes : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL("UPDATE games SET igdbAskedAt = 0")
 }
 
-@Database(entities = [Game::class, Playthrough::class, Session::class, Step::class, Award::class, Challenge::class, Opinion::class, Volume::class, SmartList::class, Change::class, ChangeRow::class], version = 15, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5, ScoresInTenths::class), AutoMigration(5, 6, AskOnceMore::class), AutoMigration(6, 7, AskForFacts::class), AutoMigration(7, 8), AutoMigration(8, 9, AskForVotes::class), AutoMigration(9, 10, NotesApart::class), AutoMigration(10, 11), AutoMigration(11, 12), AutoMigration(12, 13), AutoMigration(13, 14, NoSubscriptions::class), AutoMigration(14, 15)])
+@Database(entities = [Game::class, Playthrough::class, Session::class, Step::class, Award::class, Challenge::class, Opinion::class, Volume::class, SmartList::class, Change::class, ChangeRow::class, Feat::class], version = 16, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5, ScoresInTenths::class), AutoMigration(5, 6, AskOnceMore::class), AutoMigration(6, 7, AskForFacts::class), AutoMigration(7, 8), AutoMigration(8, 9, AskForVotes::class), AutoMigration(9, 10, NotesApart::class), AutoMigration(10, 11), AutoMigration(11, 12), AutoMigration(12, 13), AutoMigration(13, 14, NoSubscriptions::class), AutoMigration(14, 15), AutoMigration(15, 16, Less::class)])
 abstract class BacklitDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
 }
@@ -207,6 +220,14 @@ abstract class BacklitDatabase : RoomDatabase() {
 class NotesApart : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL("UPDATE sessions SET source = note, note = '' WHERE note IN (${AUTOMATIC.joinToString { "'$it'" }})")
 }
+
+/** What belonged to services that are gone. */
+@DeleteColumn(tableName = "games", columnName = "retroId")
+@DeleteColumn(tableName = "games", columnName = "retroDone")
+@DeleteColumn(tableName = "games", columnName = "retroTotal")
+@DeleteColumn(tableName = "games", columnName = "shop")
+@DeleteColumn(tableName = "games", columnName = "shopLink")
+class Less : AutoMigrationSpec
 
 /** What a subscription cost is no longer kept. A change that was about nothing else has nothing left to take back. */
 @DeleteTable(tableName = "subscriptions")

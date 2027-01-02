@@ -72,7 +72,7 @@ class Reminder : BroadcastReceiver() {
             if (!allowed(app)) return@withLock
             if (app.settings.values.first().sales) app.library.newSales().forEach { game ->
                 val off = 100 - (game.price!! * 100.0 / game.fullPrice!!).roundToInt()
-                show(app, "sale", "sales", tr("Sales"), game.id, tr("{1} is {2}% off", game.title, off), tr("{1} on {2}, from {3}", money(game.price, game.currency), game.shop.ifEmpty { "Steam" }, money(game.fullPrice, game.currency)))
+                show(app, "sale", "sales", tr("Sales"), game.id, tr("{1} is {2}% off", game.title, off), tr("{1} on Steam, from {2}", money(game.price, game.currency), money(game.fullPrice, game.currency)))
                 app.library.toldPrice(game.id)
             }
             app.library.leaving().forEach { game ->
@@ -118,6 +118,22 @@ class Reminder : BroadcastReceiver() {
                 PendingIntent.getActivity(app, 5, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), quiet = true,
             )
         }
+
+        /** Says once that the library is no longer saved in the account, as someone who lives in the library sees no card about it. */
+        suspend fun ended(app: BacklitApp) = turn.withLock {
+            val told = app.settings.values.first().endedTold
+            val ended = app.vault.ended()
+            if (ended == told || ended && !allowed(app)) return@withLock
+            app.settings.setEndedTold(ended)
+            val manager = app.getSystemService(NotificationManager::class.java)
+            if (!ended) return@withLock manager.cancel(ACCOUNT, 0)
+            val open = Inside.own(app, Intent(app, MainActivity::class.java)).setAction("account").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            show(
+                app, ACCOUNT, ACCOUNT, tr("Your account"), 0, tr("Your Bluesky sign-in has ended"), tr("Sign in again to keep saving your library"),
+                PendingIntent.getActivity(app, 6, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), quiet = true,
+            )
+        }
+        private const val ACCOUNT = "account"
 
         /** Whoever looked at it needs no notification of it any more. */
         fun told(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(REPLIES, 0)

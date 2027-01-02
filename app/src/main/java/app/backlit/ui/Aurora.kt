@@ -70,10 +70,10 @@ class Turning(first: Smoke) {
     private companion object { const val FLOW = 40f }
 }
 
-private val Smoke.lights get() = listOf(ground, lampA, lampB, dark, aurora)
+private val Smoke.lights get() = listOf(ground, dark, aurora)
 
 private fun between(a: Smoke, b: Smoke, t: Float) = b.copy(
-    ground = lerp(a.ground, b.ground, t), lampA = lerp(a.lampA, b.lampA, t), lampB = lerp(a.lampB, b.lampB, t),
+    ground = lerp(a.ground, b.ground, t),
     aurora = List(b.aurora.size) { lerp(Color(a.aurora[it]), Color(b.aurora[it]), t).toArgb() },
 )
 

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.steamPage
 import app.backlit.data.Game
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -246,15 +247,15 @@ private fun BestSale(model: BacklitViewModel, entry: GameEntry, open: () -> Unit
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val art = model.covers.art(game)
     ArtCard(art, art.scenes, Modifier.clip(RoundedCornerShape(CARD)).opens(touch, hold, open = open)) {
-        Text(tr("{1}% off on {2}", game.off, game.shopName), style = Backlit.nav)
+        Text(tr("{1}% off on Steam", game.off), style = Backlit.nav)
         GameTitle(game.title, listOf(36, 30, 24), Modifier.padding(top = 4.dp), color = OnShade, isHeading = false)
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
             Text(money(game.price!!, game.currency), Modifier.alignByBaseline(), style = Backlit.numeral(40), maxLines = 1)
             Text(money(game.fullPrice!!, game.currency), Modifier.alignByBaseline().semantics { contentDescription = tr("was {1}", money(game.fullPrice, game.currency)) }, color = Backlit.colors.muted, style = Backlit.body.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough), maxLines = 1)
         }
         Buttons(Modifier.padding(top = 16.dp, bottom = 12.dp)) {
-            game.shopLink?.let { link -> MainButton(tr("Open in {1}", game.shopName), { uri.openUri(link) }, Modifier.weight(1f)) }
-            QuietButton(tr("I have it"), { model.moveTo(game.id, Shelf.BACKLOG) }, if (game.shopLink == null) Modifier.weight(1f) else Modifier)
+            game.storeId?.let { id -> MainButton(tr("Open on Steam"), { uri.openUri(steamPage(id)) }, Modifier.weight(1f)) }
+            QuietButton(tr("I have it"), { model.moveTo(game.id, Shelf.BACKLOG) }, if (game.storeId == null) Modifier.weight(1f) else Modifier)
         }
     }
 }
@@ -271,11 +272,10 @@ private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?,
         Cover(model.covers.art(game), game.title, 12.dp, Modifier.travels("library-${game.id}").size(60.dp, 80.dp).marked(chosen, 12.dp, small = true), small = true)
         Column(Modifier.weight(1f)) {
             Text(game.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val shop = if (game.shop.isEmpty()) "" else " " + tr("on {1}", game.shop)
-            if (game.onSale) Muted(tr("Was {1}", money(game.fullPrice!!, game.currency)) + shop, Modifier.padding(top = 2.dp))
+            if (game.onSale) Muted(tr("Was {1}", money(game.fullPrice!!, game.currency)), Modifier.padding(top = 2.dp))
             else {
                 Muted(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), Modifier.padding(top = 2.dp))
-                if (game.price != null) Text(money(game.price, game.currency) + shop, Modifier.padding(top = 2.dp), style = Backlit.secondary)
+                if (game.price != null) Text(money(game.price, game.currency), Modifier.padding(top = 2.dp), style = Backlit.secondary)
             }
         }
         if (game.onSale) Column(Modifier.padding(end = 8.dp), horizontalAlignment = Alignment.End) { Text(money(game.price!!, game.currency), style = Backlit.section); Muted(tr("{1}% off", game.off), style = Backlit.meta) }

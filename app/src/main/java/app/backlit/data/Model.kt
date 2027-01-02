@@ -145,9 +145,6 @@ data class Game(
     val xboxId: String? = null,
     /** Xbox's total when it was last read, like [steamMinutes]. */
     @ColumnInfo(defaultValue = "0") val xboxMinutes: Int = 0,
-    val retroId: Long? = null,
-    val retroDone: Int? = null,
-    val retroTotal: Int? = null,
     /** How many RAWG players are behind [others]. Null until it has been read. */
     val othersVotes: Int? = null,
     @ColumnInfo(defaultValue = "0") val othersAskedAt: Long = 0,
@@ -171,14 +168,28 @@ data class Game(
     @ColumnInfo(defaultValue = "") val links: String = "",
     /** Games the user said are not the same as this one, by id, joined with "|". */
     @ColumnInfo(defaultValue = "") val apart: String = "",
-    /** Where [price] was found, when that is another shop than Steam, and the page to buy it on. */
-    @ColumnInfo(defaultValue = "") val shop: String = "",
-    val shopLink: String? = null,
     /** How much more time was here than Steam or Xbox knew of when it was linked. Null until the next read finds out. */
     val steamAhead: Int? = null,
     val xboxAhead: Int? = null,
     /** The part of [steamMinutes] that was played while Steam was offline. Null until Steam has said. */
     val steamOffline: Int? = null,
+    /** Offline minutes that are in the log already. Steam may add them to its own total later, and then they are not new. */
+    @ColumnInfo(defaultValue = "0") val steamOwed: Int = 0,
+    /** A total lower than the last one, seen once. It counts when the next read says the same. */
+    val steamLow: Int? = null,
+    val xboxLow: Int? = null,
+    /** When it was last played on Xbox, as of the last time its hours were read. */
+    @ColumnInfo(defaultValue = "0") val xboxPlayed: Long = 0,
+    /** The user keeps it to themselves: nothing about it goes online, and it is not on anything that is shared. */
+    @ColumnInfo(defaultValue = "0") val secret: Boolean = false,
+    /** More copies next to the one in [ownedOn], one per line: the platform, a bar and how it is owned. Read [copies]. */
+    @ColumnInfo(defaultValue = "") val moreCopies: String = "",
+    /** The release day it had before it moved. */
+    val releaseWas: Long? = null,
+    /** How many achievements are unlocked, out of how many, and when that was last read. */
+    val featsDone: Int? = null,
+    val featsAll: Int? = null,
+    @ColumnInfo(defaultValue = "0") val featsAskedAt: Long = 0,
 ) {
     /** What other players think, from the source that asks them best. Null when too few of them have said. */
     val crowd: Crowd? get() = crowdOf("IGDB", igdbPlayers, igdbVotes) ?: crowdOf("RAWG", others, othersVotes)
@@ -197,8 +208,6 @@ data class Game(
     val genreNames: List<String> get() = genres.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     val traitNames: List<String> get() = traits.split("|").filter { it.isNotBlank() }
     /** How long it usually takes: the user's own word, then IGDB's, then the average RAWG's players report. */
-    /** Where [price] is asked. Steam unless another shop was cheaper. */
-    val shopName: String get() = shop.ifEmpty { "Steam" }
     /** IGDB's times in minutes, for the story, with extras and for everything, without those that cannot be. */
     val times: List<Int?> get() = believable(listOf(toStory, toExtras, toAll))
     val lengthHours: Int? get() = if (lengthSet) typicalHours else times.let { (story, extras, all) -> extras ?: story ?: all }?.let { ((it + 30) / 60).coerceAtLeast(1) } ?: typicalHours
@@ -323,7 +332,12 @@ data class Playthrough(
     val endedOn: Long? = null,
     /** Time played before the app knew about this playthrough. */
     val startingMinutes: Int = 0,
+    /** How much of [endedOn] is known, when it is not the day. The date is then the first day of that month or year. */
+    val rough: Rough? = null,
 )
+
+/** What someone still knows about when they finished a game years ago. */
+enum class Rough { MONTH, YEAR }
 
 @Serializable
 @Entity(
@@ -344,6 +358,8 @@ data class Session(
     /** The earliest day it can have been, when Steam or Xbox left that open. Null once the day is certain or the user has settled it. */
     val since: Long? = null,
     val feel: Feel? = null,
+    /** Which phone or tablet counted it, for time from this phone. Two of them can count the same game on one day. */
+    @ColumnInfo(defaultValue = "") val device: String = "",
 ) {
     /** Says nothing but how long it was. */
     val bare: Boolean get() = note.isBlank() && photos.isBlank() && feel == null
@@ -416,6 +432,14 @@ data class Step(
     val deaths: Int = 0,
     val note: String = "",
 )
+
+/** An achievement that is unlocked, as Steam or Xbox described it. It can be read again, so it is not kept in the account. */
+@Serializable
+@Entity(
+    tableName = "feats", primaryKeys = ["gameId", "item"],
+    foreignKeys = [ForeignKey(Game::class, ["id"], ["gameId"], onDelete = ForeignKey.CASCADE)],
+)
+data class Feat(val gameId: Long, val item: String, val name: String, val about: String = "", val icon: String? = null, /** The percentage of players who have it. */ val share: Double? = null, val doneOn: Long? = null)
 
 enum class AwardKind(val english: String) { GAME(mark("Game of the year")), STORY(mark("Best story")), ART(mark("Best art")), SOUNDTRACK(mark("Best soundtrack")); val label get() = tr(english) }
 
