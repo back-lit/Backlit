@@ -186,7 +186,7 @@ private fun copyOf(game: Game) = if (game.ownership == Ownership.SUBSCRIPTION &&
 /** Words with a line under the open one. [count] is said after the name of a tab. */
 @Composable
 internal fun GameTabs(tabs: List<GameTab>, open: GameTab, choose: (GameTab) -> Unit, modifier: Modifier = Modifier, count: (GameTab) -> Int = { 0 }) {
-    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(20.dp)) { tabs.forEach { tab -> WordTab(joinWords(tab.label, count(tab).takeIf { it > 0 }?.toString()), tab == open) { choose(tab) } } }
+    WordTabs(tabs.map { tab -> joinWords(tab.label, count(tab).takeIf { it > 0 }?.toString()) }, tabs.indexOf(open), modifier) { choose(tabs[it]) }
 }
 
 internal fun joinWords(first: String, second: String?) = if (second == null) first else "$first\u00A0$second"
@@ -385,7 +385,7 @@ private fun AchievementRow(one: Achievement) {
 internal fun ColumnScope.ProgressForm(model: BacklitViewModel, game: Game, save: (Int) -> Unit) {
     var percent by rememberSaveable { mutableIntStateOf(game.progress ?: 0) }
     val haptics = LocalHapticFeedback.current
-    SheetTitle(tr("How far in are you"), game.title)
+    SheetTitle(tr("How far in are you?"), game.title)
     Box(
         Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp).size(248.dp)
             .semantics {

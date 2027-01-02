@@ -101,11 +101,10 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Crash.watch(this)
         Language.choose(this)
-        warm()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { if (shown++ == 0) { looked.set(0); UpdateJob.back(this@BacklitApp) } }
             override fun onActivityStopped(activity: Activity) { if (--shown == 0) left = SystemClock.elapsedRealtime(); if (shown == 0 && following) { vault.left(); social.left() }; if (shown == 0 && updater.state.value.ready != null) UpdateJob.left(this@BacklitApp) }
-            override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+            override fun onActivityCreated(activity: Activity, state: Bundle?) { if (!warmed) { warmed = true; warm() } }
             override fun onActivityResumed(activity: Activity) {}
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
@@ -113,7 +112,8 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
-    /** Reads the saved posts while the first page is still being set up, as that takes a moment for whoever has many. */
+    private var warmed = false
+    /** Reads the saved posts while the first page is still being set up, as that takes a moment for whoever has many. What runs every hour has no use for them. */
     protected open fun warm() { if (java.io.File(filesDir, "social/known.json").exists()) CoroutineScope(Dispatchers.IO).launch { social } }
 
     override fun onConfigurationChanged(now: Configuration) {

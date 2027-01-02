@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.TextButton
 import app.backlit.social.Seen
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,7 +98,13 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
                     Arrangement.Bottom,
                 ) {
                     val today = LocalDate.now().toEpochDay()
-                    Text(end.on.let { if (it == null) tr("Finished") else if (it == today) tr("Finished today") else tr("Finished on {1}", day(it).midway()) }, Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = listOf(game.title, tr("moved to Finished")).joinToString(", ") }, style = Backlit.section)
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Change the day"), role = Role.Button) { dating = true }.heightIn(min = 48.dp),
+                        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+                    ) {
+                        Text(end.on.let { if (it == null) tr("Finished") else if (it == today) tr("Finished today") else if (end.rough != null) tr("Finished {1}", dated(it, end.rough).midway()) else tr("Finished on {1}", day(it).midway()) }, Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = listOf(game.title, tr("moved to Finished")).joinToString(", ") }, style = Backlit.section)
+                        Icon(Icons.Down, null, Modifier.size(20.dp))
+                    }
                     if (dating) DayPicker(end.on, { dating = false }, clearable = true, about = { first, much -> model.finishedOn(id, first, much) }) { model.finishedOn(id, it, null) }
                     GameTitle(game.title, listOf(48, 40, 32, 26), Modifier.padding(top = 4.dp), color = OnShade)
                     Figures(

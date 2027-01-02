@@ -20,6 +20,8 @@ fun hours(minutes: Int): String = hoursAndUnit(minutes).let { (value, unit) -> "
 fun hoursAndUnit(minutes: Int): Pair<String, String> {
     if (minutes in 1..59) return "$minutes" to mark("m")
     val tenths = (minutes / 6.0).roundToInt()
+    // Past a thousand, a tenth of an hour says nothing anymore.
+    if (tenths >= 10_000) return "%,d".format(Language.locale, (minutes / 60.0).roundToInt()) to mark("h")
     return (if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}${Language.point}${tenths % 10}") to mark("h")
 }
 
@@ -77,6 +79,9 @@ fun status(p: Playthrough): String {
 }
 
 fun joinDetails(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(", ")
+
+/** "moved from Feb 12" for a game that is still to come and was given another day. */
+fun moved(game: app.backlit.data.Game): String? = game.releaseWas?.takeIf { it != game.releasedOn && (game.releasedOn ?: 0) > LocalDate.now().toEpochDay() }?.let { tr("moved from {1}", day(it).midway()) }
 
 /** "Out today", or the date it came or will come out. */
 fun release(on: Long, today: LocalDate = LocalDate.now()): String = when (val days = on - today.toEpochDay()) {

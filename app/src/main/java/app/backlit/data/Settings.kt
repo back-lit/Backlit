@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -188,7 +190,8 @@ private object Gone : DataMigration<androidx.datastore.preferences.core.Preferen
     override suspend fun cleanUp() = Unit
 }
 
-private val Context.store by preferencesDataStore("settings", produceMigrations = { listOf(Gone) })
+// A file that can no longer be read must not keep the app from opening. The library is kept elsewhere.
+private val Context.store by preferencesDataStore("settings", ReplaceFileCorruptionHandler { emptyPreferences() }, produceMigrations = { listOf(Gone) })
 
 class Settings(private val context: Context) {
     private val rawgKey = stringPreferencesKey("rawg_key")

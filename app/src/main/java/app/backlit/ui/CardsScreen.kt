@@ -114,7 +114,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
         Page.BEST -> recap.best.first()
         Page.LONGEST -> recap.longestGame
         Page.AWARDS -> recap.awards.first().second
-        Page.ALL -> null
+        Page.ALL -> recap.best.firstOrNull() ?: recap.most.firstOrNull()?.first
     }
     Box(modifier.fillMaxSize().acrylic(32.dp)) {
         if (about != null) Picture(
@@ -127,10 +127,10 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
             }, 1080,
         )
         // Taller words, such as large text, scroll instead of being cut.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), if (card == Page.ALL) Arrangement.Top else Arrangement.Bottom) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Bottom) {
             when (card) {
                 Page.HOURS -> {
-                    val (value, unit) = hoursAndUnit(recap.minutes / 60 * 60 + if (recap.minutes < 60) recap.minutes else 0)
+                    val (value, unit) = hoursAndUnit(recap.minutes)
                     Text(value, Modifier.snug(104), style = Backlit.numeral(104), maxLines = 1)
                     Text(if (unit == "h") if (value == "1") tr("hour played in {1}", name) else tr("hours played in {1}", name) else tr("minutes played in {1}", name), Modifier.padding(top = 16.dp), style = Backlit.section)
                                         if (recap.minutesBefore > 0) Muted(against(recap.minutes, recap.minutesBefore, if (recap.month == null) "${recap.year - 1}" else null).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp), Backlit.body)
@@ -176,12 +176,13 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                 }
                 Page.ALL -> {
                     Text(name, style = Backlit.numeral(if (recap.month == null) 88 else 44))
-                    Muted(joinDetails(recap.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, trn(recap.finishes, "1 game finished", "{n} games finished")).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
+                    Muted(joinDetails(recap.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, if (recap.finishes == 0) null else trn(recap.finishes, "1 game finished", "{n} games finished")).replaceFirstChar(Char::uppercase), Modifier.padding(top = 4.dp, bottom = 16.dp), Backlit.body)
                     val shown = (recap.best + recap.most.map { it.first }).distinctBy { it.game.id }.take(6)
-                    shown.chunked(3).forEach { row ->
+                    // Alone, it is the picture behind all of this already.
+                    if (shown.size > 1) shown.chunked(3).forEach { row ->
                         Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
                             row.forEach { e -> Cover(model.covers.art(e.game), e.game.title, 14.dp, Modifier.weight(1f).aspectRatio(2 / 3f).semantics { text = AnnotatedString(e.game.title) }, titled = true, badge = e.game.tenths?.let(::score)) }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            if (shown.size > 3) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {

@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.geometry.Size
@@ -140,6 +142,10 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
         val bar = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
         val passed by remember(bar) { derivedStateOf { words > 0 && scroll.value > words - bar } }
         val shade by animateFloatAsState(if (passed) 1f else 0f, tween(180, easing = TouchEasing), label = "bar")
+        // The title is on its way out long before it has gone, and nothing may shine through the buttons.
+        val long = with(density) { 88.dp.toPx() }
+        val going by remember(bar) { derivedStateOf { if (words == 0) 0f else ((scroll.value - (words - bar - long * 1.6f)) / long).coerceIn(0f, 1f) } }
+        val resting by remember { derivedStateOf { scroll.value < long / 4 } }
         val inner = Modifier.widthIn(max = 600.dp).fillMaxWidth()
         val showing = @Composable {
                     when (tab) {
@@ -279,7 +285,7 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
             }
         } else Box(Modifier.fillMaxSize()) {
             Glow()
-            CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().goneUnder(bar) { shade }.verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().goneUnder(bar) { maxOf(shade, going) }.verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().onSizeChanged { words = it.height }, Alignment.BottomCenter) {
                     // The picture dissolves into the room. Under the words, no more than a fifth of it is left.
                     var under by remember { mutableIntStateOf(0) }
@@ -326,9 +332,9 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
                     RoundAction(Icons.Back, tr("Back"), back, onArt = !passed)
                     Box(Modifier.weight(1f), Alignment.Center) {
                         // Where this game is in the list it was opened from, which is what swiping follows.
-                        if (place != null && !passed) OnArt {
-                            Text(place, Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF141014).copy(alpha = .62f)).padding(horizontal = 12.dp, vertical = 6.dp), Backlit.colors.ink, style = Backlit.meta)
-                        }
+                        androidx.compose.animation.AnimatedVisibility(place != null && resting, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) { OnArt {
+                            Text(place.orEmpty(), Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF141014).copy(alpha = .62f)).padding(horizontal = 12.dp, vertical = 6.dp), Backlit.colors.ink, style = Backlit.meta)
+                        } }
                         if (shade > 0f) Text(game.title, Modifier.graphicsLayer { alpha = shade }.clearAndSetSemantics {}, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     GameMenu(model, shown, openSheet, openShare, onArt = !passed, visit)

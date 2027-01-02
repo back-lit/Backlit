@@ -90,7 +90,7 @@ private fun ReleaseRow(model: BacklitViewModel, entry: GameEntry, today: Long, o
         }
         Box(Modifier.weight(1f)) {
             val days = game.releasedOn - today
-            GameRow(model, entry, if (days > 1) tr("In {1}", if (days < 60) tr("{1} days", days) else tr("{1} months", (days + 15) / 30)) else release(game.releasedOn), from = "releases", open = open)
+            GameRow(model, entry, joinDetails(if (days > 1) tr("In {1}", if (days < 60) tr("{1} days", days) else tr("{1} months", (days + 15) / 30)) else release(game.releasedOn), moved(game)), from = "releases", open = open)
         }
         if (game.releasedOn >= today) IconAction(Icons.CalendarAdd, tr("Add {1} to your calendar", game.title), { if (!addToCalendar(context, game.title, game.releasedOn)) model.say(tr("No calendar app found on this phone")) }, Modifier.offset(x = 12.dp))
     }

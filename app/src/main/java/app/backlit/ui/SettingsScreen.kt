@@ -446,7 +446,9 @@ private fun Credits() {
         TextLink(tr("Visit rawg.io"), "https://rawg.io")
         Muted(tr("Times to beat, studios of console games and one of the scores come from IGDB. Metacritic scores come from Steam, and prices from Steam."))
         TextLink(tr("Visit igdb.com"), "https://www.igdb.com")
-        Muted(tr("Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."), Modifier.padding(bottom = 12.dp))
+        Muted(tr("Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."))
+        Muted(tr("Built with Kotlin, Jetpack Compose and the other AndroidX libraries, Coil, OkHttp, Okio and Haze, all under the Apache License 2.0."), Modifier.padding(top = 12.dp))
+        TextLink(tr("Read the license"), "https://www.apache.org/licenses/LICENSE-2.0")
     }
 }
 

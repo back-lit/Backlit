@@ -1,36 +1,7 @@
 package app.backlit.ui
 
-import app.backlit.data.endDay
-import app.backlit.within
-import app.backlit.dates
-import app.backlit.Language
-import app.backlit.tr
-import app.backlit.data.SmartList
-import app.backlit.data.rankOrder
-import androidx.compose.foundation.layout.offset
-import app.backlit.mark
-import app.backlit.social.Missing
-import app.backlit.social.Post
-import app.backlit.social.SocialModel
-import java.time.Instant
-import java.time.ZoneId
-import androidx.compose.animation.Crossfade
-import app.backlit.social.SocialState
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.derivedStateOf
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,65 +12,102 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
+import app.backlit.Language
 import app.backlit.data.Game
 import app.backlit.data.GameEntry
 import app.backlit.data.PlayState
 import app.backlit.data.Session
 import app.backlit.data.Settings
+import app.backlit.data.SmartList
+import app.backlit.data.endDay
 import app.backlit.data.parse
+import app.backlit.data.rankOrder
+import app.backlit.dates
+import app.backlit.mark
+import app.backlit.social.Missing
+import app.backlit.social.Post
+import app.backlit.social.SocialModel
+import app.backlit.social.SocialState
+import app.backlit.tr
+import app.backlit.within
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.flow.map
-import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.launch
 
 internal sealed interface DiaryLine {
     val on: Long
@@ -338,24 +346,42 @@ private fun Heading(text: String, minutes: Int, style: androidx.compose.ui.text.
 /** Slate lends no light of its own, so the bars bring a warm one. */
 private fun barsOf(c: Smoke) = if (c.dark) Color(0xFFE5AC55) else Color(0xFFB87414)
 
-/** The hours of the last fourteen days, side by side. A tap on a day that has some leads to it. */
+/** The hours of the last fourteen days, side by side, with the letter of each. A tap goes to the nearest day that has something. */
 @Composable
 private fun TwoWeeks(days: Map<Long, DiaryDay>, today: Long, pick: (Long) -> Unit) {
     val span = (today - 13)..today
     val minutes = span.map { days[it]?.minutes ?: 0 }
     if (minutes.sum() == 0) return
     val most = max(minutes.max(), 60)
-    // The bars are low, and what can be tapped is as tall as a finger needs.
-    Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(4.dp)) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val go by rememberUpdatedState(pick)
+    Row(
+        Modifier.fillMaxWidth().pointerInput(days, today) {
+            detectTapGestures { at ->
+                val near = span.first + ((if (rtl) size.width - at.x else at.x) / size.width * 14).toInt().coerceIn(0, 13)
+                span.filter { days[it] != null }.minByOrNull { abs(it - near) }?.let(go)
+            }
+        },
+        Arrangement.spacedBy(4.dp),
+    ) {
         span.forEachIndexed { i, on ->
             val here = minutes[i]
-            Box(
-                Modifier.weight(1f).fillMaxHeight().then(
-                    if (days[on] == null) Modifier.clearAndSetSemantics {}
-                    else Modifier.clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button) { pick(on) }.semantics { contentDescription = joinDetails(LocalDate.ofEpochDay(on).format(dayName), if (here > 0) hours(here) else null) },
-                ),
-                Alignment.BottomCenter,
-            ) { Box(Modifier.fillMaxWidth().height(6.dp + 26.dp * (here / most.toFloat())).clip(RoundedCornerShape(4.dp)).background(if (here > 0) barsOf(Backlit.colors).copy(alpha = .45f + .55f * here / most) else shadeOf(0, true, Backlit.colors))) }
+            val date = LocalDate.ofEpochDay(on)
+            Column(
+                Modifier.weight(1f).clearAndSetSemantics {
+                    if (days[on] != null) {
+                        contentDescription = joinDetails(date.format(dayName), if (here > 0) hours(here) else null)
+                        role = Role.Button
+                        onClick { go(on); true }
+                    }
+                },
+                Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth().height(36.dp), Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().height(4.dp + 32.dp * (here / most.toFloat())).clip(RoundedCornerShape(4.dp)).background(if (here > 0) barsOf(Backlit.colors).copy(alpha = .45f + .55f * here / most) else Backlit.colors.quiet))
+                }
+                Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, Language.locale), color = if (on == today) Backlit.colors.ink else Backlit.colors.muted, style = Backlit.meta, maxLines = 1)
+            }
         }
     }
 }

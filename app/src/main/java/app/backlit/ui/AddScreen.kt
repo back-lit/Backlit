@@ -115,7 +115,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = 8.dp, bottom = 8.dp, end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            if (search == SearchState.Idle) Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(20.dp)) { tabs.forEach { WordTab(it.label, it == tab) { chosen = it } } }
+            if (search == SearchState.Idle) WordTabs(tabs.map { it.label }, tabs.indexOf(tab), Modifier.weight(1f)) { chosen = tabs[it] }
             else Text(tr("Add a game"), Modifier.weight(1f).padding(start = 20.dp).semantics { heading() }, style = Backlit.section)
             IconAction(Icons.Close, tr("Close"), back)
         }
@@ -125,14 +125,14 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                 Wall.BEST -> ideas.best.map { (post, tally) -> tile(post, score(tally.average), ratings(tally.count)) }
                 else -> wellKnown
             }
-            LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.widthIn(max = 900.dp).weight(1f).fillMaxWidth(), rememberSaveable(tab, saver = LazyGridState.Saver) { LazyGridState() }, PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.widthIn(max = 900.dp).weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }, rememberSaveable(tab, saver = LazyGridState.Saver) { LazyGridState() }, PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(tiles, { it.title }) { t ->
                     val had = remember(state.entries, t) { state.entries.having(t.game)?.game?.id }
                     WallCover(t, had != null, last ?: Shelf.BACKLOG, { if (had != null) openGame(had) else add(t.game) }) { choose(t.game) }
                 }
             }
         } else LazyColumn(
-            Modifier.widthIn(max = 600.dp).weight(1f).fillMaxWidth(),
+            Modifier.widthIn(max = 600.dp).weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() },
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

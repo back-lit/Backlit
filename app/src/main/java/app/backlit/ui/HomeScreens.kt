@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.layout.width
 import app.backlit.data.steamPage
 import app.backlit.data.Game
 import androidx.compose.animation.core.Animatable
@@ -249,7 +250,7 @@ private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?,
             Text(game.title, style = Backlit.section, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (game.onSale) Muted(tr("Was {1}", money(game.fullPrice!!, game.currency)), Modifier.padding(top = 2.dp))
             else {
-                Muted(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), Modifier.padding(top = 2.dp))
+                Muted(joinDetails(game.releasedOn?.let { release(it) } ?: tr("No release day yet"), moved(game)), Modifier.padding(top = 2.dp))
                 if (game.price != null) Text(money(game.price, game.currency), Modifier.padding(top = 2.dp), style = Backlit.secondary)
             }
         }
@@ -259,27 +260,6 @@ private fun WishRow(model: BacklitViewModel, entry: GameEntry, chosen: Boolean?,
         // Lit while a reminder is set. The label says the same. A game that is out needs none.
         if (chosen == null && days != null && days > 0) IconButton(change, Modifier.size(48.dp)) {
             Icon(Icons.Bell, if (game.remind) tr("Reminder set, change it") else tr("Set a reminder"), tint = if (game.remind) Backlit.colors.edge else Backlit.colors.muted)
-        }
-    }
-}
-
-private fun String.lowercaseUnless(before: String) = if (before.isBlank()) this else replaceFirstChar(Char::lowercase)
-
-@Composable
-internal fun AlsoPlaying(model: BacklitViewModel, entry: GameEntry, openGame: (Long, String) -> Unit, hold: () -> Unit, modifier: Modifier) {
-    val game = entry.game
-    val touch = remember { MutableInteractionSource() }
-    Box(
-        modifier.pressScale(touch).heightIn(min = 132.dp).clip(RoundedCornerShape(24.dp))
-            .opens(touch, hold) { openGame(game.id, "playing") },
-        Alignment.BottomStart,
-    ) {
-        val scenes = model.covers.art(game).scenes
-        Picture(rememberShowing(remember(scenes) { scenes.map { if (it is MadeArt) it.copy(use = MadeArt.Use.WIDE) else it } }), Modifier.travels("playing-${game.id}").matchParentSize().clip(RoundedCornerShape(24.dp)), 720)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(.15f to Color.Transparent, .5f to Shade.copy(alpha = .62f), 1f to Shade.copy(alpha = .88f))))
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp)) {
-            GameTitle(game.title, listOf(20, 17), maxLines = 2, color = OnShade, isHeading = false)
-            Text(joinDetails(entry.current?.minutes?.takeIf { it > 0 }?.let(::hours) ?: tr("Just started"), game.status?.label?.within()), color = Color(0xFFE9E4E1), style = Backlit.meta, maxLines = 1)
         }
     }
 }
@@ -338,6 +318,7 @@ internal fun LibraryScreen(
     var before by rememberSaveable { mutableStateOf(asked.toString()) }
     LaunchedEffect(asked) { if (before != asked.toString()) { before = asked.toString(); grid.scrollToItem(0) } }
     val view = state.preferences.view
+    val broad = window.width >= 800.dp
     // At the top of the page, or when everything fits on it, the bar is always there.
     LaunchedEffect(grid) { snapshotFlow { grid.canScrollBackward }.collect { if (!it) finder.away = false } }
 
@@ -421,11 +402,14 @@ internal fun LibraryScreen(
         }
         if (wishes != null) {
             val row: LazyGridScope.(List<GameEntry>) -> Unit = { some -> items(some, key = { it.game.id }, span = { GridItemSpan(maxLineSpan) }) { entry -> Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { push(entry) { WishRow(model, entry, null, { openHere(entry.game.id) }, { hold(entry.game.id) }) { openSheet(Sheet(Sheet.Kind.RELEASE, entry.game.id)) } }() } } }
-            wishes.best?.let { best -> item(best.game.id, { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(horizontal = SIDE, vertical = GAP)) { BestSale(model, best, { openHere(best.game.id) }, { hold(best.game.id) }) } } }
+            wishes.best?.let { best -> item(best.game.id, { GridItemSpan(maxLineSpan) }) { Row(Modifier.padding(horizontal = SIDE, vertical = GAP), Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.weight(1f, fill = false).widthIn(max = 600.dp)) { BestSale(model, best, { openHere(best.game.id) }, { hold(best.game.id) }) }
+                if (broad) Box(Modifier.width(320.dp)) { Awaited(model, state, open) }
+            } } }
             if (wishes.sales.isNotEmpty()) across { SectionTitle(tr("Also on sale"), Modifier.padding(top = 12.dp)) }
             row(wishes.sales)
             // The calendar belongs to what is still to come.
-            if (shown.isNotEmpty() || state.seen.any { it.game.shelf == Shelf.WISHLIST }) across("awaited") { Awaited(model, state, open) }
+            if (!(broad && wishes.best != null) && (shown.isNotEmpty() || state.seen.any { it.game.shelf == Shelf.WISHLIST })) across("awaited") { Awaited(model, state, open) }
             if (wishes.coming.isNotEmpty() && (wishes.best != null || wishes.waiting.isNotEmpty())) across { SectionTitle(tr("Coming up"), Modifier.padding(top = 12.dp)) }
             row(wishes.coming)
             if (wishes.waiting.isNotEmpty()) across { Row(Modifier.fillMaxWidth().padding(top = 12.dp)) { SectionTitle(tr("Waiting for a sale"), Modifier.weight(1f)); Muted("${wishes.waiting.size}") } }

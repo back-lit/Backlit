@@ -102,7 +102,7 @@ internal fun ActivityScreen(model: BacklitViewModel, state: AppState, open: (Str
         Glow()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().statusBarsPadding().imePadding()) {
             Box(Modifier.padding(horizontal = 20.dp)) { PageHeader("", back) }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 item { PageTitle(tr("Activity"), Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) }
                 if (people.activity.isEmpty()) item { Box(Modifier.padding(horizontal = 12.dp)) { Empty(tr("Nothing yet"), tr("Likes, comments and new followers show up here.")) } }
                 // Offered here once there is something to be told about, and gone as soon as it is on.

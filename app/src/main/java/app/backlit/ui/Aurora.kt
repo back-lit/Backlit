@@ -146,6 +146,12 @@ internal class Curtains {
                 rays[i] = .05f + .95f * ease((.70f * fold + .30f * fine - .22f) / .56f)
             }
             val reach = one.reach * tall
+            // Looked up once for a curtain. For every dot, that was most of the work.
+            val hem = after[one.hem]; val top = after[one.top]; val hemWas = before[one.hem]; val topWas = before[one.top]
+            val hr = red(hem).toFloat(); val hg = green(hem).toFloat(); val hb = blue(hem).toFloat()
+            val dr = red(top) - hr; val dg = green(top) - hg; val db = blue(top) - hb
+            val wr = red(hemWas).toFloat(); val wg = green(hemWas).toFloat(); val wb = blue(hemWas).toFloat()
+            val vr = red(topWas) - wr; val vg = green(topWas) - wg; val vb = blue(topWas) - wb
             for (y in 0 until high) for (x in 0 until wide) {
                 val px = (x + .5f) / wide + tilt.x * one.near; val py = (y + .5f) / wide
                 val u = ((px + (py / tall - .5f) * one.lean + .5f) / 2f).coerceIn(0f, 1f) * (FINE - 1)
@@ -159,11 +165,8 @@ internal class Curtains {
                 val i = y * wide + x
                 val height = (up / reach * 1.1f).coerceIn(0f, 1f)
                 val mix = if (part >= 1f) 1f else ease((part * far - hypot(px - at.x, py - at.y)) / EDGE + 1f)
-                fun channel(of: (Int) -> Int): Float {
-                    fun tone(l: List<Int>) = of(l[one.hem]) + (of(l[one.top]) - of(l[one.hem])) * height
-                    return if (mix >= 1f) tone(after) else tone(before) * (1 - mix) + tone(after) * mix
-                }
-                val cr = channel(::red); val cg = channel(::green); val cb = channel(::blue)
+                var cr = hr + dr * height; var cg = hg + dg * height; var cb = hb + db * height
+                if (mix < 1f) { cr = (wr + vr * height) * (1 - mix) + cr * mix; cg = (wg + vg * height) * (1 - mix) + cg * mix; cb = (wb + vb * height) * (1 - mix) + cb * mix }
                 val m = much * if (dark) NIGHT else DAY
                 r[i] += (cr - r[i]) * m; g[i] += (cg - g[i]) * m; b[i] += (cb - b[i]) * m
             }

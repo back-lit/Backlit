@@ -1,5 +1,7 @@
 package app.backlit
 
+import java.io.IOException
+import kotlinx.coroutines.flow.first
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -50,7 +52,11 @@ class TimeJob : JobService() {
             val silent = try { app.sync.steam()?.let { gained += it.updated; playing = it.playing; growing += it.growing }; false } catch (e: SteamException) { true }
             try { app.sync.xbox()?.let { gained += it.updated; growing += it.touched } } catch (e: LinkException) { /* The next read catches up. */ }
             Evening.ask(app, playing, growing, silent)
-            if (gained > 0) HomeWidget.refresh(app)
+            if (gained > 0) {
+                HomeWidget.refresh(app)
+                // So that the web, or another phone, knows of it as well.
+                if (app.settings.values.first().let { it.steamConnected || it.xboxConnected }) try { app.vault.sync(look = false) } catch (e: IOException) { /* The app sends it the next time. */ }
+            }
         }
 
         /** Reads right away. */

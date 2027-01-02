@@ -34,7 +34,7 @@ class Library(
     val challenges: Flow<List<Challenge>> = dao.observeChallenges()
     val volumes: Flow<List<Volume>> = dao.observeVolumes()
     val smartLists: Flow<List<SmartList>> = dao.observeSmartLists()
-    val history = History(db, now)
+    val history = History(db, held, now)
 
     suspend fun entry(id: Long) = dao.entry(id)
 

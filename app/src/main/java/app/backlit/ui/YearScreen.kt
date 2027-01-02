@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -134,14 +135,14 @@ private fun Sum(model: BacklitViewModel, review: YearReview, recap: Recap, years
         if (review.played.isEmpty()) return@Column YearChoice(review.year, tr("Nothing logged or finished in {1}", review.year), years, chooseYear)
         val month = recap.month
         val name = if (month == null) "${review.year}" else "${monthName(month)} ${review.year}"
-        val hours = recap.minutes >= 60
+        val (count, unit) = hoursAndUnit(recap.minutes)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-            Text(if (recap.minutes == 0) "${recap.finishes}" else "%,d".format(Language.locale, if (hours) recap.minutes / 60 else recap.minutes), Modifier.snug(88).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.numeral(88), maxLines = 1)
+            Text(if (recap.minutes == 0) "${recap.finishes}" else count, Modifier.snug(88).semantics { liveRegion = LiveRegionMode.Polite }, style = Backlit.numeral(88), maxLines = 1)
             Column(Modifier.offset(y = 8.dp)) {
                 YearChoice(
                     review.year,
                     if (recap.minutes == 0) if (recap.finishes == 1) tr("game finished in {1}", name) else tr("games finished in {1}", name)
-                    else if (!hours) tr("minutes in {1}", name) else if (recap.minutes < 120) tr("hour in {1}", name) else tr("hours in {1}", name),
+                    else if (unit == "m") tr("minutes in {1}", name) else if (count == "1") tr("hour in {1}", name) else tr("hours in {1}", name),
                     years, chooseYear,
                 )
                 val before = review.before
@@ -205,7 +206,7 @@ private fun YearChoice(year: Int, label: String, years: List<Int>, choose: (Int)
     }
 }
 
-/** The games the hours went into. The art of each is as wide as its share of the first. */
+/** The games the hours went into, each with a bar as long as its share of the first. */
 @Composable
 private fun Went(model: BacklitViewModel, games: List<Pair<GameEntry, Int>>, openGame: (Long) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     SectionTitle(tr("Where the hours went"), Modifier.padding(bottom = 4.dp))
@@ -215,12 +216,13 @@ private fun Went(model: BacklitViewModel, games: List<Pair<GameEntry, Int>>, ope
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Open game"), role = Role.Button) { openGame(game.id) },
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            BoxWithConstraints(Modifier.weight(1.7f, fill = false)) {
-                Picture(rememberShowing(model.covers.art(game).scenes), Modifier.width(maxWidth * (.24f + .76f * minutes / games.first().second)).height(56.dp).clip(RoundedCornerShape(12.dp)))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Muted(hours(minutes), style = Backlit.meta)
+            Picture(rememberShowing(model.covers.art(game).scenes), Modifier.size(88.dp, 56.dp).clip(RoundedCornerShape(12.dp)))
+            Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                    Text(game.title, Modifier.weight(1f).alignByBaseline(), style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Muted(hours(minutes), Modifier.alignByBaseline(), Backlit.meta)
+                }
+                Box(Modifier.fillMaxWidth(minutes / games.first().second.toFloat()).widthIn(min = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Backlit.colors.edge))
             }
         }
     }
@@ -251,15 +253,8 @@ private fun Months(review: YearReview, month: Int?, choose: (Int) -> Unit) {
     }
 
     Column {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Chip(month == null, { choose(0) }, tr("All of {1}", review.year), small = true)
-            if (both) Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                Chip(!finishes, { finishes = false }, tr("Hours"), small = true, role = Role.RadioButton)
-                Chip(finishes, { finishes = true }, tr("Finished"), small = true, role = Role.RadioButton)
-            }
-        }
         Box(
-            Modifier.fillMaxWidth().padding(top = 12.dp).height(120.dp).clearAndSetSemantics {}
+            Modifier.fillMaxWidth().height(120.dp).clearAndSetSemantics {}
                 .pointerInput(Unit) { detectTapGestures { at -> if (((if (rtl) size.width - at.x else at.x) / size.width * 12).toInt() == now) pick(0) else point(at.x, size.width) } }
                 .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { point(it.x, size.width) }) { at, _ -> at.consume(); point(at.position.x, size.width) } }
                 .drawBehind { bars(c, values, last, shown, grown.value, rtl) },
@@ -279,6 +274,13 @@ private fun Months(review: YearReview, month: Int?, choose: (Int) -> Unit) {
                         )
                     }
                 }
+            }
+        }
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Chip(month == null, { choose(0) }, tr("All of {1}", review.year), small = true)
+            if (both) Row(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                Chip(!finishes, { finishes = false }, tr("Hours"), small = true, role = Role.RadioButton)
+                Chip(finishes, { finishes = true }, tr("Finished"), small = true, role = Role.RadioButton)
             }
         }
     }

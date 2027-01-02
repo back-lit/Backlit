@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import app.backlit.dates
 import app.backlit.tr
 import androidx.compose.foundation.layout.FlowRow
@@ -141,7 +143,9 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                     MainButton(tr("Save"), { finish(save = true) }, (if (joined) Modifier else Modifier.weight(1f)).heightIn(min = 56.dp))
                 }
             }
-            FloatingTop { RoundAction(Icons.Back, tr("Back"), leave, onArt = true) }
+            val reach = with(LocalDensity.current) { (above * .7f).toPx() }
+            val onArt by remember(reach) { derivedStateOf { scroll.value < reach } }
+            FloatingTop { RoundAction(Icons.Back, tr("Back"), leave, onArt = onArt) }
         }
     }
 }

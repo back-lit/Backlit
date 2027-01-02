@@ -268,6 +268,7 @@ private fun SessionForm(model: BacklitViewModel, entry: GameEntry, session: Sess
             .copy(playedOn = on, minutes = minutes, note = note, photos = photos.joinToString("\n"), feel = feel, since = session?.since.takeIf { !certain })
         save(made, away)
     }, Modifier.fillMaxWidth(), enabled = (otherDay == null || away != null) && (minutes > 0 || session?.minutes == 0))
+    if (timer != null && timer.minutes() > LONG) Muted(tr("The timer ran for {1}. Change the time if it was left on.", exactly(timer.minutes())))
     if (timer != null) TextButton(forget, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Throw this time away"), color = Backlit.colors.ink) }
     if (delete != null) TextButton(delete, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Delete session"), color = Backlit.colors.ink) }
 }
@@ -306,6 +307,9 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
         SwitchRow(tr("Ask me after I play"), false, { ask { allowed -> offered = false; model.setAskAfter(allowed); if (!allowed) model.tellBlocked() } }, under = tr("A notification you can answer without opening Backlit"))
     }
 }
+
+/** Few play longer than this without a break, and many forget a timer. */
+private const val LONG = 8 * 60
 
 /** What a game is played on, when that is no question: what it was played on before, the only copy there is, or the only system it is for. */
 internal fun usualPlatform(entry: GameEntry): String? {

@@ -79,6 +79,7 @@ class ContrastTest {
 
     @Test fun `what lies straight on a picture passes over white`() {
         check("small card", Color(0xFFE9E4E1), Shade.copy(alpha = .70f).compositeOver(Color.White))
+        check("title on a cover", OnShade, Shade.copy(alpha = UNDER_TITLE).compositeOver(Color.White))
         check("badge", OnShade, Color(0xFF141014).copy(alpha = .74f).compositeOver(Color.White))
         check("calendar day", OnShade, Shade.copy(alpha = .58f).compositeOver(Color.White))
         check("round button", OnShade, Color(0xFF141014).copy(alpha = .62f).compositeOver(Color.White))

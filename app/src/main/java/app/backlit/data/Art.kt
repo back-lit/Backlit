@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 data class GameArt(val covers: List<Any>, val scenes: List<Any>, val boxes: List<Any> = scenes, val spot: Spot? = null)
 
 /** True for box art. Every other picture needs the title written on it when it stands alone. */
-fun carriesTitle(picture: Any): Boolean = picture is String && (isSteamBox(picture) || "steamgriddb.com" in picture || isWikiBox(picture))
+fun carriesTitle(picture: Any): Boolean = picture is String && (isSteamBox(picture) || "steamgriddb.com" in picture || isWikiBox(picture) || "igdb.com" in picture && "t_cover" in picture)
 
 /** Pictures for something that is not in the library yet. [picture] is an address, or a small square icon. */
 fun artOf(title: String, picture: Any?): GameArt {
@@ -76,7 +76,7 @@ class MadeArtFetcher(private val art: MadeArt, private val options: Options, pri
         val picture = when (art.use) {
             MadeArt.Use.COVER -> draw(options.context, art.title, icon, scene, 480, 720, .56f, .42f)
             MadeArt.Use.SCENE -> draw(options.context, art.title, icon, scene, 960, 1200, .40f, .34f)
-            MadeArt.Use.WIDE -> draw(options.context, art.title, icon, scene, 640, 500, .30f, .28f)
+            MadeArt.Use.WIDE -> draw(options.context, art.title, icon, scene, 640, 500, .30f, .42f)
             // At thumbnail size only a large icon can be made out.
             MadeArt.Use.ROW -> draw(options.context, art.title, icon, scene, 180, 256, .78f, .5f)
         }
@@ -114,7 +114,8 @@ private fun draw(context: Context, title: String, icon: Bitmap?, scene: Bitmap?,
         val letter = title.trim().take(1).uppercase()
         paint.typeface = ResourcesCompat.getFont(context, R.font.anton)
         paint.textAlign = Paint.Align.CENTER
-        paint.textSize = min(w * .78f, h * .52f)
+        // A wide one is cut at the top and fades at the foot.
+        paint.textSize = if (w > h) h * .36f else min(w * .78f, h * .52f)
         paint.color = Color.argb(150, 255, 255, 255)
         val bounds = android.graphics.Rect().also { paint.getTextBounds(letter, 0, letter.length, it) }
         canvas.drawText(letter, w / 2, h * at - bounds.exactCenterY(), paint)

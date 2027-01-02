@@ -46,15 +46,6 @@ internal fun rememberOpenLink(model: BacklitViewModel): (Link) -> Unit {
     return { link -> try { uri.openUri(link.url) } catch (e: IllegalArgumentException) { model.say(tr("No app here can open this link")) } }
 }
 
-/** The pages kept with a game, on the card of the one being played. */
-@Composable
-internal fun LinkPills(model: BacklitViewModel, game: Game, modifier: Modifier = Modifier) {
-    val links = game.linkList
-    if (links.isEmpty()) return
-    val open = rememberOpenLink(model)
-    FlowRow(modifier, Arrangement.spacedBy(8.dp)) { links.take(3).forEach { link -> Pill(link.name, { open(link) }, icon = Icons.Out, does = tr("Open in your browser")) } }
-}
-
 @Composable
 internal fun LinksPart(model: BacklitViewModel, game: Game, edit: () -> Unit, modifier: Modifier = Modifier) {
     val links = game.linkList

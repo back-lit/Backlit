@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.derivedStateOf
 import app.backlit.data.GameEntry
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -138,6 +139,8 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
     if (adding) SheetFrame({ adding = false }) { LineUp(model, backlog) }
     val art = pick?.let { model.covers.art(it.entry.game) }
     val scroll = rememberLazyListState()
+    val reach = with(LocalDensity.current) { 200.dp.toPx() }
+    val onArt by remember { derivedStateOf { scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset < reach } }
     val side = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)
 
     LightOf(art, own = true) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
@@ -203,7 +206,7 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
                 ) {
                     Text("${i + 1}", Modifier.width(36.dp), Backlit.colors.muted, style = Backlit.numeral(20), textAlign = TextAlign.Center)
                     Box(Modifier.weight(1f)) {
-                        GameRow(model, entry, joinDetails(ahead?.minutes?.let(::hours) ?: tr("length unknown"), ahead?.doneOn?.let { tr("done in {1}", LocalDate.ofEpochDay(it).format(dates("MMM yyyy"))) }).replaceFirstChar(Char::uppercase)) { openGame(id, "pick") }
+                        GameRow(model, entry, joinDetails(ahead?.minutes?.let(::hours) ?: tr("length unknown"), ahead?.takeIf { it.minutes != null }?.doneOn?.let { tr("done in {1}", LocalDate.ofEpochDay(it).format(dates("MMM yyyy"))) }).replaceFirstChar(Char::uppercase)) { openGame(id, "pick") }
                     }
                     IconAction(Icons.Close, tr("Take {1} out", entry.game.title), { model.queue(id, false) }, Modifier.offset(x = 12.dp))
                     Box(
@@ -245,7 +248,7 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
                 }
             }
         }
-        FloatingTop { RoundAction(Icons.Back, tr("Back"), back, onArt = art != null) }
+        FloatingTop { RoundAction(Icons.Back, tr("Back"), back, onArt = art != null && onArt) }
     } }
 }
 

@@ -1,5 +1,7 @@
 package app.backlit.data
 
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -145,7 +147,13 @@ class Covers(private val context: Context) {
         val options = BitmapFactory.Options().apply {
             inSampleSize = (max(bounds.outWidth, bounds.outHeight) / side).coerceAtLeast(1)
         }
-        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val picture = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        // Before Android 9, a photo comes as the camera lay, with a word about how to turn it.
+        val turned = try {
+            context.contentResolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+        } catch (e: IOException) { null }
+        val by = when (turned) { ExifInterface.ORIENTATION_ROTATE_90 -> 90f; ExifInterface.ORIENTATION_ROTATE_180 -> 180f; ExifInterface.ORIENTATION_ROTATE_270 -> 270f; else -> return picture }
+        return Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, Matrix().apply { setRotate(by) }, true)
     }
 
     private companion object { const val MAX_SIDE = 1200 }

@@ -742,8 +742,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
                     library.setIcon(game.id, covers.saveIcon(game.phonePackage?.let(graph.phone::icon) ?: old))
                 }
             }
-            val used = library.all().flatMap { listOfNotNull(it.game.coverFile, it.game.iconFile) + it.photoFiles }.toSet() + library.history.files()
-            withContext(Dispatchers.IO) { covers.prune(used) }
+            withContext(Dispatchers.IO) { covers.prune(library.all().flatMap { listOfNotNull(it.game.coverFile, it.game.iconFile) + it.photoFiles }.toSet() + library.history.files()) }
         }
     }
 
@@ -1017,20 +1016,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         outbox.send(Message(tr("Backlog removed"), undoable(null, tr("Backlog"), tr("All its games deleted")) { library.deleteShelf(Shelf.BACKLOG) }))
     }
 
-    fun backUpTo(folder: Uri) = run {
-        val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        try {
-            graph.contentResolver.takePersistableUriPermission(folder, access)
-        } catch (e: SecurityException) {
-            outbox.send(Message(tr("Backlit cannot keep access to that folder. Choose another")))
-            return@run
-        }
-        settings.setBackupFolder(folder.toString())
-        graph.autoBackup.run()
-        outbox.send(Message(if (settings.values.first().backupFailed) tr("The backup could not be written. Choose another folder") else tr("Weekly backup is on")))
-    }
-
-    /** The offer is made once, whatever the answer. */
     fun backupAsked() = run { settings.setBackupAsked() }
 
     // The library in the user's account

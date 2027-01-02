@@ -1,15 +1,12 @@
 package app.backlit.ui
 
-import app.backlit.data.Spot
-import androidx.compose.ui.layout.ScaleFactor
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.BiasAlignment
 import android.graphics.Bitmap
 import androidx.collection.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +18,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.backlit.data.GameArt
 import app.backlit.data.Hues
 import app.backlit.data.MadeArt
+import app.backlit.data.Spot
 import app.backlit.data.carriesTitle
 import app.backlit.data.huesOf
 import coil3.SingletonImageLoader
@@ -130,9 +132,12 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
     val showing = rememberShowing(remember(art, small) { if (small) art.covers.map { if (it is MadeArt) it.copy(use = MadeArt.Use.ROW) else it } else art.covers })
     Box(modifier.clip(RoundedCornerShape(corner)).background(Backlit.colors.sheet).clearAndSetSemantics {}) {
         Picture(showing, Modifier.fillMaxSize())
+        // The shade starts above the title, however many lines that takes.
         if (titled && !carriesTitle(showing.picture)) Box(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(.38f to Color.Transparent, .66f to Shade.copy(alpha = .66f), 1f to Shade.copy(alpha = .88f))),
-            Alignment.BottomStart,
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().drawBehind {
+                val rise = (RISE.toPx() / size.height).coerceAtMost(1f)
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, rise to Shade.copy(alpha = UNDER_TITLE), 1f to Shade.copy(alpha = .88f)))
+            }.padding(top = RISE),
         ) {
             GameTitle(title, COVER_TITLE, Modifier.padding(start = 10.dp, end = 10.dp, bottom = if (badge == null) lift else maxOf(lift, 40.dp)), color = OnShade, isHeading = false)
         }
@@ -144,6 +149,9 @@ fun Cover(art: GameArt, title: String, corner: Dp, modifier: Modifier = Modifier
 }
 
 val Shade = Color(0xFF080608)
+/** How dark a cover is at least where its title stands, and how far above it that begins. */
+internal const val UNDER_TITLE = .68f
+private val RISE = 32.dp
 val OnShade = Color(0xFFF7F4F1)
 
 /** Down to what still reads on a cover a quarter of a phone wide. */

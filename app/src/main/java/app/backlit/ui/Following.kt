@@ -418,7 +418,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     LightOf(art) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Glow()
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f).fillMaxWidth().underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }.underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // A list has its own covers on top, and no picture that only stands for one of its games.
                 if ((list || vote) && post.games.isNotEmpty()) Fan(post.games.take(4).map { artOf(model, mine, it.title, it.cover, post) to it.title }, Modifier.statusBarsPadding().padding(top = 72.dp))
                 ArtHead(art.takeIf { !list && !vote }, 216.dp, if ((list || vote) && post.games.isNotEmpty()) 24.dp else 72.dp) {

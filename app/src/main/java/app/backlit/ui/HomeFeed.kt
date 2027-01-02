@@ -56,6 +56,7 @@ fun HomeScreen(
     val asked = if (notice == null && state.preferences.shows(Extra.QUIET)) state.seen.quiet(today).firstOrNull { it.entry.game.id != state.preferences.timer?.gameId } else null
     val memories = remember(state.entries, state.preferences.hidden, today) { if (state.preferences.shows(Extra.MEMORIES)) state.entries.memories(LocalDate.ofEpochDay(today)) else emptyList() }
     val wishes = remember(state.seen, today) { state.seen.wishesNow(today) }
+    val last = remember(state.seen) { state.seen.mapNotNull { e -> e.playthroughs.mapNotNull { it.playthrough.takeIf { p -> p.state == PlayState.FINISHED }?.endDay }.maxOrNull()?.let { e to it } }.maxByOrNull { it.second }?.first }
     val mine = rememberMine(state)
     if (people.joined) LaunchedEffect(Unit) { model.social.refresh() }
     val fits = Modifier.widthIn(max = 600.dp)
@@ -75,7 +76,8 @@ fun HomeScreen(
         if (memories.isNotEmpty()) item(key = "memories") { Memories(model, memories, { openGame(it, "home") }, fits.then(entrance(play, 120)), endOf("memories")) }
         if (people.joined) return
         if (wishes.isNotEmpty()) item(key = "wishes") { Wishes(model, wishes, today, { openGame(it, "home") }, fits.padding(top = if (first == "wishes") 0.dp else 8.dp).then(entrance(play, 120)), endOf("wishes")) }
-        if (backlog > 0) item(key = "ahead") { NextUp(model, state, { openGame(it, "home") }, open, fits.padding(top = if (first == "ahead") 0.dp else 8.dp).then(entrance(play, 120)), endOf("ahead")) }
+        if (backlog > 0) item(key = "ahead") { NextUp(model, state, { openGame(it, "home") }, { openSheet(Sheet(Sheet.Kind.START, it)) }, open, fits.padding(top = if (first == "ahead") 0.dp else 8.dp).then(entrance(play, 120)), endOf("ahead")) }
+        if (last != null) item(key = "last") { LastOne(model, last, { openGame(last.game.id, "home") }, fits.padding(top = 8.dp).then(entrance(play, 180))) }
         if (state.entries.isEmpty()) item(key = "none") { Empty(tr("Your shelves are empty"), "", fits.then(entrance(play, 60))) { MainButton(tr("Add a game"), openAdd) } }
         // Someone with nothing to wait for and nothing to look back on yet.
         else if (backlog == 0 && wishes.isEmpty() && memories.isEmpty() && notice == null && asked == null) item(key = "none") {
@@ -114,7 +116,8 @@ fun HomeScreen(
 /** What of the feed is shown, with the page's buttons at its end. Where that is too narrow, or the letters are large, the choice has a line of its own. */
 @Composable
 private fun FeedLine(people: SocialState, setEveryone: (Boolean) -> Unit, open: (String) -> Unit, openSettings: () -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val beside = maxWidth >= 336.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    // The two words grow with the text, and the buttons do not.
+    val beside = maxWidth >= 150.dp * LocalDensity.current.fontScale + 150.dp
     val choice = @Composable { m: Modifier -> Row(m.selectableGroup(), Arrangement.spacedBy(20.dp)) { WordTab(tr("Everyone"), people.known.everyone, Role.RadioButton) { setEveryone(true) }; WordTab(tr("Following"), !people.known.everyone, Role.RadioButton) { setEveryone(false) } } }
     val actions = @Composable {
         Bell(people.fresh) { open("activity") }
@@ -130,7 +133,7 @@ internal suspend fun LazyListState.toTop() { if (firstVisibleItemIndex > 6) scro
 
 /** What to play after this: the user's own queue, or else what they added last. */
 @Composable
-private fun NextUp(model: BacklitViewModel, state: AppState, openGame: (Long) -> Unit, open: (String) -> Unit, modifier: Modifier, end: (@Composable () -> Unit)?) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+private fun NextUp(model: BacklitViewModel, state: AppState, openGame: (Long) -> Unit, start: (Long) -> Unit, open: (String) -> Unit, modifier: Modifier, end: (@Composable () -> Unit)?) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     val queue = remember(state.entries) { state.entries.upNext() }
     val backlog = remember(state.entries) { state.entries.filter { it.game.shelf == Shelf.BACKLOG }.sortedByDescending { it.game.id } }
     TopLine(if (queue.isEmpty()) tr("From your backlog") else tr("Up next")) {
@@ -138,11 +141,39 @@ private fun NextUp(model: BacklitViewModel, state: AppState, openGame: (Long) ->
         TextButton({ open("pick") }, Modifier.offset(x = if (end == null) 12.dp else 0.dp).heightIn(min = 48.dp)) { Text(if (pick) tr("Pick for me") else if (queue.isEmpty()) tr("Line up") else tr("Change"), color = Backlit.colors.ink, style = Backlit.nav) }
         end?.invoke()
     }
-    Strip(12.dp) {
-        items(queue.ifEmpty { backlog }.take(10), { it.game.id }) { entry ->
+    val games = queue.ifEmpty { backlog }
+    games.firstOrNull()?.let { entry ->
+        val game = entry.game
+        val touch = remember(game.id) { MutableInteractionSource() }
+        val art = model.covers.art(game)
+        ArtCard(art, art.scenes, Modifier.travels("home-${game.id}").pressScale(touch).clip(RoundedCornerShape(CARD)).opens(touch, null) { openGame(game.id) }.semantics { text = AnnotatedString(game.title) }) {
+            GameTitle(game.title, listOf(36, 30, 24), color = OnShade, isHeading = false)
+            val facts = joinDetails(kinds(game.genres), game.lengthHours?.let { tr("about {1}\u00A0h", it) }).replaceFirstChar(Char::uppercase)
+            if (facts.isNotEmpty()) Muted(facts, Modifier.padding(top = 4.dp))
+            MainButton(tr("Start"), { start(game.id) }, Modifier.padding(top = 12.dp, bottom = 12.dp), icon = Icons.Play)
+        }
+    }
+    if (games.size > 1) Strip(12.dp) {
+        items(games.drop(1).take(10), { it.game.id }) { entry ->
             val touch = remember { MutableInteractionSource() }
             Cover(model.covers.art(entry.game), entry.game.title, 18.dp, Modifier.travels("home-${entry.game.id}").pressScale(touch).width(112.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(18.dp)).opens(touch, null) { openGame(entry.game.id) }.semantics { text = AnnotatedString(entry.game.title) }, titled = true)
         }
+    }
+}
+
+/** What was finished last. Nothing new, and still the nicest thing on a quiet day. */
+@Composable
+private fun LastOne(model: BacklitViewModel, entry: GameEntry, open: () -> Unit, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    val game = entry.game
+    SectionTitle(tr("Finished last"))
+    Row(Modifier.fillMaxWidth().acrylic().clickable(onClickLabel = tr("Open game"), role = Role.Button, onClick = open).padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Cover(model.covers.art(game), game.title, 12.dp, Modifier.size(48.dp, 64.dp), small = true)
+        Column(Modifier.weight(1f)) {
+            Text(game.title, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val on = entry.playthroughs.mapNotNull { it.playthrough.takeIf { p -> p.state == PlayState.FINISHED }?.endDay }.maxOrNull()
+            Muted(joinDetails(on?.let(::day), entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }), Modifier.padding(top = 2.dp))
+        }
+        game.tenths?.let { Text(score(it), style = Backlit.numeral(24), maxLines = 1) }
     }
 }
 

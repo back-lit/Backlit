@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonObject
  * Remembers what was done to the library, by the user or by a sync, so that it can be taken back days later.
  * It compares the library before and after, so it needs to know nothing about what was done.
  */
-class History(private val db: BacklitDatabase, private val now: () -> Long) {
+class History(private val db: BacklitDatabase, private val held: Entries, private val now: () -> Long) {
     private val dao = db.library()
 
     val changes: Flow<List<Change>> = dao.observeChanges()
@@ -76,8 +76,27 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
         Kind("smart_lists", SmartList.serializer(), { "${it.id}" }, { id -> dao.smartLists().find { "${it.id}" == id } }, { dao.save(it) }, { dao.delete(it) }),
     )
 
-    private suspend fun look(gameId: Long?): Map<Pair<String, String>, Any> {
-        val entries = if (gameId != null) listOfNotNull(dao.entry(gameId)) else dao.all()
+    /** What belongs to no game in particular. There is never much of it. */
+    private class Rest(val challenges: List<Challenge>, val volumes: List<Volume>, val lists: List<SmartList>)
+    private suspend fun rest() = Rest(dao.challenges(), dao.volumes(), dao.smartLists())
+
+    /** Does [block], works out what it changed, and goes on with that in the same change. With a [gameId], only that game is compared. */
+    private suspend fun <T, R> compared(gameId: Long?, block: suspend () -> T, then: suspend (T, List<ChangeRow>) -> R): R {
+        if (gameId != null) return db.withTransaction {
+            val before = look(listOfNotNull(dao.entry(gameId)))
+            val result = block()
+            then(result, differences(before, look(listOfNotNull(dao.entry(gameId)))))
+        }
+        // As a part of a larger change there are no notes to go by.
+        if (db.inTransaction()) {
+            val before = look(dao.all(), rest())
+            val result = block()
+            return then(result, differences(before, look(dao.all(), rest())))
+        }
+        return held.watch({ rest() to block() }) { seen -> then(seen.result.second, differences(look(seen.before, seen.result.first), look(seen.after, rest()))) }
+    }
+
+    private fun look(entries: List<GameEntry>, rest: Rest? = null): Map<Pair<String, String>, Any> {
         val found = HashMap<Pair<String, String>, Any>()
         fun <T : Any> put(kind: String, key: String, item: T) { found[kind to key] = item }
         entries.forEach { entry ->
@@ -87,11 +106,9 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
             entry.awards.forEach { put("awards", "${it.year} ${it.kind}", it) }
             entry.opinions.forEach { put("opinions", "${it.id}", it) }
         }
-        if (gameId == null) {
-            dao.challenges().forEach { put("challenges", "${it.id}", it) }
-            dao.volumes().forEach { put("volumes", "${it.series}\n${it.title}", it) }
-            dao.smartLists().forEach { put("smart_lists", "${it.id}", it) }
-        }
+        rest?.challenges?.forEach { put("challenges", "${it.id}", it) }
+        rest?.volumes?.forEach { put("volumes", "${it.series}\n${it.title}", it) }
+        rest?.lists?.forEach { put("smart_lists", "${it.id}", it) }
         return found
     }
 
@@ -107,18 +124,16 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
      * other games leaves it to [about]. [say] gets the minutes gained. A change with the same [key] as the one before it
      * for this game joins that one, for as long as [within].
      */
-    suspend fun <T> doing(title: String, gameId: Long?, key: String = "", within: Long = SOON, about: Long? = gameId, say: (Int) -> String, block: suspend () -> T): Done<T> = db.withTransaction {
-        val before = look(gameId)
-        val result = block()
-        var rows = differences(before, look(gameId))
-        if (rows.isEmpty()) return@withTransaction Done(result, null)
+    suspend fun <T> doing(title: String, gameId: Long?, key: String = "", within: Long = SOON, about: Long? = gameId, say: (Int) -> String, block: suspend () -> T): Done<T> = compared(gameId, block) { result, found ->
+        var rows = found
+        if (rows.isEmpty()) return@compared Done(result, null)
         val last = if (key.isEmpty() || about == null) null else dao.lastChange(about)?.takeIf { it.key == key && it.gameId == about && now() - it.at < within }
         if (last != null) {
             rows = joined(dao.changeRows(last.id), rows)
             dao.deleteChange(last.id)
         }
         // Back where it started: nothing to take back.
-        if (rows.all { it.kind == "games" && onlyKept(it) }) return@withTransaction Done(result, null)
+        if (rows.all { it.kind == "games" && onlyKept(it) }) return@compared Done(result, null)
         val gained = rows.filter { it.kind == "sessions" }.sumOf { minutes(it.after) - minutes(it.before) }
         val id = dao.insert(Change(at = now(), title = title, text = say(gained), gameId = about, key = key))
         dao.insertChangeRows(rows.map { it.copy(id = 0, changeId = id) })
@@ -144,12 +159,10 @@ class History(private val db: BacklitDatabase, private val now: () -> Long) {
     class Undone(val again: suspend () -> Unit, val stayed: Int)
 
     /** Takes a change back. Anything done to the same things since then stays. */
-    suspend fun undo(id: Long): Undone? = db.withTransaction {
-        val change = dao.change(id) ?: return@withTransaction null
-        val rows = dao.changeRows(id)
-        val before = look(null)
-        val stayed = reverse(rows)
-        val done = differences(before, look(null))
+    suspend fun undo(id: Long): Undone? = compared(null, {
+        dao.change(id)?.let { change -> dao.changeRows(id).let { rows -> Triple(change, rows, reverse(rows)) } }
+    }) { found, done ->
+        val (change, rows, stayed) = found ?: return@compared null
         dao.deleteChange(id)
         Undone({
             db.withTransaction {

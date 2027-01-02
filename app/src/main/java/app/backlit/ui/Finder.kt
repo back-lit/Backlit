@@ -1,14 +1,8 @@
 package app.backlit.ui
 
-import app.backlit.mark
-import app.backlit.tr
-import app.backlit.trn
-import app.backlit.data.OwnList
-import app.backlit.data.Untidy
-import app.backlit.data.rankOrder
-import java.time.LocalDate
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +10,28 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,9 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -47,28 +50,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.data.Device
 import app.backlit.data.GameEntry
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import app.backlit.data.LibraryView
+import app.backlit.data.OwnList
 import app.backlit.data.Service
 import app.backlit.data.Shelf
 import app.backlit.data.SmartList
+import app.backlit.data.Untidy
+import app.backlit.data.rankOrder
+import app.backlit.mark
+import app.backlit.tr
+import app.backlit.trn
 import app.backlit.within
+import java.time.LocalDate
 
 internal enum class Order(val english: String) {
     PLAYED(mark("Last played")), RATING(mark("Rating")), TITLE(mark("Title")), HOURS(mark("Hours played")), LENGTH(mark("Shortest first")), RELEASE(mark("Release date")), ADDED(mark("Date added"));
@@ -178,9 +185,21 @@ internal fun ShelfTabs(state: AppState, finder: Finder, modifier: Modifier = Mod
 internal fun WordTab(label: String, on: Boolean, role: Role = Role.Tab, choose: () -> Unit) {
     val c = Backlit.colors
     Box(
-        Modifier.heightIn(min = 48.dp).selectable(on, role = role, onClick = choose).drawBehind { if (on) drawRect(c.ink, Offset(0f, size.height - 6.dp.toPx()), Size(size.width, 2.dp.toPx())) },
+        Modifier.clip(RoundedCornerShape(8.dp)).heightIn(min = 48.dp).selectable(on, role = role, onClick = choose).drawBehind { if (on) drawRect(c.ink, Offset(0f, size.height - 6.dp.toPx()), Size(size.width, 2.dp.toPx())) },
         Alignment.Center,
     ) { Text(label, color = if (on) c.ink else c.muted, style = if (on) Backlit.item else Backlit.body, maxLines = 1) }
+}
+
+/** Such words in a row. The open one stays in view, and the row runs out softly where it goes on. */
+@Composable
+internal fun WordTabs(labels: List<String>, open: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    val places = remember { mutableStateMapOf<Int, Int>() }
+    val peek = with(LocalDensity.current) { 56.dp.roundToPx() }
+    LaunchedEffect(open, places[open]) { places[open]?.let { scroll.animateScrollTo((it - peek).coerceAtLeast(0)) } }
+    Row(modifier.keepsSwipe().softEdges { scroll.canScrollBackward to scroll.canScrollForward }.horizontalScroll(scroll).padding(horizontal = 20.dp).selectableGroup(), Arrangement.spacedBy(20.dp)) {
+        labels.forEachIndexed { i, label -> Box(Modifier.onPlaced { places[i] = it.positionInParent().x.toInt() }) { WordTab(label, i == open) { choose(i) } } }
+    }
 }
 
 /** Every shelf and list that has something in it, and the way to all the other filters. */
@@ -190,7 +209,10 @@ private fun RowScope.Shelves(state: AppState, finder: Finder, gap: Dp = 8.dp, on
     // The chosen shelf comes fully into view, with a bit of the one before it.
     val row = rememberLazyListState()
     val peek = with(LocalDensity.current) { 56.dp.roundToPx() }
-    LaunchedEffect(finder.shelf) { row.animateScrollToItem(finder.shelf?.let { it.ordinal + 1 } ?: 0, if (finder.shelf == null) 0 else -peek) }
+    LaunchedEffect(finder.shelf, finder.list) {
+        val at = finder.shelf?.let { it.ordinal + 1 } ?: state.lists.indexOfFirst { it.name == finder.list }.takeIf { it >= 0 }?.let { it + Shelf.entries.size + 2 } ?: 0
+        row.animateScrollToItem(at, if (at == 0) 0 else -peek)
+    }
     LazyRow(Modifier.weight(1f).keepsSwipe().softEdges { row.canScrollBackward to row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         item { one(finder.shelf == null && finder.list == null, { finder.shelf = null; finder.list = null }, tr("All"), state.seen.size) }
         items(Shelf.entries) { s ->
@@ -259,7 +281,7 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
 }
 
 /** Chips run out softly on the side where there are more of them. */
-private fun Modifier.softEdges(more: () -> Pair<Boolean, Boolean>) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+internal fun Modifier.softEdges(more: () -> Pair<Boolean, Boolean>) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     val (before, after) = more()
     val soft = 16.dp.toPx()
