@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.PlayState
 import androidx.compose.runtime.LaunchedEffect
 import app.backlit.data.twins
 import app.backlit.tr
@@ -47,7 +48,7 @@ private const val FEW = 5
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TidyScreen(model: BacklitViewModel, state: AppState, openSheet: (Sheet) -> Unit, open: (String) -> Unit, back: () -> Unit) {
-    val left = remember(state.entries) { Untidy(state.entries) }
+    val left = remember(state.entries, state.feats, state.preferences.waved) { Untidy(state.entries, state.feats, state.preferences.waved) }
     var whole by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var several by rememberSaveable { mutableStateOf(false) }
     val pairs = remember(state.entries) { twins(state.entries) }
@@ -82,10 +83,17 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openSheet: (Sheet) -> U
             item { PageHeader(tr("Tidy up"), back) }
             if (left.count == 0) item { Empty(tr("Nothing to tidy up"), "") { MainButton(tr("Back"), back) } }
             part(tr("Here twice"), tr("Combining adds up the hours and keeps every note."), pairs, { "t${it.keep.game.id}-${it.other.game.id}" }) { pair -> TwinRow(model, pair) { joining = listOf(pair.keep.game.id, pair.other.game.id) } }
+            part(tr("Maybe finished"), tr("An achievement says so"), left.ended, { "f${it.first.game.id}" }) { (entry, feat) ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { GameRow(model, entry, joinDetails(feat.name, day(feat.doneOn!!))) { open("game/${entry.game.id}?from=tidy") } }
+                    Pill(tr("Finished"), { model.endedThen(entry, feat.doneOn!!) }, does = tr("Move {1} to Finished, on {2}", entry.game.title, longDay(feat.doneOn!!)))
+                    IconAction(Icons.Close, tr("{1} is not finished", entry.game.title), { model.wave("ended ${entry.game.id}") })
+                }
+            }
             part(tr("Unknown days"), tr("These could be from any of the days shown"), left.unsure, { "s${it.second.id}" }) { (entry, session) ->
                 Unsure(model, entry, session) { openSheet(Sheet(Sheet.Kind.SESSION, session.id)) }
             }
-            part(tr("No finish date"), tr("They count for no year until they have one"), left.endless, { "p${it.second.playthrough.id}" }) { (entry, play) -> Endless(model, entry, play) { openSheet(Sheet(Sheet.Kind.PLAYTHROUGH, play.playthrough.id)) } }
+            part(tr("No finish date"), tr("They count for no year until they have one"), left.endless, { "p${it.second.playthrough.id}" }) { (entry, play) -> Endless(model, entry, play, left.dayFor(entry)) { openSheet(Sheet(Sheet.Kind.PLAYTHROUGH, play.playthrough.id)) } }
             part(tr("No platform"), "", left.placeless, { "c${it.game.id}" }, end = { if (left.placeless.size > 1) Pill(tr("Set for all"), { several = true }) }) {
                 GameRow(model, it, it.game.shelf.label, end = { Icon(Icons.Next, null, Modifier.size(20.dp)) }) { openSheet(Sheet(Sheet.Kind.COPY, it.game.id)) }
             }
@@ -115,12 +123,12 @@ private fun Unsure(model: BacklitViewModel, entry: GameEntry, session: Session, 
 }
 
 @Composable
-private fun Endless(model: BacklitViewModel, entry: GameEntry, play: PlaythroughWithSessions, edit: () -> Unit) {
-    val last = play.sessions.maxOfOrNull { it.playedOn }
+private fun Endless(model: BacklitViewModel, entry: GameEntry, play: PlaythroughWithSessions, told: Long?, edit: () -> Unit) {
+    val last = told.takeIf { play.playthrough.state == PlayState.FINISHED } ?: play.sessions.maxOfOrNull { it.playedOn }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { GameRow(model, entry, joinDetails(play.playthrough.state.label, play.playthrough.platform), open = edit) }
         // The day it was last played is most often the day it ended.
-        if (last != null) Pill(day(last), { model.update(play.playthrough.copy(endedOn = last)) }, does = tr("Set {1} to its last session, {2}", entry.game.title, longDay(last)))
+        if (last != null) Pill(day(last), { model.update(play.playthrough.copy(endedOn = last)) }, does = tr("Set the day for {1} to {2}", entry.game.title, longDay(last)))
         else Pill(tr("Set a day"), edit, does = tr("Set the day for {1}", entry.game.title))
     }
 }

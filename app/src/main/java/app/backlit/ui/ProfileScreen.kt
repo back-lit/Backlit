@@ -1,5 +1,9 @@
 package app.backlit.ui
 
+import app.backlit.trn
+import app.backlit.data.unlocked
+import app.backlit.data.Feat
+import app.backlit.data.Unlocked
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -112,7 +116,7 @@ import kotlinx.coroutines.launch
 internal sealed interface DiaryLine {
     val on: Long
     val entry: GameEntry
-    data class Played(override val on: Long, override val entry: GameEntry, val session: Session) : DiaryLine
+    data class Played(override val on: Long, override val entry: GameEntry, val session: Session, val unlocked: Unlocked? = null) : DiaryLine
     data class Ended(override val on: Long, override val entry: GameEntry, val state: PlayState, val id: Long) : DiaryLine
 }
 
@@ -124,15 +128,20 @@ internal class DiaryDay(val lines: List<DiaryLine>, val shares: List<Post> = emp
     val game: Game? = (lines.filterIsInstance<DiaryLine.Played>().groupBy { it.entry }.maxByOrNull { (_, all) -> all.sumOf { it.session.minutes } }?.key ?: lines.firstOrNull()?.entry)?.game
 }
 
+/** "4" percent, and "0.3" where a whole number would say none. */
+internal fun rarity(share: Double): String = if (share >= 1) "${Math.round(share)}" else String.format(Language.locale, "%.1f", share.coerceAtLeast(.1))
+
 private fun dayOf(post: Post): Long = Instant.ofEpochMilli(post.at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 /** What was played, what came to an end and what was shared, by day. */
-internal fun diary(entries: List<GameEntry>, shared: List<Post>): Map<Long, DiaryDay> {
+internal fun diary(entries: List<GameEntry>, shared: List<Post>, feats: List<Feat> = emptyList()): Map<Long, DiaryDay> {
+    // Each is told once, with the last entry of its day.
+    val earned = unlocked(feats).toMutableMap()
     val lines = entries.flatMap { entry ->
     entry.playthroughs.flatMap { p ->
         val ended = p.playthrough.endDay?.takeIf { p.playthrough.state != PlayState.IN_PROGRESS }
         listOfNotNull(ended?.let { DiaryLine.Ended(it, entry, p.playthrough.state, p.playthrough.id) }) +
-            p.sessions.sortedByDescending { it.id }.map { DiaryLine.Played(it.playedOn, entry, it) }
+            p.sessions.sortedByDescending { it.id }.map { DiaryLine.Played(it.playedOn, entry, it, earned.remove(entry.game.id to it.playedOn)) }
     }
 }.groupBy { it.on }
     val shares = shared.groupBy(::dayOf)
@@ -189,7 +198,7 @@ fun ProfileScreen(
 ) {
     val today = LocalDate.now().toEpochDay()
     val shared = people.known.me?.let(people::postsBy).orEmpty()
-    val worked = rememberWorked(model.worked, "diary", state.entries.size, state.entries, shared) { diary(state.entries, shared).let { it to listed(it) } }
+    val worked = rememberWorked(model.worked, "diary", state.entries.size, state.entries, shared, state.feats) { diary(state.entries, shared, state.feats).let { it to listed(it) } }
     val days = worked?.first.orEmpty()
     val items = worked?.second.orEmpty()
     val unsure = remember(state.entries) { state.entries.sumOf { e -> e.playthroughs.sumOf { p -> p.sessions.count { it.since != null } } } }
@@ -540,6 +549,7 @@ private fun DiaryRow(model: BacklitViewModel, line: DiaryLine, openGame: (Long, 
                     is DiaryLine.Played -> joinDetails(tr("Exact day unknown").takeIf { line.session.since != null }, told(line.session)).ifBlank { line.session.source }.ifBlank { line.entry.playthroughs.find { it.playthrough.id == line.session.playthroughId }?.playthrough?.platform.orEmpty() }
                 }
                 if (about.isNotBlank()) Muted(about, maxLines = 2)
+                (line as? DiaryLine.Played)?.unlocked?.let { u -> Muted(joinDetails(trn(u.count, "1 achievement", "{n} achievements"), u.rarest?.let { r -> if (u.count == 1) tr("{1}, which {2}% have", r.name, rarity(r.share!!)) else tr("the rarest held by {1}%", rarity(r.share!!)) }), maxLines = 2) }
             }
             if (line is DiaryLine.Ended && line.state == PlayState.FINISHED) game.tenths?.let { Text(score(it), Modifier.semantics { contentDescription = tr("Rated {1} out of 10", score(it)) }, style = Backlit.numeral(24)) }
         }

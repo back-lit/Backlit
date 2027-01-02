@@ -252,6 +252,7 @@ class Lookups(
             closed = (e as? LookupException)?.refused == true
             null
         }
+        if (achievements != null) library.setFeats(game.id, achievements)
         if (appId != null) try { steam.liked(appId)?.let { library.setLiked(game.id, it) } } catch (e: IOException) { /* The dial stays away. */ }
         return Live(playing, achievements, closed, service ?: "Steam").also { if (playing != null || service == "Xbox" && achievements != null) lives[game.id] = System.currentTimeMillis() to it }
     }

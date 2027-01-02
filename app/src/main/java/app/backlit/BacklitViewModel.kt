@@ -1,5 +1,6 @@
 package app.backlit
 
+import app.backlit.data.Feat
 import app.backlit.data.GameCopy
 import app.backlit.data.Backup
 import app.backlit.data.Rough
@@ -98,7 +99,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import app.backlit.data.gap
 import app.backlit.data.BannerChoice
 
-data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList()) {
+data class AppState(val entries: List<GameEntry>, val preferences: Preferences, val challenges: List<Challenge> = emptyList(), val volumes: List<Volume> = emptyList(), val smartLists: List<SmartList> = emptyList(), val feats: List<Feat> = emptyList()) {
     /** The last one played leads. Paused games come after the rest. */
     val playing: List<GameEntry> get() = seen.filter { it.game.shelf == Shelf.PLAYING }.sortedWith(compareBy({ it.game.id != preferences.timer?.gameId }, { it.game.status == Mode.PAUSED }))
     fun entry(id: Long) = entries.find { it.game.id == id }
@@ -155,6 +156,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     val state = combine(library.entries, settings.values, library.challenges, library.volumes, ::AppState)
         .combine(library.smartLists) { state, lists -> state.copy(smartLists = lists) }
+        .combine(library.feats) { state, feats -> state.copy(feats = feats) }
         .onStart { if (tab == null) tab = settings.tab() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -495,6 +497,14 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         noted(gameId, tr("Finish date changed"), "ended") { library.updatePlaythrough(last.copy(endedOn = on, rough = rough)) }
     }
 
+    /** Finished on a day that an achievement gave away. */
+    fun endedThen(entry: GameEntry, on: Long) = run {
+        outbox.send(Message(tr("Moved to Finished"), reversible(entry.game.id, tr("Moved to Finished"), whole = true) { library.endCurrent(entry.game.id, PlayState.FINISHED, on) }))
+    }
+
+    /** An offer that is not made again. */
+    fun wave(offer: String) = run { settings.wave(offer) }
+
     fun drop(gameId: Long, endedOn: Long, reason: DropReason? = null) = run {
         settleTimer(gameId)
         outbox.send(Message(tr("Moved to Dropped"), reversible(gameId, tr("Moved to Dropped"), whole = true) {
@@ -796,7 +806,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
                     if (saved.xboxConnected) launch { xbox(quiet = true) }
                 } }
             } finally { pullingNow.value = false }
-            graph.sync.releases(); graph.sync.prices()
+            graph.sync.feats(); graph.sync.releases(); graph.sync.prices()
         }
         run {
             val saved = settings.values.first()
@@ -820,6 +830,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if (saved.xboxConnected && System.currentTimeMillis() - saved.xboxSyncedAt > SYNC_EVERY) xbox(quiet = true)
         graph.autoBackup.runIfDue()
         graph.lookups.boxes()
+        graph.sync.feats()
         graph.sync.details()
         graph.sync.releases()
         run { graph.sync.prices(); Reminder.news(graph) }

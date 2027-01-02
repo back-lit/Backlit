@@ -55,17 +55,17 @@ import java.time.format.TextStyle
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class Page { ALL, HOURS, MOST, NEW, FINISHED, BEST, LONGEST, AWARDS }
+private enum class Page { ALL, HOURS, MOST, NEW, FINISHED, BEST, FEATS, LONGEST, AWARDS }
 
 /** A year or a month as cards, each of which can be sent on its own. */
 @Composable
 fun CardsScreen(model: BacklitViewModel, state: AppState, year: Int, month: Int, back: () -> Unit) {
-    val recap = remember(state.seen, year, month) { Recap(state.seen.told, year, month.takeIf { it > 0 }) }
+    val recap = remember(state.seen, year, month) { Recap(state.seen.told, year, month.takeIf { it > 0 }, state.feats) }
     val name = if (year == 0) tr("All time") else if (month == 0) "$year" else "${monthName(month)} $year"
     val cards = remember(recap) {
         listOfNotNull(
             Page.ALL.takeIf { !recap.empty }, Page.HOURS.takeIf { recap.minutes > 0 }, Page.MOST.takeIf { recap.most.isNotEmpty() }, Page.NEW.takeIf { recap.minutes >= 300 && (recap.freshShare ?: 0) in 1..99 }, Page.FINISHED.takeIf { recap.finished.isNotEmpty() },
-            Page.BEST.takeIf { recap.best.isNotEmpty() }, Page.LONGEST.takeIf { recap.daysPlayed > 1 }, Page.AWARDS.takeIf { recap.awards.isNotEmpty() },
+            Page.BEST.takeIf { recap.best.isNotEmpty() }, Page.FEATS.takeIf { recap.feats.size >= 3 }, Page.LONGEST.takeIf { recap.daysPlayed > 1 }, Page.AWARDS.takeIf { recap.awards.isNotEmpty() },
         )
     }
     val pages = rememberPagerState { cards.size }
@@ -112,6 +112,7 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
         Page.NEW -> recap.fresh.first().first
         Page.FINISHED -> recap.finished.lastOrNull()
         Page.BEST -> recap.best.first()
+        Page.FEATS -> recap.feats.first().first
         Page.LONGEST -> recap.longestGame
         Page.AWARDS -> recap.awards.first().second
         Page.ALL -> recap.best.firstOrNull() ?: recap.most.firstOrNull()?.first
@@ -166,6 +167,10 @@ private fun RecapCard(model: BacklitViewModel, recap: Recap, card: Page, name: S
                     Numeral(score(best.game.tenths!!), tr("out of 10"), 64, Modifier.padding(top = 8.dp, bottom = 8.dp), Backlit.section)
                     ScoreBlocks(best.game.tenths, Modifier.clearAndSetSemantics {})
                     Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.best.drop(1).take(3).forEach { Fact(it.game.title, score(it.game.tenths!!)) } }
+                }
+                Page.FEATS -> {
+                    Numeral("${recap.feats.size}", tr("achievements"), 104, unitStyle = Backlit.section)
+                    Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) { recap.feats.filter { it.second.share != null }.take(4).forEach { (_, f) -> Fact(f.name, tr("{1}% have it", rarity(f.share!!))) } }
                 }
                 Page.LONGEST -> recap.longest?.let { (on, minutes) ->
                     Muted(tr("Longest day"), style = Backlit.section)

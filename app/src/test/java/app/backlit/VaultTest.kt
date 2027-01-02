@@ -112,7 +112,9 @@ class VaultTest {
         val one = Phone("one"); full(one); one.sync(); val before = one.said()
         net.records["${net.shelf}/${net.me}"]!!.clear(); net.rooms.merge(net.shelf, 1, Int::plus)
         one.sync(); assertEquals(before, one.said()); assertEquals(before.size, net.games().size)
-        net.rooms.clear(); net.records.remove("${net.shelf}/${net.me}"); one.sync(); assertEquals(before, one.said()); assertEquals(before.size, net.games().size); assertTrue(one.vault.state.value.safe)
+        net.rooms.clear(); net.records.remove("${net.shelf}/${net.me}"); one.sync(); assertEquals("Nothing goes from the phone", before, one.said())
+        // Another phone took the whole copy out of the account. It comes back only when the user asks.
+        assertEquals(0, net.games().size); assertTrue(one.vault.state.value.declined); one.vault.add().join(); assertEquals(before.size, net.games().size); assertTrue(one.vault.state.value.safe)
     }
 
     @Test fun `a backup that is opened becomes what the account holds as well`() = runBlocking {

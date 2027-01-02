@@ -2341,10 +2341,11 @@ msgid "{1} is in your library"
 msgstr ""
 
 #. {1} is tile.title
+#. {1} is game.name
 #. {1} is fresh
 #. {1} is hours(gap.minutes)
 #. {1} is wanted
-#: AddScreen.kt PhotoForm.kt PlayLog.kt TourScreen.kt
+#: AddScreen.kt HomeScreens.kt PhotoForm.kt PlayLog.kt
 msgid "Add {1}"
 msgstr ""
 
@@ -2526,6 +2527,15 @@ msgstr ""
 
 #: CardsScreen.kt ShareScreen.kt
 msgid "out of 10"
+msgstr ""
+
+#: CardsScreen.kt
+msgid "achievements"
+msgstr ""
+
+#. {1} is rarity(f.share!!)
+#: CardsScreen.kt
+msgid "{1}% have it"
 msgstr ""
 
 #: CardsScreen.kt YearScreen.kt
@@ -4255,6 +4265,20 @@ msgstr ""
 msgid "Show every game"
 msgstr ""
 
+#. {1} is hours(game.recentMinutes)
+#: HomeScreens.kt
+msgid "Played on Steam, {1} lately"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Add"
+msgstr ""
+
+#. {1} is game.name
+#: HomeScreens.kt
+msgid "Do not offer {1} again"
+msgstr ""
+
 #: HomeScreens.kt
 msgctxt "With: {n} played games to sort"
 msgid "1 played game to sort"
@@ -5734,6 +5758,24 @@ msgstr ""
 #. {1} is hours(line.session.minutes)
 #: ProfileScreen.kt
 msgid "played for {1}"
+msgstr ""
+
+#: ProfileScreen.kt
+msgctxt "With: {n} achievements"
+msgid "1 achievement"
+msgid_plural "{n} achievements"
+msgstr[0] ""
+msgstr[1] ""
+
+#. {1} is r.name
+#. {2} is rarity(r.share!!)
+#: ProfileScreen.kt
+msgid "{1}, which {2}% have"
+msgstr ""
+
+#. {1} is rarity(r.share!!)
+#: ProfileScreen.kt
+msgid "the rarest held by {1}%"
 msgstr ""
 
 #: QuickSheet.kt
@@ -7370,6 +7412,25 @@ msgid "Combining adds up the hours and keeps every note."
 msgstr ""
 
 #: TidyScreen.kt
+msgid "Maybe finished"
+msgstr ""
+
+#: TidyScreen.kt
+msgid "An achievement says so"
+msgstr ""
+
+#. {1} is entry.game.title
+#. {2} is longDay(feat.doneOn!!)
+#: TidyScreen.kt
+msgid "Move {1} to Finished, on {2}"
+msgstr ""
+
+#. {1} is entry.game.title
+#: TidyScreen.kt
+msgid "{1} is not finished"
+msgstr ""
+
+#: TidyScreen.kt
 msgid "Unknown days"
 msgstr ""
 
@@ -7414,7 +7475,7 @@ msgstr ""
 #. {1} is entry.game.title
 #. {2} is longDay(last)
 #: TidyScreen.kt
-msgid "Set {1} to its last session, {2}"
+msgid "Set the day for {1} to {2}"
 msgstr ""
 
 #. {1} is entry.game.title

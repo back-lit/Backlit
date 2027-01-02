@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.strangers
 import app.backlit.data.told
 import androidx.compose.foundation.layout.width
 import app.backlit.data.steamPage
@@ -305,6 +306,8 @@ internal fun LibraryScreen(
     // By rating, the library is a ranking, and each scored game says where it stands.
     val places = remember(shown, order, shelf, finding) { if (order != Order.RATING || shelf == Shelf.WISHLIST || finding) emptyMap() else shown.filter { it.game.tenths != null }.withIndex().associate { (i, e) -> e.game.id to i + 1 } }
     val pairs = remember(state.entries) { twins(state.entries).size }
+    val steam by model.steam.collectAsStateWithLifecycle()
+    val newOnSteam = remember(steam.owned, state.entries, state.preferences.waved) { strangers(steam.owned.orEmpty(), state.entries, state.preferences.waved) }
     // Words in reviews, notes and checklists are looked for along with the titles.
     val written = remember(state.seen, find, finding, selecting) { if (finding && !selecting) search(state.seen, find).distinctBy { listOf(it.entry.game.id, it.kind, it.day, it.at.first, it.text) } else emptyList() }
     val behind = remember(state.seen) { state.seen.mapNotNull { it.game.parentId }.groupingBy { it }.eachCount() }
@@ -366,6 +369,14 @@ internal fun LibraryScreen(
             if (!finding) item(key = SHELVES, span = { GridItemSpan(maxLineSpan) }) { ShelfTabs(state, finder, Modifier.padding(start = SIDE, end = 4.dp, bottom = 4.dp)) }
             // Under the stage the whole library needs no name.
             if (staged && (filter != null || shelf != null && shown.isNotEmpty())) line()
+            // One at a time, and only on the whole library.
+            if (shelf == null && filter == null && !finding && !selecting) newOnSteam.firstOrNull()?.let { game -> across {
+                Slab(Modifier.fillMaxWidth(), padding = PaddingValues(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) { Text(game.name, style = Backlit.item, maxLines = 2, overflow = TextOverflow.Ellipsis); Muted(tr("Played on Steam, {1} lately", hours(game.recentMinutes)), Modifier.padding(top = 2.dp), Backlit.meta) }
+                    Pill(tr("Add"), { model.addFromSteam(listOf(game)) }, does = tr("Add {1}", game.name))
+                    IconAction(Icons.Close, tr("Do not offer {1} again", game.name), { model.wave("steam ${game.appId}") })
+                } }
+            } }
             val toSort = toSort(state.seen).size
             if (toSort > 0 && (shelf == null || shelf == Shelf.BACKLOG)) across {
                 Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), onClick = { open("sort") }) {

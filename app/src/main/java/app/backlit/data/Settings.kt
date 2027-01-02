@@ -82,6 +82,8 @@ data class Preferences(
     val askAfter: Boolean = true,
     /** Entries that came in by themselves and have not been asked about yet. */
     val toAsk: Set<Long> = emptySet(),
+    /** Offers the user said no to, such as "steam 620" or "ended 12". */
+    val waved: Set<String> = emptySet(),
     val backupFolder: String = "",
     val backedUpAt: Long = 0,
     val backupFailed: Boolean = false,
@@ -211,6 +213,7 @@ class Settings(private val context: Context) {
     private val phoneOn = booleanPreferencesKey("phone_on")
     private val askAfter = booleanPreferencesKey("ask_after")
     private val toAsk = stringSetPreferencesKey("to_ask")
+    private val waved = stringSetPreferencesKey("waved")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val backedUpAt = longPreferencesKey("backed_up_at")
     private val backupFailed = booleanPreferencesKey("backup_failed")
@@ -273,6 +276,7 @@ class Settings(private val context: Context) {
             phoneZone = p[phoneZone].orEmpty(),
             phoneOn = p[phoneOn] ?: false,
             askAfter = p[askAfter] ?: true,
+            waved = p[waved].orEmpty(),
             toAsk = p[toAsk].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
             backupFolder = p[backupFolder].orEmpty(),
             backedUpAt = p[backedUpAt] ?: 0,
@@ -405,6 +409,8 @@ class Settings(private val context: Context) {
     }
 
     /** An entry is asked about once, also when it grows after that. */
+    suspend fun wave(offer: String) { context.store.edit { p -> p[waved] = p[waved].orEmpty() + offer } }
+
     suspend fun askLater(sessions: Collection<Long>) {
         if (sessions.isNotEmpty()) context.store.edit { p -> p[toAsk] = p[toAsk].orEmpty() + sessions.map { "$it" } - p[asked].orEmpty() }
     }

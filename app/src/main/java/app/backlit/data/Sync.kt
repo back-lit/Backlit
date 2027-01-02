@@ -134,6 +134,19 @@ class Sync(/** This phone, among the phones of one user. */ private val device: 
         }
     }
 
+    /** Reads what was unlocked in the games played since, a few at a time. One that keeps it private has had its turn too. */
+    suspend fun feats(now: Long = System.currentTimeMillis(), pause: Long = 300) = asking.withLock {
+        val saved = settings.values.first()
+        for (entry in wantingFeats(library.all(), saved, now).take(8)) {
+            val game = entry.game
+            val all = try {
+                if (saved.achievementsOf(game) == "Steam") steam.achievements(game.steamAppId!!, saved.steamId, saved.steamKey) else xbox.achievements(saved.xboxKey, saved.xboxPlayer, game.xboxId!!)
+            } catch (e: IOException) { if ((e as? LookupException)?.refused == true) null else return@withLock }
+            library.setFeats(game.id, all)
+            delay(pause)
+        }
+    }
+
     /** Reads the dates of wished-for games once a day, as they often move. */
     suspend fun releases(now: Long = System.currentTimeMillis()) = asking.withLock {
         val saved = settings.values.first()

@@ -41,6 +41,7 @@ class DailyJob : JobService() {
                 step { HomeWidget.refresh(app) }
                 // These can take minutes, and Android may stop the job in the middle.
                 step { Reminder.replies(app) }
+                step { app.sync.feats() }
                 step { app.sync.prices() }
                 step { Reminder.news(app) }
                 app.daily = true

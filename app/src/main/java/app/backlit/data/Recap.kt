@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** A year, one month of it, or with the year 0 everything there is, told in a few facts. Hours are logged sessions only. */
-class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
+class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null, unlocked: List<Feat> = emptyList()) {
     val days: LongRange = if (year == 0) Long.MIN_VALUE..Long.MAX_VALUE else if (month == null) yearDays(year) else YearMonth.of(year, month).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
     private val before: LongRange = if (year == 0) LongRange.EMPTY else if (month == null) yearDays(year - 1) else YearMonth.of(year, month).minusMonths(1).let { it.atDay(1).toEpochDay()..it.atEndOfMonth().toEpochDay() }
     private val sessions = entries.sessions(days)
@@ -20,6 +20,8 @@ class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
     val fresh: List<Pair<GameEntry, Int>> = if (year == 0) emptyList() else most.filter { (e, _) -> e.began in days }
     /** How much of the time went to them, in percent. */
     val freshShare: Int? = if (fresh.isEmpty() || minutes == 0) null else (fresh.sumOf { it.second } * 100L / minutes).toInt()
+    /** What was unlocked, the rarest first. */
+    val feats: List<Pair<GameEntry, Feat>> = entries.associateBy { it.game.id }.let { by -> unlocked.filter { it.doneOn != null && it.doneOn in days }.mapNotNull { f -> by[f.gameId]?.let { it to f } } }.sortedBy { it.second.share ?: 101.0 }
     val finishes: Int = entries.finishes(days).size
     val finished: List<GameEntry> = entries.finishes(days).map { it.entry }.distinctBy { it.game.id }
     /** The best rated of what was played or finished. */

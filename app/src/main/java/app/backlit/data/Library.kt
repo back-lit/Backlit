@@ -781,6 +781,18 @@ class Library(
 
     suspend fun allVolumes(): List<Volume> = dao.volumes()
 
+    val feats: Flow<List<Feat>> = dao.observeFeats(0)
+
+    /** Keeps what is unlocked. Without an answer there is ever going to be, [all] is null, and the game has had its turn. */
+    suspend fun setFeats(gameId: Long, all: List<Achievement>?, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val game = dao.entry(gameId)?.game ?: return@withTransaction
+        if (all != null) {
+            dao.clearFeats(gameId)
+            dao.insertFeats(all.filter { it.done }.map { Feat(gameId, it.id, it.name, it.about, it.icon, it.share, it.on) })
+        }
+        dao.update(game.copy(featsDone = if (all == null) game.featsDone else all.count { it.done }, featsAll = if (all == null) game.featsAll else all.size, featsAskedAt = now))
+    }
+
     suspend fun setLiked(gameId: Long, percent: Int) = edit(gameId) { it.copy(liked = percent) }
 
     /** Files what the tour was told. Games that are here already move, and the rest are added. The playing ones come last, so one of them leads. */

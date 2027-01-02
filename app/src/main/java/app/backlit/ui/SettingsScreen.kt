@@ -112,7 +112,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
     val changes by model.changes.collectAsStateWithLifecycle(emptyList())
     val counted = state.entries.count { it.game.phonePackage != null }
     val update by model.update.collectAsStateWithLifecycle()
-    val untidy = remember(state.entries) { Untidy(state.entries).count }
+    val untidy = remember(state.entries, state.feats, saved.waved) { Untidy(state.entries, state.feats, saved.waved).count }
     var find by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var folded by rememberSaveable { mutableStateOf(ArrayList<String>()) }
