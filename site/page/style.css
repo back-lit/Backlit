@@ -37,11 +37,11 @@ main { outline: 0 }
 header, main, footer, #hello { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 20px }
 header { display: flex; align-items: center; gap: 12px; min-height: 72px }
 header #open { margin-left: auto }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; min-height: 48px }
+.brand { display: flex; align-items: center; min-height: 48px }
 /* Over a picture they stand on the same glass as the bar. */
 body:is(:has(.banner:not(.bare)), :has(.join), :has(#hello:not([hidden]))) :is(.brand, #open, #back) { background: var(--glass); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); color: var(--ink) }
-body:is(:has(.banner:not(.bare)), :has(.join), :has(#hello:not([hidden]))) .brand { padding: 0 16px 0 12px; margin-left: -4px; border-radius: 24px }
-.brand svg { width: 36px; height: 24px }
+body:is(:has(.banner:not(.bare)), :has(.join), :has(#hello:not([hidden]))) .brand { padding: 0 16px; margin-left: -4px; border-radius: 24px }
+.brand svg { width: 119px; height: 23px }
 main { flex: 1; padding-bottom: 48px }
 .column { max-width: 600px; margin: 0 auto }
 .stack { display: grid; gap: 16px }

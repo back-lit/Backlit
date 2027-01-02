@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src=".github/logo.png" alt="" width="112">
-
-# Backlit
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/name-on-dark.svg">
+  <img src=".github/name-on-light.svg" alt="Backlit" width="320">
+</picture>
 
 Your video game log. Track what you play, rate it, review it, and see what other people think.
 
