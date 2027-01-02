@@ -18,7 +18,7 @@ import app.backlit.ui.FaintGames
 import app.backlit.ui.FaintLines
 import app.backlit.ui.FaintPeople
 import app.backlit.ui.FaintPosts
-import app.backlit.ui.Glow
+import app.backlit.ui.Ground
 import app.backlit.ui.ScoreNumeral
 import app.backlit.ui.Waiting
 import app.backlit.ui.exactly
@@ -523,9 +523,9 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         var at = 0L
         for (stop in listOf(160L, 640L, 1500L, 2100L, 3000L)) { ui.mainClock.advanceTimeBy(stop - at); at = stop; captureScreenRoboImage("build/screens/${look.name.lowercase()}/finishing-$stop.png") }
         org.junit.Assert.assertTrue("It stays until it is closed", there())
-        ui.mainClock.autoAdvance = true; ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitForIdle(); org.junit.Assert.assertFalse(there()); waitFor("Library"); shoot("aurora-playing-now")
-        shelf("All"); shoot("aurora-library")
-        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("aurora-game")
+        ui.mainClock.autoAdvance = true; ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitForIdle(); org.junit.Assert.assertFalse(there()); waitFor("Library"); shoot("slate-playing-now")
+        shelf("All"); shoot("slate-library")
+        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("slate-game")
     }
 
     /** The faint shapes that hold a place, and a score halfway between two others. */
@@ -534,7 +534,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
             ui.waitForIdle()
             var tenths by androidx.compose.runtime.mutableIntStateOf(87)
             scenario.onActivity { it.setContent { BacklitTheme(if (look != Look.LIGHT) ThemeChoice.DARK else ThemeChoice.LIGHT) { androidx.compose.foundation.layout.Box {
-                Glow()
+                Ground()
                 androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = 20.dp, vertical = 48.dp), Arrangement.spacedBy(24.dp)) {
                     ScoreNumeral(tenths, "out of 10", 64)
                     listOf<@androidx.compose.runtime.Composable () -> Unit>({ FaintLines(1f, .94f, .98f, .56f) }, { FaintGames(2) }, { FaintPeople(1) }, { FaintPosts(1) }).forEach { Waiting("Looking", rememberWait(), shapes = it) }

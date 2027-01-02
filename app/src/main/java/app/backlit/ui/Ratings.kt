@@ -235,7 +235,7 @@ fun ReviewsScreen(model: BacklitViewModel, state: AppState, title: String, open:
         .let { if (order == Order29.POPULAR) it.popular(people).closest(alike) else it.sortedByDescending(Post::at) }
     val wait = rememberWait()
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding().imePadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "head") {
                 PageHeader(tr("Reviews"), back) { if (search == null) RoundAction(Icons.Search, tr("Search the reviews"), { search = "" }) }
@@ -327,7 +327,7 @@ internal fun ShelfScreen(model: BacklitViewModel, state: AppState, people: Socia
     LaunchedEffect(shelf == null) { if (shelf == null) back() }
     if (shelf == null) return
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "\u0000head") { PageHeader(shelf.label, back); Muted("${if (did == people.known.me) tr("You") else people.person(did).short}, ${gameCount(shelf.size)}", Modifier.padding(bottom = 8.dp), Backlit.body) }
             items(shelf.games) { game ->

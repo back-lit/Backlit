@@ -373,7 +373,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     if (gone) LaunchedEffect(Unit) { back() }
     if (post == null) {
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Glow()
+            Ground()
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().systemBarsPadding().padding(horizontal = 20.dp)) { PageHeader("", back); Muted(tr("Getting the post"), Modifier.padding(top = 16.dp), Backlit.body) }
         }
         return
@@ -415,8 +415,8 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
     val lead = if (game) post.title to post.cover else post.games.firstOrNull()?.let { it.title to it.cover }
     val art = lead?.let { (title, cover) -> artOf(model, mine, title, cover, post) }
     val own = if (game) mine.find(post.title)?.game else null
-    LightOf(art) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }.underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // A list has its own covers on top, and no picture that only stands for one of its games.
@@ -494,7 +494,7 @@ fun PostScreen(model: BacklitViewModel, state: AppState, uri: String, write: Boo
             RoundAction(Icons.Back, tr("Back"), back, onArt = game && art != null)
             PersonMenu(model, people, by, post, reviewOf(mine, post, open), onArt = game && art != null, gone = back)
         }
-    } }
+    }
 }
 
 @Composable

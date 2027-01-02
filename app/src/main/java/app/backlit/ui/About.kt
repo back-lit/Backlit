@@ -162,7 +162,7 @@ internal fun Screenshots(urls: List<String>, first: Int, noun: String = tr("Scre
         val pages = rememberPagerState(first) { urls.size }
         var zoomed by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalCovered provides null) { Glow() }
+            Ground()
             HorizontalPager(pages, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->
                 Zoomable(fullSize(urls[page]), tr("{1} {2} of {3}", noun, page + 1, urls.size), page == pages.currentPage) { zoomed = it }
             }

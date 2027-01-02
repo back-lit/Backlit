@@ -394,7 +394,7 @@ const scene = (all, place) => {
   const next = () => { const src = left.shift(); if (src) e.replaceChildren(el('img', { alt: '', src, decoding: 'async', onload() { if (this.naturalHeight > this.naturalWidth && !place) e.classList.add('tall'); if (place) { this.style.objectPosition = place.x + '% ' + place.y + '%'; this.style.transform = 'scale(' + place.zoom / 100 + ')'; this.style.transformOrigin = this.style.objectPosition } this.classList.add('on') }, onerror: next })); else e.classList.add('bare') }
   next(); return e
 }
-/** The picture across the head of a page. It runs out into the aurora. */
+/** The picture across the head of a page. It runs out into the slate. */
 const banner = (all, place) => { const s = scene(all, place); s.classList.add('banner'); return s }
 const fan = (by, games) => el('div', { class: 'fan', 'aria-hidden': 'true' }, games.map((g, i, all) => { const off = i - (all.length - 1) / 2, a = art(g.title, picture(by, g.cover)); a.style.transform = `translate(${72 * off}px, ${6 * off * off}px) rotate(${off * 6}deg)`; return a }))
 const strip = (by, games, kind) => el('div', kind || 'four', games.map(g => el('a', { href: toGame(g.title) }, art(g.title, picture(by, g.cover), g.score, true))))
@@ -821,33 +821,6 @@ const leaning = () => {
   box.append(plane); new ResizeObserver(fill).observe(box); return box
 }
 
-/** The aurora from the app: three curtains of light, one behind the other. The hem of each is a slow wave, the light above it thins out, and soft folds wander along it. */
-const aurora = () => {
-  const CURTAINS = [[.74, .46, 3.6, .042, .34, .70, 3, 4, 1], [.47, .42, 5.2, -.056, .24, .95, 17, 0, 1], [.22, .34, 6.8, .074, .16, .95, 29, 2, 3]], COLORS = [[62, 116, 232], [143, 132, 247], [76, 156, 242], [169, 180, 251], [91, 85, 214]], FINE = 240
-  const c = $('sky'), ink = c.getContext('2d'), day = matchMedia('(prefers-color-scheme: light)'), wave = t => Math.sin(t * 2 * Math.PI), ease = x => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x) }
-  const lot = (i, salt) => { let h = Math.imul(i, 374761393) + Math.imul(salt, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 0xffffff) / 16777216 }, noise = (x, salt) => { const i = Math.floor(x), a = lot(i, salt); return a + (lot(i + 1, salt) - a) * ease(x - i) }
-  const hems = new Float32Array(FINE), rays = new Float32Array(FINE); let image, last = 0, busy = Date.now()
-  const paint = s => {
-    const wide = innerWidth > innerHeight ? 144 : 84, high = Math.max(24, Math.round(wide * innerHeight / innerWidth)), tall = high / wide, light_ = day.matches, ground = light_ ? [230, 232, 236] : [9, 10, 12], most = light_ ? .62 : .52, spread = Math.min(2.4, Math.max(1, 2 / tall))
-    if (c.width !== wide || c.height !== high || !image) { c.width = wide; c.height = high; image = ink.createImageData(wide, high) }
-    const d = image.data; for (let i = 0; i < d.length; i += 4) { d[i] = ground[0]; d[i + 1] = ground[1]; d[i + 2] = ground[2]; d[i + 3] = 255 }
-    for (const [hang, reach_, folds, drift, lean, strength, salt, hem, top] of CURTAINS) {
-      for (let i = 0; i < FINE; i++) { const u = (i / (FINE - 1) * 2 - .5) * spread, along = u * folds + s * drift + .7 * wave(u * .8 - s / 33 + salt * .23); hems[i] = tall * (hang + .075 * wave(u * .62 + s / 44 + salt * .31) + .035 * wave(u * 1.7 - s / 26 + salt * .17)); rays[i] = .05 + .95 * ease((.70 * noise(along, salt) + .30 * noise(along * 2.7 + 9, salt + 5) - .22) / .56) }
-      const reach = reach_ * tall, A = COLORS[hem], B = COLORS[top]
-      for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
-        const px = (x + .5) / wide, py = (y + .5) / wide, u = Math.min(1, Math.max(0, (px + (py / tall - .5) * lean + .5) / 2)) * (FINE - 1), k = Math.min(FINE - 2, u | 0), f = u - k, up = hems[k] + (hems[k + 1] - hems[k]) * f - py
-        const glow = up >= 0 ? Math.exp(-up / reach * 1.9) : Math.exp(-((up / (.085 * tall)) ** 2)), much = Math.min(1, glow * (rays[k] + (rays[k + 1] - rays[k]) * f) * strength * (.3 + .7 * ease(px * 1.25))); if (much < .004) continue
-        const i = (y * wide + x) * 4, t = Math.min(1, Math.max(0, up / reach * 1.1)), m = much * most; for (let n = 0; n < 3; n++) d[i + n] += (A[n] + (B[n] - A[n]) * t - d[i + n]) * m
-      }
-    }
-    ink.putImageData(image, 0, 0)
-  }
-  // It rests when nobody is looking, and after two minutes without a touch.
-  const step = t => { if (!calm.matches) requestAnimationFrame(step); if (document.hidden || Date.now() - busy > 120000 || t - last < 50) return; last = t; paint(t / 1000 + 40) }
-  for (const e of ['pointermove', 'scroll', 'keydown', 'touchstart']) addEventListener(e, () => { busy = Date.now() }, { passive: true })
-  addEventListener('resize', () => paint(last / 1000 + 40)); day.addEventListener('change', () => paint(last / 1000 + 40)); paint(40); requestAnimationFrame(step)
-}
-
 %CSV%
 %LIBRARY%
 const begin = async () => {
@@ -875,7 +848,7 @@ const begin = async () => {
   if (me) { const s = await kept('session'); if (s && s.did === me) { S.me = me; S.scope = s.scope || '' } else shelf('me', null) }
   // Whoever has a library here can open it without a connection too. That takes a copy of this page in the browser.
   if (S.me && navigator.serviceWorker) navigator.serviceWorker.register('offline.js').catch(none)
-  aurora(); if (!S.me) latest().catch(none)
+  if (!S.me) latest().catch(none)
   const first = asked()[0]
   if (S.me) { const all = settle(S.me); if (first === 'home' && shelf('feed') !== 'following') { document.body.classList.add('in'); $('hello').hidden = true } await all }
   await render()

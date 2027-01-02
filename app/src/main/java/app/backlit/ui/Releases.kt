@@ -42,8 +42,8 @@ fun ReleasesScreen(model: BacklitViewModel, state: AppState, openGame: (Long, St
     val today = LocalDate.now().toEpochDay()
     val seen = remember(state.seen, today) { Releases(state.seen, today) }
     val next = seen.next
-    LightOf(next?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item { PageHeader(tr("Release calendar"), back) }
             if (next == null && seen.out.isEmpty() && seen.undated.isEmpty()) {
@@ -75,7 +75,7 @@ fun ReleasesScreen(model: BacklitViewModel, state: AppState, openGame: (Long, St
                 }
             }
         }
-    } }
+    }
 }
 
 @Composable

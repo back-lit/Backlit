@@ -106,67 +106,65 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds wha
         return
     }
     val close = { change(null) }
-    androidx.compose.runtime.key(sheet) { LightOf(model.covers.art(entry.game)) {
-        // A sheet is easily swiped away. What was typed on it is there when it opens again, until it was saved.
-        val draft = remember { Draft() }
-        val name = "${sheet.kind} ${sheet.id}"
-        val activity = androidx.activity.compose.LocalActivity.current
-        // Turning the phone closes it as well, and it comes back at once.
-        DisposableEffect(Unit) { onDispose { if (!draft.typed && activity?.isChangingConfigurations != true) kept.removeState(name) } }
-        SheetFrame(close) { slide -> CompositionLocalProvider(LocalDraft provides draft) { kept.SaveableStateProvider(name) {
-            val leave = { draft.saved = true; slide() }
-            when (sheet.kind) {
-                Sheet.Kind.LOG -> {
-                    val timer = state.preferences.timer?.takeIf { it.gameId == entry.game.id }
-                    val source = state.preferences.countedBy(entry)
-                    if (source != null && timer == null) NoteForm(model, entry, source, state.preferences.askAfter) { model.note(entry.game.id, it, source); leave() }
-                    else SessionForm(
-                        model, entry, null,
-                        { made, _ -> if (timer == null) model.log(entry.game.id, made.playedOn, made.minutes, made.note, made.photoFiles, made.feel) else model.logTimer(entry.game.id, made.playedOn, made.minutes, made.note, made.photoFiles, made.feel); leave() },
-                        timer = timer, forget = { model.dropTimer(); leave() },
-                    )
-                }
-                Sheet.Kind.SESSION -> {
-                    val session = entry.playthroughs.flatMap { it.sessions }.first { it.id == sheet.id }
-                    SessionForm(
-                        model, entry, session,
-                        { made, away -> if (away == null) model.update(entry.game.id, made) else model.split(entry.game.id, made, away); leave() },
-                        { model.delete(entry.game.id, session); leave() },
-                    )
-                }
-                // These have a page of their own.
-                Sheet.Kind.FINISH, Sheet.Kind.RATE -> Unit
-                Sheet.Kind.START -> StartForm(entry, state) { model.start(entry.game.id, it); leave() }
-                Sheet.Kind.PLAYTHROUGH -> PlaythroughForm(
-                    entry, sheet.id,
-                    save = { model.update(it); leave() },
-                    delete = { model.deletePlaythrough(entry.game.id, sheet.id); leave() },
-                    openSession = { change(Sheet(Sheet.Kind.SESSION, it)) },
+    androidx.compose.runtime.key(sheet) { // A sheet is easily swiped away. What was typed on it is there when it opens again, until it was saved.
+    val draft = remember { Draft() }
+    val name = "${sheet.kind} ${sheet.id}"
+    val activity = androidx.activity.compose.LocalActivity.current
+    // Turning the phone closes it as well, and it comes back at once.
+    DisposableEffect(Unit) { onDispose { if (!draft.typed && activity?.isChangingConfigurations != true) kept.removeState(name) } }
+    SheetFrame(close) { slide -> CompositionLocalProvider(LocalDraft provides draft) { kept.SaveableStateProvider(name) {
+        val leave = { draft.saved = true; slide() }
+        when (sheet.kind) {
+            Sheet.Kind.LOG -> {
+                val timer = state.preferences.timer?.takeIf { it.gameId == entry.game.id }
+                val source = state.preferences.countedBy(entry)
+                if (source != null && timer == null) NoteForm(model, entry, source, state.preferences.askAfter) { model.note(entry.game.id, it, source); leave() }
+                else SessionForm(
+                    model, entry, null,
+                    { made, _ -> if (timer == null) model.log(entry.game.id, made.playedOn, made.minutes, made.note, made.photoFiles, made.feel) else model.logTimer(entry.game.id, made.playedOn, made.minutes, made.note, made.photoFiles, made.feel); leave() },
+                    timer = timer, forget = { model.dropTimer(); leave() },
                 )
-                Sheet.Kind.DROP -> DropForm(entry) { reason ->
-                    if (entry.game.shelf == Shelf.DROPPED) model.setDropReason(entry.game.id, reason) else model.drop(entry.game.id, today(), reason)
-                    leave()
-                }
-                Sheet.Kind.PARTS -> PartsForm(entry.game) { p, moods, pace -> model.setParts(entry.game.id, p[0], p[1], p[2], p[3]); model.setFeel(entry.game.id, moods, pace); leave() }
-                Sheet.Kind.PARENT -> ParentForm(model, entry.game, state.entries) { model.setParent(entry.game.id, it); leave() }
-                Sheet.Kind.MATCH -> MatchForm(model, entry) { model.rematch(entry, it); leave() }
-                Sheet.Kind.MERGE -> CombineForm(model, entry, state.entries) { keep, gone -> model.merge(keep, gone); leave() }
-                Sheet.Kind.LINKS -> LinksForm(model, entry.game, leave)
-                Sheet.Kind.STEP -> entry.steps.first { it.id == sheet.id }.let { step -> StepForm(step, entry.game.title, { model.update(it); leave() }, { model.delete(step); leave() }) }
-                Sheet.Kind.QUICK -> QuickForm(model, entry, state.preferences.countedBy(entry) != null, null, change)
-                Sheet.Kind.HELD -> QuickForm(model, entry, state.preferences.countedBy(entry) != null, { model.choose(setOf(entry.game.id)); leave() }, change)
-                Sheet.Kind.RELEASE -> ReleaseForm(model, entry.game, leave)
-                Sheet.Kind.PROGRESS -> ProgressForm(model, entry.game) { model.setProgress(entry.game.id, it); leave() }
-                Sheet.Kind.COPY -> CopyForm(entry) { all, facts -> model.setCopy(entry.game.id, all.first().platform, all.first().ownership, facts, all.drop(1)); leave() }
-                Sheet.Kind.LISTS -> ListsForm(entry.without(state.preferences.hidden), state) { model.setLists(entry.game.id, it); leave() }
-                Sheet.Kind.DETAILS -> {
-                    DetailsForm(model, entry.game, tr("Edit details"), tr("Save")) { model.update(it); leave() }
-                    MoreDetails(entry.game) { change(Sheet(it, entry.game.id)) }
-                }
-                Sheet.Kind.COVER -> CoverForm(model, entry, state.preferences.gridKey.isNotEmpty(), leave)
             }
-        } } }
-    } }
+            Sheet.Kind.SESSION -> {
+                val session = entry.playthroughs.flatMap { it.sessions }.first { it.id == sheet.id }
+                SessionForm(
+                    model, entry, session,
+                    { made, away -> if (away == null) model.update(entry.game.id, made) else model.split(entry.game.id, made, away); leave() },
+                    { model.delete(entry.game.id, session); leave() },
+                )
+            }
+            // These have a page of their own.
+            Sheet.Kind.FINISH, Sheet.Kind.RATE -> Unit
+            Sheet.Kind.START -> StartForm(entry, state) { model.start(entry.game.id, it); leave() }
+            Sheet.Kind.PLAYTHROUGH -> PlaythroughForm(
+                entry, sheet.id,
+                save = { model.update(it); leave() },
+                delete = { model.deletePlaythrough(entry.game.id, sheet.id); leave() },
+                openSession = { change(Sheet(Sheet.Kind.SESSION, it)) },
+            )
+            Sheet.Kind.DROP -> DropForm(entry) { reason ->
+                if (entry.game.shelf == Shelf.DROPPED) model.setDropReason(entry.game.id, reason) else model.drop(entry.game.id, today(), reason)
+                leave()
+            }
+            Sheet.Kind.PARTS -> PartsForm(entry.game) { p, moods, pace -> model.setParts(entry.game.id, p[0], p[1], p[2], p[3]); model.setFeel(entry.game.id, moods, pace); leave() }
+            Sheet.Kind.PARENT -> ParentForm(model, entry.game, state.entries) { model.setParent(entry.game.id, it); leave() }
+            Sheet.Kind.MATCH -> MatchForm(model, entry) { model.rematch(entry, it); leave() }
+            Sheet.Kind.MERGE -> CombineForm(model, entry, state.entries) { keep, gone -> model.merge(keep, gone); leave() }
+            Sheet.Kind.LINKS -> LinksForm(model, entry.game, leave)
+            Sheet.Kind.STEP -> entry.steps.first { it.id == sheet.id }.let { step -> StepForm(step, entry.game.title, { model.update(it); leave() }, { model.delete(step); leave() }) }
+            Sheet.Kind.QUICK -> QuickForm(model, entry, state.preferences.countedBy(entry) != null, null, change)
+            Sheet.Kind.HELD -> QuickForm(model, entry, state.preferences.countedBy(entry) != null, { model.choose(setOf(entry.game.id)); leave() }, change)
+            Sheet.Kind.RELEASE -> ReleaseForm(model, entry.game, leave)
+            Sheet.Kind.PROGRESS -> ProgressForm(model, entry.game) { model.setProgress(entry.game.id, it); leave() }
+            Sheet.Kind.COPY -> CopyForm(entry) { all, facts -> model.setCopy(entry.game.id, all.first().platform, all.first().ownership, facts, all.drop(1)); leave() }
+            Sheet.Kind.LISTS -> ListsForm(entry.without(state.preferences.hidden), state) { model.setLists(entry.game.id, it); leave() }
+            Sheet.Kind.DETAILS -> {
+                DetailsForm(model, entry.game, tr("Edit details"), tr("Save")) { model.update(it); leave() }
+                MoreDetails(entry.game) { change(Sheet(it, entry.game.id)) }
+            }
+            Sheet.Kind.COVER -> CoverForm(model, entry, state.preferences.gridKey.isNotEmpty(), leave)
+        }
+    } } } }
 }
 
 /** Whether there are words on a sheet that are written down nowhere else. */

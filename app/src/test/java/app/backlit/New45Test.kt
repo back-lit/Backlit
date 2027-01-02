@@ -98,7 +98,7 @@ class New45Test : SocialScreens(Look.DARK) {
         meanwhile { app.settings.asNew(); app.settings.greet(new = true); app.settings.knownBefore() }; assertEquals("A library came back", emptySet<Extra>(), hidden())
     }
 
-    @Test fun `the aurora rests while the battery saver is on`() {
+    @Test fun `the app goes on while the battery saver comes on`() {
         val power = shadowOf(app.getSystemService(Context.POWER_SERVICE) as PowerManager)
         open { ui.atHome(); power.setIsPowerSaveMode(true); app.sendBroadcast(android.content.Intent(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)); shadowOf(android.os.Looper.getMainLooper()).idle(); ui.waitForIdle(); tab("Library"); waitFor("Find in your library"); power.setIsPowerSaveMode(false) }
     }

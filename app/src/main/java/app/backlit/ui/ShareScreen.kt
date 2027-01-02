@@ -55,25 +55,23 @@ fun ShareScreen(model: BacklitViewModel, entry: GameEntry?, back: () -> Unit) {
     var words by rememberSaveable { mutableStateOf(game.review.isNotBlank()) }
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
-    LightOf(model.covers.art(game), own = true) {
-        val c = Backlit.colors
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Glow()
-            Column(
-                Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-                Arrangement.spacedBy(12.dp),
-            ) {
-                PageHeader(tr("Share card"), back)
-                // The card is clipped only on screen, so the image that is sent has square corners.
-                Box(Modifier.clip(RoundedCornerShape(28.dp))) {
-                    Card(model, entry, words, Modifier.drawWithContent {
-                        layer.record { glow(c); this@drawWithContent.drawContent() }
-                        drawLayer(layer)
-                    })
-                }
-                if (game.review.isNotBlank()) SwitchRow(tr("Include the review"), words, { words = it }, Modifier)
-                MainButton(tr("Share image"), { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "game-${game.id}") } }, Modifier.fillMaxWidth())
+    val c = Backlit.colors
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            PageHeader(tr("Share card"), back)
+            // The card is clipped only on screen, so the image that is sent has square corners.
+            Box(Modifier.clip(RoundedCornerShape(28.dp))) {
+                Card(model, entry, words, Modifier.drawWithContent {
+                    layer.record { drawRect(c.ground); this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                })
             }
+            if (game.review.isNotBlank()) SwitchRow(tr("Include the review"), words, { words = it }, Modifier)
+            MainButton(tr("Share image"), { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "game-${game.id}") } }, Modifier.fillMaxWidth())
         }
     }
 }

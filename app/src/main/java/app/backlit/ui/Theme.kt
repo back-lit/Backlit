@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.backlit.R
-import app.backlit.data.Hues
 import app.backlit.data.ThemeChoice
 
 /** Tokens from BRAND.md. Change them there first. */
@@ -61,8 +60,6 @@ data class Smoke(
     /** [bloom] is a soft light at one end of a pane, and [sheen] fills the inner pane of glass that floats in a thick rim. */
     val bloom: Color = Color.Transparent,
     val sheen: Color = Color.Transparent,
-    /** What the aurora is made of: its own colours, or on a page about one game those of the cover. */
-    val aurora: List<Int> = AuroraColors,
 )
 
 /** A heart that was given. The one colour that no cover changes, so it always reads as a like. */
@@ -71,14 +68,14 @@ val Smoke.rose: Color get() = if (dark) Color(0xFFFF8296) else Color(0xFFB4233F)
 /** The smoke in a bar of liquid glass: as little as the names of the tabs can be read over. */
 val Smoke.liquid: Color get() = if (dark) bar.copy(alpha = .46f) else bar.copy(alpha = .58f)
 
-/** A card is smoked with the ground, so whatever moves behind it stays quiet and its words keep their contrast. */
+/** A card is smoked with the ground, so a picture behind it stays quiet and its words keep their contrast. */
 fun smokeOf(dark: Boolean): Smoke = slate(dark).let {
     if (dark) it.copy(pane = it.pane.compositeOver(it.ground.copy(alpha = SMOKED)), paneLow = it.paneLow.compositeOver(it.ground.copy(alpha = SMOKED))) else it
 }
 
 private const val SMOKED = .48f
 
-/** Slate has no hue of its own: black in the dark theme and white in the light one, so the covers and the aurora are the only colour. */
+/** Slate has no hue of its own: black in the dark theme and white in the light one, so the covers are the only colour. */
 private fun slate(dark: Boolean): Smoke = if (dark) Smoke(
     dark = true,
     ground = Color(0xFF090A0C),
@@ -174,19 +171,9 @@ fun BacklitTheme(choice: ThemeChoice = ThemeChoice.DARK, content: @Composable ()
     Lit(smokeOf(dark), content)
 }
 
-/** Hangs an aurora in the colours of one game behind everything inside. Null leaves it as it is. */
-@Composable
-fun GameLight(aurora: Hues?, content: @Composable () -> Unit) {
-    val c = Backlit.colors
-    Lit(remember(c, aurora) { if (aurora == null) c else c.copy(aurora = auroraOf(aurora)) }, content)
-}
-
 /** Controls that lie on a picture are smoked glass with white ink, in either theme. */
 @Composable
-fun OnArt(content: @Composable () -> Unit) {
-    val aurora = Backlit.colors.aurora
-    Lit(remember(aurora) { smokeOf(dark = true).copy(aurora = aurora) }, content)
-}
+fun OnArt(content: @Composable () -> Unit) = Lit(remember { smokeOf(dark = true) }, content)
 
 @Composable
 private fun Lit(c: Smoke, content: @Composable () -> Unit) {

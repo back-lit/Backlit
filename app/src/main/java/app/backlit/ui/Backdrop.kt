@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -20,52 +21,14 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import app.backlit.data.within
 import coil3.transform.Transformation
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.awaitCancellation
 
-/** How far down the room starts, in pixels, for a page with a picture across its top. Read while drawing, as it follows the scrolling. */
-class RoomBelow { var by: (() -> Float)? by mutableStateOf(null) }
-/** How many pages that stand still have a room of their own. */
-val LocalCovered = staticCompositionLocalOf<MutableIntState?> { null }
-val LocalRoomBelow = staticCompositionLocalOf<RoomBelow?> { null }
-
-/** Lets the room start lower, so that it shows where the picture has faded instead of being hidden by it. */
-private fun Modifier.startingAt(ground: () -> Color, below: () -> Float) = drawWithContent {
-    val down = below()
-    if (down < 1f) return@drawWithContent drawContent()
-    val soft = down.coerceAtMost(140.dp.toPx())
-    drawRect(ground())
-    clipRect { translate(top = down) { this@drawWithContent.drawContent() } }
-    drawRect(Brush.verticalGradient(0f to ground(), 1f to ground().copy(alpha = 0f), startY = down, endY = down + soft), Offset(0f, 0f), Size(size.width, down + soft))
-}
-
-/** The aurora behind everything on a page. On a page about one game it takes the colours of the cover, which run in from the light of the page before. */
+/** The plain slate behind everything on a page. */
 @Composable
-fun Glow(modifier: Modifier = Modifier, below: (() -> Float)? = null) {
-    val light = rememberTurning(Backlit.colors)
-    val shared = LocalRoomBelow.current
-    val covered = LocalCovered.current
-    val page = LocalLifecycleOwner.current.lifecycle
-    // A page is resumed once it has arrived, and no longer is as soon as it starts to leave.
-    if (covered != null) LaunchedEffect(covered, page) { page.repeatOnLifecycle(Lifecycle.State.RESUMED) { covered.intValue++; try { awaitCancellation() } finally { covered.intValue-- } } }
-    Box(modifier.fillMaxSize().startingAt({ light.now().ground }) { (below ?: shared?.by)?.invoke() ?: 0f }) {
-        LivingGlow(light)
-    }
-}
+fun Ground(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(Backlit.colors.ground))
 
 /**
- * What scrolls away under a bar fades out by itself, so the aurora goes on behind the bar. [reach] is how far down the bar comes,
+ * What scrolls away under a bar fades out by itself, so nothing shows through the bar. [reach] is how far down the bar comes,
  * in pixels, and [much] how far the page has gone under it, from 0 to 1.
  */
 internal fun Modifier.fadesTop(reach: Float, much: () -> Float) = drawWithContent {

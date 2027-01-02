@@ -55,7 +55,7 @@ internal fun TogetherScreen(model: BacklitViewModel, state: AppState, people: So
     val both = rememberCommon(state, posts)
     val loved = remember(posts, state.entries) { posts.filter { it.ofGame && (it.tenths ?: 0) >= 80 && mine.find(it.title) == null }.distinctBy { it.about }.sortedByDescending { it.tenths }.take(12) }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             PageHeader("", back)
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

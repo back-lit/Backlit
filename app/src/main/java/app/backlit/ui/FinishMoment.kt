@@ -82,8 +82,8 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
     var picked by rememberSaveable { mutableStateOf<Seen?>(null) }
     val seen = (picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE).takeIf { people.joined && people.signedIn && game.tenths != null && !game.secret }
     var dating by rememberSaveable { mutableStateOf(false) }
-    // It brings its own light, and leaves that of the page beneath as it was. What lies under it is out of reach.
-    CompositionLocalProvider(LocalLastLight provides null) { OnArt {
+    // What lies under it is out of reach.
+    OnArt {
         BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(Shade).pointerInput(Unit) {}.semantics { isTraversalGroup = true; paneTitle = "" }) {
             val high = maxHeight
             val aside = maxWidth >= 720.dp
@@ -128,5 +128,5 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
                 if (!game.secret) RoundAction(Icons.Share, tr("Share"), { leave("share/$id") }, onArt = true)
             }
         }
-    } }
+    }
 }

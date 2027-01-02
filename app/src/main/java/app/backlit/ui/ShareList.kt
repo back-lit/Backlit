@@ -54,25 +54,23 @@ fun ShareListScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) 
     val scope = rememberCoroutineScope()
     val people by model.social.state.collectAsStateWithLifecycle()
     val asImage = { scope.launch { model.share(layer.toImageBitmap().asAndroidBitmap(), "list") }; Unit }
-    LightOf(model.covers.art(games.first().game)) {
-        val c = Backlit.colors
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Glow()
-            Column(
-                Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-                Arrangement.spacedBy(12.dp),
-            ) {
-                PageHeader(tr("Share list"), back) { if (people.signedIn) Pill(tr("Send as image"), asImage) }
-                Box(Modifier.clip(RoundedCornerShape(28.dp))) {
-                    Covers(model, name, games, scores, Modifier.drawWithContent {
-                        layer.record { glow(c); this@drawWithContent.drawContent() }
-                        drawLayer(layer)
-                    })
-                }
-                if (scored) SwitchRow(tr("Show your scores"), scores, { scores = it }, Modifier)
-                if (people.signedIn) ShareBar(model, people) { audience -> scope.launch { model.social.share(name, games, scores, audience, layer.toImageBitmap().asAndroidBitmap(), back) } }
-                else MainButton(tr("Share image"), asImage, Modifier.fillMaxWidth())
+    val c = Backlit.colors
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            PageHeader(tr("Share list"), back) { if (people.signedIn) Pill(tr("Send as image"), asImage) }
+            Box(Modifier.clip(RoundedCornerShape(28.dp))) {
+                Covers(model, name, games, scores, Modifier.drawWithContent {
+                    layer.record { drawRect(c.ground); this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                })
             }
+            if (scored) SwitchRow(tr("Show your scores"), scores, { scores = it }, Modifier)
+            if (people.signedIn) ShareBar(model, people) { audience -> scope.launch { model.social.share(name, games, scores, audience, layer.toImageBitmap().asAndroidBitmap(), back) } }
+            else MainButton(tr("Share image"), asImage, Modifier.fillMaxWidth())
         }
     }
 }

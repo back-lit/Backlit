@@ -99,33 +99,31 @@ internal fun YearPart(
     val review = rememberWorked(model.worked, "year $year", state.entries.size, state.entries) { YearReview(state.entries, year) } ?: return Unready(parts)
     val recap = remember(state.seen, year, month) { Recap(state.seen, year, month.takeIf { it > 0 }) }
 
-    LightOf((recap.most.firstOrNull()?.first ?: review.mostPlayed)?.let { model.covers.art(it.game) }) {
-        val c = Backlit.colors
-        Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { parts() }
-                    if (!recap.empty) IconAction(Icons.Share, if (month == 0) tr("Share this year") else tr("Share this month"), { open("cards/$year/$month") })
-                }
+    val c = Backlit.colors
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { parts() }
+                if (!recap.empty) IconAction(Icons.Share, if (month == 0) tr("Share this year") else tr("Share this month"), { open("cards/$year/$month") })
             }
-            Halves(0.dp) {
-            Sum(model, review, recap, years, { year = it; month = 0 }, { month = it }) { openGame(it, "year") }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
-                if (review.played.isNotEmpty() && state.preferences.shows(Extra.AWARDS)) Column(Modifier.fillMaxWidth().acrylic()) {
-                    OpenRow(tr("Your awards"), null, { awarding = true }, under = tr("Game, story, art and soundtrack of the year"))
-                }
-                GoalsPart(model, state, year, review.finishes)
-                // Standing in for a new year that is still empty, which is when goals are made.
-                val now = LocalDate.now().year
-                if (year < now && year == YearReview.latest(state.entries)) GoalsPart(model, state, now, 0, named = true)
-                if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
-                Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
+        }
+        Halves(0.dp) {
+        Sum(model, review, recap, years, { year = it; month = 0 }, { month = it }) { openGame(it, "year") }
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), Arrangement.spacedBy(12.dp)) {
+            if (review.played.isNotEmpty() && state.preferences.shows(Extra.AWARDS)) Column(Modifier.fillMaxWidth().acrylic()) {
+                OpenRow(tr("Your awards"), null, { awarding = true }, under = tr("Game, story, art and soundtrack of the year"))
             }
-            }
+            GoalsPart(model, state, year, review.finishes)
+            // Standing in for a new year that is still empty, which is when goals are made.
+            val now = LocalDate.now().year
+            if (year < now && year == YearReview.latest(state.entries)) GoalsPart(model, state, now, 0, named = true)
+            if (!complete) Muted(tr("More appears here once you have logged three days and scored three games."), Modifier.padding(4.dp), Backlit.meta)
+            Muted(tr("Hours count logged sessions only."), Modifier.padding(4.dp), Backlit.meta)
+        }
         }
     }
 
-    if (awarding) LightOf(review.mostPlayed?.let { model.covers.art(it.game) }) { SheetFrame({ awarding = false }) { AwardsForm(model, state, year) } }
+    if (awarding) SheetFrame({ awarding = false }) { AwardsForm(model, state, year) }
 }
 
 /** What a year came to, or one month of it: a tap on a month turns everything here to it. */

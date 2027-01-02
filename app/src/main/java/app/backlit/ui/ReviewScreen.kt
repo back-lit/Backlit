@@ -92,60 +92,58 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (text != before) model.keepReview(game.id, text) }
 
     val scroll = rememberScrollState()
-    LightOf(art) {
-        val c = Backlit.colors
-        BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            val above = (maxHeight * .34f).coerceIn(112.dp, 296.dp)
-            Glow()
-            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }.underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ArtHead(art, above) {
-                        GameTitle(game.title, listOf(44, 36, 30, 26))
-                        val facts = joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, entry.lastPlayedOn?.let(::day)?.let { tr("last played {1}", it.midway()) })
-                        if (facts.isNotEmpty()) Muted(facts, Modifier.padding(top = 4.dp))
-                    }
-                    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
-                        var dragged by remember { mutableStateOf<Int?>(null) }
-                        val given = dragged ?: game.tenths
-                        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f).clearAndSetSemantics {}) {
-                                if (given != null) Rolling(given, style = Backlit.numeral(80)) else Muted(tr("Tap or drag to rate"), style = Backlit.body)
-                            }
-                            if (given != null) ScoreSteps(game.tenths ?: given, { model.rate(game.id, it) }, round = true)
-                        }
-                        RatingBlocks(game.tenths, { model.rate(game.id, it) }, onDrag = { dragged = it })
-                        Nearby(game.id, given, Modifier.padding(top = 16.dp), below = true)
-                        // What it was before, once the user has changed their mind about it.
-                        val past = remember(entry.opinions, game.tenths) { entry.opinions.sortedBy { it.id }.let { all -> all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) } } }
-                        if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
-                        BasicTextField(
-                            text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 112.dp).semantics { contentDescription = tr("Review") },
-                            textStyle = Backlit.writing.copy(color = c.ink), cursorBrush = SolidColor(c.edge),
-                            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-                            decorationBox = { field ->
-                                Box {
-                                    if (text.isEmpty()) Muted(tr("What stayed with you?"), style = Backlit.writing)
-                                    field()
-                                }
-                            },
-                        )
-                        if (joined) {
-                            FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                                Chip(spoilers, { spoilers = !spoilers }, tr("Spoilers"), small = true)
-                                if (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done) Chip(done, { done = !done }, tr("Finished"), small = true)
-                            }
-                        }
-                    }
+    val c = Backlit.colors
+    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        val above = (maxHeight * .34f).coerceIn(112.dp, 296.dp)
+        Ground()
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }.underTop(scroll).verticalScroll(scroll).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ArtHead(art, above) {
+                    GameTitle(game.title, listOf(44, 36, 30, 26))
+                    val facts = joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, entry.lastPlayedOn?.let(::day)?.let { tr("last played {1}", it.midway()) })
+                    if (facts.isNotEmpty()) Muted(facts, Modifier.padding(top = 4.dp))
                 }
-                // Who sees it and the way out stay in sight, however long the review gets.
-                Buttons(Modifier.widthIn(max = 600.dp).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
-                    if (joined) SeenRow(people, seen, Modifier.weight(1f)) { picked = it }
-                    MainButton(tr("Save"), { finish(save = true) }, (if (joined) Modifier else Modifier.weight(1f)).heightIn(min = 56.dp))
+                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
+                    var dragged by remember { mutableStateOf<Int?>(null) }
+                    val given = dragged ?: game.tenths
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).clearAndSetSemantics {}) {
+                            if (given != null) Rolling(given, style = Backlit.numeral(80)) else Muted(tr("Tap or drag to rate"), style = Backlit.body)
+                        }
+                        if (given != null) ScoreSteps(game.tenths ?: given, { model.rate(game.id, it) }, round = true)
+                    }
+                    RatingBlocks(game.tenths, { model.rate(game.id, it) }, onDrag = { dragged = it })
+                    Nearby(game.id, given, Modifier.padding(top = 16.dp), below = true)
+                    // What it was before, once the user has changed their mind about it.
+                    val past = remember(entry.opinions, game.tenths) { entry.opinions.sortedBy { it.id }.let { all -> all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) } } }
+                    if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
+                    BasicTextField(
+                        text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 112.dp).semantics { contentDescription = tr("Review") },
+                        textStyle = Backlit.writing.copy(color = c.ink), cursorBrush = SolidColor(c.edge),
+                        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+                        decorationBox = { field ->
+                            Box {
+                                if (text.isEmpty()) Muted(tr("What stayed with you?"), style = Backlit.writing)
+                                field()
+                            }
+                        },
+                    )
+                    if (joined) {
+                        FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                            Chip(spoilers, { spoilers = !spoilers }, tr("Spoilers"), small = true)
+                            if (game.shelf == Shelf.PLAYING || game.shelf == Shelf.FINISHED && done) Chip(done, { done = !done }, tr("Finished"), small = true)
+                        }
+                    }
                 }
             }
-            val reach = with(LocalDensity.current) { (above * .7f).toPx() }
-            val onArt by remember(reach) { derivedStateOf { scroll.value < reach } }
-            FloatingTop { RoundAction(Icons.Back, tr("Back"), leave, onArt = onArt) }
+            // Who sees it and the way out stay in sight, however long the review gets.
+            Buttons(Modifier.widthIn(max = 600.dp).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
+                if (joined) SeenRow(people, seen, Modifier.weight(1f)) { picked = it }
+                MainButton(tr("Save"), { finish(save = true) }, (if (joined) Modifier else Modifier.weight(1f)).heightIn(min = 56.dp))
+            }
         }
+        val reach = with(LocalDensity.current) { (above * .7f).toPx() }
+        val onArt by remember(reach) { derivedStateOf { scroll.value < reach } }
+        FloatingTop { RoundAction(Icons.Back, tr("Back"), leave, onArt = onArt) }
     }
 }

@@ -45,8 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 @Composable
 private fun Page(art: GameArt? = null, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
     val scroll = rememberScrollState()
-    val under = with(LocalDensity.current) { UNDER.toPx() }
-    Glow(below = if (art == null) null else ({ (under - scroll.value).coerceAtLeast(0f) }))
+    Ground()
     if (art != null) Banner(art) { scroll.value.toFloat() }
     Column(Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(scroll).systemBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp), content = content)
 }
@@ -137,7 +136,7 @@ fun PersonShares(model: BacklitViewModel, did: String, what: String, open: (Stri
     val mine = rememberMine(state)
     val posts = people.postsBy(did).filter { if (what == "lists") it.kind == Kind.LIST else it.words.isNotEmpty() }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { PageHeader(if (what == "lists") tr("Lists") else tr("Reviews"), back) }
             items(posts, { it.uri }) { PostCard(model, people, mine, it, open) }
@@ -155,7 +154,7 @@ fun ListsScreen(model: BacklitViewModel, open: (String) -> Unit, back: () -> Uni
     val saved = remember { people.saved }
     val rest = people.lists.filter { l -> saved.none { it.uri == l.uri } }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { PageHeader(tr("Lists"), back) }
             if (saved.isNotEmpty()) item { SectionTitle(tr("Saved")) }

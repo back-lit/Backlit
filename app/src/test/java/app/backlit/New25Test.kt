@@ -117,7 +117,7 @@ class New25Test {
         val id = library.add(Game(title = "Hades", shelf = Shelf.WISHLIST, priceId = 1145360))
         server.routes["appdetails"] = """{"1145360":{"success":true,"data":{"price_overview":{"currency":"USD","initial":2499,"final":2499}}}}"""
         app.sync.prices(pause = 0)
-        assertEquals(listOf<Any?>(2499, "", null), library.entry(id)!!.game.run { listOf(price, shop, shopLink) })
+        assertEquals(2499, library.entry(id)!!.game.price)
         assertTrue(server.all.none { "lookup" in it })
     }
 

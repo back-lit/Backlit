@@ -32,6 +32,7 @@ msgstr ""
 #. {1} is game.title
 #. {1} is exactly(gap.minutes)
 #. {1} is games(picked.size)
+#. {1} is games(more)
 #. {1} is games(games.size)
 #. {1} is games(added)
 #: BacklitViewModel.kt
@@ -96,6 +97,7 @@ msgstr ""
 #. {1} is entry.game.title
 #. {2} is score(tenths)
 #. {1} is game.title
+#. {2} is score(it)
 #: BacklitViewModel.kt
 msgid "{1} now has {2}"
 msgstr ""
@@ -218,6 +220,24 @@ msgid "Progress removed"
 msgstr ""
 
 #: BacklitViewModel.kt
+msgid "Made private"
+msgstr ""
+
+#: BacklitViewModel.kt
+msgid "No longer private"
+msgstr ""
+
+#. {1} is entry.game.title
+#: BacklitViewModel.kt
+msgid "Only you see {1} now"
+msgstr ""
+
+#. {1} is entry.game.title
+#: BacklitViewModel.kt
+msgid "{1} is no longer private"
+msgstr ""
+
+#: BacklitViewModel.kt
 msgid "Your copy changed"
 msgstr ""
 
@@ -237,13 +257,13 @@ msgstr ""
 msgid "Playthrough started"
 msgstr ""
 
+#: BacklitViewModel.kt
+msgid "Session logged"
+msgstr ""
+
 #. {1} is exactly(minutes)
 #: BacklitViewModel.kt PlayTimer.kt
 msgid "Session logged, {1}"
-msgstr ""
-
-#: BacklitViewModel.kt
-msgid "Session logged"
 msgstr ""
 
 #: BacklitViewModel.kt
@@ -273,6 +293,10 @@ msgstr ""
 
 #: BacklitViewModel.kt
 msgid "Moved to Finished"
+msgstr ""
+
+#: BacklitViewModel.kt
+msgid "Finish date changed"
 msgstr ""
 
 #: BacklitViewModel.kt
@@ -477,6 +501,14 @@ msgid "Install now"
 msgstr ""
 
 #: BacklitViewModel.kt
+msgid "Your games"
+msgstr ""
+
+#: BacklitViewModel.kt
+msgid "Added on the tour"
+msgstr ""
+
+#: BacklitViewModel.kt
 msgid "Added from this phone"
 msgstr ""
 
@@ -521,18 +553,6 @@ msgstr ""
 
 #: BacklitViewModel.kt
 msgid "All its games deleted"
-msgstr ""
-
-#: BacklitViewModel.kt
-msgid "Backlit cannot keep access to that folder. Choose another"
-msgstr ""
-
-#: BacklitViewModel.kt
-msgid "The backup could not be written. Choose another folder"
-msgstr ""
-
-#: BacklitViewModel.kt
-msgid "Weekly backup is on"
 msgstr ""
 
 #: BacklitViewModel.kt
@@ -586,13 +606,11 @@ msgid "That is not a Backlit export. Your library was not changed"
 msgstr ""
 
 #: BacklitViewModel.kt
+msgctxt "With: {n} games imported"
 msgid "1 game imported"
-msgstr ""
-
-#. {1} is count
-#: BacklitViewModel.kt
-msgid "{1} games imported"
-msgstr ""
+msgid_plural "{n} games imported"
+msgstr[0] ""
+msgstr[1] ""
 
 #: BacklitViewModel.kt Challenges.kt SocialModel.kt Vault.kt
 msgctxt "With: {n} games"
@@ -610,7 +628,8 @@ msgid "Where you left off"
 msgstr ""
 
 #. {1} is exactly(session.minutes)
-#: Evening.kt
+#. {1} is money(game.price, game.currency)
+#: Evening.kt GameScreen.kt
 msgid "{1} on Steam"
 msgstr ""
 
@@ -656,7 +675,7 @@ msgstr ""
 msgid "Add a note"
 msgstr ""
 
-#: HomeWidget.kt QuickSheet.kt Timer.kt strings.xml
+#: HomeWidget.kt QuickSheet.kt strings.xml
 msgid "Log session"
 msgstr ""
 
@@ -678,7 +697,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: HomeWidget.kt PlayTimer.kt HomeScreens.kt Timer.kt
+#: HomeWidget.kt PlayTimer.kt HomeScreens.kt
 msgid "Resume"
 msgstr ""
 
@@ -686,7 +705,7 @@ msgstr ""
 msgid "Note"
 msgstr ""
 
-#: HomeWidget.kt strings.xml
+#: HomeWidget.kt HomeFeed.kt strings.xml
 msgid "Start"
 msgstr ""
 
@@ -747,7 +766,11 @@ msgstr ""
 msgid "Just started"
 msgstr ""
 
-#. {1} is entry.game.title
+#: PhotoActivity.kt
+msgid "Picture added"
+msgstr ""
+
+#. {1} is entry?.game?.title ?: title
 #: PhotoActivity.kt
 msgid "Added to your log of {1}"
 msgstr ""
@@ -757,15 +780,15 @@ msgstr ""
 msgid "About {1} left to finish"
 msgstr ""
 
-#: PlayTimer.kt HomeScreens.kt SeriesScreen.kt
+#: PlayTimer.kt SeriesScreen.kt
 msgid "Playing now"
 msgstr ""
 
-#: PlayTimer.kt HomeScreens.kt Timer.kt
+#: PlayTimer.kt HomeScreens.kt
 msgid "Stop and log"
 msgstr ""
 
-#: PlayTimer.kt HomeScreens.kt Timer.kt
+#: PlayTimer.kt HomeScreens.kt
 msgid "Pause"
 msgstr ""
 
@@ -808,10 +831,9 @@ msgid "{1} is {2}% off"
 msgstr ""
 
 #. {1} is money(game.price, game.currency)
-#. {2} is game.shop.ifEmpty { "Steam" }
-#. {3} is money(game.fullPrice, game.currency)
+#. {2} is money(game.fullPrice, game.currency)
 #: Reminder.kt
-msgid "{1} on {2}, from {3}"
+msgid "{1} on Steam, from {2}"
 msgstr ""
 
 #: Reminder.kt
@@ -882,6 +904,18 @@ msgid "And 1 more"
 msgid_plural "And {n} more"
 msgstr[0] ""
 msgstr[1] ""
+
+#: Reminder.kt
+msgid "Your account"
+msgstr ""
+
+#: Reminder.kt Following.kt
+msgid "Your Bluesky sign-in has ended"
+msgstr ""
+
+#: Reminder.kt
+msgid "Sign in again to keep saving your library"
+msgstr ""
 
 #. {1} is it.game.title
 #: Shortcuts.kt
@@ -1063,7 +1097,7 @@ msgstr ""
 msgid "SteamGridDB could not be reached. Try again later"
 msgstr ""
 
-#: Model.kt Records.kt SocialModel.kt Ratings.kt
+#: Model.kt Records.kt SocialModel.kt Automatic.kt
 msgid "Playing"
 msgstr ""
 
@@ -1372,6 +1406,14 @@ msgid "10 to 40 hours"
 msgstr ""
 
 #: Picks.kt
+msgid "Fits this weekend"
+msgstr ""
+
+#: Picks.kt
+msgid "Before the next release"
+msgstr ""
+
+#: Picks.kt
 msgid "Anything"
 msgstr ""
 
@@ -1647,7 +1689,7 @@ msgstr ""
 #. {2} is scores
 #. {1} is names[0]
 #. {2} is names[1]
-#: Records.kt SocialModel.kt ActivityScreen.kt
+#: Records.kt SocialModel.kt ActivityScreen.kt Ratings.kt
 msgid "{1} and {2}"
 msgstr ""
 
@@ -1745,6 +1787,13 @@ msgstr ""
 #: SocialModel.kt
 msgid "This post is not there any more"
 msgstr ""
+
+#: SocialModel.kt
+msgctxt "With: {n} posts deleted"
+msgid "Post deleted"
+msgid_plural "{n} posts deleted"
+msgstr[0] ""
+msgstr[1] ""
 
 #: SocialModel.kt
 msgid "Deleted here and on Bluesky"
@@ -1846,8 +1895,7 @@ msgid "On my wishlist:"
 msgstr ""
 
 #. {1} is it
-#. {1} is game.shop
-#: SocialModel.kt HomeFeed.kt HomeScreens.kt
+#: SocialModel.kt
 msgid "on {1}"
 msgstr ""
 
@@ -1936,6 +1984,10 @@ msgstr ""
 
 #: About.kt
 msgid "View on IGDB"
+msgstr ""
+
+#: About.kt
+msgid "From Wikipedia, CC BY-SA 4.0"
 msgstr ""
 
 #: About.kt
@@ -2052,7 +2104,9 @@ msgstr ""
 
 #. {1} is names[0]
 #. {2} is names.size - 1
-#: ActivityScreen.kt
+#. {1} is wanting[0].short
+#. {2} is wanting.size - 1
+#: ActivityScreen.kt Ratings.kt
 msgid "{1} and {2} others"
 msgstr ""
 
@@ -2160,7 +2214,13 @@ msgstr ""
 msgid "In library"
 msgstr ""
 
+#. {1} is game.title
+#. {2} is shelfFor(game, last ?: Shelf.BACKLOG).label
 #: AddScreen.kt
+msgid "Add {1} to {2}"
+msgstr ""
+
+#: AddScreen.kt TourScreen.kt
 msgid "No connection"
 msgstr ""
 
@@ -2189,11 +2249,19 @@ msgid "Console games may be missing"
 msgstr ""
 
 #: AddScreen.kt
+msgid "Some games may be missing"
+msgstr ""
+
+#: AddScreen.kt
 msgid "RAWG is not responding"
 msgstr ""
 
 #: AddScreen.kt
 msgid "The games database did not answer. Tap to try again"
+msgstr ""
+
+#: AddScreen.kt
+msgid "A store did not answer. Tap to try again"
 msgstr ""
 
 #. {1} is if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")
@@ -2257,12 +2325,14 @@ msgstr ""
 msgid "Choose where from"
 msgstr ""
 
-#: AddScreen.kt Banner.kt FeedPost.kt Looking.kt
+#: AddScreen.kt Banner.kt FeedPost.kt HomeFeed.kt
 msgid "Open game"
 msgstr ""
 
-#: AddScreen.kt Following.kt
-msgid "Add to your backlog"
+#. {1} is to.label
+#. {1} is shelf.label
+#: AddScreen.kt Sheets.kt
+msgid "Add to {1}"
 msgstr ""
 
 #. {1} is tile.title
@@ -2271,9 +2341,10 @@ msgid "{1} is in your library"
 msgstr ""
 
 #. {1} is tile.title
+#. {1} is fresh
 #. {1} is hours(gap.minutes)
 #. {1} is wanted
-#: AddScreen.kt PlayLog.kt TourScreen.kt
+#: AddScreen.kt PhotoForm.kt PlayLog.kt TourScreen.kt
 msgid "Add {1}"
 msgstr ""
 
@@ -2361,6 +2432,10 @@ msgstr ""
 msgid "Your copy"
 msgstr ""
 
+#: CardsScreen.kt StatisticsScreen.kt
+msgid "All time"
+msgstr ""
+
 #: CardsScreen.kt FinishMoment.kt GameScreen.kt ShareOnline.kt
 msgid "Share"
 msgstr ""
@@ -2378,6 +2453,17 @@ msgstr ""
 #. {2} is cards.size
 #: CardsScreen.kt
 msgid "Card {1} of {2}"
+msgstr ""
+
+#: CardsScreen.kt
+msgctxt "With: hours played"
+msgid "hour played"
+msgid_plural "hours played"
+msgstr[0] ""
+msgstr[1] ""
+
+#: CardsScreen.kt
+msgid "minutes played"
 msgstr ""
 
 #. {1} is name
@@ -2411,12 +2497,27 @@ msgstr ""
 msgid "Most played"
 msgstr ""
 
+#: CardsScreen.kt
+msgid "of your time went to new games"
+msgstr ""
+
+#: CardsScreen.kt
+msgctxt "With: {n} games you had never played before"
+msgid "1 game you had never played before"
+msgid_plural "{n} games you had never played before"
+msgstr[0] ""
+msgstr[1] ""
+
 #: CardsScreen.kt TourScreen.kt YearScreen.kt
 msgctxt "With: games finished"
 msgid "game finished"
 msgid_plural "games finished"
 msgstr[0] ""
 msgstr[1] ""
+
+#: CardsScreen.kt
+msgid "Your best"
+msgstr ""
 
 #. {1} is name
 #: CardsScreen.kt
@@ -2444,7 +2545,7 @@ msgstr ""
 #. {1} is it
 #. {1} is unit
 #. {1} is hours(entry.minutes)
-#: CardsScreen.kt GamePage.kt GameScreen.kt PlayLog.kt
+#: CardsScreen.kt GamePage.kt GameScreen.kt HomeFeed.kt
 msgid "{1} played"
 msgstr ""
 
@@ -2565,7 +2666,7 @@ msgstr ""
 msgid "The winning try (optional)"
 msgstr ""
 
-#: Checklist.kt
+#: Checklist.kt PhotoForm.kt
 msgid "Note (optional)"
 msgstr ""
 
@@ -2587,7 +2688,7 @@ msgstr ""
 msgid "One more, {1}"
 msgstr ""
 
-#: Components.kt Following.kt GameScreen.kt Matching.kt
+#: Components.kt Following.kt GameScreen.kt NextScreen.kt
 msgid "Back"
 msgstr ""
 
@@ -2756,6 +2857,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. {1} is by.short
+#. {1} is wanting[0].short
 #: FeedPost.kt Following.kt Ratings.kt
 msgid "Open the page of {1}"
 msgstr ""
@@ -2856,20 +2958,17 @@ msgstr ""
 msgid "Select several games"
 msgstr ""
 
-#: Finder.kt SettingsScreen.kt TidyScreen.kt
-msgid "Tidy up"
-msgstr ""
-
-#: Finder.kt
-msgid "Missing covers, platforms and dates"
-msgstr ""
-
-#: Finder.kt
-msgid "Remove all backlog games"
+#: FinishMoment.kt
+msgid "Change the day"
 msgstr ""
 
 #: FinishMoment.kt
 msgid "Finished today"
+msgstr ""
+
+#. {1} is dated(it, end.rough).midway()
+#: FinishMoment.kt
+msgid "Finished {1}"
 msgstr ""
 
 #. {1} is day(it).midway()
@@ -2900,6 +2999,10 @@ msgstr ""
 #. {1} is hours(it)
 #: FinishMoment.kt
 msgid "Your longest day was {1}."
+msgstr ""
+
+#: FinishMoment.kt
+msgid "Post"
 msgstr ""
 
 #: FinishMoment.kt GameScreen.kt
@@ -2933,11 +3036,11 @@ msgid "{1} at {2}"
 msgstr ""
 
 #: Following.kt
-msgid "Your Bluesky sign-in has ended"
+msgid "Sign in again to share, comment and follow."
 msgstr ""
 
 #: Following.kt
-msgid "Sign in again to share, comment and follow."
+msgid "Until then, changes to your library are only on this phone."
 msgstr ""
 
 #: Following.kt People.kt SettingsScreen.kt
@@ -2978,6 +3081,10 @@ msgstr ""
 
 #: Following.kt Ratings.kt
 msgid "Open your copy"
+msgstr ""
+
+#: Following.kt
+msgid "Add to your backlog"
 msgstr ""
 
 #: Following.kt
@@ -3083,7 +3190,7 @@ msgstr[1] ""
 msgid "This cannot be undone."
 msgstr ""
 
-#: Following.kt Selecting.kt
+#: Following.kt GameScreen.kt Selecting.kt
 msgid "Delete"
 msgstr ""
 
@@ -3279,6 +3386,11 @@ msgstr ""
 msgid "Since {1}"
 msgstr ""
 
+#. {1} is day(it).midway()
+#: Format.kt
+msgid "moved from {1}"
+msgstr ""
+
 #: Format.kt GameScreen.kt
 msgid "Out today"
 msgstr ""
@@ -3340,8 +3452,7 @@ msgid "Set progress"
 msgstr ""
 
 #. {1} is game.progress
-#. {1} is it
-#: GamePage.kt HomeScreens.kt
+#: GamePage.kt
 msgid "{1}% through"
 msgstr ""
 
@@ -3372,6 +3483,12 @@ msgstr ""
 
 #: GamePage.kt
 msgid "Times from IGDB"
+msgstr ""
+
+#. {1} is it
+#. {2} is (it * tempo).roundToInt().coerceAtLeast(1)
+#: GamePage.kt
+msgid "Usually {1} h, about {2} h for you"
 msgstr ""
 
 #. {1} is game.typicalHours
@@ -3425,6 +3542,10 @@ msgstr ""
 
 #: GamePage.kt
 msgid "Set copy"
+msgstr ""
+
+#: GamePage.kt
+msgid "Also on"
 msgstr ""
 
 #: GamePage.kt
@@ -3549,11 +3670,24 @@ msgid "{1}% of players have it"
 msgstr ""
 
 #: GamePage.kt
-msgid "How far in are you"
+msgid "How far in are you?"
 msgstr ""
 
 #: GamePage.kt
 msgid "Progress"
+msgstr ""
+
+#. {1} is i + 1
+#: GamePage.kt
+msgid "Copy {1}"
+msgstr ""
+
+#: GamePage.kt
+msgid "Another copy"
+msgstr ""
+
+#: GamePage.kt
+msgid "Remove this copy"
 msgstr ""
 
 #: GamePage.kt MoreForms.kt
@@ -3605,8 +3739,12 @@ msgstr ""
 msgid "Pause the timer"
 msgstr ""
 
-#: GameScreen.kt HomeScreens.kt Timer.kt
+#: GameScreen.kt HomeScreens.kt
 msgid "Start the timer"
+msgstr ""
+
+#: GameScreen.kt
+msgid "Private"
 msgstr ""
 
 #: GameScreen.kt
@@ -3677,21 +3815,9 @@ msgid "Change the release day"
 msgstr ""
 
 #. {1} is money(game.price, game.currency)
-#. {2} is game.shopName
-#. {3} is money(game.fullPrice!!, game.currency)
+#. {2} is money(game.fullPrice!!, game.currency)
 #: GameScreen.kt
-msgid "{1} on {2} now, usually {3}"
-msgstr ""
-
-#. {1} is money(game.price, game.currency)
-#. {2} is game.shopName
-#: GameScreen.kt
-msgid "{1} on {2}"
-msgstr ""
-
-#. {1} is game.shopName
-#: GameScreen.kt HomeScreens.kt
-msgid "Open in {1}"
+msgid "{1} on Steam now, usually {2}"
 msgstr ""
 
 #: GameScreen.kt Sheets.kt
@@ -3743,7 +3869,30 @@ msgid "Stop counting phone play time"
 msgstr ""
 
 #: GameScreen.kt
+msgid "Stop keeping it private"
+msgstr ""
+
+#: GameScreen.kt
+msgid "Keep private"
+msgstr ""
+
+#: GameScreen.kt
 msgid "Delete game"
+msgstr ""
+
+#: GameScreen.kt
+msgctxt "With: Delete your {n} posts about it too?"
+msgid "Delete your post about it too?"
+msgid_plural "Delete your {n} posts about it too?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: GameScreen.kt
+msgid "Others can still see what you shared before."
+msgstr ""
+
+#: GameScreen.kt
+msgid "Keep"
 msgstr ""
 
 #. {1} is year
@@ -3760,6 +3909,7 @@ msgid "New goal"
 msgstr ""
 
 #. {1} is year
+#. {1} is past
 #: GoalsScreen.kt
 msgctxt "With: Finish {n} games in {1}"
 msgid "Finish 1 game in {1}"
@@ -3773,6 +3923,16 @@ msgstr ""
 
 #: GoalsScreen.kt
 msgid "Such as 12 games this year"
+msgstr ""
+
+#. {1} is LocalDate.now().withDayOfYear(1).plusDays(daysFor(done, target, LocalDate.now())).format(dates("LLLL"))
+#: GoalsScreen.kt
+msgid "At this pace you get there by {1}"
+msgstr ""
+
+#. {1} is it
+#: GoalsScreen.kt
+msgid "At this pace it will be {1} by the end of the year"
 msgstr ""
 
 #: GoalsScreen.kt
@@ -3901,6 +4061,15 @@ msgstr ""
 msgid "Line up"
 msgstr ""
 
+#. {1} is it
+#: HomeFeed.kt NextScreen.kt
+msgid "about {1} h"
+msgstr ""
+
+#: HomeFeed.kt
+msgid "Finished last"
+msgstr ""
+
 #: HomeFeed.kt
 msgid "From your wishlist"
 msgstr ""
@@ -3909,25 +4078,6 @@ msgstr ""
 #. {2} is money(game.fullPrice!!, game.currency)
 #: HomeFeed.kt
 msgid "{1}, was {2}"
-msgstr ""
-
-#: HomeScreens.kt
-msgid "no time logged yet"
-msgstr ""
-
-#. {1} is it.replaceFirstChar(Char::lowercase)
-#: HomeScreens.kt
-msgid "time {1}"
-msgstr ""
-
-#. {1} is hours(it / 60 * 60 + if (it < 60) it else 0)
-#: HomeScreens.kt
-msgid "about {1} left"
-msgstr ""
-
-#. {1} is exactly(m)
-#: HomeScreens.kt
-msgid "Log {1} for today"
 msgstr ""
 
 #: HomeScreens.kt
@@ -4034,7 +4184,7 @@ msgid "{1} games and no backup"
 msgstr ""
 
 #: HomeScreens.kt
-msgid "Save a copy every week, to Google Drive or a folder."
+msgid "Save a copy every week, to Google Drive or anywhere else."
 msgstr ""
 
 #: HomeScreens.kt
@@ -4050,14 +4200,17 @@ msgid "Line up games, or let Backlit pick one"
 msgstr ""
 
 #. {1} is game.off
-#. {2} is game.shopName
 #: HomeScreens.kt
-msgid "{1}% off on {2}"
+msgid "{1}% off on Steam"
 msgstr ""
 
 #. {1} is money(game.fullPrice, game.currency)
 #: HomeScreens.kt
 msgid "was {1}"
+msgstr ""
+
+#: HomeScreens.kt
+msgid "Open on Steam"
 msgstr ""
 
 #: HomeScreens.kt QuickSheet.kt
@@ -4121,6 +4274,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. {1} is find.trim()
+#: HomeScreens.kt
+msgid "No title has \"{1}\" in it"
+msgstr ""
+
+#. {1} is find.trim()
 #: HomeScreens.kt Matching.kt MoreForms.kt PickScreen.kt
 msgid "No games match \"{1}\""
 msgstr ""
@@ -4163,7 +4321,16 @@ msgid "Waiting for a sale"
 msgstr ""
 
 #: HomeScreens.kt
-msgid "Also playing"
+msgid "In your notes"
+msgstr ""
+
+#: HomeScreens.kt QuickSheet.kt
+msgid "Finish"
+msgstr ""
+
+#. {1} is exactly(usual)
+#: HomeScreens.kt
+msgid "Log {1} for today"
 msgstr ""
 
 #: HomeScreens.kt Releases.kt
@@ -4340,11 +4507,11 @@ msgid "No app here can open this link"
 msgstr ""
 
 #: Linked.kt
-msgid "Open in your browser"
+msgid "Links"
 msgstr ""
 
 #: Linked.kt
-msgid "Links"
+msgid "Open in your browser"
 msgstr ""
 
 #: Linked.kt Sheets.kt
@@ -4619,22 +4786,6 @@ msgid "Matched now"
 msgstr ""
 
 #: Matching.kt
-msgid "Here twice"
-msgstr ""
-
-#: Matching.kt
-msgid "Nothing is here twice"
-msgstr ""
-
-#: Matching.kt
-msgid "You can also combine two games from the menu on a game's page."
-msgstr ""
-
-#: Matching.kt
-msgid "Combining adds up the hours and keeps every note."
-msgstr ""
-
-#: Matching.kt
 msgid "Combine"
 msgstr ""
 
@@ -4853,6 +5004,11 @@ msgstr ""
 msgid "Length unknown"
 msgstr ""
 
+#. {1} is next.title
+#: NextScreen.kt
+msgid "Before {1} is out"
+msgstr ""
+
 #: NextScreen.kt
 msgid "First in Up next"
 msgstr ""
@@ -4863,11 +5019,6 @@ msgstr ""
 
 #: NextScreen.kt
 msgid "Today, maybe"
-msgstr ""
-
-#. {1} is it
-#: NextScreen.kt
-msgid "about {1} h"
 msgstr ""
 
 #. {1} is people.person(friend.by).short
@@ -4952,32 +5103,6 @@ msgstr ""
 #. {2} is LocalDate.ofEpochDay(seen.doneOn).format(whenDone)
 #: NextScreen.kt
 msgid "At {1} a week, done around {2}"
-msgstr ""
-
-#: NoteSearch.kt
-msgid "Your notes"
-msgstr ""
-
-#: NoteSearch.kt
-msgid "A word you wrote"
-msgstr ""
-
-#: NoteSearch.kt
-msgid "Searches your reviews, session notes and checklists"
-msgstr ""
-
-#. {1} is find.trim()
-#: NoteSearch.kt
-msgid "Nothing you wrote has \"{1}\" in it"
-msgstr ""
-
-#: NoteSearch.kt
-msgid "Found once"
-msgstr ""
-
-#. {1} is found.size
-#: NoteSearch.kt
-msgid "Found {1} times"
 msgstr ""
 
 #. {1} is if (what.service == "Xbox") "OpenXBL" else what.service
@@ -5079,6 +5204,7 @@ msgid "You and {1}"
 msgstr ""
 
 #. {1} is both.agree
+#. {1} is much
 #. {1} is it
 #: People.kt Ratings.kt
 msgid "{1}% alike"
@@ -5109,6 +5235,10 @@ msgstr ""
 
 #: People.kt
 msgid "Looking for people you know"
+msgstr ""
+
+#: People.kt
+msgid "People who score like you"
 msgstr ""
 
 #: People.kt
@@ -5322,22 +5452,15 @@ msgid "That picture could not be opened"
 msgstr ""
 
 #: PhotoForm.kt
-msgid "No games in your library yet"
-msgstr ""
-
-#: PhotoForm.kt
-msgid "Add the game to Backlit first, then share the screenshot again."
-msgstr ""
-
-#: PhotoForm.kt
 msgctxt "With: Which game are these from?"
 msgid "Which game is this from?"
 msgid_plural "Which game are these from?"
 msgstr[0] ""
 msgstr[1] ""
 
+#. {1} is day(it).midway()
 #: PhotoForm.kt
-msgid "No game in your library matches."
+msgid "Taken {1}"
 msgstr ""
 
 #: PhotoForm.kt
@@ -5551,10 +5674,6 @@ msgid "Share your profile"
 msgstr ""
 
 #: ProfileScreen.kt
-msgid "Search your notes"
-msgstr ""
-
-#: ProfileScreen.kt
 msgid "No entries yet"
 msgstr ""
 
@@ -5621,10 +5740,6 @@ msgstr ""
 msgid "Log, rate or move"
 msgstr ""
 
-#: QuickSheet.kt Timer.kt
-msgid "Finish"
-msgstr ""
-
 #: QuickSheet.kt
 msgid "Change your rating"
 msgstr ""
@@ -5670,6 +5785,10 @@ msgstr ""
 msgid "Your Bluesky server does not offer this yet"
 msgstr ""
 
+#: Ratings.kt ShareOnline.kt
+msgid "Who sees it"
+msgstr ""
+
 #: Ratings.kt
 msgid "Ratings by score."
 msgstr ""
@@ -5682,6 +5801,26 @@ msgstr ""
 #. {1} is ratings(tally.count)
 #: Ratings.kt
 msgid "{1} on Backlit so far"
+msgstr ""
+
+#. {1} is names
+#: Ratings.kt
+msgid "{1} wants to play it too"
+msgstr ""
+
+#. {1} is names
+#: Ratings.kt
+msgid "{1} wants to play it"
+msgstr ""
+
+#. {1} is names
+#: Ratings.kt
+msgid "{1} want to play it too"
+msgstr ""
+
+#. {1} is names
+#: Ratings.kt
+msgid "{1} want to play it"
 msgstr ""
 
 #: Ratings.kt
@@ -5847,16 +5986,18 @@ msgstr ""
 msgid "No calendar app found on this phone"
 msgstr ""
 
+#. {1} is score(it.tenths)
+#. {2} is LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))
+#: ReviewScreen.kt
+msgid "{1} until {2}"
+msgstr ""
+
 #: ReviewScreen.kt
 msgid "What stayed with you?"
 msgstr ""
 
 #: ReviewScreen.kt
 msgid "Spoilers"
-msgstr ""
-
-#: ReviewScreen.kt ShareOnline.kt
-msgid "Who sees it"
 msgstr ""
 
 #: Root.kt
@@ -6116,6 +6257,14 @@ msgid "file backup spreadsheet csv excel sheets goodreads move new phone"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "Save as a spreadsheet"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "file spreadsheet csv excel sheets export"
+msgstr ""
+
+#: SettingsScreen.kt
 msgid "notifications remind replies likes ask sales steam after play note monthly recap"
 msgstr ""
 
@@ -6148,6 +6297,10 @@ msgstr ""
 msgid "undo history sync take back restore"
 msgstr ""
 
+#: SettingsScreen.kt TidyScreen.kt
+msgid "Tidy up"
+msgstr ""
+
 #: SettingsScreen.kt
 msgid "duplicates twice merge combine missing covers finish dates platforms unknown days"
 msgstr ""
@@ -6177,7 +6330,7 @@ msgid "Move with the phone"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "The background follows how you hold it"
+msgid "Covers shift a little as you tilt it"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6195,6 +6348,15 @@ msgstr ""
 #. {1} is find.trim()
 #: SettingsScreen.kt
 msgid "No setting matches \"{1}\""
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Saving your library"
+msgstr ""
+
+#. {1} is lately(copy.at)
+#: SettingsScreen.kt
+msgid "Library saved {1}"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6298,6 +6460,17 @@ msgid "Show older changes"
 msgstr ""
 
 #: SettingsScreen.kt
+msgid "just now"
+msgstr ""
+
+#: SettingsScreen.kt
+msgctxt "With: {n} minutes ago"
+msgid "1 minute ago"
+msgid_plural "{n} minutes ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: SettingsScreen.kt
 msgid "Your whole library"
 msgstr ""
 
@@ -6317,19 +6490,30 @@ msgstr ""
 msgid "Replace your library?"
 msgstr ""
 
-#. {1} is if (state.entries.size == 1) "game" else tr("{1} games", state.entries.size)
-#. {2} is if (state.entries.size == 1) "it" else "them"
 #: SettingsScreen.kt
-msgid "The file replaces the {1} here now. Export first to keep {2}."
-msgstr ""
+msgctxt "With: The file has {n} games."
+msgid "The file has 1 game."
+msgid_plural "The file has {n} games."
+msgstr[0] ""
+msgstr[1] ""
 
-#. {1} is state.entries.size
+#. {1} is fullDay(on)
 #: SettingsScreen.kt
-msgid "{1} games"
-msgstr ""
+msgctxt "With: The file has {n} games, last played {1}."
+msgid "The file has 1 game, last played {1}."
+msgid_plural "The file has {n} games, last played {1}."
+msgstr[0] ""
+msgstr[1] ""
 
 #: SettingsScreen.kt
-msgid "Choose a file"
+msgctxt "With: It replaces the {n} games here now."
+msgid "It replaces the game here now."
+msgid_plural "It replaces the {n} games here now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: SettingsScreen.kt
+msgid "Replace"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6424,27 +6608,36 @@ msgid "Typefaces are Hanken Grotesk and Anton, under the SIL Open Font License."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Backup to Google Drive"
+msgid "Built with Kotlin, Jetpack Compose and the other AndroidX libraries, Coil, OkHttp, Okio and Haze, all under the Apache License 2.0."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Saves to one file every week. Choose Drive in the list that opens."
+msgid "Read the license"
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "The file could not be written. Choose a new one."
+msgid "Weekly backup"
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "Saves your library to one file every week. Choose Google Drive or any other place in the list that opens."
+msgstr ""
+
+#: SettingsScreen.kt
+msgid "The last backup could not be written. Choose a place again."
 msgstr ""
 
 #: SettingsScreen.kt
 msgid "On. Starts with your first game."
 msgstr ""
 
+#. {1} is day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway()
 #: SettingsScreen.kt
-msgid "On. Last written: {1}."
+msgid "On. Last backup: {1}."
 msgstr ""
 
 #: SettingsScreen.kt
-msgid "Change file"
+msgid "Change place"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6453,31 +6646,6 @@ msgstr ""
 
 #: SettingsScreen.kt
 msgid "Turn off"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Backup to a folder"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Saves a copy every week and keeps the newest five."
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "The last backup could not be written. Choose the folder again."
-msgstr ""
-
-#. {1} is day(Instant.ofEpochMilli(saved.backedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway()
-#: SettingsScreen.kt
-msgid "On. Last backup: {1}."
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Change folder"
-msgstr ""
-
-#: SettingsScreen.kt
-msgid "Choose a folder"
 msgstr ""
 
 #: SettingsScreen.kt
@@ -6650,7 +6818,7 @@ msgstr ""
 msgid "Include the review"
 msgstr ""
 
-#. {1} is fullDay(it)
+#. {1} is if (it.rough == null) fullDay(it.endedOn!!) else dated(it.endedOn!!, it.rough)
 #: ShareScreen.kt
 msgid "finished {1}"
 msgstr ""
@@ -6698,6 +6866,11 @@ msgstr ""
 msgid "Nothing would be left on the first day"
 msgstr ""
 
+#. {1} is exactly(timer.minutes())
+#: Sheets.kt
+msgid "The timer ran for {1}. Change the time if it was left on."
+msgstr ""
+
 #: Sheets.kt
 msgid "Throw this time away"
 msgstr ""
@@ -6725,33 +6898,6 @@ msgstr ""
 
 #: Sheets.kt
 msgid "A notification you can answer without opening Backlit"
-msgstr ""
-
-#. {1} is entry.game.title
-#: Sheets.kt
-msgid "Finish {1}"
-msgstr ""
-
-#: Sheets.kt
-msgid "Review (optional)"
-msgstr ""
-
-#: Sheets.kt
-msgid "Finish and post"
-msgstr ""
-
-#: Sheets.kt
-msgid "Move to Finished"
-msgstr ""
-
-#. {1} is score(it.tenths)
-#. {2} is LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))
-#: Sheets.kt
-msgid "{1} until {2}"
-msgstr ""
-
-#: Sheets.kt
-msgid "Post"
 msgstr ""
 
 #: Sheets.kt
@@ -6844,11 +6990,6 @@ msgstr ""
 msgid "Time played (optional)"
 msgstr ""
 
-#. {1} is shelf.label
-#: Sheets.kt
-msgid "Add to {1}"
-msgstr ""
-
 #: Sheets.kt
 msgid "PlayStation 5"
 msgstr ""
@@ -6879,6 +7020,16 @@ msgstr ""
 
 #: Sheets.kt
 msgid "Set date"
+msgstr ""
+
+#. {1} is first.format(dates("LLLL yyyy"))
+#: Sheets.kt
+msgid "Only the month, {1}"
+msgstr ""
+
+#. {1} is first.year
+#: Sheets.kt
+msgid "Only the year, {1}"
 msgstr ""
 
 #: Sheets.kt
@@ -6923,15 +7074,19 @@ msgid "Taste"
 msgstr ""
 
 #: StatisticsScreen.kt
+msgid "Share all of it"
+msgstr ""
+
+#: StatisticsScreen.kt YearScreen.kt
+msgid "Share this year"
+msgstr ""
+
+#: StatisticsScreen.kt
 msgid "Nothing to count yet"
 msgstr ""
 
 #: StatisticsScreen.kt
 msgid "Log a few sessions first."
-msgstr ""
-
-#: StatisticsScreen.kt
-msgid "All time"
 msgstr ""
 
 #. {1} is year
@@ -7207,7 +7362,11 @@ msgid "Nothing to tidy up"
 msgstr ""
 
 #: TidyScreen.kt
-msgid "Games here twice"
+msgid "Here twice"
+msgstr ""
+
+#: TidyScreen.kt
+msgid "Combining adds up the hours and keeps every note."
 msgstr ""
 
 #: TidyScreen.kt
@@ -7261,23 +7420,6 @@ msgstr ""
 #. {1} is entry.game.title
 #: TidyScreen.kt
 msgid "Set the day for {1}"
-msgstr ""
-
-#: Timer.kt
-msgid "paused"
-msgstr ""
-
-#. {1} is hours(left)
-#: Timer.kt
-msgid "about {1} left to finish"
-msgstr ""
-
-#: Timer.kt
-msgid "this session"
-msgstr ""
-
-#: Timer.kt
-msgid "Start timer"
 msgstr ""
 
 #: Timer.kt
@@ -7453,10 +7595,6 @@ msgid "Search"
 msgstr ""
 
 #: TourScreen.kt
-msgid "The Steam store could not be reached"
-msgstr ""
-
-#: TourScreen.kt
 msgid "Already marked, or in your library"
 msgstr ""
 
@@ -7465,7 +7603,7 @@ msgid "Nothing found under this title"
 msgstr ""
 
 #: TourScreen.kt
-msgid "Not here? Console games are often missing from this search"
+msgid "Not here? Add it by its title"
 msgstr ""
 
 #: TourScreen.kt
@@ -7584,10 +7722,6 @@ msgid "Not this game"
 msgstr ""
 
 #: YearScreen.kt
-msgid "Share this year"
-msgstr ""
-
-#: YearScreen.kt
 msgid "Share this month"
 msgstr ""
 
@@ -7671,13 +7805,13 @@ msgstr ""
 msgid "hours"
 msgstr ""
 
+#: YearScreen.kt
+msgid "still to come"
+msgstr ""
+
 #. {1} is review.year
 #: YearScreen.kt
 msgid "All of {1}"
-msgstr ""
-
-#: YearScreen.kt
-msgid "still to come"
 msgstr ""
 
 #: strings.xml

@@ -1,10 +1,10 @@
 # Backlit: visual system
 
-**Material:** smoked slate over the aurora.
+**Material:** smoked slate.
 **What carries the screen:** the game's own art. Everything else is glass and light numerals.
 
 ## Colour
-There is one look, slate, in dark and in light (4.0). It has no hue, so the covers and the aurora are the only colour. White marks what is chosen, and black does in the light theme.
+There is one look, slate, in dark and in light (4.0). It has no hue, so the covers are the only colour. White marks what is chosen, and black does in the light theme.
 
 | Token | Slate, dark | Slate, light |
 |---|---|---|
@@ -24,7 +24,7 @@ There is one look, slate, in dark and in light (4.0). It has no hue, so the cove
 `ContrastTest` holds 4.5 to 1 for text on the ground, on panes and over 4,000 random pictures, in both themes.
 
 ## Acrylic
-- A card on the room is one flat step of smoke with no outline and no bloom, corner 24. Only what floats, and what can be pressed, has an edge. In the dark the smoke takes 48 percent of the ground, so words hold over the aurora.
+- A card on the room is one flat step of smoke with no outline and no bloom, corner 24. Only what floats, and what can be pressed, has an edge. In the dark the smoke takes 48 percent of the ground, so words hold over a picture.
 - **Glass on a picture** is frosted. On Android 13 and newer it also bends the picture at its rim. Text sits only inside it.
 - **The dock and its add button** are liquid glass on Android 13 and newer: the page behind is 6 dp out of focus and tinted, 46 percent smoke on dark and 58 percent white on light. Over the outer 28 dp it shows what lies up to 24 dp further in, and red and blue part from green by 15 percent of that. On Android 12 the bar only blurs. Older phones get a nearly solid one. The library bar, the panel for choosing games and the side rail are the same glass since 3.0.
 - On a picture, controls are smoked with white icons in both themes.
@@ -81,11 +81,8 @@ One main chart: each genre as a point on a line from the user's average, with th
 ## Calendar
 A played day is a square lit by the accent at .22, .42, .66 or .95, with the game's picture as a 32 dp disc on it. The rim that shows is what reads as light, so the number stays on the picture's own shade. One hue, four steps, with a legend. On a phone it opens in a sheet from the month above the list, and on a wide window it stands beside it.
 
-## Aurora
-The one thing that moves behind every page, picture and bar. Nothing paints a solid band over it: what scrolls under a bar fades out by itself. Three curtains of light hang one behind the other. The hem of each is a slow wave and its brightest line, the light above it thins out upward, and soft folds wander along it. It gives way toward the left, where the headings stand.
-- **Colours:** blue at the hem and violet above it. On a game's own page they come from its cover. They cross over in the finger's own time while a page is swiped.
-- **Limits:** the light is capped so that text holds 4.5 to 1 over every shade it makes. `AuroraTest` measures real pixels for more than 60 lights in both themes.
-- **Cost:** worked out on a picture 72 cells wide and drawn large, 30 frames a second at most. It stands still when Android's animations are off.
+## Background
+Plain slate, the same behind every page (5.0). Nothing paints a solid band over it: what scrolls under a bar fades out by itself. `ContrastTest` measures text on it, bare and on a card.
 
 ## Shelf buttons
 Four circles of 56 dp in a row with their names under them. The shelf the game is on is filled in the main button's colours. Other takes the name of what it holds, such as Wishlist.
@@ -138,7 +135,7 @@ Seven bars, the busiest in the accent and the others in the track colour, each w
 Lists fade into the ground before they reach the floating bar, so it never cuts a line of text in half.
 
 ## Motion
-The living background stops while a page scrolls and 60 seconds after the last touch. It slows down over 1.5 seconds and picks up over 0.8.
+The background is plain and still. Covers stop following the phone 60 seconds after the last touch.
 
 What moves in space runs on a spring, so it can be caught halfway and keeps its speed: slide and travel for pages and pictures, fold for what opens, touch under a finger, settle and rise for what lands. What folds never passes its size, and the others pass their mark by little. What fades keeps a curve: entrances cubic-bezier(0.22, 1, 0.36, 1), interactions cubic-bezier(0.2, 0, 0, 1).
 
@@ -146,7 +143,7 @@ What moves in space runs on a spring, so it can be caught halfway and keeps its 
 |---|---|
 | Opening the app | the playing card rises 12 dp over 400 ms, the smaller cards after it. Once per launch |
 | Cover to game page | the picture grows into place on the travel spring |
-| Changing tabs | pages follow the finger, or slide on a spring after a tap. The one leaving fades, and the light changes with them |
+| Changing tabs | pages follow the finger, or slide on a spring after a tap. The one leaving fades |
 | Opening any other page | slides in from the side by a fifth of the width, and back out the same way |
 | Changing months | slides towards the month chosen, 300 ms |
 | Opening a game | the description, rating and review rise 12 dp, 60 ms apart. Once per visit |
@@ -157,7 +154,6 @@ What moves in space runs on a spring, so it can be caught halfway and keeps its 
 | Marking a game in the tour | its cover drops 12 dp on to the shelf |
 | Opening the year | the bars grow, 500 ms |
 | Pressing | scales to 0.97 at once, and gives a little when let go |
-| Another game takes over | the light crossfades, 500 ms |
 | Tilting the phone | the right light shifts up to 36 dp, the left 72 dp, pictures behind glass 8 dp. It settles back within seconds, so any grip is the middle |
 | Scrolling a game page | the picture lags by a fifth. The fade under the words stays put, so contrast holds |
 | Finishing a game | its cover comes forward, the score counts up under it, and it drops on to the shelf beside the last one finished. About 3 s. A tap or Back ends it |

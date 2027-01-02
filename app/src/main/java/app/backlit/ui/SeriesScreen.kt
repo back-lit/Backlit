@@ -65,8 +65,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun AllSeriesScreen(model: BacklitViewModel, state: AppState, openSeries: (String) -> Unit, back: () -> Unit) {
     val all = rememberSeries(state)
-    LightOf(all.firstOrNull()?.own?.firstOrNull()?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { PageHeader(tr("Series"), back) }
             if (all.isEmpty()) item { Empty(tr("No series yet"), tr("Series are found on their own. You can also name one under Edit details on a game.")) { MainButton(tr("Back"), back) } }
@@ -84,7 +84,7 @@ fun AllSeriesScreen(model: BacklitViewModel, state: AppState, openSeries: (Strin
                 }
             }
         }
-    } }
+    }
 }
 
 @Composable
@@ -128,8 +128,8 @@ fun SeriesScreen(model: BacklitViewModel, state: AppState, name: String, openGam
     }
     // An undone rename leaves nothing under the new name.
     LaunchedEffect(series.own.isEmpty()) { if (series.own.isEmpty() && called != name) { delay(400); called = name } }
-    LightOf(series.own.maxByOrNull { it.minutes }?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item {
                 PageHeader(called, back) {
@@ -170,7 +170,7 @@ fun SeriesScreen(model: BacklitViewModel, state: AppState, name: String, openGam
             item { SectionTitle(tr("In order of release"), Modifier.padding(top = 12.dp, bottom = 4.dp)) }
             items(series.parts, key = { it.entry?.game?.id ?: it.title }) { part -> PartRow(model, part, { openGame(it, "series") }, visit, Modifier.animateItem(tween(180), Springs.slide, tween(120))) }
         }
-    } }
+    }
 }
 
 private fun artOf(model: BacklitViewModel, part: Series.Part) = model.covers.art(part.entry?.game ?: part.volume!!.toGame())

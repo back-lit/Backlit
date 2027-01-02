@@ -119,10 +119,6 @@ fun rememberHues(art: GameArt?): Hues? {
     return found
 }
 
-/** Hangs an aurora in the colours of the cover behind a page about one game. Any other page keeps the app's own. */
-@Composable
-fun LightOf(art: GameArt?, own: Boolean = false, content: @Composable () -> Unit) = GameLight(if (own && art != null) rememberHues(art) else null, content)
-
 /**
  * A game's cover as an object on the shelf. With [titled], the title is written on pictures that do not carry it themselves.
  * [lift] keeps the title clear of a button below it. [badge] is a score or a shelf, and [small] is for thumbnails. Says nothing to a screen reader: whatever holds it does.

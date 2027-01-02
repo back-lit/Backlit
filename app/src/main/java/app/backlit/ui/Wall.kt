@@ -112,7 +112,7 @@ internal fun LeaningWall(modifier: Modifier) {
             while (true) withInfiniteAnimationFrameNanos { now -> seconds += ((now - last) / 1e9f).coerceIn(0f, .1f); last = now }
         }
     }
-    // The wall thins out over the aurora, under the clock and toward the words below it.
+    // The wall thins out into the slate, under the clock and toward the words below it.
     BoxWithConstraints(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         fun left(much: Float) = Color.Black.copy(alpha = much)

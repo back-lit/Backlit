@@ -71,32 +71,30 @@ fun CardsScreen(model: BacklitViewModel, state: AppState, year: Int, month: Int,
     val pages = rememberPagerState { cards.size }
     val layers = List(Page.entries.size) { rememberGraphicsLayer() }
     val scope = rememberCoroutineScope()
-    LightOf(recap.most.firstOrNull()?.let { model.covers.art(it.first.game) }) {
-        val c = Backlit.colors
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Glow()
-            Column(Modifier.widthIn(max = 520.dp).fillMaxSize().systemBarsPadding()) {
-                PageHeader(tr("Share"), back, Modifier.padding(horizontal = 20.dp)) {
-                    if (cards.isNotEmpty()) RoundAction(Icons.Share, tr("Share this card"), {
-                        val card = cards[pages.currentPage.coerceAtMost(cards.lastIndex)]
-                        scope.launch { model.share(layers[card.ordinal].toImageBitmap().asAndroidBitmap(), "recap-$year-$month-${card.name.lowercase()}") }
-                    })
+    val c = Backlit.colors
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
+        Column(Modifier.widthIn(max = 520.dp).fillMaxSize().systemBarsPadding()) {
+            PageHeader(tr("Share"), back, Modifier.padding(horizontal = 20.dp)) {
+                if (cards.isNotEmpty()) RoundAction(Icons.Share, tr("Share this card"), {
+                    val card = cards[pages.currentPage.coerceAtMost(cards.lastIndex)]
+                    scope.launch { model.share(layers[card.ordinal].toImageBitmap().asAndroidBitmap(), "recap-$year-$month-${card.name.lowercase()}") }
+                })
+            }
+            if (cards.isEmpty()) Empty(tr("Nothing in {1}", name), "", Modifier.padding(16.dp))
+            else {
+                HorizontalPager(pages, Modifier.weight(1f).padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, key = { cards[it] }) { at ->
+                    val card = cards[at]
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(32.dp))) {
+                        RecapCard(model, recap, card, name, Modifier.drawWithContent {
+                            layers[card.ordinal].record { drawRect(c.ground); this@drawWithContent.drawContent() }
+                            drawLayer(layers[card.ordinal])
+                        })
+                    }
                 }
-                if (cards.isEmpty()) Empty(tr("Nothing in {1}", name), "", Modifier.padding(16.dp))
-                else {
-                    HorizontalPager(pages, Modifier.weight(1f).padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, key = { cards[it] }) { at ->
-                        val card = cards[at]
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(32.dp))) {
-                            RecapCard(model, recap, card, name, Modifier.drawWithContent {
-                                layers[card.ordinal].record { glow(c); this@drawWithContent.drawContent() }
-                                drawLayer(layers[card.ordinal])
-                            })
-                        }
-                    }
-                    // The app's own blocks say how far along it is.
-                    Row(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp).width((cards.size * 32).dp).clearAndSetSemantics { contentDescription = tr("Card {1} of {2}", pages.currentPage + 1, cards.size) }, Arrangement.spacedBy(6.dp)) {
-                        repeat(cards.size) { Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(3.dp)).background(if (it <= pages.currentPage) c.edge else c.quiet)) }
-                    }
+                // The app's own blocks say how far along it is.
+                Row(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 20.dp).width((cards.size * 32).dp).clearAndSetSemantics { contentDescription = tr("Card {1} of {2}", pages.currentPage + 1, cards.size) }, Arrangement.spacedBy(6.dp)) {
+                    repeat(cards.size) { Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(3.dp)).background(if (it <= pages.currentPage) c.edge else c.quiet)) }
                 }
             }
         }

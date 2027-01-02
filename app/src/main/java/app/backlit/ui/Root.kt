@@ -240,16 +240,9 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     val first = rememberSaveable { if (state.entries.isEmpty() && !state.preferences.welcomed) "welcome" else "home" }
     LaunchedEffect(Unit) { if (first == "home" && !state.preferences.welcomed) model.welcome() }
 
-    // Pages about one game bring their own light. The rest share that of the game being played.
-    val lead = state.playing.firstOrNull() ?: state.entries.firstOrNull()
     val scores = remember(state.seen, state.preferences.hidden) { if (state.preferences.shows(Extra.NEARBY)) Scores(state.seen, model.covers) else null }
-    val seen = remember { LastLight() }
-    val covered = remember { mutableIntStateOf(0) }
-    val saving = rememberSaving()
-    LaunchedEffect(saving) { if (moving() && !saving) clock.run() }
-    LightOf(lead?.let { model.covers.art(it.game) }) { CompositionLocalProvider(LocalScores provides scores, LocalLastLight provides seen, LocalRoomClock provides clock, LocalCovered provides covered) { Box(Modifier.fillMaxSize().touches(seen, clock).nestedScroll(clock)) {
-        // Pages that bring a room of their own hide this one, so it is not drawn as well.
-        if (covered.intValue == 0) CompositionLocalProvider(LocalCovered provides null) { Glow() }
+    CompositionLocalProvider(LocalScores provides scores) { Box(Modifier.fillMaxSize().touches(clock).nestedScroll(clock)) {
+        Ground()
         SharedTransitionLayout {
             CompositionLocalProvider(LocalShared provides this) {
                 NavHost(
@@ -374,15 +367,11 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
         sheet?.let { open -> Sheets(model, state, open, kept, ask) }
         val finished by model.finished.collectAsStateWithLifecycle()
         finished?.let { FinishMoment(model, state, it, open) { model.finished.value = null } }
-    } } }
+    } }
 }
 
-/** Remembers where the screen was touched last, for the colour that starts there. It takes nothing from what lies under it. */
-private fun Modifier.touches(seen: LastLight, clock: RoomClock) = pointerInput(seen) { awaitPointerEventScope { while (true) {
-    val event = awaitPointerEvent(PointerEventPass.Initial)
-    clock.touch()
-    if (event.type == PointerEventType.Press) event.changes.firstOrNull()?.let { seen.touch = it.position; seen.wide = size.width.toFloat() }
-} } }
+/** Tells the clock of every touch. It takes nothing from what lies under it. */
+private fun Modifier.touches(clock: RoomClock) = pointerInput(clock) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); clock.touch() } } }
 
 /** The game page and the review are led by their picture, which travels or stays. Every other page slides in from the side. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.ledByPicture() =
@@ -435,8 +424,7 @@ fun Home(
     val period by model.period.collectAsStateWithLifecycle()
     LaunchedEffect(period) { if (period != null) go(Tab.PROFILE) }
 
-    val below = remember { RoomBelow() }
-    CompositionLocalProvider(LocalAgain provides again, LocalRoomBelow provides below) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalAgain provides again) { Box(Modifier.fillMaxSize()) {
         // How much of the library is on the screen. Its bar comes and goes with it.
         val near by remember { derivedStateOf { state.seen.isNotEmpty() && abs(pages.currentPage + pages.currentPageOffsetFraction - Tab.LIBRARY.ordinal) < .6f } }
         val here by animateFloatAsState(if (finder.barred) 1f else 0f, Springs.settle, label = "bar")
@@ -446,14 +434,14 @@ fun Home(
         val stays = if (Build.VERSION.SDK_INT >= 33 && chosen == null) .6f to .2f else .18f to 0f
         val foot = if (chosen != null) 196 else if (rail) 32 else 128
         Box(Modifier.fillMaxSize().behindGlass(behind).hazeSource(haze)) {
-            Glow()
+            Ground()
             HorizontalPager(pages, Modifier.fillMaxSize().fadesFoot(stays) { (foot + 64 * nearness()).dp.toPx() }.then(if (rail) Modifier.windowInsetsPadding(SIDES).padding(start = 88.dp) else Modifier), userScrollEnabled = chosen == null) { page ->
                 // A page fades a little on its way out, so the one arriving leads.
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f) * .6f }.semantics { tabs.getOrNull(page)?.let { paneTitle = it.label } }) { when (tabs.getOrNull(page)) {
                     null -> Unit
                     Tab.HOME -> HomeScreen(model, state, people, openGame, openSheet, openAdd, openSettings, open) { finder.shelf = null; go(Tab.LIBRARY) }
                     Tab.LIBRARY -> LibraryScreen(model, state, finder, openGame, openAdd, openSettings, openSheet, open)
-                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; go(Tab.LIBRARY) }) { 1 - abs(pages.getOffsetDistanceInPages(page)).coerceIn(0f, 1f) }
+                    Tab.PROFILE -> ProfileScreen(model, state, people, openGame, openSheet, openSettings, open, { list -> finder.all(); finder.shelf = null; finder.finding = false; finder.list = list; go(Tab.LIBRARY) })
                 } }
             }
         }

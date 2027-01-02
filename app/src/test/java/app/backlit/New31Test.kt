@@ -2,30 +2,19 @@ package app.backlit
 
 import app.backlit.data.Shelf
 import app.backlit.data.Game
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import app.backlit.ui.RoomClock
+import app.backlit.ui.wheel
 import org.junit.Assert.*
 import org.junit.Test
 
 class New31Test : Renders(Look.DARK) {
-    private val second = 1_000_000_000L
-
-    @Test fun `the background stands still while a page scrolls, rests after a minute, and wakes softly`() {
-        var now = 0L
-        val clock = RoomClock { now }
-        fun run(seconds: Double): Long { val before = clock.time; repeat((seconds * 20).toInt()) { now += second / 20; clock.step(second / 20) }; return clock.time - before }
-        run(2.0); assertEquals("Full speed", second.toDouble(), run(1.0).toDouble(), second * .01)
-        clock.onPostScroll(Offset(0f, 9f), Offset.Zero, NestedScrollSource.UserInput); val still = clock.time
-        now += second / 20; assertFalse(clock.step(second / 20)); assertEquals(still, clock.time)
-        clock.onPostScroll(Offset.Zero, Offset(0f, 9f), NestedScrollSource.UserInput); run(.2)
-        assertTrue("Going again after the scroll", run(2.0) > second)
-        run(70.0); assertEquals("At rest", 0L, run(5.0)); now += second / 20; assertFalse(clock.step(second / 20))
-        clock.touch(); val slow = run(.2); assertTrue("Softly: $slow", slow in 1 until second / 5); assertTrue(run(2.0) > second)
-        val before = clock.time; clock.step(3600 * second); assertTrue("No leap after the app was away", clock.time - before <= second / 10)
+    @Test fun `the wheels of a score turn together only at the carry`() {
+        assertEquals(8f, wheel(87f, 10), 0f); assertEquals(87f, wheel(87f, 1), 0f)
+        assertEquals(8.5f, wheel(89.5f, 10), .001f)
+        assertEquals(9.5f, wheel(99.5f, 10), .001f); assertEquals(.5f, wheel(99.5f, 100), .001f)
+        assertEquals(1f, wheel(100f, 100), 0f)
     }
 
     private fun selected(name: String) = ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription(name) and isSelected()).fetchSemanticsNodes().isNotEmpty() }

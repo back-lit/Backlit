@@ -415,43 +415,41 @@ private fun ScoreStep(games: List<Picked>, art: (Picked) -> GameArt, top: @Compo
     // The blocks stay above the button, also on a small phone.
     val tall = (window.height - 440.dp).coerceIn(168.dp, 390.dp)
     val wide = tall * 2 / 3
-    LightOf(art(now), own = true) {
-        Glow()
-        val foot = remember { mutableIntStateOf(0) }
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Column(Modifier.fillMaxSize().aboveFoot(foot).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                top()
-                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp)) {
-                    Heading(tr("How good was it?"))
-                    Muted(tr("{1} of {2}", pages.currentPage + 1, games.size), Modifier.padding(top = 4.dp), Backlit.body)
+    Ground()
+    val foot = remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Column(Modifier.fillMaxSize().aboveFoot(foot).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            top()
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp)) {
+                Heading(tr("How good was it?"))
+                Muted(tr("{1} of {2}", pages.currentPage + 1, games.size), Modifier.padding(top = 4.dp), Backlit.body)
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                HorizontalPager(pages, contentPadding = PaddingValues(horizontal = ((maxWidth - wide) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(wide), beyondViewportPageCount = 1, key = { games[it].key }) { page ->
+                    Box(
+                        Modifier.size(wide, tall).graphicsLayer {
+                            val off = abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f)
+                            scaleX = 1 - off * .154f; scaleY = scaleX; alpha = 1 - off * .5f
+                        }.semantics { contentDescription = games[page].title },
+                    ) { Cover(art(games[page]), games[page].title, 18.dp, Modifier.fillMaxSize(), titled = true) }
                 }
-                BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    HorizontalPager(pages, contentPadding = PaddingValues(horizontal = ((maxWidth - wide) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(wide), beyondViewportPageCount = 1, key = { games[it].key }) { page ->
-                        Box(
-                            Modifier.size(wide, tall).graphicsLayer {
-                                val off = abs(pages.getOffsetDistanceInPages(page)).coerceAtMost(1f)
-                                scaleX = 1 - off * .154f; scaleY = scaleX; alpha = 1 - off * .5f
-                            }.semantics { contentDescription = games[page].title },
-                        ) { Cover(art(games[page]), games[page].title, 18.dp, Modifier.fillMaxSize(), titled = true) }
+            }
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                var dragged by remember(now.key) { mutableStateOf<Int?>(null) }
+                val shown = dragged ?: now.tenths
+                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), Arrangement.Center, Alignment.CenterVertically) {
+                    if (shown == null) Muted(tr("Tap or drag to rate"), style = Backlit.body)
+                    else ScoreSteps(now.tenths ?: shown, { rate(now.key, it) }) {
+                        Rolling(shown, Modifier.widthIn(min = 128.dp).clearAndSetSemantics {}, Backlit.numeral(64), TextAlign.Center)
                     }
                 }
-                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    var dragged by remember(now.key) { mutableStateOf<Int?>(null) }
-                    val shown = dragged ?: now.tenths
-                    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), Arrangement.Center, Alignment.CenterVertically) {
-                        if (shown == null) Muted(tr("Tap or drag to rate"), style = Backlit.body)
-                        else ScoreSteps(now.tenths ?: shown, { rate(now.key, it) }) {
-                            Rolling(shown, Modifier.widthIn(min = 128.dp).clearAndSetSemantics {}, Backlit.numeral(64), TextAlign.Center)
-                        }
-                    }
-                    RatingBlocks(now.tenths, { rate(now.key, it) }, Modifier.padding(top = 12.dp), onDrag = { dragged = it })
-                }
-                Spacer(Modifier.navigationBarsPadding().height(104.dp))
+                RatingBlocks(now.tenths, { rate(now.key, it) }, Modifier.padding(top = 12.dp), onDrag = { dragged = it })
             }
-            TourBottom(Modifier.align(Alignment.BottomCenter), foot) {
-                val last = pages.currentPage == games.lastIndex
-                MainButton(if (last) tr("Open your library") else tr("Next game"), { if (last) done() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = Springs.scroll) } }, Modifier.fillMaxWidth())
-            }
+            Spacer(Modifier.navigationBarsPadding().height(104.dp))
+        }
+        TourBottom(Modifier.align(Alignment.BottomCenter), foot) {
+            val last = pages.currentPage == games.lastIndex
+            MainButton(if (last) tr("Open your library") else tr("Next game"), { if (last) done() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = Springs.scroll) } }, Modifier.fillMaxWidth())
         }
     }
 }

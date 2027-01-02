@@ -99,7 +99,7 @@ internal fun ActivityScreen(model: BacklitViewModel, state: AppState, open: (Str
     val asked = fresh.firstOrNull { it.reply != null && (it.what == What.COMMENTED || it.what == What.ANSWERED) && it.about?.let(people::post) != null }
     val page = { one: Happening -> if (one.what == What.FOLLOWED) "person/${one.by.first()}" else "post/${Uri.encode(one.about)}" }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+        Ground()
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize().statusBarsPadding().imePadding()) {
             Box(Modifier.padding(horizontal = 20.dp)) { PageHeader("", back) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().fadesFoot(.6f to 0f) { 24.dp.toPx() }, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

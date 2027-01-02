@@ -42,9 +42,7 @@ fun VolumeScreen(model: BacklitViewModel, state: AppState, volume: Volume?, adde
     var placing by rememberSaveable { mutableStateOf(false) }
     val visit = Visit(loading, { model.wishFor(game) }, { placing = true }, if (shown.series.isEmpty()) null else ({ model.leave(shown); back() }))
     GameScreen(model, state, GameEntry(game, emptyList()), { _, _ -> }, "volume", null, {}, {}, openSeries, {}, back, open, visit)
-    if (placing) LightOf(model.covers.art(game)) {
-        SheetFrame({ placing = false }) { leave -> PlaceForm(model, game, state) { placed, platform, minutes -> model.add(placed, platform, minutes) {}; leave() } }
-    }
+    if (placing) SheetFrame({ placing = false }) { leave -> PlaceForm(model, game, state) { placed, platform, minutes -> model.add(placed, platform, minutes) {}; leave() } }
 }
 
 @Composable

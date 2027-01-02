@@ -49,8 +49,8 @@ fun SortScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
     DisposableEffect(Unit) { onDispose { model.endSort() } }
     val entry = queue.firstOrNull()
 
-    LightOf(entry?.let { model.covers.art(it.game) }) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = 20.dp),
             Arrangement.spacedBy(12.dp),
@@ -62,7 +62,7 @@ fun SortScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
             else key(entry.game.id) { SortCard(model, entry) }
             Box(Modifier.size(24.dp))
         }
-    } }
+    }
 }
 
 @Composable

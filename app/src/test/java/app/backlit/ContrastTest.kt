@@ -10,13 +10,13 @@ import app.backlit.ui.OnShade
 import app.backlit.ui.ReadableTint
 import app.backlit.ui.Shade
 import app.backlit.ui.Smoke
+import app.backlit.ui.UNDER_TITLE
 import app.backlit.ui.smokeOf
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.random.Random
 
-/** What is said over the aurora itself is measured in [AuroraTest]. */
 @RunWith(AndroidJUnit4::class)
 class ContrastTest {
     private val random = Random(7)

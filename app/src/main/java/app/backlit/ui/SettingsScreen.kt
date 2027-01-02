@@ -176,7 +176,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
             }
         }
     }
-    val tiltRow = @Composable { inset: Dp -> SwitchRow(tilts, saved.moves, { model.setMoves(it) }, Modifier.padding(horizontal = inset), under = tr("The background follows how you hold it")) }
+    val tiltRow = @Composable { inset: Dp -> SwitchRow(tilts, saved.moves, { model.setMoves(it) }, Modifier.padding(horizontal = inset), under = tr("Covers shift a little as you tilt it")) }
 
     if (part != null) {
         // Signing out from here leaves nothing to show.

@@ -16,12 +16,12 @@ abstract class Renders40(look: Look) : SocialScreens(look) {
 
     @Test fun sales() = open {
         meanwhile {
-            fun wish(title: String, price: Int?, full: Int?, on: Long? = today - 400, shop: String = "") = Game(title = title, shelf = Shelf.WISHLIST, releasedOn = on, price = price, fullPrice = full, currency = "USD", shop = shop, shopLink = "https://store.steampowered.com/app/1")
+            fun wish(title: String, price: Int?, full: Int?, on: Long? = today - 400) = Game(title = title, shelf = Shelf.WISHLIST, releasedOn = on, price = price, fullPrice = full, currency = "USD")
             app.library.deleteShelf(Shelf.WISHLIST)
-            listOf(wish("Sekiro", 2999, 5999), wish("Disco Elysium", 999, 3999, shop = "GOG"), wish("Portal 2", 999, 999), wish("Balatro 2", null, null, today + 40), wish("Fez", 1299, 1299)).forEach { app.library.add(it, "") }
+            listOf(wish("Sekiro", 2999, 5999), wish("Disco Elysium", 999, 3999), wish("Portal 2", 999, 999), wish("Balatro 2", null, null, today + 40), wish("Fez", 1299, 1299)).forEach { app.library.add(it, "") }
         }
         ui.toLibrary(); ui.bar("Wishlist 5"); ui.onNodeWithText("Wishlist 5").performClick()
-        down("75% off on GOG"); shoot("sales"); down("Waiting for a sale"); shoot("sales-more")
+        down("75% off"); shoot("sales"); down("Waiting for a sale"); shoot("sales-more")
     }
 
     @Test fun list() = following {

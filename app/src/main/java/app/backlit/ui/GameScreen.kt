@@ -123,226 +123,224 @@ fun GameScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, open
 
     val game = shown.game
     val art = model.covers.art(game)
-    LightOf(art, own = true) {
-        val c = Backlit.colors
-        // Not again on the way back from the review.
-        var arrived by rememberSaveable { mutableStateOf(false) }
-        val arriving = remember { !arrived }
-        LaunchedEffect(Unit) { arrived = true }
-        val clearOfBars = rememberClearOfBars()
-        var words by remember { mutableIntStateOf(0) }
-        var tabsAt by remember { mutableIntStateOf(Int.MAX_VALUE) }
-        var tab by rememberSaveable { mutableStateOf(GameTab.ABOUT) }
-        val people by model.social.state.collectAsStateWithLifecycle()
-        val said = if (people.joined) people.reviewCount(game.title) else 0
-        val tabs = if (visit != null) listOfNotNull(GameTab.ABOUT, GameTab.REVIEWS.takeIf { said > 0 }) else GameTab.entries.filter { (it != GameTab.REVIEWS || said > 0) && (it != GameTab.CHECKLIST || state.preferences.shows(Extra.CHECKLIST) && (game.shelf == Shelf.PLAYING || shown.steps.isNotEmpty())) && (it != GameTab.ACHIEVEMENTS || service != null && live?.achievements?.isEmpty() != true) }
-        if (tab !in tabs) tab = GameTab.ABOUT
-        val scroll = rememberScrollState()
-        val scope = rememberCoroutineScope()
-        val tilt = LocalTilt.current
-        val density = LocalDensity.current
-        // The bar at the top, under which the tabs come to rest.
-        val bar = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
-        val passed by remember(bar) { derivedStateOf { words > 0 && scroll.value > words - bar } }
-        val shade by animateFloatAsState(if (passed) 1f else 0f, tween(180, easing = TouchEasing), label = "bar")
-        // The title is on its way out long before it has gone, and nothing may shine through the buttons.
-        val long = with(density) { 88.dp.toPx() }
-        val going by remember(bar) { derivedStateOf { if (words == 0) 0f else ((scroll.value - (words - bar - long * 1.6f)) / long).coerceIn(0f, 1f) } }
-        val resting by remember { derivedStateOf { scroll.value < long / 4 } }
-        val inner = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-        val showing = @Composable {
-                    when (tab) {
-                        GameTab.ABOUT -> {
-                            val loading = visit?.loading ?: (game.id in lookingUp)
-                            val tempo = remember(state.entries) { tempo(state.entries) }
-                            val seen = shown.without(state.preferences.hidden)
-                            val about = @Composable {
-                                if (game.about.isNotEmpty() || loading) About(game, loading, inner)
-                                else if (visit == null) trouble[game.id]?.let { Trouble(it, { model.refreshAbout(shown) }, { openSheet(Sheet(Sheet.Kind.MATCH, game.id)) }, inner.padding(horizontal = 20.dp)) }
-                                ScreenshotRow(game, loading && game.about.isEmpty(), inner)
-                            }
-                            val length = @Composable { TimeToBeat(shown, inner, tempo) }
-                            val here = @Composable { OnBacklit(model, game, open, inner) }
-                            val others = @Composable { Others(game, inner) }
-                            val rating = @Composable {
-                                // Its parts are asked about after the score, and never of someone who has none to give yet.
-                                val parts = state.preferences.shows(Extra.PARTS) && (game.tenths != null || game.parts.any { it.second != null } || game.moods.isNotEmpty() || game.pace != null)
-                                YourRating(model, shown, openReview, { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, { openSheet(Sheet(Sheet.Kind.PARTS, game.id)) }.takeIf { parts }, inner.padding(horizontal = 20.dp))
-                            }
-                            val links = @Composable { LinksPart(model, game, { openSheet(Sheet(Sheet.Kind.LINKS, game.id)) }, inner) }
-                            val series = @Composable {
-                                if (visit == null) InSeries(seen.game, state, openSeries, inner)
-                                if (visit == null) Family(model, shown, state.entries, { openGame(it, "game") }, inner)
-                                Similar(model, game, state, open, inner)
-                            }
-                            // The same parts in the order they are wanted: what helps while playing, what the user made of it, or what helps to choose.
-                            when {
-                                visit == null && game.shelf == Shelf.PLAYING -> {
-                                    LeftOff(shown, inner.padding(horizontal = 20.dp)); about(); here(); links(); length(); rating(); others(); series()
-                                }
-                                visit == null && (game.shelf == Shelf.FINISHED || game.shelf == Shelf.DROPPED) -> {
-                                    // A game without a score is asked for one first. A score given here stays where it was given.
-                                    val ask = rememberSaveable(game.id) { game.tenths == null }
-                                    if (ask) rating()
-                                    about(); here()
-                                    if (!ask) rating()
-                                    others(); series(); length(); links()
-                                }
-                                else -> {
-                                    about(); here(); length(); others()
-                                    // Nobody rates a game they are still waiting for.
-                                    if (game.shelf != Shelf.WISHLIST || game.tenths != null || game.review.isNotBlank()) rating()
-                                    links(); series()
-                                }
-                            }
-                            DetailsTable(seen, inner, { openSheet(Sheet(Sheet.Kind.COPY, game.id)) }.takeIf { visit == null && game.shelf != Shelf.WISHLIST })
-                            live?.playing?.takeIf { it > 0 }?.let { PlayingNow(it, inner.padding(horizontal = 20.dp)) }
+    val c = Backlit.colors
+    // Not again on the way back from the review.
+    var arrived by rememberSaveable { mutableStateOf(false) }
+    val arriving = remember { !arrived }
+    LaunchedEffect(Unit) { arrived = true }
+    val clearOfBars = rememberClearOfBars()
+    var words by remember { mutableIntStateOf(0) }
+    var tabsAt by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    var tab by rememberSaveable { mutableStateOf(GameTab.ABOUT) }
+    val people by model.social.state.collectAsStateWithLifecycle()
+    val said = if (people.joined) people.reviewCount(game.title) else 0
+    val tabs = if (visit != null) listOfNotNull(GameTab.ABOUT, GameTab.REVIEWS.takeIf { said > 0 }) else GameTab.entries.filter { (it != GameTab.REVIEWS || said > 0) && (it != GameTab.CHECKLIST || state.preferences.shows(Extra.CHECKLIST) && (game.shelf == Shelf.PLAYING || shown.steps.isNotEmpty())) && (it != GameTab.ACHIEVEMENTS || service != null && live?.achievements?.isEmpty() != true) }
+    if (tab !in tabs) tab = GameTab.ABOUT
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val tilt = LocalTilt.current
+    val density = LocalDensity.current
+    // The bar at the top, under which the tabs come to rest.
+    val bar = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
+    val passed by remember(bar) { derivedStateOf { words > 0 && scroll.value > words - bar } }
+    val shade by animateFloatAsState(if (passed) 1f else 0f, tween(180, easing = TouchEasing), label = "bar")
+    // The title is on its way out long before it has gone, and nothing may shine through the buttons.
+    val long = with(density) { 88.dp.toPx() }
+    val going by remember(bar) { derivedStateOf { if (words == 0) 0f else ((scroll.value - (words - bar - long * 1.6f)) / long).coerceIn(0f, 1f) } }
+    val resting by remember { derivedStateOf { scroll.value < long / 4 } }
+    val inner = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+    val showing = @Composable {
+                when (tab) {
+                    GameTab.ABOUT -> {
+                        val loading = visit?.loading ?: (game.id in lookingUp)
+                        val tempo = remember(state.entries) { tempo(state.entries) }
+                        val seen = shown.without(state.preferences.hidden)
+                        val about = @Composable {
+                            if (game.about.isNotEmpty() || loading) About(game, loading, inner)
+                            else if (visit == null) trouble[game.id]?.let { Trouble(it, { model.refreshAbout(shown) }, { openSheet(Sheet(Sheet.Kind.MATCH, game.id)) }, inner.padding(horizontal = 20.dp)) }
+                            ScreenshotRow(game, loading && game.about.isEmpty(), inner)
                         }
-                        GameTab.LOG -> {
-                            if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, remember(shown, state.preferences) { shown.gap(state.preferences) }, openSheet, inner)
-                            else Muted(if (state.preferences.countedBy(shown) != null) tr("Nothing logged yet. Your play time is added on its own.") else tr("Nothing logged yet"), inner.padding(horizontal = 20.dp), Backlit.body)
+                        val length = @Composable { TimeToBeat(shown, inner, tempo) }
+                        val here = @Composable { OnBacklit(model, game, open, inner) }
+                        val others = @Composable { Others(game, inner) }
+                        val rating = @Composable {
+                            // Its parts are asked about after the score, and never of someone who has none to give yet.
+                            val parts = state.preferences.shows(Extra.PARTS) && (game.tenths != null || game.parts.any { it.second != null } || game.moods.isNotEmpty() || game.pace != null)
+                            YourRating(model, shown, openReview, { openSheet(Sheet(Sheet.Kind.RATE, game.id)) }, { openSheet(Sheet(Sheet.Kind.PARTS, game.id)) }.takeIf { parts }, inner.padding(horizontal = 20.dp))
                         }
-                        GameTab.REVIEWS -> ReviewsPart(model, state, people, game, open, inner.padding(horizontal = 20.dp))
-                        GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
-                        GameTab.ACHIEVEMENTS -> Achievements(live, service ?: "Steam", { tries++ }, inner.padding(horizontal = 20.dp))
+                        val links = @Composable { LinksPart(model, game, { openSheet(Sheet(Sheet.Kind.LINKS, game.id)) }, inner) }
+                        val series = @Composable {
+                            if (visit == null) InSeries(seen.game, state, openSeries, inner)
+                            if (visit == null) Family(model, shown, state.entries, { openGame(it, "game") }, inner)
+                            Similar(model, game, state, open, inner)
+                        }
+                        // The same parts in the order they are wanted: what helps while playing, what the user made of it, or what helps to choose.
+                        when {
+                            visit == null && game.shelf == Shelf.PLAYING -> {
+                                LeftOff(shown, inner.padding(horizontal = 20.dp)); about(); here(); links(); length(); rating(); others(); series()
+                            }
+                            visit == null && (game.shelf == Shelf.FINISHED || game.shelf == Shelf.DROPPED) -> {
+                                // A game without a score is asked for one first. A score given here stays where it was given.
+                                val ask = rememberSaveable(game.id) { game.tenths == null }
+                                if (ask) rating()
+                                about(); here()
+                                if (!ask) rating()
+                                others(); series(); length(); links()
+                            }
+                            else -> {
+                                about(); here(); length(); others()
+                                // Nobody rates a game they are still waiting for.
+                                if (game.shelf != Shelf.WISHLIST || game.tenths != null || game.review.isNotBlank()) rating()
+                                links(); series()
+                            }
+                        }
+                        DetailsTable(seen, inner, { openSheet(Sheet(Sheet.Kind.COPY, game.id)) }.takeIf { visit == null && game.shelf != Shelf.WISHLIST })
+                        live?.playing?.takeIf { it > 0 }?.let { PlayingNow(it, inner.padding(horizontal = 20.dp)) }
                     }
-        }
-        val action = @Composable { m: Modifier ->
-            val timer = state.preferences.timer?.takeIf { it.gameId == game.id }
-            val counted = state.preferences.countedBy(shown)
-            val start = rememberStartTimer(model)
-            fun sheet(kind: Sheet.Kind) = { openSheet(Sheet(kind, game.id)) }
-            val main = @Composable { w: Modifier ->
-                val again = shown.playthroughs.isNotEmpty()
-                when {
-                    shown.current != null && timer != null -> MainButton(tr("Stop at {1}", clock(rememberMillis(timer))), { model.pauseTimer(); openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, w)
-                    shown.current != null && counted != null -> MainButton(tr("Add a note"), sheet(Sheet.Kind.LOG), w)
-                    shown.current != null -> MainButton(tr("Log"), sheet(Sheet.Kind.LOG), w, icon = Icons.Add)
-                    game.shelf == Shelf.WISHLIST && (game.releasedOn == null || game.releasedOn <= java.time.LocalDate.now().toEpochDay()) -> MainButton(tr("I have it now"), { model.moveTo(game.id, Shelf.BACKLOG) }, w)
-                    again && game.shelf in listOf(Shelf.FINISHED, Shelf.DROPPED) && game.tenths == null -> MainButton(tr("Rate it"), sheet(Sheet.Kind.RATE), w)
-                    else -> MainButton(if (again) tr("Play again") else tr("Start playing"), sheet(Sheet.Kind.START), w, icon = Icons.Play)
-                }
-            }
-            val round = @Composable {
-                if (shown.current != null && timer != null) RoundAction(if (timer.paused) Icons.Play else Icons.Pause, if (timer.paused) tr("Resume the timer") else tr("Pause the timer"), { if (timer.paused) start(game.id) else model.pauseTimer() }, Modifier.size(52.dp))
-                else if (shown.current != null && counted == null) RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, Modifier.size(52.dp))
-            }
-            if (visit != null) VisitActions(visit, m)
-            // The time on the clock, or large letters, need the width for themselves.
-            else if (timer != null || density.fontScale > 1.15f) Column(m, Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { main(Modifier.weight(1f)); round() }
-                ShelfMenu(model, shown, openSheet, Modifier.fillMaxWidth())
-            }
-            else Row(m.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { main(Modifier.weight(1f)); ShelfMenu(model, shown, openSheet, Modifier.width(IntrinsicSize.Max)); round() }
-        }
-        val facts = @Composable { sides: Dp ->
-            if (visit != null) VisitNote(game, visit.loading, inner.padding(start = sides, end = sides, top = 16.dp))
-            action(inner.padding(start = sides, end = sides, top = 16.dp))
-            if (visit == null && game.shelf == Shelf.WISHLIST) Countdown(model, game, { openSheet(Sheet(Sheet.Kind.RELEASE, game.id)) }, inner.padding(start = sides, end = sides, top = 16.dp).then(entrance(arriving, 0)))
-        }
-        // Nobody is part way through a game that waits, and one that is finished says so itself.
-        val along = visit == null && (game.shelf == Shelf.PLAYING || game.shelf == Shelf.DROPPED || game.progress != null && game.shelf != Shelf.FINISHED)
-        val title = @Composable {
-            GameTitle(
-                game.title, listOf(64, 52, 44, 36, 30),
-                // Capitals leave the bottom of their line empty, so the next one moves up into it.
-                Modifier.layout { words, room -> words.measure(room).let { layout(it.width, it.height - 8.dp.roundToPx()) { it.place(0, 0) } } },
-            )
-            val made = joinDetails(madeBy(game), tr("Private").takeIf { visit == null && game.secret })
-            if (made.isNotEmpty()) Muted(made, Modifier.padding(top = 4.dp), Backlit.body)
-            // What it comes down to stands on the first screen, before anything that can be changed.
-            if (visit == null && (game.tenths != null || shown.minutes > 0 && !along)) Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(24.dp)) {
-                game.tenths?.let { ScoreNumeral(it, tr("of 10"), 32, Modifier.clearAndSetSemantics { contentDescription = tr("Your score, {1} out of 10", score(it)) }) }
-                if (shown.minutes > 0 && !along) hoursAndUnit(shown.minutes).let { (value, unit) -> Numeral(value, tr("{1} played", unit), 32) }
-            }
-            if (along) Along(shown, openSheet)
-        }
-        if (twoPanes) Box(Modifier.fillMaxSize()) {
-            Glow()
-            Row(Modifier.fillMaxSize()) {
-                // The game itself stays in view on the left. What there is to read scrolls on the right.
-                Box(Modifier.weight(.8f).fillMaxHeight()) {
-                    Picture(
-                        rememberShowing(art.scenes),
-                        Modifier.fillMaxSize().travels("$from-${game.id}").graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                            drawContent()
-                            drawRect(Brush.verticalGradient(0f to Color.Black, .36f to Color.Black.copy(alpha = .92f), .62f to Color.Black.copy(alpha = .16f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                            drawRect(Brush.horizontalGradient(.7f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                        }, 1440,
-                    )
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 24.dp, end = 12.dp, top = 88.dp, bottom = 24.dp), Arrangement.Bottom) {
-                        title()
-                        facts(0.dp)
+                    GameTab.LOG -> {
+                        if (shown.playthroughs.isNotEmpty()) LogPart(model, shown, remember(shown, state.preferences) { shown.gap(state.preferences) }, openSheet, inner)
+                        else Muted(if (state.preferences.countedBy(shown) != null) tr("Nothing logged yet. Your play time is added on its own.") else tr("Nothing logged yet"), inner.padding(horizontal = 20.dp), Backlit.body)
                     }
+                    GameTab.REVIEWS -> ReviewsPart(model, state, people, game, open, inner.padding(horizontal = 20.dp))
+                    GameTab.CHECKLIST -> Checklist(model, shown, openSheet, inner.padding(horizontal = 20.dp))
+                    GameTab.ACHIEVEMENTS -> Achievements(live, service ?: "Steam", { tries++ }, inner.padding(horizontal = 20.dp))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().padding(top = 64.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (tabs.size > 1) GameTabs(tabs, tab, { tab = it; scope.launch { scroll.scrollTo(0) } }, inner.padding(bottom = 12.dp)) { if (it == GameTab.REVIEWS) said else 0 }
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
-                        showing()
-                        Spacer(Modifier.navigationBarsPadding().height(24.dp))
-                    }
+    }
+    val action = @Composable { m: Modifier ->
+        val timer = state.preferences.timer?.takeIf { it.gameId == game.id }
+        val counted = state.preferences.countedBy(shown)
+        val start = rememberStartTimer(model)
+        fun sheet(kind: Sheet.Kind) = { openSheet(Sheet(kind, game.id)) }
+        val main = @Composable { w: Modifier ->
+            val again = shown.playthroughs.isNotEmpty()
+            when {
+                shown.current != null && timer != null -> MainButton(tr("Stop at {1}", clock(rememberMillis(timer))), { model.pauseTimer(); openSheet(Sheet(Sheet.Kind.LOG, game.id)) }, w)
+                shown.current != null && counted != null -> MainButton(tr("Add a note"), sheet(Sheet.Kind.LOG), w)
+                shown.current != null -> MainButton(tr("Log"), sheet(Sheet.Kind.LOG), w, icon = Icons.Add)
+                game.shelf == Shelf.WISHLIST && (game.releasedOn == null || game.releasedOn <= java.time.LocalDate.now().toEpochDay()) -> MainButton(tr("I have it now"), { model.moveTo(game.id, Shelf.BACKLOG) }, w)
+                again && game.shelf in listOf(Shelf.FINISHED, Shelf.DROPPED) && game.tenths == null -> MainButton(tr("Rate it"), sheet(Sheet.Kind.RATE), w)
+                else -> MainButton(if (again) tr("Play again") else tr("Start playing"), sheet(Sheet.Kind.START), w, icon = Icons.Play)
+            }
+        }
+        val round = @Composable {
+            if (shown.current != null && timer != null) RoundAction(if (timer.paused) Icons.Play else Icons.Pause, if (timer.paused) tr("Resume the timer") else tr("Pause the timer"), { if (timer.paused) start(game.id) else model.pauseTimer() }, Modifier.size(52.dp))
+            else if (shown.current != null && counted == null) RoundAction(Icons.Timer, tr("Start the timer"), { start(game.id) }, Modifier.size(52.dp))
+        }
+        if (visit != null) VisitActions(visit, m)
+        // The time on the clock, or large letters, need the width for themselves.
+        else if (timer != null || density.fontScale > 1.15f) Column(m, Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { main(Modifier.weight(1f)); round() }
+            ShelfMenu(model, shown, openSheet, Modifier.fillMaxWidth())
+        }
+        else Row(m.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { main(Modifier.weight(1f)); ShelfMenu(model, shown, openSheet, Modifier.width(IntrinsicSize.Max)); round() }
+    }
+    val facts = @Composable { sides: Dp ->
+        if (visit != null) VisitNote(game, visit.loading, inner.padding(start = sides, end = sides, top = 16.dp))
+        action(inner.padding(start = sides, end = sides, top = 16.dp))
+        if (visit == null && game.shelf == Shelf.WISHLIST) Countdown(model, game, { openSheet(Sheet(Sheet.Kind.RELEASE, game.id)) }, inner.padding(start = sides, end = sides, top = 16.dp).then(entrance(arriving, 0)))
+    }
+    // Nobody is part way through a game that waits, and one that is finished says so itself.
+    val along = visit == null && (game.shelf == Shelf.PLAYING || game.shelf == Shelf.DROPPED || game.progress != null && game.shelf != Shelf.FINISHED)
+    val title = @Composable {
+        GameTitle(
+            game.title, listOf(64, 52, 44, 36, 30),
+            // Capitals leave the bottom of their line empty, so the next one moves up into it.
+            Modifier.layout { words, room -> words.measure(room).let { layout(it.width, it.height - 8.dp.roundToPx()) { it.place(0, 0) } } },
+        )
+        val made = joinDetails(madeBy(game), tr("Private").takeIf { visit == null && game.secret })
+        if (made.isNotEmpty()) Muted(made, Modifier.padding(top = 4.dp), Backlit.body)
+        // What it comes down to stands on the first screen, before anything that can be changed.
+        if (visit == null && (game.tenths != null || shown.minutes > 0 && !along)) Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(24.dp)) {
+            game.tenths?.let { ScoreNumeral(it, tr("of 10"), 32, Modifier.clearAndSetSemantics { contentDescription = tr("Your score, {1} out of 10", score(it)) }) }
+            if (shown.minutes > 0 && !along) hoursAndUnit(shown.minutes).let { (value, unit) -> Numeral(value, tr("{1} played", unit), 32) }
+        }
+        if (along) Along(shown, openSheet)
+    }
+    if (twoPanes) Box(Modifier.fillMaxSize()) {
+        Ground()
+        Row(Modifier.fillMaxSize()) {
+            // The game itself stays in view on the left. What there is to read scrolls on the right.
+            Box(Modifier.weight(.8f).fillMaxHeight()) {
+                Picture(
+                    rememberShowing(art.scenes),
+                    Modifier.fillMaxSize().travels("$from-${game.id}").graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                        drawContent()
+                        drawRect(Brush.verticalGradient(0f to Color.Black, .36f to Color.Black.copy(alpha = .92f), .62f to Color.Black.copy(alpha = .16f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                        drawRect(Brush.horizontalGradient(.7f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    }, 1440,
+                )
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 24.dp, end = 12.dp, top = 88.dp, bottom = 24.dp), Arrangement.Bottom) {
+                    title()
+                    facts(0.dp)
                 }
             }
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                RoundAction(Icons.Back, tr("Back"), back, onArt = true)
-                GameMenu(model, shown, openSheet, openShare, onArt = false, visit)
-            }
-        } else Box(Modifier.fillMaxSize()) {
-            Glow()
-            CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().goneUnder(bar) { maxOf(shade, going) }.verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().onSizeChanged { words = it.height }, Alignment.BottomCenter) {
-                    // The picture dissolves into the room. Under the words, no more than a fifth of it is left.
-                    var under by remember { mutableIntStateOf(0) }
-                    Picture(
-                        rememberShowing(art.scenes),
-                        Modifier.matchParentSize().travels("$from-${game.id}").graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                            // The picture lags behind the page. The fade stays where the words are.
-                            val reach = 8.dp.toPx()
-                            if (tilt == null) drawContent() else withTransform({
-                                translate(tilt.value.x * reach, scroll.value * .2f + tilt.value.y * reach)
-                                scale(OVERSIZE, OVERSIZE)
-                            }) { this@drawWithContent.drawContent() }
-                            val top = ((size.height - under) / size.height).coerceIn(.2f, .9f)
-                            drawRect(
-                                Brush.verticalGradient(0f to Color.Black, (top - .22f).coerceAtLeast(.02f) to Color.Black.copy(alpha = .92f), top to Color.Black.copy(alpha = .18f), 1f to Color.Transparent),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }, 1440,
-                    )
-                    Column(inner.padding(top = 152.dp).onSizeChanged { under = it.height }.padding(horizontal = 20.dp)) {
-                        title()
-                    }
-                }
-                facts(20.dp)
-                Spacer(Modifier.height(16.dp))
-                Box(
-                    Modifier.fillMaxWidth().zIndex(1f).onPlaced { tabsAt = it.positionInParent().y.toInt() }
-                        .graphicsLayer { translationY = (scroll.value - (tabsAt.toLong() - bar)).coerceAtLeast(0).toFloat() },
-                    Alignment.TopCenter,
-                ) {
-                    if (tabs.size > 1) GameTabs(tabs, tab, {
-                        tab = it
-                        // Each tab starts at its top, unless the page was still above the tabs.
-                        if (scroll.value > tabsAt - bar) scope.launch { scroll.scrollTo(tabsAt - bar) }
-                    }, inner.padding(bottom = 12.dp)) { if (it == GameTab.REVIEWS) said else 0 }
-                }
-                Column(Modifier.fillMaxWidth().fadesUnderTabs { scroll.value - (tabsAt.toLong() - bar).toFloat() }.padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().padding(top = 64.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (tabs.size > 1) GameTabs(tabs, tab, { tab = it; scope.launch { scroll.scrollTo(0) } }, inner.padding(bottom = 12.dp)) { if (it == GameTab.REVIEWS) said else 0 }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
                     showing()
+                    Spacer(Modifier.navigationBarsPadding().height(24.dp))
                 }
-                Spacer(Modifier.navigationBarsPadding().height(32.dp))
-            } }
-            Box(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    RoundAction(Icons.Back, tr("Back"), back, onArt = !passed)
-                    Box(Modifier.weight(1f), Alignment.Center) {
-                        // Where this game is in the list it was opened from, which is what swiping follows.
-                        androidx.compose.animation.AnimatedVisibility(place != null && resting, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) { OnArt {
-                            Text(place.orEmpty(), Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF141014).copy(alpha = .62f)).padding(horizontal = 12.dp, vertical = 6.dp), Backlit.colors.ink, style = Backlit.meta)
-                        } }
-                        if (shade > 0f) Text(game.title, Modifier.graphicsLayer { alpha = shade }.clearAndSetSemantics {}, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    GameMenu(model, shown, openSheet, openShare, onArt = !passed, visit)
+            }
+        }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            RoundAction(Icons.Back, tr("Back"), back, onArt = true)
+            GameMenu(model, shown, openSheet, openShare, onArt = false, visit)
+        }
+    } else Box(Modifier.fillMaxSize()) {
+        Ground()
+        CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBars) { Column(Modifier.fillMaxSize().goneUnder(bar) { maxOf(shade, going) }.verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { words = it.height }, Alignment.BottomCenter) {
+                // The picture dissolves into the room. Under the words, no more than a fifth of it is left.
+                var under by remember { mutableIntStateOf(0) }
+                Picture(
+                    rememberShowing(art.scenes),
+                    Modifier.matchParentSize().travels("$from-${game.id}").graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                        // The picture lags behind the page. The fade stays where the words are.
+                        val reach = 8.dp.toPx()
+                        if (tilt == null) drawContent() else withTransform({
+                            translate(tilt.value.x * reach, scroll.value * .2f + tilt.value.y * reach)
+                            scale(OVERSIZE, OVERSIZE)
+                        }) { this@drawWithContent.drawContent() }
+                        val top = ((size.height - under) / size.height).coerceIn(.2f, .9f)
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Black, (top - .22f).coerceAtLeast(.02f) to Color.Black.copy(alpha = .92f), top to Color.Black.copy(alpha = .18f), 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }, 1440,
+                )
+                Column(inner.padding(top = 152.dp).onSizeChanged { under = it.height }.padding(horizontal = 20.dp)) {
+                    title()
                 }
+            }
+            facts(20.dp)
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier.fillMaxWidth().zIndex(1f).onPlaced { tabsAt = it.positionInParent().y.toInt() }
+                    .graphicsLayer { translationY = (scroll.value - (tabsAt.toLong() - bar)).coerceAtLeast(0).toFloat() },
+                Alignment.TopCenter,
+            ) {
+                if (tabs.size > 1) GameTabs(tabs, tab, {
+                    tab = it
+                    // Each tab starts at its top, unless the page was still above the tabs.
+                    if (scroll.value > tabsAt - bar) scope.launch { scroll.scrollTo(tabsAt - bar) }
+                }, inner.padding(bottom = 12.dp)) { if (it == GameTab.REVIEWS) said else 0 }
+            }
+            Column(Modifier.fillMaxWidth().fadesUnderTabs { scroll.value - (tabsAt.toLong() - bar).toFloat() }.padding(top = 4.dp).then(entrance(arriving, 60)), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
+                showing()
+            }
+            Spacer(Modifier.navigationBarsPadding().height(32.dp))
+        } }
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                RoundAction(Icons.Back, tr("Back"), back, onArt = !passed)
+                Box(Modifier.weight(1f), Alignment.Center) {
+                    // Where this game is in the list it was opened from, which is what swiping follows.
+                    androidx.compose.animation.AnimatedVisibility(place != null && resting, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) { OnArt {
+                        Text(place.orEmpty(), Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF141014).copy(alpha = .62f)).padding(horizontal = 12.dp, vertical = 6.dp), Backlit.colors.ink, style = Backlit.meta)
+                    } }
+                    if (shade > 0f) Text(game.title, Modifier.graphicsLayer { alpha = shade }.clearAndSetSemantics {}, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                GameMenu(model, shown, openSheet, openShare, onArt = !passed, visit)
             }
         }
     }

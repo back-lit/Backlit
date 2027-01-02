@@ -186,8 +186,6 @@ fun ProfileScreen(
     open: (String) -> Unit,
     /** Shows the library narrowed to one list: a plain one by its name, or a smart one by its number. */
     showList: (String) -> Unit,
-    /** How much of this page is on the screen, from 0 to 1. */
-    there: () -> Float = { 1f },
 ) {
     val today = LocalDate.now().toEpochDay()
     val shared = people.known.me?.let(people::postsBy).orEmpty()
@@ -243,13 +241,6 @@ fun ProfileScreen(
     val left = rememberScrollState()
     fun gone() = if (wide) left.value.toFloat() else if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
     val density = LocalDensity.current
-    // The room begins where the picture ends. Beside a picture, on something wide, it stays where it was.
-    val room = LocalRoomBelow.current
-    DisposableEffect(room, art != null, wide) {
-        val under = with(density) { UNDER.toPx() }
-        if (art != null && !wide) room?.by = { (under - gone()).coerceAtLeast(0f) * there() }
-        onDispose { room?.by = null }
-    }
     // While the picture is behind the buttons, they are lit for a picture.
     val onArt by remember(art != null, wide) { derivedStateOf { art != null && gone() < with(density) { 96.dp.toPx() } } }
     val back = @Composable {

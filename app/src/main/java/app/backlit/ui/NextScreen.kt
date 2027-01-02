@@ -147,8 +147,8 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
     val onArt by remember { derivedStateOf { scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset < reach } }
     val side = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp)
 
-    LightOf(art, own = true) { Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Glow()
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
         LazyColumn(Modifier.fillMaxSize().underTop(scroll), scroll, contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "pick") {
                 if (pick == null) Spacer(Modifier.statusBarsPadding().height(72.dp))
@@ -258,7 +258,7 @@ fun NextScreen(model: BacklitViewModel, state: AppState, openGame: (Long, String
             }
         }
         FloatingTop { RoundAction(Icons.Back, tr("Back"), back, onArt = art != null && onArt) }
-    } }
+    }
 }
 
 /** The backlog, to put games at the end of the user's order. */

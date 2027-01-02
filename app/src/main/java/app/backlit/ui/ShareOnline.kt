@@ -74,46 +74,44 @@ fun ShareOnlineScreen(model: BacklitViewModel, people: SocialState, entry: GameE
     val shot = photo?.takeIf { it in photos }
     val draft = SocialModel.draftOf(entry, points, time, spoilers, pictured = shot != null)
     val art = model.covers.art(game)
-    LightOf(art, own = true) {
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            Glow()
-            Column(Modifier.widthIn(max = 480.dp).fillMaxSize().systemBarsPadding()) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        RoundAction(Icons.Close, tr("Close"), back)
-                        Text(tr("Share"), Modifier.weight(1f), style = Backlit.currentTitle)
-                        Pill(tr("Send as image"), { open("card/${game.id}") })
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        Ground()
+        Column(Modifier.widthIn(max = 480.dp).fillMaxSize().systemBarsPadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    RoundAction(Icons.Close, tr("Close"), back)
+                    Text(tr("Share"), Modifier.weight(1f), style = Backlit.currentTitle)
+                    Pill(tr("Send as image"), { open("card/${game.id}") })
+                }
+                if (people.known.audience == Audience.BLUESKY) BlueskyPost(people, SocialModel.wordsFor(draft), art, game.title, shot?.takeIf { !spoilers }?.let(model.covers::file))
+                else SceneCard(art.boxes, {}, height = 520.dp) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GameTitle(game.title, listOf(36, 28, 24), Modifier.weight(1f), isHeading = false)
+                        draft.tenths?.let { Text(score(it), style = Backlit.numeral(44)) }
                     }
-                    if (people.known.audience == Audience.BLUESKY) BlueskyPost(people, SocialModel.wordsFor(draft), art, game.title, shot?.takeIf { !spoilers }?.let(model.covers::file))
-                    else SceneCard(art.boxes, {}, height = 520.dp) {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GameTitle(game.title, listOf(36, 28, 24), Modifier.weight(1f), isHeading = false)
-                            draft.tenths?.let { Text(score(it), style = Backlit.numeral(44)) }
-                        }
-                        Muted(joinDetails(draft.kind.alone, draft.platform, draft.minutes?.let(::hours)), Modifier.padding(top = 4.dp))
-                        if (draft.spoilers) Muted(if (draft.words.isEmpty()) tr("Your screenshot waits behind a tap") else if (shot == null) tr("Your review waits behind a tap") else tr("Your review and screenshot wait behind a tap"), Modifier.padding(top = 12.dp), Backlit.body)
-                        else if (draft.words.isNotEmpty()) Text(draft.words, Modifier.padding(top = 12.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (game.tenths != null) Chip(points, { points = !points }, tr("Score"))
-                        if (entry.minutes > 0) Chip(time, { time = !time }, tr("Hours"))
-                        if (game.review.isNotBlank() || shot != null) Chip(spoilers, { spoilers = !spoilers }, tr("Hide spoilers"))
-                    }
-                    if (photos.isNotEmpty()) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Add a screenshot"), style = Backlit.item)
-                        LazyRow(Modifier.fillMaxWidth().height(96.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(photos) { i, name ->
-                                val on = name == shot
-                                Box(Modifier.height(96.dp).aspectRatio(16 / 9f).clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.Checkbox) { photo = name.takeIf { !on } }) {
-                                    AsyncImage(model.covers.file(name), tr("Your picture {1} of {2}", i + 1, photos.size), Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                                    if (on) Box(Modifier.matchParentSize().border(3.dp, Backlit.colors.ink, RoundedCornerShape(12.dp))) { Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).background(Backlit.colors.main), Alignment.Center) { Icon(Icons.Check, null, Modifier.size(16.dp), Backlit.colors.onMain) } }
-                                }
+                    Muted(joinDetails(draft.kind.alone, draft.platform, draft.minutes?.let(::hours)), Modifier.padding(top = 4.dp))
+                    if (draft.spoilers) Muted(if (draft.words.isEmpty()) tr("Your screenshot waits behind a tap") else if (shot == null) tr("Your review waits behind a tap") else tr("Your review and screenshot wait behind a tap"), Modifier.padding(top = 12.dp), Backlit.body)
+                    else if (draft.words.isNotEmpty()) Text(draft.words, Modifier.padding(top = 12.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (game.tenths != null) Chip(points, { points = !points }, tr("Score"))
+                    if (entry.minutes > 0) Chip(time, { time = !time }, tr("Hours"))
+                    if (game.review.isNotBlank() || shot != null) Chip(spoilers, { spoilers = !spoilers }, tr("Hide spoilers"))
+                }
+                if (photos.isNotEmpty()) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Add a screenshot"), style = Backlit.item)
+                    LazyRow(Modifier.fillMaxWidth().height(96.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(photos) { i, name ->
+                            val on = name == shot
+                            Box(Modifier.height(96.dp).aspectRatio(16 / 9f).clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.Checkbox) { photo = name.takeIf { !on } }) {
+                                AsyncImage(model.covers.file(name), tr("Your picture {1} of {2}", i + 1, photos.size), Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                if (on) Box(Modifier.matchParentSize().border(3.dp, Backlit.colors.ink, RoundedCornerShape(12.dp))) { Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).background(Backlit.colors.main), Alignment.Center) { Icon(Icons.Check, null, Modifier.size(16.dp), Backlit.colors.onMain) } }
                             }
                         }
                     }
                 }
-                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) { if (people.signedIn) ShareBar(model, people) { model.social.share(entry, points, time, spoilers, it, shot, back) } else Ended(model, people) }
             }
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) { if (people.signedIn) ShareBar(model, people) { model.social.share(entry, points, time, spoilers, it, shot, back) } else Ended(model, people) }
         }
     }
 }
