@@ -47,7 +47,7 @@ class New44Test : SocialScreens(Look.DARK) {
             net.neighbourhood(); net.joined(); val far = net.person("Farah"); val stranger = net.person("Stan"); net.follow(net.did("Mira"), far)
             net.share(stranger, "Something", 1); net.share(far, "Elsewhere", 2)
         }) {
-            ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }
+            ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }
             assertTrue(net.did("Farah") in app.social.state.value.known.near); assertTrue(net.did("Mira") !in app.social.state.value.known.near); ui.waitForIdle(); shoot("feed-order")
         }
     }

@@ -105,9 +105,9 @@ class EntriesTest {
         fill(3)
         val heard = mutableListOf<Int?>()
         val job = launch(Dispatchers.Default) { library.entries.collect { all -> synchronized(heard) { heard += all.first { it.game.id == 1L }.game.tenths } } }
-        withTimeout(5_000) { while (synchronized(heard) { heard.isEmpty() }) kotlinx.coroutines.delay(10) }
+        withTimeout(PATIENCE) { while (synchronized(heard) { heard.isEmpty() }) kotlinx.coroutines.delay(10) }
         library.rate(1, 77)
-        withTimeout(5_000) { while (synchronized(heard) { 77 !in heard }) kotlinx.coroutines.delay(10) }
+        withTimeout(PATIENCE) { while (synchronized(heard) { 77 !in heard }) kotlinx.coroutines.delay(10) }
         job.cancel()
     }
 

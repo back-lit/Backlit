@@ -1,0 +1,1350 @@
+{
+ "day": 20000,
+ "changes": [
+  {
+   "name": "a first score",
+   "do": [
+    "score",
+    92
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING"
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "tenths": 92,
+     "place": null,
+     "ratedOn": 20000
+    }
+   }
+  },
+  {
+   "name": "a score given last week is corrected",
+   "do": [
+    "score",
+    80
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19993
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "ratedOn": 20000,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "a score that stood for a month is remembered",
+   "do": [
+    "score",
+    80
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19970,
+     "place": 3
+    }
+   },
+   "after": {
+    "opinions": [
+     {
+      "tenths": 75,
+      "ratedOn": 19970,
+      "changedOn": 20000
+     }
+    ],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "ratedOn": 20000,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "29 days are not a month",
+   "do": [
+    "score",
+    80
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19971
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "ratedOn": 20000,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "a score of an unknown day is remembered",
+   "do": [
+    "score",
+    80
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75
+    }
+   },
+   "after": {
+    "opinions": [
+     {
+      "tenths": 75,
+      "changedOn": 20000
+     }
+    ],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "place": null,
+     "ratedOn": 20000
+    }
+   }
+  },
+  {
+   "name": "back to what it was this morning",
+   "do": [
+    "score",
+    75
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "ratedOn": 20000
+    },
+    "opinions": [
+     {
+      "tenths": 75,
+      "ratedOn": 19910,
+      "changedOn": 20000
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19910,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "changed twice on one day",
+   "do": [
+    "score",
+    60
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 80,
+     "ratedOn": 20000
+    },
+    "opinions": [
+     {
+      "tenths": 75,
+      "ratedOn": 19910,
+      "changedOn": 20000
+     }
+    ]
+   },
+   "after": {
+    "opinions": [
+     {
+      "tenths": 75,
+      "ratedOn": 19910,
+      "changedOn": 20000
+     }
+    ],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 60,
+     "ratedOn": 20000,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "no score any more",
+   "do": [
+    "score",
+    null
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19910
+    }
+   },
+   "after": {
+    "opinions": [
+     {
+      "tenths": 75,
+      "ratedOn": 19910,
+      "changedOn": 20000
+     }
+    ],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": null,
+     "ratedOn": null,
+     "place": null
+    }
+   }
+  },
+  {
+   "name": "the same score again",
+   "do": [
+    "score",
+    75
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19910
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "tenths": 75,
+     "ratedOn": 19910
+    }
+   }
+  },
+  {
+   "name": "begun from the backlog",
+   "do": [
+    "shelf",
+    "PLAYING"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG",
+     "ownedOn": "Nintendo Switch",
+     "upNext": 2
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "Nintendo Switch",
+      "startedOn": 20000,
+      "sessions": []
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "ownedOn": "Nintendo Switch",
+     "upNext": null,
+     "mode": null,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "begun once more",
+   "do": [
+    "shelf",
+    "PLAYING"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "FINISHED",
+     "progress": 100
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     },
+     {
+      "platform": "PC",
+      "startedOn": 20000,
+      "sessions": []
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": null,
+     "mode": "REPLAYING",
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "taken up again after a break",
+   "do": [
+    "shelf",
+    "PLAYING"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG",
+     "progress": 40
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": 40,
+     "mode": null,
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "tried once more after giving up",
+   "do": [
+    "shelf",
+    "PLAYING"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "DROPPED",
+     "dropReason": "HARD"
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "DROPPED",
+      "startedOn": 19910,
+      "endedOn": 19920,
+      "sessions": [
+       {
+        "playedOn": 19910,
+        "minutes": 60
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "DROPPED",
+      "startedOn": 19910,
+      "endedOn": 19920,
+      "sessions": [
+       {
+        "playedOn": 19910,
+        "minutes": 60
+       }
+      ]
+     },
+     {
+      "platform": "PC",
+      "startedOn": 20000,
+      "sessions": []
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "dropReason": null,
+     "mode": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "finished today",
+   "do": [
+    "shelf",
+    "FINISHED"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": "REPLAYING",
+     "progress": 60,
+     "upNext": 1
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ],
+      "state": "FINISHED",
+      "endedOn": 20000
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "FINISHED",
+     "mode": null,
+     "progress": 100,
+     "upNext": null,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "finished on two systems at once",
+   "do": [
+    "shelf",
+    "FINISHED"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING"
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19980,
+      "sessions": [
+       {
+        "playedOn": 19980,
+        "minutes": 60
+       }
+      ]
+     },
+     {
+      "platform": "Steam Deck",
+      "startedOn": 19996,
+      "sessions": [
+       {
+        "playedOn": 19996,
+        "minutes": 60
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19980,
+      "sessions": [
+       {
+        "playedOn": 19980,
+        "minutes": 60
+       }
+      ],
+      "state": "DROPPED",
+      "endedOn": 20000
+     },
+     {
+      "platform": "Steam Deck",
+      "startedOn": 19996,
+      "sessions": [
+       {
+        "playedOn": 19996,
+        "minutes": 60
+       }
+      ],
+      "state": "FINISHED",
+      "endedOn": 20000
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "FINISHED",
+     "upNext": null,
+     "mode": null,
+     "progress": 100,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "given up",
+   "do": [
+    "shelf",
+    "DROPPED"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": 30
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ],
+      "state": "DROPPED",
+      "endedOn": 20000
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "DROPPED",
+     "progress": 30,
+     "upNext": null,
+     "mode": null
+    }
+   }
+  },
+  {
+   "name": "finished long ago and only put back",
+   "do": [
+    "shelf",
+    "FINISHED"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG"
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "FINISHED",
+     "upNext": null,
+     "mode": null,
+     "progress": 100,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "put back in the backlog",
+   "do": [
+    "shelf",
+    "BACKLOG"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": "ENDLESS",
+     "progress": 30
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG",
+     "mode": null,
+     "progress": 30,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "on the wishlist after all",
+   "do": [
+    "shelf",
+    "WISHLIST"
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG",
+     "upNext": 1
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [],
+    "game": {
+     "title": "Hades",
+     "shelf": "WISHLIST",
+     "upNext": 1,
+     "mode": null,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "a session goes to what is being played",
+   "do": [
+    "log",
+    19999,
+    45
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": 30
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       },
+       {
+        "playedOn": 19999,
+        "minutes": 45
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": 30,
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "a session starts a backlog game",
+   "do": [
+    "log",
+    19999,
+    45
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "BACKLOG",
+     "upNext": 0,
+     "ownedOn": "PC"
+    }
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19999,
+      "sessions": [
+       {
+        "playedOn": 19999,
+        "minutes": 45
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "upNext": null,
+     "ownedOn": "PC",
+     "mode": null,
+     "dropReason": null
+    }
+   }
+  },
+  {
+   "name": "a session after the end starts anew",
+   "do": [
+    "log",
+    19999,
+    45
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "FINISHED",
+     "progress": 100
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "state": "FINISHED",
+      "startedOn": 19947,
+      "endedOn": 19950,
+      "sessions": [
+       {
+        "playedOn": 19947,
+        "minutes": 600
+       }
+      ]
+     },
+     {
+      "platform": "PC",
+      "startedOn": 19999,
+      "sessions": [
+       {
+        "playedOn": 19999,
+        "minutes": 45
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "progress": 100,
+     "mode": "REPLAYING",
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "a session wakes what was paused",
+   "do": [
+    "log",
+    19999,
+    45
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": "PAUSED"
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       },
+       {
+        "playedOn": 19999,
+        "minutes": 45
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": null,
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  },
+  {
+   "name": "a session in a game without an end",
+   "do": [
+    "log",
+    19999,
+    45
+   ],
+   "before": {
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": "ENDLESS"
+    },
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "opinions": [],
+    "playthroughs": [
+     {
+      "platform": "PC",
+      "startedOn": 19991,
+      "sessions": [
+       {
+        "playedOn": 19991,
+        "minutes": 60
+       },
+       {
+        "playedOn": 19998,
+        "minutes": 30
+       },
+       {
+        "playedOn": 19999,
+        "minutes": 45
+       }
+      ]
+     }
+    ],
+    "game": {
+     "title": "Hades",
+     "shelf": "PLAYING",
+     "mode": "ENDLESS",
+     "dropReason": null,
+     "upNext": null
+    }
+   }
+  }
+ ],
+ "games": {
+  "short": {
+   "game": {
+    "title": "Short",
+    "shelf": "BACKLOG",
+    "genres": "Platform, Indie",
+    "ownedOn": "Nintendo Switch",
+    "toStory": 270,
+    "toAll": 900
+   }
+  },
+  "set": {
+   "game": {
+    "title": "Set by hand",
+    "shelf": "BACKLOG",
+    "genres": "Action",
+    "ownedOn": "PC",
+    "toExtras": 6000,
+    "typicalHours": 12,
+    "lengthSet": true,
+    "tenths": 70
+   }
+  },
+  "looked up": {
+   "game": {
+    "title": "Looked up",
+    "shelf": "WISHLIST",
+    "platforms": "PC|PlayStation 5",
+    "typicalHours": 40,
+    "traits": "Co-op",
+    "moods": "COZY"
+   }
+  },
+  "played": {
+   "game": {
+    "title": "Played",
+    "shelf": "PLAYING",
+    "ownedOn": "PC",
+    "ownership": "SUBSCRIPTION",
+    "service": "GAME_PASS",
+    "tenths": 91
+   },
+   "playthroughs": [
+    {
+     "platform": "Steam Deck",
+     "startedOn": 19997,
+     "sessions": [
+      {
+       "playedOn": 19997,
+       "minutes": 90
+      }
+     ]
+    }
+   ]
+  },
+  "vita": {
+   "game": {
+    "title": "Vita",
+    "shelf": "FINISHED",
+    "ownedOn": "PS Vita",
+    "tenths": 69,
+    "progress": 100
+   },
+   "playthroughs": [
+    {
+     "platform": "PC",
+     "state": "FINISHED",
+     "startedOn": 19947,
+     "endedOn": 19950,
+     "sessions": [
+      {
+       "playedOn": 19947,
+       "minutes": 600
+      }
+     ]
+    }
+   ]
+  },
+  "mac": {
+   "game": {
+    "title": "Mac",
+    "shelf": "BACKLOG",
+    "ownedOn": "macOS",
+    "toStory": 89
+   }
+  },
+  "phone": {
+   "game": {
+    "title": "Phone",
+    "shelf": "PLAYING",
+    "ownedOn": "iPhone",
+    "mode": "ENDLESS"
+   },
+   "playthroughs": [
+    {
+     "platform": "iPhone",
+     "startedOn": 19997,
+     "sessions": [
+      {
+       "playedOn": 19997,
+       "minutes": 0
+      }
+     ]
+    }
+   ]
+  },
+  "bare": {
+   "game": {
+    "title": "Bare"
+   }
+  }
+ },
+ "lists": [
+  {
+   "rules": {
+    "shelves": "BACKLOG"
+   },
+   "has": [
+    "short",
+    "set",
+    "mac",
+    "bare"
+   ]
+  },
+  {
+   "rules": {
+    "shelves": "BACKLOG|WISHLIST",
+    "longest": 12
+   },
+   "has": [
+    "short",
+    "set",
+    "mac"
+   ]
+  },
+  {
+   "rules": {
+    "longest": 5
+   },
+   "has": [
+    "short",
+    "mac"
+   ]
+  },
+  {
+   "rules": {
+    "shortest": 12
+   },
+   "has": [
+    "set",
+    "looked up"
+   ]
+  },
+  {
+   "rules": {
+    "shortest": 1,
+    "longest": 1
+   },
+   "has": [
+    "mac"
+   ]
+  },
+  {
+   "rules": {
+    "lowest": 70
+   },
+   "has": [
+    "set",
+    "played"
+   ]
+  },
+  {
+   "rules": {
+    "unplayed": true
+   },
+   "has": [
+    "short",
+    "set",
+    "looked up",
+    "mac",
+    "phone",
+    "bare"
+   ]
+  },
+  {
+   "rules": {
+    "platforms": "PC"
+   },
+   "has": [
+    "set",
+    "looked up",
+    "played",
+    "vita",
+    "mac"
+   ]
+  },
+  {
+   "rules": {
+    "platforms": "DECK"
+   },
+   "has": [
+    "played"
+   ]
+  },
+  {
+   "rules": {
+    "platforms": "PLAYSTATION"
+   },
+   "has": [
+    "looked up",
+    "vita"
+   ]
+  },
+  {
+   "rules": {
+    "platforms": "SWITCH|PHONE"
+   },
+   "has": [
+    "short",
+    "phone"
+   ]
+  },
+  {
+   "rules": {
+    "tags": "Indie|Platform"
+   },
+   "has": [
+    "short"
+   ]
+  },
+  {
+   "rules": {
+    "tags": "Co-op"
+   },
+   "has": [
+    "looked up"
+   ]
+  },
+  {
+   "rules": {
+    "tags": "Action|Indie"
+   },
+   "has": []
+  },
+  {
+   "rules": {
+    "service": "GAME_PASS"
+   },
+   "has": [
+    "played"
+   ]
+  },
+  {
+   "rules": {
+    "unplayed": true,
+    "platforms": "PC",
+    "lowest": 60
+   },
+   "has": [
+    "set"
+   ]
+  },
+  {
+   "rules": {},
+   "has": []
+  }
+ ],
+ "hours": {
+  "short": 5,
+  "set": 12,
+  "looked up": 40,
+  "played": null,
+  "vita": null,
+  "mac": 1,
+  "phone": null,
+  "bare": null
+ }
+}

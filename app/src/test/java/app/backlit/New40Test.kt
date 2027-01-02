@@ -21,7 +21,7 @@ abstract class Renders40(look: Look) : SocialScreens(look) {
             listOf(wish("Sekiro", 2999, 5999), wish("Disco Elysium", 999, 3999), wish("Portal 2", 999, 999), wish("Balatro 2", null, null, today + 40), wish("Fez", 1299, 1299)).forEach { app.library.add(it, "") }
         }
         ui.toLibrary(); ui.bar("Wishlist 5"); ui.onNodeWithText("Wishlist 5").performClick()
-        down("75% off"); shoot("sales"); down("Waiting for a sale"); shoot("sales-more")
+        down("75% off on Steam"); shoot("sales"); down("Waiting for a sale"); shoot("sales-more")
     }
 
     @Test fun list() = following {
@@ -31,7 +31,7 @@ abstract class Renders40(look: Look) : SocialScreens(look) {
 
     @Test fun compared() = following {
         val mira = net.did("Mira"); net.rate(mira, "Balatro", 45, 5); net.rate(mira, "Disco Elysium", 97, 6); renew()
-        ui.onAllNodes(does("Open the page of Mira")).onFirst().performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodesWithText("4 games in common", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        ui.onAllNodes(does("Open the page of Mira")).onFirst().performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodesWithText("4 games in common", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(hasText("You and Mira", substring = true) and hasClickAction()).press(ui); waitFor("Furthest apart"); shoot("compared")
         ui.onNodeWithText("Mira loved, you have not played").performScrollTo(); shoot("compared-more"); ui.onNodeWithContentDescription("Disco Elysium, 9.7 out of 10").performScrollTo()
     }
@@ -88,18 +88,18 @@ class Dark40Test : Renders40(Look.DARK) {
     @Test fun `a post in the feed names its game, opens, is liked, and puts the game in the backlog`() = following {
         net.share(net.did("Mira"), "Citizen Sleeper", 0, "started", platform = "PC"); renew(); ui.waitForIdle(); val post = app.social.state.value.feed.first { it.title == "Citizen Sleeper" && it.ofGame }
         ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Add Citizen Sleeper to your backlog")); ui.onAllNodesWithContentDescription("Add Citizen Sleeper to your backlog").onFirst().performClick()
-        ui.waitUntil(8_000) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.title == post.title && it.game.shelf == Shelf.BACKLOG } }
-        ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodesWithContentDescription("Add Citizen Sleeper to your backlog").fetchSemanticsNodes().isEmpty() }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.title == post.title && it.game.shelf == Shelf.BACKLOG } }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodesWithContentDescription("Add Citizen Sleeper to your backlog").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun `a new comment is answered from the bell, and someone new is followed back`() = joined {
         shares(); val post = app.social.state.value.known.posts[net.me]!!.first { it.title == "Celeste" }; net.say(net.did("Mira"), post.uri, "How did you do it?", 0)
         val teo = app.social.state.value.known.followers.firstOrNull { it !in app.social.state.value.known.follows }
-        ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.fresh > 0 }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); app.social.state.value.fresh > 0 }
         tab("Home"); ui.atHome(); ui.onNodeWithContentDescription("Activity, ", substring = true).press(ui); waitFor("How did you do it?"); shoot("activity-answer")
-        if (teo != null) { ui.onAllNodesWithText("Follow back").onFirst().press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.follows.size > 0 && app.social.state.value.follows(teo) || ui.onAllNodesWithText("Follow back").fetchSemanticsNodes().isEmpty() } }
+        if (teo != null) { ui.onAllNodesWithText("Follow back").onFirst().press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.follows.size > 0 && app.social.state.value.follows(teo) || ui.onAllNodesWithText("Follow back").fetchSemanticsNodes().isEmpty() } }
         ui.onNode(hasSetTextAction()).performTextInput("Slowly"); ui.onNodeWithContentDescription("Send comment").performClick()
-        ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.replies(post.uri).any { it.by == net.me && it.text == "Slowly" && it.parent != null } }; waitFor("Slowly")
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.replies(post.uri).any { it.by == net.me && it.text == "Slowly" && it.parent != null } }; waitFor("Slowly")
     }
 }
 class Light40Test : Renders40(Look.LIGHT)

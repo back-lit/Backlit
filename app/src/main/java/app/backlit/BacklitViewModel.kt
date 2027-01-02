@@ -843,7 +843,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     // The tour
 
     /** Null when Steam's store cannot be reached. */
-    suspend fun find(title: String): List<Picked>? = try { graph.search.games(title).all.map { it.game.let { g -> Picked(g.title, g.year, g.coverUrl, storeId = g.steamAppId ?: g.priceId) } } } catch (e: IOException) { null } catch (e: LookupException) { null }
+    suspend fun find(title: String): List<Picked>? = try { graph.search.games(title).all.map { it.game.let { g -> Picked(g.title, g.year, g.coverUrl, storeId = g.steamAppId ?: g.priceId) } } } catch (e: IOException) { null } catch (e: RawgException) { null } catch (e: LookupException) { null }
 
     /** [notPlaying] were marked as being played and are not. With [rest], everything else on Steam comes along too. */
     fun endTour(finished: List<Picked>, playing: List<Picked>, notPlaying: List<Picked>, rest: Boolean) = run {

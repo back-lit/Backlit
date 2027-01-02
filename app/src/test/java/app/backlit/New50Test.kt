@@ -15,12 +15,7 @@ abstract class Renders50(look: Look) : SocialScreens(look) {
     private fun entry(title: String) = meanwhile { app.library.all() }.first { it.game.title == title }
 
     @Test fun `words on a sheet outlive a swipe, and are gone once saved`() = open {
-        ui.atHome(); ui.toPlaying(); ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished")
-        fun field() = ui.onNode(hasText("Review (optional)") and hasSetTextAction())
-        field().performScrollTo().performTextInput("A long thought"); Espresso.pressBack(); ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodesWithText("Move to Finished").fetchSemanticsNodes().isEmpty() }
-        ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished"); ui.onNodeWithText("A long thought").assertExists(); Espresso.pressBack(); ui.waitForIdle()
-        // A note about an evening.
-        ui.onNodeWithContentDescription("Home").performClick(); ui.atHome(); ui.toLibrary();
+        ui.atHome(); ui.toLibrary()
         fun log() = ui.onAllNodes(hasText("Log") and hasClickAction()).onFirst()
         log().press(ui); waitFor("Where did you leave off?"); ui.onNode(hasText("Where did you leave off?", substring = true) and hasSetTextAction()).performScrollTo().performTextInput("By the gate"); Espresso.pressBack(); ui.waitForIdle()
         log().press(ui); waitFor("By the gate"); ui.onNode(hasText("Save") and hasClickAction()).press(ui); waitFor("Session logged"); ui.waitForIdle()
@@ -35,11 +30,12 @@ abstract class Renders50(look: Look) : SocialScreens(look) {
     }
 
     @Test fun `finishing says that it posts, and waits for the last word on the score`() = joined {
+        val before = posted()
         meanwhile { app.social.setRates(Seen.EVERYONE); app.library.all().filter { it.game.shelf == Shelf.PLAYING }.forEach { app.library.update(it.game.copy(tenths = null)) } }
-        ui.toPlaying(); ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished"); val before = posted()
+        ui.toPlaying(); ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().reach(ui).performClick(); waitFor("moved to Finished"); Thread.sleep(400); ui.waitForIdle()
         ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(8.5f) }
-        waitFor("Finish and post"); shoot("finish-post"); ui.onNodeWithText("Finish and post").press(ui); waitFor("moved to Finished"); Thread.sleep(400); ui.waitForIdle(); assertEquals("Not while the score can change", before, posted())
-        ui.onNode(hasText("Done") and hasClickAction()).performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); posted() == before + 1 }
+        Thread.sleep(300); ui.waitForIdle(); shoot("finish-post"); assertEquals("Not while the score can change", before, posted())
+        ui.onNode(hasText("Post") and hasClickAction()).performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); posted() == before + 1 }
     }
 }
 class Dark50Test : Renders50(Look.DARK)

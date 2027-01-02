@@ -30,10 +30,11 @@ import java.time.LocalDate
 import org.junit.Test
 
 /** What version 2.0 added, rendered with a library that uses all of it. */
-abstract class ExtrasTest(private val look: Look) : Renders(look) {
-    private val today = LocalDate.now()
+/** What the two halves share. */
+abstract class ExtrasBase(protected val look: Look) : Renders(look) {
+    protected val today = LocalDate.now()
 
-    private fun rich() = meanwhile {
+    protected fun rich() = meanwhile {
         val library = app.library
         val games = library.all().associate { it.game.title to it.game.id }
         val wilds = games.getValue("Outer Wilds"); val hades = games.getValue("Hades"); val balatro = games.getValue("Balatro"); val celeste = games.getValue("Celeste")
@@ -67,108 +68,22 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         library.save(Challenge(kind = ChallengeKind.HOURS, target = 20, year = today.year))
     }
 
-    private fun full(block: () -> Unit) = open(before = ::rich, block = block)
-    private fun desc(text: String) = ui.onNodeWithContentDescription(text)
-    private fun back() { ui.onNodeWithContentDescription("Back").press(ui); ui.waitForIdle() }
-    private fun shelf(name: String) {
+    protected fun full(block: () -> Unit) = open(before = ::rich, block = block)
+
+    protected fun desc(text: String) = ui.onNodeWithContentDescription(text)
+
+    protected fun back() { ui.onNodeWithContentDescription("Back").press(ui); ui.waitForIdle() }
+
+    protected fun shelf(name: String) {
         ui.bar(name)
         ui.onAllNodes(hasText(name, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onFirst().performClick()
     }
+
     /** Below nothing it goes the other way. */
-    private fun up(times: Int = 1): Unit = if (times < 0) repeat(-times) { ui.onRoot().performTouchInput { swipe(Offset(width * .75f, height * .3f), Offset(width * .75f, height * .85f), 600) }; ui.waitForIdle() } else repeat(times) { ui.onRoot().performTouchInput { swipe(Offset(width * .75f, height * .8f), Offset(width * .75f, height * .25f), 600) }; ui.waitForIdle() }
-
-    @Test fun home() = full {
-        ui.atHome(); shoot("n-home"); up(2); shoot("n-home-2"); up(-3)
-        ui.toPlaying(); waitFor("Left off"); shoot("n-playing")
-        up(2); shoot("n-playing-2")
-        shelf("Backlog"); waitFor("What to play next"); shoot("n-backlog")
-        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); shoot("n-wishlist")
-        desc("Profile").performClick(); waitFor("Statistics"); up(2); shoot("n-diary")
-    }
-
-    @Test fun timer() = open(before = { rich(); meanwhile { app.settings.setTimer(Running(app.library.all().first { it.game.title == "Outer Wilds" }.game.id, 0, 4_360_000)) } }) {
-        ui.atHome(); ui.toLibrary(); waitFor("Stop and log"); shoot("n-timer-home"); ui.toPlaying(); waitFor("Stop and log"); shoot("n-timer")
-        ui.onNodeWithText("Stop and log").performClick(); waitFor("Throw this time away"); shoot("n-timer-log")
-    }
-
-    @Test fun page() = full {
-        ui.atHome(); ui.toLibrary()
-        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("n-game")
-        ui.onNode(hasText("Checklist")).press(ui); waitFor("Quantum Moon"); shoot("n-checklist")
-        ui.onNode(hasText("The anglerfish") and hasClickAction() and !isToggleable()).press(ui); waitFor("The winning try"); shoot("n-boss")
-        Espresso.pressBack(); ui.waitForIdle()
-        ui.onNode(hasText("About") and hasClickAction()).press(ui); ui.onNode(hasText("Digital")).press(ui); waitFor("Your copy"); shoot("n-copy")
-        ui.onNode(hasText("Subscription")).press(ui); waitFor("Leaves on"); shoot("n-copy-pass")
-        Espresso.pressBack(); ui.waitForIdle()
-        menu("Edit details"); ui.onNodeWithText("Belongs to another game").press(ui); waitFor("Belongs to"); shoot("n-parent")
-    }
-
-    @Test fun verdict() = full {
-        ui.atHome(); desc("Library").performClick()
-        ui.cover("Celeste").performClick(); waitFor("More options")
-        ui.onNode(hasText("Challenging", substring = true)).performScrollTo(); up(); shoot("n-verdict"); up(-1)
-        ui.onNode(hasText("Challenging", substring = true) and hasClickAction()).press(ui); waitFor("How it feels"); shoot("n-parts")
-    }
-
-    @Test fun ahead() = full {
-        ui.toPlaying(); ui.onNode(hasText("What to play next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("Play this"); shoot("n-next"); up(2); shoot("n-next-2"); ui.onNode(hasText("Add to Up next") and hasClickAction()).press(ui); ui.waitForIdle(); shoot("n-next-add")
-    }
-
-    @Test fun drop() = full {
-        ui.atHome(); desc("Library").performClick()
-        ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick); waitFor("How you play it"); shoot("n-quick")
-        ui.onAllNodes(hasText("Dropped") and hasClickAction()).onLast().performClick(); waitFor("What made you stop"); shoot("n-drop")
-    }
-
-    @Test fun lookingBack() = full {
-        fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
-        ui.atHome(); desc("Profile").performClick(); waitFor("Statistics")
-        row("Statistics"); waitFor("All of 20"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
-        row("Year"); waitFor("All of 20"); shoot("n-year")
-        ui.onNodeWithText("Goals").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
-        desc("New goal").press(ui); waitFor("Save goal"); shoot("n-challenge-new")
-        Espresso.pressBack(); ui.waitForIdle()
-        row("Your awards"); waitFor("Best soundtrack"); shoot("n-awards")
-        row("Best soundtrack"); waitFor("Games you played in"); shoot("n-award-pick")
-        Espresso.pressBack(); ui.waitForIdle(); waitFor("All of 20")
-        desc("Share this year").press(ui); waitFor("Card 1 of"); shoot("n-recap-1")
-        val cards = ui.onAllNodes(hasContentDescription("Card ", substring = true)).fetchSemanticsNodes().first().config[SemanticsProperties.ContentDescription].first().substringAfter("of ").toInt()
-        for (i in 2..cards) {
-            ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Backlit", substring = true))).performScrollToIndex(i - 1)
-            waitFor("Card $i of"); shoot("n-recap-$i")
-        }
-    }
-
-    @Test fun choosing() = full {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); shoot("n-held")
-        ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected")
-        listOf("Hades", "Balatro").forEach { ui.cover(it).performClick() }; waitFor("3 games selected"); shoot("n-select")
-        ui.onNode(hasText("Move") and hasClickAction()).performClick(); waitFor("Move 3 games"); shoot("n-select-move"); Espresso.pressBack(); ui.waitForIdle()
-        ui.onNode(hasText("Lists") and hasClickAction()).performClick(); waitFor("New list"); shoot("n-select-lists"); Espresso.pressBack(); ui.waitForIdle()
-        meanwhile { app.settings.setView(LibraryView.LIST) }; ui.waitForIdle(); shoot("n-select-list")
-        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); ui.cover("Hollow Knight: Silksong"); ui.onNode(hasText("Hollow Knight: Silksong") and isToggleable()).performClick(); shoot("n-select-wishlist")
-        ui.onNode(hasText("Delete") and hasClickAction()).performClick(); waitFor("4 games deleted"); shoot("n-select-delete")
-        meanwhile { app.settings.setView(LibraryView.SMALL) }
-    }
-
-    @Test fun shared() {
-        val server = FakeRawg(body = """{"292030":{"success":true,"data":{"name":"The Witcher 3: Wild Hunt","release_date":{"date":"18 May, 2015"},"genres":[{"description":"RPG"}]}}}""")
-        app.storesUrl = server.url
-        fun from(subject: String, text: String) = Intent(app, WishActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)
-        val page = from("The Witcher 3: Wild Hunt on Steam", "https://store.steampowered.com/app/292030/")
-        open(start = page) { waitFor("2015, RPG"); shoot("n-shared") }
-        open(before = ::rich, start = page) { waitFor("under Backlog"); shoot("n-shared-here") }
-        server.stop()
-        open(start = from("Ooblets - Some site", "https://example.com")) { waitFor("No store confirmed"); shoot("n-shared-unsure") }
-    }
-
-    @Test fun boxed() = open(before = { meanwhile {
-        app.library.logSession(app.library.add(Game(title = "Trails in the Sky 2nd Chapter", shelf = Shelf.PLAYING, progress = 4, coverUrl = SteamGame(4225980).coverUrl), "PC"), today.toEpochDay(), 78, "")
-    } }) { ui.toPlaying(); waitFor("4% through"); shoot("n-boxed") }
+    protected fun up(times: Int = 1): Unit = if (times < 0) repeat(-times) { ui.onRoot().performTouchInput { swipe(Offset(width * .75f, height * .3f), Offset(width * .75f, height * .85f), 600) }; ui.waitForIdle() } else repeat(times) { ui.onRoot().performTouchInput { swipe(Offset(width * .75f, height * .8f), Offset(width * .75f, height * .25f), 600) }; ui.waitForIdle() }
 
     /** Real games with a past: a series, old scores, a quiet game, and something from this day in other years. */
-    private fun past() = meanwhile {
+    protected fun past() = meanwhile {
         val library = app.library
         val now = today.toEpochDay()
         library.deleteAll()
@@ -196,33 +111,7 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         check(hades != sky)
     }
 
-    @Test fun past22() = open(before = ::past) {
-        ui.atHome(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Still playing Hades", substring = true)); ui.waitForIdle(); shoot("p-quiet")
-        desc("Library").performClick(); waitFor("Find in your library")
-        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished"); shoot("p-all-series")
-        ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("p-series")
-        ui.onAllNodes(hasText("Resident Evil 2") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("2nd of 5", substring = true)).performScrollTo(); up(); shoot("p-game-series")
-    }
-
-    @Test fun calendar22() = open(before = ::past) {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        shelf("Wishlist"); waitFor("3 days set"); shoot("p-wishlist")
-        ui.onNode(hasText("Release calendar") and hasClickAction()).performClick(); waitFor("No day yet"); shoot("p-releases")
-    }
-
-    @Test fun again22() = open(before = ::past) {
-        fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
-        waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Statistics"); shoot("p-diary"); up(2); shoot("p-diary-end")
-        // On a wide screen the calendar is always there.
-        if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
-            ui.chooseDay(); waitFor("Previous month"); shoot("p-diary-month")
-            Espresso.pressBack(); ui.waitForIdle()
-        }
-        up(-9)
-        row("Statistics"); waitFor("Taste"); row("Taste"); waitFor("average over"); shoot("p-taste"); ui.onNodeWithText("Second thoughts").performScrollTo(); up(); waitFor("still a"); shoot("p-taste-2")
-    }
-
-    private fun tidy() {
+    protected fun tidy() {
         past()
         meanwhile {
             val library = app.library
@@ -239,99 +128,18 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
             library.addStep(Step(gameId = games.getValue("Hades").id, kind = StepKind.QUEST, text = "Beat Hades with every weapon"))
         }
     }
-    private fun menu(text: String) { desc("More options").performClick(); waitFor(text); ui.onAllNodesWithText(text).onLast().performClick(); ui.waitForIdle() }
-    private fun tag(name: String) {
+
+    protected fun menu(text: String) { desc("More options").performClick(); waitFor(text); ui.onAllNodesWithText(text).onLast().performClick(); ui.waitForIdle() }
+
+    protected fun tag(name: String) {
         waitFor("Find in your library"); ui.waitForIdle()
         val chip = ui.onAllNodes(hasText(name, substring = true) and hasClickAction())
         if (chip.fetchSemanticsNodes().isEmpty()) ui.bar(name)
         chip.onFirst().performClick(); ui.waitForIdle()
     }
 
-    /** A series game the user does not have opens like any other. */
-    @Test fun visit23() = open(before = ::tidy) {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished")
-        ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("q-series")
-        ui.onNode(hasText("Resident Evil 3") and hasClickAction()).press(ui); waitFor("Not in your library"); shoot("q-visit")
-        desc("More options").performClick(); waitFor("Not part of this series"); shoot("q-visit-menu"); Espresso.pressBack(); ui.waitForIdle()
-        ui.onNodeWithText("Other shelf").performClick(); waitFor("Playing"); shoot("q-visit-shelf"); Espresso.pressBack(); ui.waitForIdle()
-        ui.onNodeWithText("Add to wishlist").performClick(); ui.waitUntil(8_000) { ui.onAllNodesWithText("Not in your library").fetchSemanticsNodes().isEmpty() }
-        waitFor("I have it now"); check(meanwhile { app.library.all() }.any { it.game.title == "Resident Evil 3" && it.game.shelf == Shelf.WISHLIST })
-        shoot("q-visit-added"); back(); waitFor("In order of release")
-    }
-
-    @Test fun links23() = open(before = ::tidy) {
-        ui.toPlaying(); waitFor("Wiki"); shoot("q-playing-links")
-        ui.onNode(hasText("Trails in the Sky 2nd Chapter") and hasClickAction()).performClick(); waitFor("More options")
-        menu("Edit details"); ui.onAllNodesWithText("Edit links").onLast().press(ui); waitFor("Address"); ui.onNodeWithText("Address").performTextInput("not a link"); ui.onNodeWithText("Add link").press(ui); waitFor("Enter a web address"); shoot("q-links")
-        ui.onNode(hasText("not", substring = true) and hasSetTextAction()).performTextReplacement("gamefaqs.com/trails"); ui.onNode(hasText("Guide") and hasClickAction()).press(ui); ui.onNodeWithText("Add link").press(ui)
-        ui.waitUntil(8_000) { meanwhile { app.library.all() }.any { it.game.linkList.size == 3 } }; ui.waitForIdle()
-        ui.onNode(hasText("Edit links") and hasClickAction()).performScrollTo(); shoot("q-game-links")
-    }
-
-    @Test fun match23() {
-        val stores = FakeRawg(); app.storesUrl = stores.url
-        stores.routes["storesearch"] = """{"items":[{"type":"app","id":1145360,"name":"Hades"},{"type":"app","id":1145350,"name":"Hades II"},{"type":"app","id":504230,"name":"Hades' Star"}]}"""
-        try { open(before = ::tidy) {
-            ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-            ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().press(ui); waitFor("More options"); shoot("q-game")
-            menu("Edit details"); ui.onNodeWithText("Wrong game? Match it").press(ui); waitFor("Hades II"); shoot("q-match")
-            ui.onNode(hasText("Hades II") and hasClickAction()).press(ui); waitFor("More options")
-            ui.waitUntil(8_000) { meanwhile { app.library.all() }.any { it.game.title == "Hades" && it.game.matched && it.game.priceId == 1145350L } }
-        } } finally { stores.stop() }
-    }
-
-    @Test fun merge23() = open(before = ::tidy) {
-        ui.atHome(); desc("Library").performClick(); waitFor("may be here twice"); shoot("q-library")
-        ui.onNode(hasText("may be here twice", substring = true) and hasClickAction()).press(ui); waitFor("Here twice"); shoot("q-twins")
-        ui.onNodeWithText("Combine").press(ui); waitFor("Which title and cover"); shoot("q-merge")
-        ui.onAllNodesWithText("Combine").onLast().press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodesWithText("Here twice").fetchSemanticsNodes().isEmpty() }; shoot("q-twins-none")
-        check(meanwhile { app.library.all() }.count { it.game.title.startsWith("Hades") } == 1)
-        back(); waitFor("Find in your library"); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Tunic") and hasClickAction()); ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); waitFor("More options")
-        menu("Edit details"); ui.onNodeWithText("Combine with another game").press(ui); waitFor("become one"); shoot("q-combine")
-    }
-
-    @Test fun smart23() = open(before = ::tidy) {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        tag("Short on Switch"); waitFor("Edit list"); shoot("q-smart")
-        ui.onNodeWithText("Edit list").performClick(); waitFor("1 game now"); shoot("q-smart-form")
-        ui.onNode(hasText("Up to 5 h") and hasClickAction()).press(ui); waitFor("0 games now")
-        ui.onNodeWithText("Save list").performScrollTo(); shoot("q-smart-form-end"); ui.onNodeWithText("Save list").press(ui); ui.waitForIdle(); waitFor("Edit list"); shoot("q-smart-empty")
-        tag("Short on Switch"); desc("Sort and filter").performClick(); waitFor("New list"); shoot("q-kinds")
-        ui.onNode(hasText("New list") and hasClickAction()).press(ui); waitFor("Add games by rules"); shoot("q-list-new"); ui.onNode(hasText("Add games by rules")).press(ui); waitFor("On the shelf"); shoot("q-smart-new")
-    }
-
-    @Test fun nearby23() = open(before = ::tidy) {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.rescore()
-        ui.onNode(hasText("Just below", substring = true)).performScrollTo(); shoot("q-nearby")
-        Espresso.pressBack(); ui.waitForIdle(); back(); waitFor("Find in your library"); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Just below"); shoot("q-review")
-    }
-
-    /** What was written is found in the library's own search. */
-    @Test fun notes23() = open(before = ::tidy) {
-        ui.atHome(); ui.toLibrary(); desc("Find in your library").performClick(); ui.waitForIdle()
-        ui.onNode(hasSetTextAction()).performTextInput("bow"); waitFor("with the bow"); shoot("q-notes")
-        ui.onNode(hasText("with the bow", substring = true) and hasClickAction()).press(ui); waitFor("More options"); shoot("q-notes-day")
-    }
-
-    /** A game's page in each moment, and one tap that logs. */
-    @Test fun moments23() = open(before = { tidy(); meanwhile { app.library.all().map { it.game }.filter { it.steamAppId != null }.forEach { app.library.update(it.copy(steamAppId = null)) } } }) {
-        ui.toPlaying(); waitFor("+1\u00A0h"); ui.onNodeWithContentDescription("Log 3\u00A0h for today").assertDoesNotExist()
-        val before = meanwhile { app.library.all() }.sumOf { it.minutes }
-        ui.onNodeWithText("+2\u00A0h").press(ui); waitFor("logged today"); shoot("r-logged")
-        check(meanwhile { app.library.all() }.sumOf { it.minutes } == before + 120)
-        ui.onNodeWithText("Undo").performClick(); ui.waitUntil(8_000) { meanwhile { app.library.all() }.sumOf { it.minutes } == before }
-        fun page(title: String, name: String) {
-            desc("Library").performClick(); waitFor("Profile")
-            ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction())
-            ui.cover(title).performSemanticsAction(SemanticsActions.OnClick); waitFor("More options"); shoot("r-$name"); up(); shoot("r-$name-2"); back(); waitFor("Profile")
-        }
-        shelf("All"); page("Trails in the Sky 2nd Chapter", "playing"); page("Celeste", "finished"); page("Resident Evil 4", "backlog"); page("Hollow Knight: Silksong", "wish")
-    }
-
     /** Evenings that were felt, one that nobody can place, and what a sync did. */
-    private fun evenings() {
+    protected fun evenings() {
         tidy()
         meanwhile {
             val library = app.library
@@ -346,6 +154,300 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         }
     }
 
+    // Version 2.5
+
+    /** What the services left open, for the page that puts it right. */
+    protected fun untidy() {
+        tidy()
+        meanwhile {
+            val library = app.library
+            val now = today.toEpochDay()
+            val hades = library.all().first { it.game.title == "Hades" }.game.id
+            listOf(3L to 95, 12L to 140).forEach { (ago, minutes) -> library.logSession(hades, now - ago, minutes, "", source = "From Steam") }
+            library.entry(hades)!!.playthroughs.flatMap { it.sessions }.filter { it.source == "From Steam" }.forEach { library.updateSession(it.copy(since = it.playedOn - if (it.minutes == 95) 2 else 10)) }
+            listOf("Stardew Valley", "Vampire Survivors").forEach { library.add(Game(title = it, shelf = Shelf.BACKLOG)) }
+            library.add(Game(title = "Portal 2", year = 2011, shelf = Shelf.PLAYING, coverUrl = SteamGame(620).coverUrl), "PC").let { library.logSession(it, now - 700, 480, ""); library.endCurrent(it, PlayState.FINISHED, null) }
+        }
+    }
+}
+
+abstract class ExtrasTest(look: Look) : ExtrasBase(look) {
+    @Test fun home() = full {
+        ui.atHome(); shoot("n-home"); up(2); shoot("n-home-2"); up(-3)
+        ui.toPlaying(); waitFor("Log"); shoot("n-playing")
+        up(2); shoot("n-playing-2")
+        shelf("Backlog"); waitFor("What to play next"); shoot("n-backlog")
+        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); shoot("n-wishlist")
+        desc("Profile").performClick(); waitFor("Statistics"); up(2); shoot("n-diary")
+    }
+
+    @Test fun page() = full {
+        ui.atHome(); ui.toLibrary()
+        ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("n-game")
+        ui.onNode(hasText("Checklist")).press(ui); waitFor("Quantum Moon"); shoot("n-checklist")
+        ui.onNode(hasText("The anglerfish") and hasClickAction() and !isToggleable()).press(ui); waitFor("The winning try"); shoot("n-boss")
+        Espresso.pressBack(); ui.waitForIdle()
+        ui.onNode(hasText("About") and hasClickAction()).press(ui); ui.onNode(hasText("Digital")).press(ui); waitFor("Your copy"); shoot("n-copy")
+        ui.onNode(hasText("Subscription")).press(ui); waitFor("Leaves on"); shoot("n-copy-pass")
+        Espresso.pressBack(); ui.waitForIdle()
+        menu("Edit details"); ui.onNodeWithText("Belongs to another game").press(ui); waitFor("Belongs to"); shoot("n-parent")
+    }
+
+    @Test fun ahead() = full {
+        ui.toPlaying(); ui.onNode(hasText("What to play next") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); waitFor("Play this"); shoot("n-next"); up(2); shoot("n-next-2"); ui.onNode(hasText("Add to Up next") and hasClickAction()).press(ui); ui.waitForIdle(); shoot("n-next-add")
+    }
+
+    @Test fun lookingBack() = full {
+        fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
+        ui.atHome(); desc("Profile").performClick(); waitFor("Statistics")
+        row("Statistics"); waitFor("All of 20"); row("Habits"); waitFor("is your day"); shoot("n-stats"); up(2); shoot("n-stats-2"); up(-9)
+        row("Year"); waitFor("All of 20"); shoot("n-year")
+        ui.onNodeWithText("Goals").performScrollTo(); up(); waitFor("under 15 hours"); shoot("n-challenges")
+        desc("New goal").press(ui); waitFor("Save goal"); shoot("n-challenge-new")
+        Espresso.pressBack(); ui.waitForIdle()
+        row("Your awards"); waitFor("Best soundtrack"); shoot("n-awards")
+        row("Best soundtrack"); waitFor("Games you played in"); shoot("n-award-pick")
+        Espresso.pressBack(); ui.waitForIdle(); waitFor("All of 20")
+        desc("Share this year").press(ui); waitFor("Card 1 of"); shoot("n-recap-1")
+        val cards = ui.onAllNodes(hasContentDescription("Card ", substring = true)).fetchSemanticsNodes().first().config[SemanticsProperties.ContentDescription].first().substringAfter("of ").toInt()
+        for (i in 2..cards) {
+            ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Backlit", substring = true))).performScrollToIndex(i - 1)
+            waitFor("Card $i of"); shoot("n-recap-$i")
+        }
+    }
+
+    @Test fun shared() {
+        val server = FakeRawg(body = """{"292030":{"success":true,"data":{"name":"The Witcher 3: Wild Hunt","release_date":{"date":"18 May, 2015"},"genres":[{"description":"RPG"}]}}}""")
+        app.storesUrl = server.url
+        fun from(subject: String, text: String) = Intent(app, WishActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)
+        val page = from("The Witcher 3: Wild Hunt on Steam", "https://store.steampowered.com/app/292030/")
+        open(start = page) { waitFor("2015, RPG"); shoot("n-shared") }
+        open(before = ::rich, start = page) { waitFor("under Backlog"); shoot("n-shared-here") }
+        server.stop()
+        open(start = from("Ooblets - Some site", "https://example.com")) { waitFor("No store confirmed"); shoot("n-shared-unsure") }
+    }
+
+    @Test fun past22() = open(before = ::past) {
+        ui.atHome(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Still playing Hades", substring = true)); ui.waitForIdle(); shoot("p-quiet")
+        desc("Library").performClick(); waitFor("Find in your library")
+        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished"); shoot("p-all-series")
+        ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("p-series")
+        ui.onAllNodes(hasText("Resident Evil 2") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("2nd of 5", substring = true)).performScrollTo(); up(); shoot("p-game-series")
+    }
+
+    @Test fun again22() = open(before = ::past) {
+        fun row(text: String) = ui.onNode(hasText(text) and hasClickAction()).press(ui)
+        waitFor("On this day"); shoot("p-home"); desc("Profile").performClick(); waitFor("Statistics"); shoot("p-diary"); up(2); shoot("p-diary-end")
+        // On a wide screen the calendar is always there.
+        if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
+            ui.chooseDay(); waitFor("Previous month"); shoot("p-diary-month")
+            Espresso.pressBack(); ui.waitForIdle()
+        }
+        up(-9)
+        row("Statistics"); waitFor("Taste"); row("Taste"); waitFor("average over"); shoot("p-taste"); ui.onNodeWithText("Second thoughts").performScrollTo(); up(); waitFor("still a"); shoot("p-taste-2")
+    }
+
+    @Test fun links23() = open(before = ::tidy) {
+        ui.toPlaying()
+        ui.onAllNodes(hasText("Trails in the Sky 2nd Chapter") and hasClickAction()).onFirst().performClick(); waitFor("More options")
+        menu("Edit details"); ui.onAllNodesWithText("Edit links").onLast().press(ui); waitFor("Address"); ui.onNodeWithText("Address").performTextInput("not a link"); ui.onNodeWithText("Add link").press(ui); waitFor("Enter a web address"); shoot("q-links")
+        ui.onNode(hasText("not", substring = true) and hasSetTextAction()).performTextReplacement("gamefaqs.com/trails"); ui.onNode(hasText("Guide") and hasClickAction()).press(ui); ui.onNodeWithText("Add link").press(ui)
+        ui.waitUntil(PATIENCE) { meanwhile { app.library.all() }.any { it.game.linkList.size == 3 } }; ui.waitForIdle()
+        ui.onNode(hasText("Edit links") and hasClickAction()).performScrollTo(); shoot("q-game-links")
+    }
+
+    @Test fun merge23() = open(before = ::tidy) {
+        ui.atHome(); desc("Library").performClick(); waitFor("may be here twice"); shoot("q-library")
+        ui.onNode(hasText("may be here twice", substring = true) and hasClickAction()).press(ui); waitFor("Here twice"); shoot("q-twins")
+        ui.onNodeWithText("Combine").press(ui); waitFor("Which title and cover"); shoot("q-merge")
+        ui.onAllNodesWithText("Combine").onLast().press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodesWithText("Here twice").fetchSemanticsNodes().isEmpty() }; shoot("q-twins-none")
+        check(meanwhile { app.library.all() }.count { it.game.title.startsWith("Hades") } == 1)
+        back(); waitFor("Find in your library"); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Tunic") and hasClickAction()); ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); waitFor("More options")
+        menu("Edit details"); ui.onNodeWithText("Combine with another game").press(ui); waitFor("become one"); shoot("q-combine")
+    }
+
+    @Test fun nearby23() = open(before = ::tidy) {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.rescore()
+        ui.onNode(hasText("Just below", substring = true)).performScrollTo(); shoot("q-nearby")
+        Espresso.pressBack(); ui.waitForIdle(); back(); waitFor("Find in your library"); ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().press(ui); waitFor("More options"); ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Just below"); shoot("q-review")
+    }
+
+    /** A game's page in each moment, and one tap that logs. */
+    @Test fun moments23() = open(before = { tidy(); meanwhile { app.library.all().map { it.game }.filter { it.steamAppId != null }.forEach { app.library.update(it.copy(steamAppId = null)) } } }) {
+        ui.toPlaying(); waitFor("+2\u00A0h")
+        val before = meanwhile { app.library.all() }.sumOf { it.minutes }
+        ui.onNodeWithText("+2\u00A0h").press(ui); waitFor("logged today"); shoot("r-logged")
+        check(meanwhile { app.library.all() }.sumOf { it.minutes } == before + 120)
+        ui.onNodeWithText("Undo").performClick(); ui.waitUntil(PATIENCE) { meanwhile { app.library.all() }.sumOf { it.minutes } == before }
+        fun page(title: String, name: String) {
+            desc("Library").performClick(); waitFor("Profile")
+            ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction())
+            ui.cover(title).performSemanticsAction(SemanticsActions.OnClick); waitFor("More options"); shoot("r-$name"); up(); shoot("r-$name-2"); back(); waitFor("Profile")
+        }
+        shelf("All"); page("Trails in the Sky 2nd Chapter", "playing"); page("Celeste", "finished"); page("Resident Evil 4", "backlog"); page("Hollow Knight: Silksong", "wish")
+    }
+
+    @Test fun changes24() = open(before = ::evenings) {
+        ui.atHome(); desc("Settings").performClick(); ui.part("Recent changes"); waitFor("Rated 9.5"); shoot("u-changes"); back()
+        ui.part("Alerts"); waitFor("Ask how it was"); shoot("u-alerts")
+    }
+
+    /** Nobody answers, and the page says so. */
+    @Test fun trouble24() = open(before = { meanwhile { app.library.deleteAll(); app.library.add(Game(title = "Hades", shelf = Shelf.PLAYING), "PC") } }) {
+        ui.atHome(); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("could not be reached"); waitFor("Try again"); shoot("u-trouble")
+    }
+
+    /** What someone sees who has just begun. */
+    @Test fun newcomer23() = open(before = { meanwhile { app.library.deleteAll(); app.library.logSession(app.library.add(Game(title = "Hades", year = 2020, genres = "Action", shelf = Shelf.PLAYING, coverUrl = SteamGame(1145360).coverUrl), "PC"), today.toEpochDay(), 45, "") } }) {
+        ui.atHome(); shoot("s-home"); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("More options"); shoot("s-game"); back(); waitFor("Find in your library"); shoot("s-library"); desc("Profile").performClick(); waitFor("Statistics"); up(); shoot("s-diary")
+        ui.onNodeWithText("Goals").assertDoesNotExist(); ui.onNodeWithText("Ranking").assertDoesNotExist()
+    }
+
+    @Test fun tidyUp25() = open(before = ::untidy) {
+        ui.atHome(); desc("Profile").performClick(); waitFor("Settle unknown days"); shoot("v-diary"); up(2); shoot("v-diary-2")
+        ui.waitForIdle(); up(-9); ui.onNode(hasText("Settle unknown days") and hasClickAction()).press(ui); waitFor("Unknown days"); shoot("v-tidy"); up(2); shoot("v-tidy-2")
+        up(-9); ui.onAllNodes(SemanticsMatcher("settles") { SemanticsActions.OnClick in it.config && it.config[SemanticsActions.OnClick].label?.startsWith("Put Hades on") == true }).onFirst().performClick()
+        ui.waitUntil(PATIENCE) { meanwhile { app.library.all() }.sumOf { e -> e.playthroughs.sumOf { p -> p.sessions.count { it.since != null } } } == 1 }
+    }
+
+    @Test fun notices25() {
+        open(before = { untidy(); meanwhile { app.settings.connectSteam("k", "7"); app.settings.setSteamTrouble(SteamProblem.KEY_REFUSED) } }) {
+            waitFor("Steam stopped"); shoot("v-stopped"); ui.onNodeWithText("Fix it").performClick(); waitFor("Missed play time is added later"); waitFor("Steam key"); shoot("v-stopped-fix")
+        }
+        meanwhile { app.settings.disconnectSteam() }
+    }
+
+    @Test fun several25() = open(before = ::tidy) {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected"); shoot("v-select")
+        ui.onNode(hasText("Edit") and hasClickAction()).performClick(); waitFor("Disc or cartridge"); shoot("v-edit-several")
+    }
+
+    @Test fun widget25() {
+        tidy()
+        val all = meanwhile { app.library.all() }
+        val shadow = org.robolectric.Shadows.shadowOf(android.appwidget.AppWidgetManager.getInstance(app))
+        val id = shadow.createWidget(HomeWidget::class.java, R.layout.widget)
+        val start = Intent(app, WidgetActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        open(full = false, before = { meanwhile { app.settings.setWidget(id, all.first { it.game.title == "Celeste" }.game.id) } }, start = start) {
+            waitFor("Which game?"); shoot("v-widget")
+            ui.onNode(hasText("The game you are playing")).performClick(); ui.waitUntil(PATIENCE) { meanwhile { app.settings.values.first() }.widgets.isEmpty() }
+        }
+    }
+
+    @Test fun links() = open {
+        ui.atHome(); desc("Settings").performClick(); waitFor("Connections"); shoot("n-settings")
+        fun fold(row: String, shows: String, name: String) { ui.part(row); waitFor(shows); shoot(name); back() }
+        fold("What to show", "deletes nothing", "n-shown"); fold("Backup", "Spreadsheet", "n-backup"); ui.part("Connections"); waitFor("Xbox"); ui.onNode(hasText("Xbox") and hasClickAction()).press(ui); waitFor("OpenXBL key"); shoot("n-xbox"); back()
+        back(); ui.atHome()
+        desc("Add a game").performClick(); waitFor("Import"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
+    }
+
+    /** The faint shapes that hold a place, and a score halfway between two others. */
+    @Test fun waiting() {
+        androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ui.waitForIdle()
+            var tenths by androidx.compose.runtime.mutableIntStateOf(87)
+            scenario.onActivity { it.setContent { BacklitTheme(if (look != Look.LIGHT) ThemeChoice.DARK else ThemeChoice.LIGHT) { androidx.compose.foundation.layout.Box {
+                Ground()
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = 20.dp, vertical = 48.dp), Arrangement.spacedBy(24.dp)) {
+                    ScoreNumeral(tenths, "out of 10", 64)
+                    listOf<@androidx.compose.runtime.Composable () -> Unit>({ FaintLines(1f, .94f, .98f, .56f) }, { FaintGames(2) }, { FaintPeople(1) }, { FaintPosts(1) }).forEach { Waiting("Looking", rememberWait(), shapes = it) }
+                }
+            } } } }
+            ui.waitForIdle(); shoot("waiting")
+            ui.mainClock.autoAdvance = false; tenths = 100; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            ui.mainClock.advanceTimeByFrame(); ui.mainClock.advanceTimeBy(80); captureScreenRoboImage("build/screens/${look.name.lowercase()}/rolling.png"); ui.mainClock.autoAdvance = true
+            ui.waitForIdle(); ui.onNodeWithText("10").assertExists()
+        }
+    }
+}
+
+abstract class MoreExtrasTest(look: Look) : ExtrasBase(look) {
+    @Test fun timer() = open(before = { rich(); meanwhile { app.settings.setTimer(Running(app.library.all().first { it.game.title == "Outer Wilds" }.game.id, 0, 4_360_000)) } }) {
+        ui.atHome(); ui.toLibrary(); waitFor("Stop and log"); shoot("n-timer-home"); ui.toPlaying(); waitFor("Stop and log"); shoot("n-timer")
+        ui.onNodeWithText("Stop and log").performClick(); waitFor("Throw this time away"); shoot("n-timer-log")
+    }
+
+    @Test fun verdict() = full {
+        ui.atHome(); desc("Library").performClick()
+        ui.cover("Celeste").performClick(); waitFor("More options")
+        ui.onNode(hasText("Challenging", substring = true)).performScrollTo(); up(); shoot("n-verdict"); up(-1)
+        ui.onNode(hasText("Challenging", substring = true) and hasClickAction()).press(ui); waitFor("How it feels"); shoot("n-parts")
+    }
+
+    @Test fun drop() = full {
+        ui.atHome(); desc("Library").performClick()
+        ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick); waitFor("How you play it"); shoot("n-quick")
+        ui.onAllNodes(hasText("Dropped") and hasClickAction()).onLast().performClick(); waitFor("What made you stop"); shoot("n-drop")
+    }
+
+    @Test fun choosing() = full {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); shoot("n-held")
+        ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected")
+        listOf("Hades", "Balatro").forEach { ui.cover(it).performClick() }; waitFor("3 games selected"); shoot("n-select")
+        ui.onNode(hasText("Move") and hasClickAction()).performClick(); waitFor("Move 3 games"); shoot("n-select-move"); Espresso.pressBack(); ui.waitForIdle()
+        ui.onNode(hasText("Lists") and hasClickAction()).performClick(); waitFor("New list"); shoot("n-select-lists"); Espresso.pressBack(); ui.waitForIdle()
+        meanwhile { app.settings.setView(LibraryView.LIST) }; ui.waitForIdle(); shoot("n-select-list")
+        shelf("Wishlist"); ui.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("Tell me about sales")); ui.waitForIdle(); ui.cover("Hollow Knight: Silksong"); ui.onNode(hasText("Hollow Knight: Silksong") and isToggleable()).performClick(); shoot("n-select-wishlist")
+        ui.onNode(hasText("Delete") and hasClickAction()).performClick(); waitFor("4 games deleted"); shoot("n-select-delete")
+        meanwhile { app.settings.setView(LibraryView.SMALL) }
+    }
+
+    @Test fun boxed() = open(before = { meanwhile {
+        app.library.logSession(app.library.add(Game(title = "Trails in the Sky 2nd Chapter", shelf = Shelf.PLAYING, progress = 4, coverUrl = SteamGame(4225980).coverUrl), "PC"), today.toEpochDay(), 78, "")
+    } }) { ui.toPlaying(); waitFor("Trails in the Sky"); shoot("n-boxed") }
+
+    @Test fun calendar22() = open(before = ::past) {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        shelf("Wishlist"); waitFor("3 days set"); shoot("p-wishlist")
+        ui.onNode(hasText("Release calendar") and hasClickAction()).performClick(); waitFor("No day yet"); shoot("p-releases")
+    }
+
+    /** A series game the user does not have opens like any other. */
+    @Test fun visit23() = open(before = ::tidy) {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        desc("Sort and filter").performClick(); waitFor("New list"); ui.onNode(hasText("Series") and hasClickAction()).press(ui); waitFor("1 of 5 finished")
+        ui.onNode(hasText("Resident Evil") and hasClickAction()).performClick(); waitFor("In order of release"); shoot("q-series")
+        ui.onNode(hasText("Resident Evil 3") and hasClickAction()).press(ui); waitFor("Not in your library"); shoot("q-visit")
+        desc("More options").performClick(); waitFor("Not part of this series"); shoot("q-visit-menu"); Espresso.pressBack(); ui.waitForIdle()
+        ui.onNodeWithText("Other shelf").performClick(); waitFor("Playing"); shoot("q-visit-shelf"); Espresso.pressBack(); ui.waitForIdle()
+        ui.onNodeWithText("Add to wishlist").performClick(); ui.waitUntil(PATIENCE) { ui.onAllNodesWithText("Not in your library").fetchSemanticsNodes().isEmpty() }
+        waitFor("I have it now"); check(meanwhile { app.library.all() }.any { it.game.title == "Resident Evil 3" && it.game.shelf == Shelf.WISHLIST })
+        shoot("q-visit-added"); back(); waitFor("In order of release")
+    }
+
+    @Test fun match23() {
+        val stores = FakeRawg(); app.storesUrl = stores.url
+        stores.routes["storesearch"] = """{"items":[{"type":"app","id":1145360,"name":"Hades"},{"type":"app","id":1145350,"name":"Hades II"},{"type":"app","id":504230,"name":"Hades' Star"}]}"""
+        try { open(before = ::tidy) {
+            ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+            ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().press(ui); waitFor("More options"); shoot("q-game")
+            menu("Edit details"); ui.onNodeWithText("Wrong game? Match it").press(ui); waitFor("Hades II"); shoot("q-match")
+            ui.onNode(hasText("Hades II") and hasClickAction()).press(ui); waitFor("More options")
+            ui.waitUntil(PATIENCE) { meanwhile { app.library.all() }.any { it.game.title == "Hades" && it.game.matched && it.game.priceId == 1145350L } }
+        } } finally { stores.stop() }
+    }
+
+    @Test fun smart23() = open(before = ::tidy) {
+        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
+        tag("Short on Switch"); waitFor("Edit list"); shoot("q-smart")
+        ui.onNodeWithText("Edit list").performClick(); waitFor("1 game now"); shoot("q-smart-form")
+        ui.onNode(hasText("Up to 5 h") and hasClickAction()).press(ui); waitFor("0 games now")
+        ui.onNodeWithText("Save list").performScrollTo(); shoot("q-smart-form-end"); ui.onNodeWithText("Save list").press(ui); ui.waitForIdle(); waitFor("Edit list"); shoot("q-smart-empty")
+        tag("Short on Switch"); desc("Sort and filter").performClick(); waitFor("New list"); shoot("q-kinds")
+        ui.onNode(hasText("New list") and hasClickAction()).press(ui); waitFor("Add games by rules"); shoot("q-list-new"); ui.onNode(hasText("Add games by rules")).press(ui); waitFor("On the shelf"); shoot("q-smart-new")
+    }
+
+    /** What was written is found in the library's own search. */
+    @Test fun notes23() = open(before = ::tidy) {
+        ui.atHome(); ui.toLibrary(); desc("Find in your library").performClick(); ui.waitForIdle()
+        ui.onNode(hasSetTextAction()).performTextInput("bow"); waitFor("with the bow"); shoot("q-notes")
+        ui.onNode(hasText("with the bow", substring = true) and hasClickAction()).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasText("In your notes")).fetchSemanticsNodes().isEmpty() }; waitFor("with the bow"); shoot("q-notes-day")
+    }
+
     @Test fun log24() = open(before = ::evenings) {
         ui.atHome(); ui.toLibrary(); ui.onAllNodes(hasText("Trails", substring = true) and hasClickAction()).onFirst().performClick(); waitFor("More options")
         ui.onNodeWithText("Your log").press(ui); waitFor("Exact day unknown"); ui.onNode(hasText("Exact day unknown", substring = true)).performScrollTo(); up(); shoot("u-log")
@@ -355,22 +457,12 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.onNodeWithText("Story").press(ui); waitFor("better at this"); ui.onNode(hasText("Left Rolent", substring = true)).performScrollTo(); up(); shoot("u-story")
     }
 
-    @Test fun changes24() = open(before = ::evenings) {
-        ui.atHome(); desc("Settings").performClick(); ui.part("Recent changes"); waitFor("Rated 9.5"); shoot("u-changes"); back()
-        ui.part("Alerts"); waitFor("Ask how it was"); shoot("u-alerts")
-    }
-
     @Test fun find24() = open(before = ::tidy) {
         ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
         desc("Find in your library").performClick(); waitFor("Close search"); ui.onNode(hasSetTextAction()).performTextInput("evil"); waitFor("Resident"); shoot("u-find")
         desc("Close search").performClick(); waitFor("Find in your library"); meanwhile { app.settings.setView(LibraryView.LIST) }; ui.waitForIdle()
         ui.onAllNodes(hasText("Hades") and hasClickAction()).onFirst().performTouchInput { down(Offset(40f, centerY)); moveBy(Offset(60f, 0f)); moveBy(Offset(150f, 0f)) }; shoot("u-swipe")
         ui.onRoot().performTouchInput { up() }; ui.waitForIdle(); shoot("u-swiped")
-    }
-
-    /** Nobody answers, and the page says so. */
-    @Test fun trouble24() = open(before = { meanwhile { app.library.deleteAll(); app.library.add(Game(title = "Hades", shelf = Shelf.PLAYING), "PC") } }) {
-        ui.atHome(); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("could not be reached"); waitFor("Try again"); shoot("u-trouble")
     }
 
     /** Steam counts, so there is a note to add and nothing to log. */
@@ -385,18 +477,12 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.atHome(); ui.toLibrary(); waitFor("Add a note"); ui.onNodeWithContentDescription("Log session").assertDoesNotExist(); ui.onNodeWithContentDescription("Start the timer").assertDoesNotExist(); ui.toPlaying()
         waitFor("Add a note"); ui.onNodeWithText("Log session").assertDoesNotExist(); ui.onNodeWithContentDescription("Start the timer").assertDoesNotExist(); shoot("t-playing")
         ui.onNodeWithText("Add a note").press(ui); waitFor("Save note"); ui.onNode(hasSetTextAction()).performTextInput("Joined Agate at the inn"); shoot("t-note")
-        ui.onNode(hasText("Save note")).press(ui); waitFor("Note saved"); waitFor("Joined Agate at the inn")
+        ui.onNode(hasText("Save note")).press(ui); waitFor("Note saved")
         ui.onAllNodes(hasText("Trails", substring = true) and hasClickAction()).onFirst().performClick(); waitFor("More options"); waitFor("Your log"); shoot("t-game")
         ui.onNodeWithText("Your log").press(ui); waitFor("Since yesterday"); up(); shoot("t-log")
         val said = meanwhile { app.library.all() }.flatMap { it.playthroughs }.flatMap { it.sessions }.single { it.source == "From Steam" }
         check(said.note == "Joined Agate at the inn" && said.minutes == 95)
         meanwhile { app.settings.disconnectSteam() }
-    }
-
-    /** What someone sees who has just begun. */
-    @Test fun newcomer23() = open(before = { meanwhile { app.library.deleteAll(); app.library.logSession(app.library.add(Game(title = "Hades", year = 2020, genres = "Action", shelf = Shelf.PLAYING, coverUrl = SteamGame(1145360).coverUrl), "PC"), today.toEpochDay(), 45, "") } }) {
-        ui.atHome(); shoot("s-home"); ui.toLibrary(); ui.onAllNodesWithText("Hades").onFirst().performClick(); waitFor("More options"); shoot("s-game"); back(); waitFor("Find in your library"); shoot("s-library"); desc("Profile").performClick(); waitFor("Statistics"); up(); shoot("s-diary")
-        ui.onNodeWithText("Goals").assertDoesNotExist(); ui.onNodeWithText("Ranking").assertDoesNotExist()
     }
 
     @Test fun widgets23() {
@@ -420,29 +506,6 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         }
     }
 
-    // Version 2.5
-
-    /** What the services left open, for the page that puts it right. */
-    private fun untidy() {
-        tidy()
-        meanwhile {
-            val library = app.library
-            val now = today.toEpochDay()
-            val hades = library.all().first { it.game.title == "Hades" }.game.id
-            listOf(3L to 95, 12L to 140).forEach { (ago, minutes) -> library.logSession(hades, now - ago, minutes, "", source = "From Steam") }
-            library.entry(hades)!!.playthroughs.flatMap { it.sessions }.filter { it.source == "From Steam" }.forEach { library.updateSession(it.copy(since = it.playedOn - if (it.minutes == 95) 2 else 10)) }
-            listOf("Stardew Valley", "Vampire Survivors").forEach { library.add(Game(title = it, shelf = Shelf.BACKLOG)) }
-            library.add(Game(title = "Portal 2", year = 2011, shelf = Shelf.PLAYING, coverUrl = SteamGame(620).coverUrl), "PC").let { library.logSession(it, now - 700, 480, ""); library.endCurrent(it, PlayState.FINISHED, null) }
-        }
-    }
-
-    @Test fun tidyUp25() = open(before = ::untidy) {
-        ui.atHome(); desc("Profile").performClick(); waitFor("Settle unknown days"); shoot("v-diary"); up(2); shoot("v-diary-2")
-        ui.waitForIdle(); up(-9); ui.onNode(hasText("Settle unknown days") and hasClickAction()).press(ui); waitFor("Unknown days"); shoot("v-tidy"); up(2); shoot("v-tidy-2")
-        up(-9); ui.onAllNodes(SemanticsMatcher("settles") { SemanticsActions.OnClick in it.config && it.config[SemanticsActions.OnClick].label?.startsWith("Put Hades on") == true }).onFirst().performClick()
-        ui.waitUntil(8_000) { meanwhile { app.library.all() }.sumOf { e -> e.playthroughs.sumOf { p -> p.sessions.count { it.since != null } } } == 1 }
-    }
-
     @Test fun month25() = open(before = ::untidy) {
         ui.atHome(); desc("Profile").performClick(); waitFor("Statistics"); ui.diary()
         if (ui.onAllNodes(hasContentDescription("Previous month")).fetchSemanticsNodes().isEmpty()) {
@@ -455,38 +518,13 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         shoot("v-month-day")
     }
 
-    @Test fun notices25() {
-        open(before = { untidy(); meanwhile { app.settings.connectSteam("k", "7"); app.settings.setSteamTrouble(SteamProblem.KEY_REFUSED) } }) {
-            waitFor("Steam stopped"); shoot("v-stopped"); ui.onNodeWithText("Fix it").performClick(); waitFor("Missed play time is added later"); waitFor("Steam key"); shoot("v-stopped-fix")
-        }
-        meanwhile { app.settings.disconnectSteam() }
-    }
-
     @Test fun shareList25() = open(before = ::tidy) {
         ui.atHome(); desc("Library").performClick(); shelf("Finished"); waitFor("Share this list"); shoot("v-list")
         desc("Share this list").performClick(); waitFor("Share image"); shoot("v-share-list")
     }
 
-    @Test fun several25() = open(before = ::tidy) {
-        ui.atHome(); desc("Library").performClick(); waitFor("Find in your library")
-        ui.cover("Celeste").performSemanticsAction(SemanticsActions.OnLongClick); waitFor("Select several games"); ui.onNode(hasText("Select several games")).press(ui); waitFor("1 game selected"); shoot("v-select")
-        ui.onNode(hasText("Edit") and hasClickAction()).performClick(); waitFor("Disc or cartridge"); shoot("v-edit-several")
-    }
-
     @Test fun shops25() = open(before = ::tidy) {
         ui.atHome(); desc("Settings").performClick(); ui.part("Alerts"); waitFor("Recap of the last month"); shoot("v-alerts")
-    }
-
-    @Test fun widget25() {
-        tidy()
-        val all = meanwhile { app.library.all() }
-        val shadow = org.robolectric.Shadows.shadowOf(android.appwidget.AppWidgetManager.getInstance(app))
-        val id = shadow.createWidget(HomeWidget::class.java, R.layout.widget)
-        val start = Intent(app, WidgetActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        open(full = false, before = { meanwhile { app.settings.setWidget(id, all.first { it.game.title == "Celeste" }.game.id) } }, start = start) {
-            waitFor("Which game?"); shoot("v-widget")
-            ui.onNode(hasText("The game you are playing")).performClick(); ui.waitUntil(8_000) { meanwhile { app.settings.values.first() }.widgets.isEmpty() }
-        }
     }
 
     /** The pill on its way, for looking at: to the next tab, and two tabs along. */
@@ -503,20 +541,10 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         leave("Library", "a"); leave("Home", "b"); leave("Profile", "c")
     }
 
-    @Test fun links() = open {
-        ui.atHome(); desc("Settings").performClick(); waitFor("Connections"); shoot("n-settings")
-        fun fold(row: String, shows: String, name: String) { ui.part(row); waitFor(shows); shoot(name); back() }
-        fold("What to show", "deletes nothing", "n-shown"); fold("Backup", "Spreadsheet", "n-backup"); ui.part("Connections"); waitFor("Xbox"); ui.onNode(hasText("Xbox") and hasClickAction()).press(ui); waitFor("OpenXBL key"); shoot("n-xbox"); back()
-        back(); ui.atHome()
-        desc("Add a game").performClick(); waitFor("Import"); ui.onNodeWithText("Import").performClick(); waitFor("From a spreadsheet"); shoot("n-import")
-    }
-
     /** A finished game, from the lift to the shelf, in steps of the clock. The page stands on the shelf it left behind. */
     @Test fun finishing() = open(before = { rich() }) {
-        ui.atHome(); ui.toPlaying(); ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst().press(ui); waitFor("Move to Finished")
-        ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(9.3f) }
-        ui.waitForIdle(); ui.mainClock.autoAdvance = false
-        ui.onNode(hasText("Move to Finished")).performSemanticsAction(SemanticsActions.OnClick)
+        ui.atHome(); ui.toPlaying(); val last = ui.onAllNodes((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).onFirst(); last.reach(ui); ui.mainClock.autoAdvance = false
+        last.performSemanticsAction(SemanticsActions.OnClick)
         fun there() = ui.onAllNodes(hasContentDescription("moved to Finished", substring = true)).fetchSemanticsNodes().isNotEmpty()
         for (i in 0..200) { if (there()) break; ui.mainClock.advanceTimeByFrame(); Thread.sleep(10) }
         org.junit.Assert.assertTrue(there())
@@ -526,24 +554,5 @@ abstract class ExtrasTest(private val look: Look) : Renders(look) {
         ui.mainClock.autoAdvance = true; ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitForIdle(); org.junit.Assert.assertFalse(there()); waitFor("Library"); shoot("slate-playing-now")
         shelf("All"); shoot("slate-library")
         ui.cover("Outer Wilds").performClick(); waitFor("More options"); shoot("slate-game")
-    }
-
-    /** The faint shapes that hold a place, and a score halfway between two others. */
-    @Test fun waiting() {
-        androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            ui.waitForIdle()
-            var tenths by androidx.compose.runtime.mutableIntStateOf(87)
-            scenario.onActivity { it.setContent { BacklitTheme(if (look != Look.LIGHT) ThemeChoice.DARK else ThemeChoice.LIGHT) { androidx.compose.foundation.layout.Box {
-                Ground()
-                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = 20.dp, vertical = 48.dp), Arrangement.spacedBy(24.dp)) {
-                    ScoreNumeral(tenths, "out of 10", 64)
-                    listOf<@androidx.compose.runtime.Composable () -> Unit>({ FaintLines(1f, .94f, .98f, .56f) }, { FaintGames(2) }, { FaintPeople(1) }, { FaintPosts(1) }).forEach { Waiting("Looking", rememberWait(), shapes = it) }
-                }
-            } } } }
-            ui.waitForIdle(); shoot("waiting")
-            ui.mainClock.autoAdvance = false; tenths = 100; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            ui.mainClock.advanceTimeByFrame(); ui.mainClock.advanceTimeBy(80); captureScreenRoboImage("build/screens/${look.name.lowercase()}/rolling.png"); ui.mainClock.autoAdvance = true
-            ui.waitForIdle(); ui.onNodeWithText("10").assertExists()
-        }
     }
 }

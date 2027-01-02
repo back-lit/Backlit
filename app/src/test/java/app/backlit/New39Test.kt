@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** What came with 3.9: the pages of a game, a post, a session, a year and the settings, drawn anew. */
 class New39Test : Renders(Look.DARK) {
-    private fun until(ok: () -> Boolean) = ui.waitUntil(8_000) { ui.waitForIdle(); ok() }
+    private fun until(ok: () -> Boolean) = ui.waitUntil(PATIENCE) { ui.waitForIdle(); ok() }
     private fun all() = meanwhile { app.library.all() }
 
     @Test fun `a session is dialed, typed and put on a day of the week`() = open {
@@ -32,7 +32,7 @@ class New39Test : Renders(Look.DARK) {
 
     @Test fun `a cover on the wall is added with one tap, and says that it is there`() = open {
         ui.atHome(); ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("Well known"); val had = all().size
-        val first = ui.onAllNodes(SemanticsMatcher("adds a game") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Add to your backlog" }).onFirst()
+        val first = ui.onAllNodes(SemanticsMatcher("adds a game") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Add to Backlog" }).onFirst()
         val name = first.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().removePrefix("Add "); first.performClick()
         until { all().size == had + 1 }; assertEquals(Shelf.BACKLOG, all().single { it.game.title == name }.game.shelf)
         until { ui.onAllNodesWithContentDescription("$name is in your library").fetchSemanticsNodes().size == 1 }; shoot("add-wall-added")

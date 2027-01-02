@@ -33,7 +33,7 @@ class SheetTest {
     }
 
     private fun facts(r: Row): Map<String, String> = with(r.game) {
-        mapOf("minutes" to r.minutes, "started" to r.startedOn, "ended" to r.endedOn, "title" to title, "shelf" to shelf, "year" to year, "genres" to genres, "tenths" to tenths, "review" to review, "lists" to lists, "ownedOn" to ownedOn,
+        mapOf("minutes" to r.minutes, "started" to r.startedOn, "ended" to r.endedOn, "rough" to r.rough, "title" to title, "shelf" to shelf, "year" to year, "genres" to genres, "tenths" to tenths, "review" to review, "lists" to lists, "ownedOn" to ownedOn,
             "ownership" to ownership, "mode" to mode, "paid" to paid, "storyTenths" to storyTenths, "playTenths" to playTenths, "artTenths" to artTenths, "soundTenths" to soundTenths, "moods" to moods, "pace" to pace, "progress" to progress,
             "edition" to edition, "condition" to condition, "lentTo" to lentTo, "barcode" to barcode, "dropReason" to dropReason)
     }.filterValues { it != null && it != "" }.mapValues { it.value.toString() }

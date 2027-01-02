@@ -36,7 +36,7 @@ abstract class Renders49(look: Look) : SocialScreens(look) {
         if (all.size == 1) setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, all[0]) else setAction(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(all))
     }
 
-    @Test fun sheet() = open(start = sent(0, 1)) { waitFor("Which game are these from?"); ui.waitUntil(8_000) { ui.onAllNodesWithContentDescription("Your picture", substring = true).fetchSemanticsNodes().isNotEmpty() }; shoot("photo-sheet") }
+    @Test fun sheet() = open(start = sent(0, 1)) { waitFor("Which game are these from?"); ui.waitUntil(PATIENCE) { ui.onAllNodesWithContentDescription("Your picture", substring = true).fetchSemanticsNodes().isNotEmpty() }; shoot("photo-sheet") }
 
     @Test fun choosing() = joined {
         pictured("Celeste", 0, 1, 2); menuOf("Celeste"); waitFor("Add a screenshot"); ui.onNodeWithText("Add a screenshot").performScrollTo(); shoot("share-shots")
@@ -47,7 +47,7 @@ abstract class Renders49(look: Look) : SocialScreens(look) {
         net.neighbourhood(); net.joined()
         net.share(net.did("Jonas"), "Celeste", 0, score = 90, text = "The view from the top.", more = JsonObject(mapOf("shot" to shotOf(net.blob("celeste"), 1280 to 720))))
         net.share(net.did("Mira"), "Hades", 0, more = JsonObject(mapOf("shot" to shotOf(net.blob("celeste"), 1280 to 720))), spoilers = true)
-    }) { toFeed(); waitFor("The view from the top"); ui.waitUntil(10_000) { ui.waitForIdle(); ui.onAllNodesWithContentDescription("Screenshot from Celeste").fetchSemanticsNodes().isNotEmpty() }; shoot("post-shot"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Show the screenshot, it has spoilers")); shoot("post-shot-hidden") }
+    }) { toFeed(); waitFor("The view from the top"); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodesWithContentDescription("Screenshot from Celeste").fetchSemanticsNodes().isNotEmpty() }; shoot("post-shot"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Show the screenshot, it has spoilers")); shoot("post-shot-hidden") }
 
     @Test fun similar() {
         val igdb = FakeRawg(); igdb.routes["/token"] = """{"access_token":"pass","expires_in":5000000}"""
@@ -59,7 +59,7 @@ abstract class Renders49(look: Look) : SocialScreens(look) {
             val owned = meanwhile { app.library.all() }.map { plain(it.game.title) }
             listOf("Hollow Knight", "Fez").filter { plain(it) in owned }.forEach { ui.onAllNodes(hasContentDescription("$it, 2020")).assertCountEquals(0) }
             ui.onNode(hasContentDescription("Super Meat Boy, 2020")).press(ui); waitFor("Not in your library"); ui.onNodeWithText("Add to wishlist").press(ui)
-            ui.waitUntil(8_000) { meanwhile { app.library.all() }.any { it.game.title == "Super Meat Boy" && it.game.igdbId == 22L } }
+            ui.waitUntil(PATIENCE) { meanwhile { app.library.all() }.any { it.game.title == "Super Meat Boy" && it.game.igdbId == 22L } }
         }
         igdb.stop()
     }
@@ -102,15 +102,15 @@ class Dark49Test : Renders49(Look.DARK) {
         open(start = sent(0)) {
             waitFor("Which game is this from?"); val now = meanwhile { app.library.all() }.filter { it.game.shelf == Shelf.PLAYING }.maxBy { it.game.touchedAt }; ui.onNode(hasText(now.game.title) and isSelectable()).assertIsSelected()
             val before = now.playthroughs.flatMap { it.sessions }.sumOf { it.minutes }; val had = now.playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size
-            ui.onNodeWithText("Add to log").press(ui); ui.waitUntil(8_000) { entry(now.game.title).playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size == had + 1 }
+            ui.onNodeWithText("Add to log").press(ui); ui.waitUntil(PATIENCE) { entry(now.game.title).playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size == had + 1 }
             val after = entry(now.game.title); assertEquals("No time was played", before, after.playthroughs.flatMap { it.sessions }.sumOf { it.minutes }); assertTrue(after.playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.all(app.covers::has))
-            ui.waitUntil(8_000) { ui.waitForIdle(); org.robolectric.shadows.ShadowToast.getTextOfLatestToast() == "Added to your log of ${now.game.title}" }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); org.robolectric.shadows.ShadowToast.getTextOfLatestToast() == "Added to your log of ${now.game.title}" }
         }
     }
 
     @Test fun `it can go to another game, and never starts a finished one again`() = open(start = sent(0, 1)) {
-        waitFor("Find another game"); ui.onNode(hasSetTextAction()).performTextInput("celes"); waitFor("Celeste"); ui.onNode(hasText("Celeste") and isSelectable()).press(ui); val before = entry("Celeste")
-        ui.onNodeWithText("Add to log").press(ui); ui.waitUntil(8_000) { entry("Celeste").playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size == before.playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size + 2 }
+        waitFor("Find another game"); ui.onNode(hasSetTextAction() and (hasText("Find another game") or hasContentDescription("Find another game"))).performTextInput("celes"); waitFor("Celeste"); ui.onNode(hasText("Celeste") and isSelectable()).press(ui); val before = entry("Celeste")
+        ui.onNodeWithText("Add to log").press(ui); ui.waitUntil(PATIENCE) { entry("Celeste").playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size == before.playthroughs.flatMap { it.sessions }.flatMap { it.photoFiles }.size + 2 }
         assertEquals(before.playthroughs.size, entry("Celeste").playthroughs.size); assertEquals(before.game.shelf, entry("Celeste").game.shelf)
     }
 
@@ -120,7 +120,7 @@ class Dark49Test : Renders49(Look.DARK) {
         pictured("Celeste", 0); fun shared() = net.records[net.me]!!.entries.single { it.key.startsWith(net.client.share) }.value
         menuOf("Celeste"); waitFor("Add a screenshot"); ui.onAllNodesWithText("Share").onLast().performClick(); waitFor("Shared on Backlit"); assertNull("Not chosen, so not sent", shared()["shot"])
         ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick(); waitFor("Add a screenshot"); ui.onNodeWithContentDescription("Your picture 1 of 1").performScrollTo().press(ui); ui.onNodeWithText("Hide spoilers").performScrollTo().performClick(); waitFor("Your review and screenshot wait behind a tap")
-        ui.onAllNodesWithText("Share").onLast().performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); net.records[net.me]!!.entries.any { it.key.startsWith(net.client.share) && "shot" in it.value } }
+        ui.onAllNodesWithText("Share").onLast().performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); net.records[net.me]!!.entries.any { it.key.startsWith(net.client.share) && "shot" in it.value } }
         val record = net.records[net.me]!!.entries.single { it.key.startsWith(net.client.share) && "shot" in it.value }.value; val shot = record["shot"] as JsonObject
         assertEquals(1600 to 900, shot["width"]!!.jsonPrimitive.int to shot["height"]!!.jsonPrimitive.int); assertEquals("true", record["spoilers"].toString())
         renew(); val post = app.social.state.value.known.posts[net.me]!!.single { it.shot != null }; assertTrue(post.spoilers); assertEquals(1280 / 720f, post.shot!!.shape, .01f)

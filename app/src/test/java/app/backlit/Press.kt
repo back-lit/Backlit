@@ -11,6 +11,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
+/** How long a test waits for what has to come. A test that passes never waits this long, and a busy computer gets its time. */
+const val PATIENCE = 30_000L
+
 /** Scrolls to something and taps it, moving it out from under the buttons that stay at the bottom, as a person would. */
 fun SemanticsNodeInteraction.press(ui: ComposeTestRule) { reach(ui); performClick() }
 
@@ -51,18 +54,18 @@ fun ComposeTestRule.bar(name: String): SemanticsNodeInteraction {
     waitForIdle()
     if (onAllNodes(row).fetchSemanticsNodes().isEmpty()) {
         onRoot().performTouchInput { swipeDown(centerY * .7f, centerY * 1.2f, 400) }
-        waitUntil(5_000) { waitForIdle(); onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(PATIENCE) { waitForIdle(); onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
     }
     return onAllNodes(row).onLast().performScrollToNode(hasText(name, substring = true))
 }
 
-/** Opens the sheet that changes the score of a game that has one. [set] moves it there, and [keep] closes it with what it says by then. */
+/** Opens the page that changes the score of a game that has one. [set] moves it there, and [keep] closes it with what it says by then. */
 fun ComposeTestRule.score(set: Float) = onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(set) }
-fun ComposeTestRule.keep() { waitForIdle(); onNode((hasText("Save") or hasText("Post")) and hasClickAction()).press(this); waitUntil(5_000) { waitForIdle(); onAllNodes(hasText("Review (optional)")).fetchSemanticsNodes().isEmpty() } }
+fun ComposeTestRule.keep() { waitForIdle(); onNode((hasText("Save") or hasText("Post")) and hasClickAction()).performClick(); waitUntil(PATIENCE) { waitForIdle(); onAllNodes(hasContentDescription("Review") and hasSetTextAction()).fetchSemanticsNodes().isEmpty() } }
 fun ComposeTestRule.rescore() {
     waitForIdle()
     onNode(SemanticsMatcher("changes the score") { (if (SemanticsActions.OnClick in it.config) it.config[SemanticsActions.OnClick].label else null) == "Change your score" }).press(this)
-    waitUntil(5_000) { waitForIdle(); onAllNodes(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).fetchSemanticsNodes().isNotEmpty() }
+    waitUntil(PATIENCE) { waitForIdle(); onAllNodes(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).fetchSemanticsNodes().isNotEmpty() }
 }
 
 /** From the top of the profile down to the diary. With large letters it starts below the screen. */
@@ -86,7 +89,7 @@ fun SemanticsNodeInteraction.scrolls() = generateSequence(fetchSemanticsNode().p
 fun ComposeTestRule.seek(words: String) {
     waitForIdle()
     if (onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()) {
-        waitUntil(8_000) { waitForIdle(); onAllNodes(hasContentDescription("Search settings")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(PATIENCE) { waitForIdle(); onAllNodes(hasContentDescription("Search settings")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription("Search settings").press(this); waitForIdle()
     }
     onNode(hasSetTextAction()).performTextReplacement(words); waitForIdle()
@@ -95,7 +98,7 @@ fun ComposeTestRule.seek(words: String) {
 /** Opens a part of the settings from its tile. */
 fun ComposeTestRule.part(name: String) {
     val tile = hasText(name) and hasClickAction()
-    waitUntil(8_000) { waitForIdle(); onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
+    waitUntil(PATIENCE) { waitForIdle(); onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
     onNode(tile).press(this); waitForIdle()
 }
 

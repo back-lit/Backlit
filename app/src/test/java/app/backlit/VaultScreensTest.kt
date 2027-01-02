@@ -12,7 +12,7 @@ import org.junit.Test
 /** Asked for by the owner: as streamlined as possible, and no backups or files to think of for whoever has an account. */
 class VaultScreensTest : SocialScreens(Look.DARK) {
     private val copy get() = app.vault.state.value
-    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(12_000) { ui.waitForIdle(); renew(); ok() } } catch (e: Throwable) { throw AssertionError("$what: $copy ${app.social.state.value.trouble} ${net.asked.takeLast(6)}", e) }
+    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); ok() } } catch (e: Throwable) { throw AssertionError("$what: $copy ${app.social.state.value.trouble} ${net.asked.takeLast(6)}", e) }
     private fun all() = meanwhile { app.library.all() }
     private val model get() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().let { androidx.lifecycle.ViewModelProvider(it as MainActivity)[BacklitViewModel::class.java] }
     private fun find(what: String) { ui.onNodeWithContentDescription("Settings").performClick(); ui.seek(what) }
@@ -68,6 +68,6 @@ class VaultScreensTest : SocialScreens(Look.DARK) {
     @Test fun `home can be pulled down without an account`() = open {
         ui.atHome(); assertFalse(model.pulling.value); val seen = java.util.concurrent.atomic.AtomicInteger()
         model.let { m -> kotlin.concurrent.thread(isDaemon = true) { runBlocking { m.pulling.collect { if (it) seen.incrementAndGet() } } } }; Thread.sleep(100)
-        ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(5_000) { ui.waitForIdle(); seen.get() > 0 && !model.pulling.value }
+        ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); seen.get() > 0 && !model.pulling.value }
     }
 }

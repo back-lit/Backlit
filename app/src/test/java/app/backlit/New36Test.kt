@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 
 /** What came with 3.6: the profile someone shapes themselves, and less work behind the scenes. */
 class New36Test : SocialScreens(Look.DARK) {
-    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(9_000) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${app.social.state.value.trouble}", e) }
+    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(PATIENCE) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${app.social.state.value.trouble}", e) }
     private fun saved() = meanwhile { app.settings.values.first() }
     private fun front() = net.records[net.me]?.get("${net.client.profile}/self") ?: kotlinx.serialization.json.JsonObject(emptyMap())
     private fun edit() { ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).press(ui); waitFor("Banner") }
@@ -66,12 +66,12 @@ class New36Test : SocialScreens(Look.DARK) {
         val first = game()
         net.put(net.me, net.client.share, "old", recordOf(SocialModel.draftOf(first, true, true, false, rating = true), net.client.share, null, emptyList(), null, System.currentTimeMillis() - 5 * 86_400_000L, true))
         until("known") { renew(); mine().singleOrNull()?.rating == true }
-        fun change(to: Float) { ui.rescore(); waitFor("Review (optional)"); ui.score(to) }
+        fun change(to: Float) { ui.rescore(); waitFor("A tenth higher"); ui.score(to) }
         ui.toLibrary(); ui.cover("Celeste").performClick(); waitFor("Play again"); shoot("game-36"); change(7f); shoot("rate-again")
-        ui.onNode(hasText("Post") and hasClickAction()).press(ui); until("a second post") { mine().size == 2 && mine().count { it.rating } == 1 }
+        ui.onNode(hasText("Save") and hasClickAction()).performClick(); until("a second post") { mine().size == 2 && mine().count { it.rating } == 1 }
         assertEquals("changed the score from 8.5 to 7.0", mine().first().did); assertTrue(mine().first().rating); assertEquals("What stood there stays, and no longer counts", 85 to false, mine().last().let { it.tenths to it.rating })
         assertEquals(1, net.records[net.me]!!.values.count { "\"rating\":true" in it.toString() })
-        waitFor("Play again"); change(7.5f); ui.onNode(hasText("Post") and hasClickAction()).press(ui)
+        waitFor("Play again"); change(7.5f); ui.onNode(hasText("Save") and hasClickAction()).performClick()
         until("corrected on the same day") { mine().size == 2 && mine().first().tenths == 75 }; assertEquals("changed the score from 8.5 to 7.5", mine().first().did)
         assertEquals("Still finished, as often as before", first.game.shelf to first.playthroughs.size, game().let { it.game.shelf to it.playthroughs.size })
     }
@@ -132,9 +132,9 @@ class New36WorkTest {
     @Test fun `many changes in a row reach the screens together`() = runBlocking<Unit> {
         app.library.replaceAll(large().map { it.copy(playthroughs = emptyList()) }); val ids = app.library.all().map { it.game.id }
         var seen = 0; var last: List<GameEntry> = emptyList(); val reading = launch(kotlinx.coroutines.Dispatchers.Default) { app.library.entries.collect { seen++; last = it } }
-        kotlinx.coroutines.withTimeout(10_000) { while (seen == 0) kotlinx.coroutines.delay(5) }; kotlinx.coroutines.delay(250); val from = seen; val before = last
+        kotlinx.coroutines.withTimeout(PATIENCE) { while (seen == 0) kotlinx.coroutines.delay(5) }; kotlinx.coroutines.delay(250); val from = seen; val before = last
         ids.take(60).forEach { app.library.setLiked(it, 90); kotlinx.coroutines.delay(5) }
-        kotlinx.coroutines.withTimeout(10_000) { while (last.count { it.game.liked == 90 } < 60) kotlinx.coroutines.delay(5) }
+        kotlinx.coroutines.withTimeout(PATIENCE) { while (last.count { it.game.liked == 90 } < 60) kotlinx.coroutines.delay(5) }
         assertTrue("60 answers, ${seen - from} readings", seen - from in 1..20)
         val same = before.associateBy { it.game.id }; assertEquals("Only what changed is new", 60, last.count { same[it.game.id] !== it }); reading.cancelAndJoin()
     }

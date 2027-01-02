@@ -80,13 +80,14 @@ const oneOf = (a, b) => {
   return { ...out, shelf, review: [...new Set([a.review, b.review].filter(t => t && t.trim()))].join('\n\n'), lists: names(a.lists, b.lists, '|', '|'), moods: names(a.moods, b.moods, '|', '|'), progress: shelf === 'FINISHED' ? 100 : Math.max(a.progress ?? -1, b.progress ?? -1) < 0 ? null : Math.max(a.progress ?? 0, b.progress ?? 0), paid: a.paid === null && b.paid === null ? null : (a.paid || 0) + (b.paid || 0),
     mode: shelf !== 'PLAYING' ? null : a.shelf === 'PLAYING' ? a.mode : b.mode, dropReason: shelf === 'DROPPED' ? a.dropReason || b.dropReason : null, ownedOn: (copies[0] || {}).on || '', ownership: (copies[0] || {}).as || null, moreCopies: copies.slice(1).map(c => c.on + '|' + c.as).join('\n') }
 }
+const same = (a, b) => !a || !b || Math.abs(a - b) <= 1
+const hadAmong = have => { const known = new Map(); for (const [title, year] of have) known.set(plain(title), [...(known.get(plain(title)) || []), year]); return r => (known.get(plain(r.game.title)) || []).some(o => same(o, r.game.year)) }
 /** The games that are not in the library yet, each with its times through. Two games can share a title, years apart. Trackers do not always agree on the year, so one year off is the same game, and they give a game that was played twice a row for each. */
 const freshRows = (rows, have) => {
-  const known = new Map(), same = (a, b) => !a || !b || Math.abs(a - b) <= 1, said = new Set(), here = new Map(), out = []
-  for (const [title, year] of have) known.set(plain(title), [...(known.get(plain(title)) || []), year])
+  const had = hadAmong(have), said = new Set(), here = new Map(), out = []
   for (const r of rows) {
     const text = JSON.stringify(r), k = plain(r.game.title), y = r.game.year; if (said.has(text)) continue; said.add(text)
-    if ((known.get(k) || []).some(o => same(o, y))) continue
+    if (had(r)) continue
     const all_ = here.get(k) || [], with_ = all_.find(some => some.every(o => same(o.game.year, y))); if (with_) with_.push(r); else { const some = [r]; here.set(k, [...all_, some]); out.push(some) }
   }
   return out.map(some => ({ game: some.map(r => r.game).reduce(oneOf), plays: some.map(({ game, ...r }) => ({ ...r, platform: game.ownedOn, shelf: game.shelf })) }))

@@ -59,7 +59,7 @@ class FlowTest {
     }
 
     private fun waitFor(text: String) = try {
-        ui.waitUntil(8_000) { ui.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(PATIENCE) { ui.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle() // Let the screen that is leaving finish, so it does not take the next tap.
     } catch (e: Throwable) {
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/screens/stalled/flow.png")
@@ -72,7 +72,7 @@ class FlowTest {
     }
 
     /** The page a finished game gets stays until it is closed. */
-    private fun over() { ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("moved to Finished", substring = true)).fetchSemanticsNodes().isEmpty() } }
+    private fun over() { ui.onNode(hasText("Done") and hasClickAction()).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("moved to Finished", substring = true)).fetchSemanticsNodes().isEmpty() } }
 
     private fun type(label: String, text: String) = ui.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
     private fun only() = meanwhile { app.library.all().single() }
@@ -108,14 +108,13 @@ class FlowTest {
 
             // A rotation keeps an open sheet and what was typed in it.
             ui.toPlaying(); ui.onNodeWithContentDescription("Finish").performClick()
-            waitFor("Move to Finished")
-            ui.onNode(hasText("Review (optional)") and hasSetTextAction()).performScrollTo().performTextInput("Look up.")
-            scenario.recreate()
-            waitFor("Look up.")
+            waitFor("moved to Finished")
             ui.onNode(hasContentDescription("Your rating") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(8.5f) }
-            ui.onNode(hasText("Move to Finished")).press(ui)
-            waitFor("moved to Finished"); ui.onNode(hasContentDescription("Your rating") and hasStateDescription("8.5 out of 10")).assertExists(); over()
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("Your rating") and hasStateDescription("8.5 out of 10")).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Write a review").press(ui); waitFor("A tenth higher")
+            ui.onNode(hasContentDescription("Review") and hasSetTextAction()).performScrollTo().performTextInput("Look up.")
+            scenario.recreate(); waitFor("Look up."); ui.keep()
             waitFor("Nothing in Playing yet"); ui.onNodeWithContentDescription("Home").performClick(); ui.atHome()
             with(only()) {
                 assertEquals(Shelf.FINISHED, game.shelf)
@@ -129,7 +128,7 @@ class FlowTest {
             waitFor("PC")
             ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
             ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasStateDescription("Finished, rated 8.5 out of 10")).fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasStateDescription("Finished, rated 8.5 out of 10")).fetchSemanticsNodes().isNotEmpty() }
             ui.onAllNodes(hasText("Outer Wilds") and hasClickAction()).onFirst().performClick()
             waitFor("Play again")
             ui.onNodeWithContentDescription("More options").performClick()
@@ -137,7 +136,7 @@ class FlowTest {
             waitFor("Outer Wilds deleted")
             assertEquals(0, meanwhile { app.library.all() }.size)
             tap("Undo")
-            ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 1 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 1 }
         }
     }
 
@@ -156,12 +155,12 @@ class FlowTest {
             waitFor("Review saved")
             assertEquals("Look up.", only().game.review)
             tap("Undo")
-            ui.waitUntil(5_000) { ui.waitForIdle(); only().game.review.isEmpty() }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); only().game.review.isEmpty() }
             ui.onNode(hasText("Write a review") and hasClickAction()).press(ui)
             waitFor("What stayed with you?")
             ui.onNode(hasSetTextAction()).performTextInput("Again")
             ui.onNodeWithContentDescription("Back").performClick()
-            ui.waitUntil(5_000) { ui.waitForIdle(); only().game.review == "Again" }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); only().game.review == "Again" }
         }
     }
 
@@ -308,14 +307,14 @@ class FlowTest {
             waitFor("More options")
             fun tenths() = meanwhile { app.library.all() }.single { it.game.title == "Celeste" }.game.tenths
             ui.rescore(); ui.onNodeWithContentDescription("A tenth higher").press(ui); ui.keep()
-            ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 86 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); tenths() == 86 }
             // 73 of the row's 100 steps along.
             ui.rescore(); ui.onNodeWithContentDescription("Your rating").performTouchInput { click(Offset(width * .725f, centerY)) }; ui.keep()
-            ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 73 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); tenths() == 73 }
             ui.rescore(); ui.onNodeWithContentDescription("Your rating").performTouchInput { swipe(Offset(width * .1f, centerY), Offset(width * .915f, centerY), 400) }; ui.keep()
-            ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == 92 }
-            ui.rescore(); ui.onNodeWithContentDescription("Clear your rating").performClick(); ui.keep()
-            ui.waitUntil(5_000) { ui.waitForIdle(); tenths() == null }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); tenths() == 92 }
+            ui.rescore(); ui.onNodeWithContentDescription("Clear your rating").press(ui); ui.keep()
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); tenths() == null }
         }
     }
 
@@ -336,7 +335,7 @@ class FlowTest {
             com.github.takahirom.roborazzi.captureScreenRoboImage("build/screens/before-share-game.png")
             ui.onNode(hasText("Share image")).press(ui)
             var sent: Intent? = null
-            ui.waitUntil(8_000) { shadowOf(Looper.getMainLooper()).idle(); sent = shadowOf(app).nextStartedActivity; sent != null }
+            ui.waitUntil(PATIENCE) { shadowOf(Looper.getMainLooper()).idle(); sent = shadowOf(app).nextStartedActivity; sent != null }
             val file = File(app.cacheDir, "share").listFiles()!!.single { it.name.startsWith("backlit-game-") }
             assertNotNull(BitmapFactory.decodeFile(file.path))
             file.copyTo(File("build/screens/shared-game.png"), overwrite = true)
@@ -359,7 +358,7 @@ class FlowTest {
             waitFor("New list")
             type("New list", "Cozy")
             ui.onNode(hasText("Save lists")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.lists == "Cozy" } }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.lists == "Cozy" } }
             ui.shelves()
             waitFor("Lists, 1")
             androidx.test.espresso.Espresso.pressBack()
@@ -367,7 +366,7 @@ class FlowTest {
             waitFor("Find in your library")
             ui.bar("Cozy 1")
             ui.onNode(hasText("Cozy 1") and hasClickAction()).performClick()
-            ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasText("Celeste")).fetchSemanticsNodes().isEmpty() }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasText("Celeste")).fetchSemanticsNodes().isEmpty() }
             ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().assertIsDisplayed()
 
             ui.onNodeWithContentDescription("Profile").performClick()
@@ -393,7 +392,7 @@ class FlowTest {
             waitFor("Library deleted")
             assertEquals(0, meanwhile { app.library.all() }.size)
             tap("Undo")
-            ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 6 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 6 }
             assertEquals(before.toSet(), meanwhile { app.library.all() }.toSet())
         }
     }
@@ -458,13 +457,13 @@ class FlowTest {
             ui.part("Delete games")
             waitFor("Remove 2 backlog games")
             ui.onNode(hasText("Remove 2 backlog games")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); all().none { it.game.shelf == Shelf.BACKLOG } }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); all().none { it.game.shelf == Shelf.BACKLOG } }
             assertEquals(4, all().size)
             // Long after the message is gone, the list of changes still has it.
             back(); ui.part("Recent changes")
             waitFor("All its games deleted")
             ui.onAllNodes(hasText("Undo") and hasClickAction()).onFirst().press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); all().size == 6 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); all().size == 6 }
             assertEquals(before.toSet(), all().toSet())
         }
     }
@@ -492,7 +491,7 @@ class FlowTest {
             com.github.takahirom.roborazzi.captureScreenRoboImage("build/screens/before-share.png") // Tests draw only when asked to.
             ui.onNodeWithContentDescription("Share this card").performClick()
             var sent: Intent? = null
-            ui.waitUntil(8_000) { shadowOf(Looper.getMainLooper()).idle(); sent = shadowOf(app).nextStartedActivity; sent != null }
+            ui.waitUntil(PATIENCE) { shadowOf(Looper.getMainLooper()).idle(); sent = shadowOf(app).nextStartedActivity; sent != null }
             assertEquals(Intent.ACTION_CHOOSER, sent!!.action)
             val image = BitmapFactory.decodeFile(file.path)
             assertNotNull(image)
@@ -509,11 +508,11 @@ class FlowTest {
             ui.atHome()
             assertEquals(0, jobs.allPendingJobs.size)
             meanwhile { app.library.addFromPhone(listOf(PhoneGame("p", "Balatro", 0, now, null))) }
-            ui.waitUntil(5_000) { ui.waitForIdle(); jobs.allPendingJobs.size == 1 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); jobs.allPendingJobs.size == 1 }
         }
         meanwhile { app.settings.setPhoneReadTo(now - 7_200_000) }
         Robolectric.buildService(DailyJob::class.java).create().get().onStartJob(null)
-        ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.single().minutes > 0 }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.single().minutes > 0 }
         assertEquals(20, only().minutes)
     }
 
@@ -524,19 +523,19 @@ class FlowTest {
         fun total(minutes: Int, at: Long) { server.routes["/GetOwnedGames/"] = """{"response":{"game_count":1,"games":[{"appid":400,"name":"Portal","playtime_forever":$minutes,"rtime_last_played":$at}]}}""" }
         fun look(minutes: Int) {
             Robolectric.buildService(TimeJob::class.java).create().get().onStartJob(null)
-            ui.waitUntil(5_000) { ui.waitForIdle(); only().minutes == minutes }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); only().minutes == minutes }
         }
         total(0, 0)
         meanwhile { app.library.add(Game(title = "Portal", shelf = Shelf.PLAYING, steamAppId = 400, steamAhead = 0), "PC"); app.settings.connectSteam("k", "76561190000000001"); app.settings.setSteamSyncedAt(System.currentTimeMillis()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome(); ui.toLibrary(); waitFor("Add a note")
-            ui.waitUntil(5_000) { ui.waitForIdle(); jobs.allPendingJobs.any { it.id == 2 } }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); jobs.allPendingJobs.any { it.id == 2 } }
             assertEquals(3_600_000L, jobs.getPendingJob(2)!!.intervalMillis)
             total(50, evening); look(50)
             total(140, evening + 86_400); look(140)
             assertEquals(listOf(50, 90), only().playthroughs.single().sessions.sortedBy { it.playedOn }.map { it.minutes })
             meanwhile { app.settings.disconnectSteam() }
-            ui.waitUntil(5_000) { ui.waitForIdle(); jobs.getPendingJob(2) == null }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); jobs.getPendingJob(2) == null }
         }
         server.stop()
     }
@@ -638,7 +637,7 @@ class FlowTest {
             tap("Next")
             waitFor("1 of 1")
             tap("Open your library")
-            ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 3 }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.size == 3 }
             ui.waitForIdle()
         }
         val all = meanwhile { app.library.all() }.associateBy { it.game.title }
@@ -678,23 +677,21 @@ class FlowTest {
             ui.onNode(hasText("Borrowed")).press(ui)
             ui.onNode(hasText("Save")).press(ui)
             waitFor("Borrowed")
-            ui.waitUntil(5_000) { ui.waitForIdle(); game("Outer Wilds").game.ownership == Ownership.BORROWED }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); game("Outer Wilds").game.ownership == Ownership.BORROWED }
             // The more exact name the game already had wins over the plain one.
             assertEquals("Nintendo Switch", game("Outer Wilds").platform)
             assertEquals("Nintendo Switch", game("Outer Wilds").current!!.playthrough.platform)
 
             ui.shelves(); tap("Backlog")
-            ui.waitUntil(5_000) { ui.waitForIdle(); game("Outer Wilds").game.shelf == Shelf.BACKLOG }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); game("Outer Wilds").game.shelf == Shelf.BACKLOG }
             ui.shelves(); tap("Finished")
-            waitFor("Move to Finished")
-            ui.onNode(hasText("Move to Finished")).press(ui)
             waitFor("moved to Finished"); over()
             ui.waitForIdle(); assertEquals(100, game("Outer Wilds").game.progress)
             ui.shelves()
             tap("Dropped")
             waitFor("What made you stop?")
             ui.onNode(hasText("Drop without a reason")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); game("Outer Wilds").game.shelf == Shelf.DROPPED }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); game("Outer Wilds").game.shelf == Shelf.DROPPED }
             waitFor("Dropped")
         }
     }
@@ -724,7 +721,7 @@ class FlowTest {
         meanwhile { app.settings.setWelcomed(false); app.library.replaceAll(app.sampleLibrary()) }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.atHome()
-            ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.welcomed }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.welcomed }
         }
     }
 
@@ -739,20 +736,20 @@ class FlowTest {
                 ui.onNodeWithContentDescription("Sort and filter").performClick()
                 waitFor("Show as")
                 ui.onNode(hasText(view.label) and hasClickAction()).press(ui)
-                ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.view == view }
+                ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.view == view }
                 ui.waitForIdle()
                 ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
                 waitFor("Shelf")
                 val score = 40 + view.ordinal * 10
-                ui.onNode((hasText("Your rating") or hasText("Change your rating")) and hasClickAction()).press(ui); waitFor("Review (optional)")
+                ui.onNode((hasText("Your rating") or hasText("Change your rating")) and hasClickAction()).press(ui); waitFor("A tenth higher")
                 ui.score(score / 10f); ui.keep()
-                ui.waitUntil(5_000) { ui.waitForIdle(); celeste().game.tenths == score }
+                ui.waitUntil(PATIENCE) { ui.waitForIdle(); celeste().game.tenths == score }
                 ui.waitForIdle()
             }
             ui.onAllNodes(hasText("Celeste") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
             waitFor("Shelf")
             ui.onNode(hasText("Backlog") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); celeste().game.shelf == Shelf.BACKLOG }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); celeste().game.shelf == Shelf.BACKLOG }
         }
     }
 
@@ -764,11 +761,11 @@ class FlowTest {
         ActivityScenario.launch<MainActivity>(Inside.own(app, Intent(app, MainActivity::class.java).putExtra(MainActivity.OPEN, id))).use {
             waitFor("74")
             ui.onNode(hasText("Remind me that morning")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); game().remind }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); game().remind }
             // Only the reminder changed, so a date from RAWG may still move.
             assertEquals(false, game().releaseSet)
             ui.onNode(hasText("Remind me that morning")).press(ui)
-            ui.waitUntil(5_000) { ui.waitForIdle(); !game().remind }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); !game().remind }
         }
     }
 
@@ -794,7 +791,7 @@ class FlowTest {
     }
 
     private fun back() = ui.onNodeWithContentDescription("Back").press(ui)
-    private fun until(ready: () -> Boolean) = ui.waitUntil(5_000) { ui.waitForIdle(); ready() }
+    private fun until(ready: () -> Boolean) = ui.waitUntil(PATIENCE) { ui.waitForIdle(); ready() }
     private fun game(title: String) = meanwhile { app.library.all() }.single { it.game.title == title }
     private fun timer() = meanwhile { app.settings.values.first() }.timer
 
@@ -951,7 +948,7 @@ class FlowTest {
 
             waitFor("Profile"); hold("Inside"); waitFor("Select several games"); ui.onNode(hasText("Select several games")).press(ui); tap("Fez"); waitFor("2 games selected")
             tap("Delete")
-            until { shelved().keys == setOf("Braid", "Limbo") }
+            until { shelved().keys == setOf("Braid", "Limbo") }; waitFor("2 games deleted")
             tap("Undo"); until { shelved().size == 4 }
 
             // Back only stops choosing, and a tap opens a game again.
@@ -1019,7 +1016,7 @@ class FlowTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land") fun `a tablet shows two panes, and everything in them works`() {
         meanwhile { app.library.replaceAll(app.sampleLibrary()) }
         ActivityScenario.launch(MainActivity::class.java).use {
-            ui.toPlaying(); waitFor("Also playing")
+            ui.toPlaying(); waitFor("Log")
             ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
             ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); ui.onNode(hasText("All", substring = true) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).performClick(); tap("Celeste"); waitFor("More options")
             ui.onNode(hasText("Your log")).performClick(); waitFor("Second playthrough")

@@ -423,6 +423,8 @@ fun Home(
     // A notification about a month leads to the statistics.
     val period by model.period.collectAsStateWithLifecycle()
     LaunchedEffect(period) { if (period != null) go(Tab.PROFILE) }
+    val day by model.dayRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(day) { if (day != null) go(Tab.PROFILE) }
 
     CompositionLocalProvider(LocalAgain provides again) { Box(Modifier.fillMaxSize()) {
         // How much of the library is on the screen. Its bar comes and goes with it.

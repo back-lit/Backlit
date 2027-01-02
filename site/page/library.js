@@ -294,6 +294,17 @@ const share = async x => {
 }
 
 const offline = () => el('p', { class: 'muted small offline', role: 'status' }, 'You are offline. You can look, but not change anything.')
+/** A score is set anywhere on its blocks. An iPhone moves a slider only by its thumb, which is not to be seen here, so the finger is read by hand. */
+const slideOf = (bars, range) => {
+  const slide = el('div', 'slide', bars, range), put = n => { range.value = n; range.dispatchEvent(new Event('input')) }, at = e => { const r = slide.getBoundingClientRect(); put(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100)) }; let before = null
+  slide.onmousedown = e => e.preventDefault()
+  slide.onpointerdown = e => { if (e.button) return; before = range.value; slide.setPointerCapture(e.pointerId); range.focus({ preventScroll: true }); at(e) }
+  slide.onpointermove = e => { if (before !== null) at(e) }
+  slide.onpointerup = () => { if (before === null) return; before = null; range.dispatchEvent(new Event('change')) }
+  // The page is being scrolled instead.
+  slide.onpointercancel = () => { if (before !== null) put(before); before = null }
+  return slide
+}
 /** The part of a game's page that is the visitor's own. */
 const ownPart = x => {
   const figure = el('span', 'figure', x.score ? points(x.score) : 'No score'), range = el('input', { type: 'range', min: 0, max: 100, value: x.score || 0, 'aria-label': 'Your score' }), bars = el('span', 'blocks'), late = n => { figure.textContent = n ? points(n) : 'No score'; bars.replaceChildren(...blocks(n || 0).childNodes); range.setAttribute('aria-valuetext', n ? points(n) + ' out of 10' : 'No score') }
@@ -304,7 +315,7 @@ const ownPart = x => {
   const part = el('section', { class: 'mine', 'aria-label': 'In your library' },
     pickOne(Object.entries(SHELF), x.shelf, async to => { if (to === x.shelf) return; const end = needsEnd(to, x) ? await askEnd(x.title) : undefined; if (end !== null && await doing(() => change(x.key, (v, g) => setShelf(v, g, to, undefined, end)))) tellAlong(x.title); render() }, 'Shelf'),
     x.shelf === 'PLAYING' ? pickOne([['', 'For the first time'], ...Object.entries(MODES)], x.g.mode || '', id => { if (id === 'REPLAYING' && !x.now) return; doing(() => change(x.key, (v, g) => { g.mode = id })) }, 'How you play it') : x.shelf === 'DROPPED' ? labelledGroup('Dropped because', pickOne([['', 'Not set'], ...Object.entries(REASONS)], x.g.dropReason || '', id => doing(() => change(x.key, (v, g) => { g.dropReason = id })), 'Dropped because')) : '',
-    el('div', 'pane rate', el('div', 'line', el('span', 'item', 'Your score'), figure), el('div', 'slide', bars, range), feelsOf(x.g).length ? el('p', 'muted small', feelsOf(x.g).map(feelChip).join(', ')) : ''),
+    el('div', 'pane rate', el('div', 'line', el('span', 'item', 'Your score'), figure), slideOf(bars, range), feelsOf(x.g).length ? el('p', 'muted small', feelsOf(x.g).map(feelChip).join(', ')) : ''),
     text ? el('div', 'pane', el('div', 'line', el('span', 'item', 'Your review'), round('Edit', 'Edit your review', () => review(x))), el('p', 'words', text)) : '',
     el('div', 'pair-of', text ? '' : el('button', { class: 'button quiet', onclick: () => review(x) }, 'Write a review'), el('button', { class: 'button quiet', onclick: () => logTime(x) }, 'Log time'), x.g.secret ? '' : el('button', { class: 'button quiet', onclick: () => share(x) }, 'Share')),
     x.minutes || log.length ? el('div', 'pane', el('div', 'line', el('span', 'item', time(x.minutes) + ' played'), el('span', 'muted', [x.platform, num(x.g.progress, 1, 100) && x.g.progress + '%'].filter(Boolean).join(', '))), entries) : '',
@@ -359,8 +370,8 @@ const storeAll = async (rows, tell) => {
 }
 const importFile = async file => {
   const rows = file.size < 2e7 ? rowsIn(await file.text()) : null; if (!rows) return sheet('No games found', el('p', 'muted', 'Save it as CSV with a first row of names, one of them Title.'), shut => el('div', 'answers', el('button', { class: 'button', onclick: () => shut('') }, 'OK')))
-  const fresh = () => freshRows(rows, [...L.games.values()].map(x => [x.title, x.g.year])); if (!await doing(() => library(true))) return
-  const n = fresh().length, here = rows.filter(r => !freshRows([r], [...L.games.values()].map(x => [x.title, x.g.year])).length).length; if (!n) return toast(rows.length ? 'All of them are in your library already' : 'This file has no games in it')
+  const have = () => [...L.games.values()].map(x => [x.title, x.g.year]), fresh = () => freshRows(rows, have()); if (!await doing(() => library(true))) return
+  const n = fresh().length, here = rows.filter(hadAmong(have())).length; if (!n) return toast(rows.length ? 'All of them are in your library already' : 'This file has no games in it')
   if (!await sure('Import ' + many(n, 'game', 'games') + '?', (here ? many(here, 'is', 'are') + ' in your library already. ' : '') + 'Nothing is shared.', 'Import')) return
   const stay = e => e.preventDefault(), said = t => { toast(t); clearTimeout(toast.end) }; addEventListener('beforeunload', stay); said('Looking up the games')
   try { const added = await doing(() => inTurn(async () => { await library(true); const some = fresh(); await learnRows(some).catch(none); said('Adding the games'); return { n: await storeAll(some, k => said('Added ' + k + ' of ' + some.length)) } })); if (added) { toast(added.n.toLocaleString() + ' added' + (here ? ', ' + here.toLocaleString() + ' already here' : '')); go('?show=library') } } finally { removeEventListener('beforeunload', stay) }

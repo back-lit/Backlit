@@ -7,13 +7,13 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
 
 /** The Home page has come up. It carries its name only for whoever listens. */
-fun ComposeTestRule.atHome() { waitUntil(8_000) { onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home")).fetchSemanticsNodes().isNotEmpty() }; waitForIdle() }
+fun ComposeTestRule.atHome() { waitUntil(PATIENCE) { onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home")).fetchSemanticsNodes().isNotEmpty() }; waitForIdle() }
 
 /** To the Library, where what is being played stands at the top. */
 fun ComposeTestRule.toLibrary() {
-    waitUntil(8_000) { onAllNodes(hasContentDescription("Library") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
+    waitUntil(PATIENCE) { onAllNodes(hasContentDescription("Library") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
     onNode(hasContentDescription("Library") and isSelectable()).performClick()
-    waitUntil(8_000) { onAllNodes(hasContentDescription("Find in your library", substring = true) or hasText("Find in your library", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    waitUntil(PATIENCE) { onAllNodes(hasContentDescription("Find in your library", substring = true) or hasText("Find in your library", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
 }
 
@@ -27,5 +27,5 @@ fun ComposeTestRule.toPlaying() {
 /** Waits for the first page, which comes once the library and the settings were read. With [name], for that tab. A test that starts elsewhere goes on after a while. */
 fun ComposeTestRule.shown(name: String? = null) {
     val there = if (name != null) hasContentDescription(name) and isSelectable() else SemanticsMatcher("says something") { SemanticsProperties.Text in it.config || SemanticsProperties.ContentDescription in it.config }
-    try { waitUntil(5_000) { runCatching { onAllNodes(there).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) } } catch (e: ComposeTimeoutException) { }
+    try { waitUntil(PATIENCE) { runCatching { onAllNodes(there).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) } } catch (e: ComposeTimeoutException) { }
 }

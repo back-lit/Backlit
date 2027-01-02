@@ -38,14 +38,14 @@ class New50SocialTest : SocialScreens(Look.DARK) {
         tab("Library"); waitFor("Find in your library"); ui.cover("Celeste").performClick(); waitFor("People find it"); ui.onNodeWithText("People find it tense, fast-paced").performScrollTo(); ui.waitForIdle(); shoot("felt")
         assertEquals(5, people().felt("Celeste")!!.people); ui.onNodeWithContentDescription("Back").performClick(); ui.waitForIdle()
         ui.onNodeWithContentDescription("Add a game").performClick(); waitFor("By mood"); ui.onNodeWithText("By mood").performScrollTo().performClick(); waitFor("Cozy"); ui.onNodeWithText("Cozy").performClick()
-        ui.waitUntil(8_000) { ui.waitForIdle(); people().feeling["Cozy"]?.any { it.title == "A Short Hike" } == true }; ui.waitForIdle(); shoot("by-mood")
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().feeling["Cozy"]?.any { it.title == "A Short Hike" } == true }; ui.waitForIdle(); shoot("by-mood")
     }
 
     @Test fun `a mood chosen with a review goes along with the score`() = joined {
         meanwhile { app.social.setRates(Seen.EVERYONE) }
         val id = meanwhile { app.library.all() }.first { it.game.tenths == null && it.game.shelf == Shelf.PLAYING }
         ui.waitForIdle(); meanwhile { app.library.setFeel(id.game.id, listOf("Epic"), Pace.FAST); app.library.rate(id.game.id, 94) }
-        renew(); ui.waitUntil(8_000) { ui.waitForIdle(); stored(net.client.share).any { "backlit:feel/epic" in "$it" && "backlit:feel/fast" in "$it" } }
+        renew(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); stored(net.client.share).any { "backlit:feel/epic" in "$it" && "backlit:feel/fast" in "$it" } }
     }
 
     @Test fun `playing along, and how far everyone is`() {
@@ -57,12 +57,12 @@ class New50SocialTest : SocialScreens(Look.DARK) {
             listOf("Mira" to 40, "Noor" to null).forEach { (who, part) -> net.like(net.did(who), post, 0); part?.let { net.records[net.did(who)]!!.entries.last { "choice" in "${it.value}" }.let { (k, v) -> net.records[net.did(who)]!![k] = JsonObject(v + mapOf("progress" to JsonPrimitive(it), "minutes" to JsonPrimitive(300)))} } }
         }) {
             toFeed(); waitFor("starts a play along"); waitFor("I\u2019m in"); ui.waitForIdle(); shoot("along-feed")
-            ui.onNodeWithText("I\u2019m in").press(ui); waitFor("Leave"); ui.waitUntil(8_000) { stored(net.client.like).any { "choice" in "$it" } }
+            ui.onNodeWithText("I\u2019m in").press(ui); waitFor("Leave"); ui.waitUntil(PATIENCE) { stored(net.client.like).any { "choice" in "$it" } }
             ui.onAllNodesWithText("Outer Wilds").onFirst().press(ui); waitFor("Add comment..."); waitFor("about 40%"); waitFor("3 people are in"); ui.waitForIdle(); shoot("along-page")
             val mine = meanwhile { app.library.all() }.find { it.game.title == "Outer Wilds" }
             if (mine != null) {
                 meanwhile { app.library.logSession(mine.game.id, java.time.LocalDate.now().toEpochDay(), 95, "") }; renew()
-                ui.waitUntil(8_000) { ui.waitForIdle(); stored(net.client.like).any { "choice" in "$it" && "minutes" in "$it" } }
+                ui.waitUntil(PATIENCE) { ui.waitForIdle(); stored(net.client.like).any { "choice" in "$it" && "minutes" in "$it" } }
             }
         }
     }

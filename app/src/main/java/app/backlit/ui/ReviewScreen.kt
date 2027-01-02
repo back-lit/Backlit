@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.TextButton
 import app.backlit.data.Pace
 import app.backlit.data.MOODS
 import androidx.compose.animation.fadeOut
@@ -125,7 +127,10 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                     Nearby(game.id, given, Modifier.padding(top = 16.dp), below = true)
                     // What it was before, once the user has changed their mind about it.
                     val past = remember(entry.opinions, game.tenths) { entry.opinions.sortedBy { it.id }.let { all -> all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) } } }
-                    if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
+                    if (past.isNotEmpty() || game.tenths != null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.weight(1f), Backlit.meta)
+                        if (game.tenths != null) TextButton({ model.rate(game.id, null) }, Modifier.offset(x = 12.dp).heightIn(min = 48.dp).semantics { contentDescription = tr("Clear your rating") }) { Text(tr("Clear"), Modifier.clearAndSetSemantics {}, Backlit.colors.muted, style = Backlit.nav) }
+                    }
                     BasicTextField(
                         text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 112.dp).semantics { contentDescription = tr("Review") },
                         textStyle = Backlit.writing.copy(color = c.ink), cursorBrush = SolidColor(c.edge),

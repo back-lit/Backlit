@@ -27,14 +27,51 @@ abstract class SocialScreens(look: Look) : Renders(look) {
     @After fun end() = net.stop()
     protected fun tab(name: String) { ui.shown(name); ui.onNode(hasContentDescription(name) and isSelectable()).performClick() }
     protected fun joined(ended: Boolean = false, block: () -> Unit) = open(before = { net.neighbourhood(); net.joined(ended = ended) }) { ui.atHome(); block() }
-    protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
+    protected fun toFeed() { tab("Home"); ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Everyone")) }
     protected fun following(ended: Boolean = false, block: () -> Unit) = joined(ended) { toFeed(); waitFor("Mira finished"); block() }
     protected fun menuOf(title: String) { tab("Library"); waitFor("Find in your library"); ui.cover(title).performClick(); waitFor("More options"); ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Share").performClick() }
 
-    protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
+    protected fun shares() { net.share(net.me, "Celeste", 5); net.share(net.me, "Outer Wilds", 74); ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); app.social.state.value.known.posts[net.me].orEmpty().size == 2 } }
 }
 
-abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
+/** What the pictures and the walks share. */
+abstract class SocialBase(protected val look: Look) : SocialScreens(look) {
+    protected fun look() = ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); !app.social.state.value.busy }
+
+    protected fun mine(title: String) = app.social.state.value.known.posts[net.me].orEmpty().first { it.title == title }
+
+    protected fun replyOf(who: String, text: String) = "at://$who/${net.client.reply}/" + net.records[who]!!.entries.single { it.key.startsWith(net.client.reply) && text in it.value.toString() }.key.substringAfter("/")
+
+    protected fun clicks(label: String) = SemanticsMatcher("does: $label") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == label }
+
+    /** A dozen people with an opinion on one game, and a few more things for the feed. */
+    protected fun town() {
+        net.neighbourhood()
+        val mira = net.did("Mira"); val jonas = net.did("Jonas"); val noor = net.did("Noor")
+        val names = listOf("Ines", "Lou", "Sami", "Tess", "Kofi", "Elif", "Hugo", "Nela", "Otto", "Priya").map { net.person(it) }; val (ines, lou, sami, tess) = names
+        listOf(sami, tess).forEach { net.follow(net.me, it) }
+        names.zip(listOf(97, 74, 100, 88, 91, 95, 62, 90, 83, 100)).forEachIndexed { i, (who, score) -> if (who !in listOf(ines, lou, tess)) net.rate(who, "Celeste", score, 60 + i * 20, minutes = 900 + i * 60) }
+        net.rate(noor, "Celeste", 98, 70, "Every screen teaches you one thing and then trusts you with it. I have never been so happy to fail.", minutes = 1400).let { net.like(jonas, it); net.like(mira, it) }
+        net.rate(lou, "Celeste", 74, 49, "The late chapters ask for more precision than my thumbs have. The story carried me through.", minutes = 960)
+        net.rate(ines, "Celeste", 97, 71, "The ending explains the mountain, and then the whole game reads differently.", spoilers = true)
+        net.rate(tess, "Celeste", 55, 300, "Beautiful to look at, but I bounced off it twice.", "dropped", 360)
+        listOf("Outer Wilds" to "outer-wilds", "Hades" to "hades", "Tunic" to "tunic", "Balatro" to "balatro").forEachIndexed { i, (title, art) -> net.rate(sami, title, listOf(97, 88, 90, 83)[i], 1, cover = art) }
+        listOf(ines, lou, noor, mira, jonas).forEachIndexed { i, who -> net.rate(who, "Outer Wilds", 92 + i, 200 + i); net.rate(who, "Hades", 85 + i, 210 + i) }
+        net.share(jonas, "Hollow Knight", 3, "started", minutes = 1720, cover = "hollow-knight", more = kotlinx.serialization.json.buildJsonObject { put("progress", kotlinx.serialization.json.JsonPrimitive(62)) }); net.share(kofiOf(), "Hollow Knight", 40, "started")
+        net.goal(tess, java.time.LocalDate.now().year, 24, "Outer Wilds", 97, 4)
+        net.page(mira, 12, 9, listOf("playing" to listOf("Hollow Knight" to "hollow-knight", "Balatro" to "balatro"), "want" to listOf("Outer Wilds" to "outer-wilds", "Citizen Sleeper" to null, "Tunic" to "tunic"), "finished" to listOf("Celeste" to "celeste", "Hades" to "hades", "Tunic" to "tunic", "Sable" to null)), listOf(Triple("Celeste", "celeste", 92), Triple("Hollow Knight", "hollow-knight", 95), Triple("Tunic", "tunic", 81)))
+    }
+
+    protected fun kofiOf() = net.did("Kofi")
+
+    protected fun inTown(block: () -> Unit) = open(before = { town(); net.joined() }) { ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; block() }
+
+    protected fun gameOf(title: String) { ui.toLibrary(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction()); ui.onAllNodes(hasText(title) and hasClickAction()).onLast().press(ui); waitFor("More options") }
+
+    protected fun reviews() { ui.onNode(hasText("Reviews", substring = true) and hasClickAction() and isSelectable()).press(ui); ui.waitForIdle() }
+}
+
+abstract class SocialRenders(look: Look) : SocialBase(look) {
     @Test fun join() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); shoot("social-none")
         tab("Profile"); waitFor("Sign in or sign up"); shoot("profile-none")
@@ -46,7 +83,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     @Test fun feed() = following { waitFor("Hard, but"); shoot("social-feed"); repeat(2) { ui.onRoot().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 500) } }; shoot("social-feed-list") }
 
     @Test fun profile() = joined {
-        shares(); app.social.state.value.known.posts[net.me]!!.forEachIndexed { i, it -> net.like(net.did("Mira"), it.uri); net.say(net.did("Jonas"), it.uri, "Same", 9 + i) }; ui.waitUntil(8_000) { ui.waitForIdle(); renew(); app.social.state.value.let { all -> all.known.posts[net.me]!!.all { all.replies(it.uri).size == 1 && all.hearts(it.uri) == 1 } } }
+        shares(); app.social.state.value.known.posts[net.me]!!.forEachIndexed { i, it -> net.like(net.did("Mira"), it.uri); net.say(net.did("Jonas"), it.uri, "Same", 9 + i) }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); app.social.state.value.let { all -> all.known.posts[net.me]!!.all { all.replies(it.uri).size == 1 && all.hearts(it.uri) == 1 } } }
         tab("Profile"); waitFor("@robin.bsky.social"); shoot("profile-joined"); ui.onRoot().performTouchInput { swipeUp(centerY * 1.6f, centerY * .2f, 600) }; ui.waitForIdle(); shoot("profile-deep"); ui.onRoot().performTouchInput { swipeDown(centerY * .4f, centerY * 1.9f, 300) }; ui.waitForIdle()
     }
 
@@ -67,14 +104,14 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
         val before = meanwhile { app.library.all() }.map { it.game.title }; val new = "Citizen Sleeper"; assertTrue(new !in before)
         net.share(net.did("Mira"), new, 0, "started", platform = "PC", studio = "Jump Over the Age"); renew(); ui.waitForIdle()
         up().performScrollToNode(hasText(new)); waitFor("by Jump Over the Age"); ui.onAllNodesWithContentDescription("Add $new to your backlog").onFirst().press(ui)
-        ui.waitUntil(8_000) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.title == new && it.game.shelf == Shelf.BACKLOG } }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.library.all() }.any { it.game.title == new && it.game.shelf == Shelf.BACKLOG } }
         // What the user shares carries the studio along.
         kotlinx.coroutines.runBlocking { app.social.share(SocialModel.draftOf(meanwhile { app.library.all() }.first { it.game.title == "Celeste" }.let { it.copy(game = it.game.copy(publisher = "Maddy Makes Games")) }, true, false, false), Audience.BACKLIT) }
         val sent = net.records[net.me]!!.entries.single { it.key.startsWith(net.client.share) }.value; assertEquals("Maddy Makes Games", sent["game"].obj()!!.text("studio"))
         tab("Profile"); waitFor("Statistics"); up().performScrollToNode(hasText("Robin finished and rated it", substring = true)); waitFor("by Maddy Makes Games"); shoot("profile-post")
-        ui.onAllNodes(hasContentDescription("Like")).onFirst().press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.likes.any { it.by == net.me } }
+        ui.onAllNodes(hasContentDescription("Like")).onFirst().press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.likes.any { it.by == net.me } }
         ui.onAllNodesWithContentDescription("More options").onLast().press(ui); ui.onNodeWithText("Delete post").performClick(); waitFor("Delete this post?"); ui.onNodeWithText("Delete").performClick()
-        ui.waitUntil(8_000) { ui.waitForIdle(); net.records[net.me]!!.keys.none { it.startsWith(net.client.share) } }; assertTrue("The game stays", meanwhile { app.library.all() }.any { it.game.title == "Celeste" })
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); net.records[net.me]!!.keys.none { it.startsWith(net.client.share) } }; assertTrue("The game stays", meanwhile { app.library.all() }.any { it.game.title == "Celeste" })
     }
 
     /** Asked for by the owner: a new picture or name on Bluesky shows here the next time the app looks. */
@@ -83,7 +120,7 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
         fun look(force: Boolean = false) = kotlinx.coroutines.runBlocking { app.social.refresh(force) }
         fun later() { Social::class.java.getDeclaredField("live").apply { isAccessible = true }.get(app.social).let { @Suppress("UNCHECKED_CAST") (it as kotlinx.coroutines.flow.MutableStateFlow<SocialState>) }.let { live -> live.value = live.value.copy(known = live.value.known.copy(people = live.value.known.people.mapValues { (_, p) -> p.copy(askedAt = p.askedAt - 120_000) })) } }
         fun change(who: String, picture: String?) { net.people[who] = net.people.getValue(who).copy(avatar = picture?.let { "https://cdn.bsky.app/img/avatar/plain/$it" }) }
-        ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 && !app.social.state.value.busy }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 && !app.social.state.value.busy }
         change(net.me, "one"); later(); look(); assertTrue("Without pulling, minutes after the last look", me().avatar!!.endsWith("one"))
         change(net.me, "two"); look(); assertTrue("Not asked twice in a minute", me().avatar!!.endsWith("one")); later(); look(); assertTrue(me().avatar!!.endsWith("two"))
         val mira = net.did("Mira"); change(mira, "hers"); later(); look(); assertNull("Others once a day", app.social.state.value.person(mira).avatar)
@@ -92,10 +129,6 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
         assertEquals("fox", me().icon); assertTrue(me().avatar!!.endsWith("three"))
         kotlinx.coroutines.runBlocking { app.social.present("") }; assertNull(me().icon); assertTrue(me().avatar!!.endsWith("three"))
     }
-
-    protected fun look() = ui.waitUntil(8_000) { ui.waitForIdle(); renew(); !app.social.state.value.busy }
-    protected fun mine(title: String) = app.social.state.value.known.posts[net.me].orEmpty().first { it.title == title }
-    protected fun replyOf(who: String, text: String) = "at://$who/${net.client.reply}/" + net.records[who]!!.entries.single { it.key.startsWith(net.client.reply) && text in it.value.toString() }.key.substringAfter("/")
 
     /** Something new behind the bell, and a conversation under a post. */
     @Test fun activity() = joined {
@@ -121,30 +154,6 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     }
 
     @Test fun ended() = joined(ended = true) { toFeed(); waitFor("Your Bluesky sign-in has ended"); shoot("social-ended") }
-    protected fun clicks(label: String) = SemanticsMatcher("does: $label") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == label }
-
-    /** A dozen people with an opinion on one game, and a few more things for the feed. */
-    protected fun town() {
-        net.neighbourhood()
-        val mira = net.did("Mira"); val jonas = net.did("Jonas"); val noor = net.did("Noor")
-        val names = listOf("Ines", "Lou", "Sami", "Tess", "Kofi", "Elif", "Hugo", "Nela", "Otto", "Priya").map { net.person(it) }; val (ines, lou, sami, tess) = names
-        listOf(sami, tess).forEach { net.follow(net.me, it) }
-        names.zip(listOf(97, 74, 100, 88, 91, 95, 62, 90, 83, 100)).forEachIndexed { i, (who, score) -> if (who !in listOf(ines, lou, tess)) net.rate(who, "Celeste", score, 60 + i * 20, minutes = 900 + i * 60) }
-        net.rate(noor, "Celeste", 98, 70, "Every screen teaches you one thing and then trusts you with it. I have never been so happy to fail.", minutes = 1400).let { net.like(jonas, it); net.like(mira, it) }
-        net.rate(lou, "Celeste", 74, 49, "The late chapters ask for more precision than my thumbs have. The story carried me through.", minutes = 960)
-        net.rate(ines, "Celeste", 97, 71, "The ending explains the mountain, and then the whole game reads differently.", spoilers = true)
-        net.rate(tess, "Celeste", 55, 300, "Beautiful to look at, but I bounced off it twice.", "dropped", 360)
-        listOf("Outer Wilds" to "outer-wilds", "Hades" to "hades", "Tunic" to "tunic", "Balatro" to "balatro").forEachIndexed { i, (title, art) -> net.rate(sami, title, listOf(97, 88, 90, 83)[i], 1, cover = art) }
-        listOf(ines, lou, noor, mira, jonas).forEachIndexed { i, who -> net.rate(who, "Outer Wilds", 92 + i, 200 + i); net.rate(who, "Hades", 85 + i, 210 + i) }
-        net.share(jonas, "Hollow Knight", 3, "started", minutes = 1720, cover = "hollow-knight", more = kotlinx.serialization.json.buildJsonObject { put("progress", kotlinx.serialization.json.JsonPrimitive(62)) }); net.share(kofiOf(), "Hollow Knight", 40, "started")
-        net.goal(tess, java.time.LocalDate.now().year, 24, "Outer Wilds", 97, 4)
-        net.page(mira, 12, 9, listOf("playing" to listOf("Hollow Knight" to "hollow-knight", "Balatro" to "balatro"), "want" to listOf("Outer Wilds" to "outer-wilds", "Citizen Sleeper" to null, "Tunic" to "tunic"), "finished" to listOf("Celeste" to "celeste", "Hades" to "hades", "Tunic" to "tunic", "Sable" to null)), listOf(Triple("Celeste", "celeste", 92), Triple("Hollow Knight", "hollow-knight", 95), Triple("Tunic", "tunic", 81)))
-    }
-    private fun kofiOf() = net.did("Kofi")
-    protected fun inTown(block: () -> Unit) = open(before = { town(); net.joined() }) { ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 }; block() }
-    protected fun gameOf(title: String) { ui.toLibrary(); ui.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(title) and hasClickAction()); ui.onAllNodes(hasText(title) and hasClickAction()).onLast().press(ui); waitFor("More options") }
-
-    protected fun reviews() { ui.onNode(hasText("Reviews", substring = true) and hasClickAction() and isSelectable()).press(ui); ui.waitForIdle() }
 
     @Test fun `ratings on a game`() = inTown {
         gameOf("Celeste"); waitFor("you follow played it"); ui.onNode(hasContentDescription("Ratings by score", substring = true)).performScrollTo(); ui.waitForIdle(); shoot("r-game")
@@ -197,7 +206,9 @@ abstract class SocialRenders(private val look: Look) : SocialScreens(look) {
     @Test fun `the library starts with what is being played`() = open { ui.atHome(); shoot("home-quiet"); ui.toLibrary(); ui.onNode(hasText("Log") and hasClickAction()).assertIsDisplayed(); shoot("library-now") }
 }
 
-class DarkSocialTest : SocialRenders(Look.DARK) {
+class DarkSocialTest : SocialRenders(Look.DARK)
+
+class SocialFlowTest : SocialBase(Look.DARK) {
     /** What coming back from the browser leaves behind, without the browser. */
     @Suppress("UNCHECKED_CAST") private fun becomeSignedIn() {
         fun field(name: String) = Social::class.java.getDeclaredField(name).apply { isAccessible = true }
@@ -218,18 +229,18 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     @Test fun `like, reply, follow, add and share from the screens`() = following {
         waitFor("Hard, but")
         ui.onAllNodesWithContentDescription("Like").onFirst().press(ui)
-        ui.waitUntil(5_000) { net.sent.any { net.client.like in it.second } }; waitFor("Take back your like")
+        ui.waitUntil(PATIENCE) { net.sent.any { net.client.like in it.second } }; waitFor("Take back your like")
         ui.onAllNodesWithText("Hard, but", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); waitFor("Add comment...")
         ui.onAllNodesWithContentDescription("Send comment").assertCountEquals(0)
         ui.onNode(hasSetTextAction()).performClick(); ui.onNode(hasSetTextAction()).performTextInput("On my list now"); ui.onNode(hasSetTextAction()).assertIsFocused(); ui.waitForIdle(); shoot("social-writing")
         ui.onNodeWithContentDescription("Send comment").performClick(); ui.onNode(hasSetTextAction()).assertIsNotFocused(); ui.onNode(hasSetTextAction()).assert(hasText("On my list now").not())
-        ui.waitUntil(5_000) { net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } }; waitFor("On my list now"); ui.waitUntil(5_000) { ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }; ui.onAllNodesWithText("On my list now").assertCountEquals(1); shoot("social-commented")
+        ui.waitUntil(PATIENCE) { net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } }; waitFor("On my list now"); ui.waitUntil(PATIENCE) { ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }; ui.onAllNodesWithText("On my list now").assertCountEquals(1); shoot("social-commented")
         ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); waitFor("Delete your comment?"); shoot("social-delete-comment"); ui.onNodeWithText("Cancel").performClick(); ui.waitForIdle(); assertTrue(net.records[net.me]!!.any { it.key.startsWith(net.client.reply) })
-        ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(5_000) { net.records[net.me]!!.none { it.key.startsWith(net.client.reply) } }
+        ui.onNodeWithContentDescription("Delete your comment").performScrollTo().performClick(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(PATIENCE) { net.records[net.me]!!.none { it.key.startsWith(net.client.reply) } }
         ui.onNodeWithContentDescription("Back").performClick(); waitFor("Mira finished"); tab("Home"); waitFor("Find people")
         ui.onNodeWithContentDescription("Find people").performScrollTo().performClick(); waitFor("Follow Ada")
         ui.onNodeWithContentDescription("Follow Ada").performScrollTo().performClick()
-        ui.waitUntil(5_000) { net.records[net.me]!!.containsKey("${net.client.follow}/${net.did("Ada")}") }
+        ui.waitUntil(PATIENCE) { net.records[net.me]!!.containsKey("${net.client.follow}/${net.did("Ada")}") }
         ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("teo"); waitFor("@teo.bsky.social")
     }
 
@@ -264,7 +275,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         net.like(mira, post.uri); net.like(net.did("Teo"), post.uri); look()
         val likes = state().activity.first { it.what == What.LIKED_POST }; assertEquals("Two likes, one line", setOf(mira, net.did("Teo")), likes.by.toSet()); assertEquals(1, state().fresh)
         assertEquals("Likes counted once", 3, state().hearts(post.uri))
-        waitFor("Activity, 1 new"); ui.onNodeWithContentDescription("Activity, 1 new").press(ui); waitFor("liked your post about Celeste"); ui.waitUntil(5_000) { ui.waitForIdle(); state().fresh == 0 }
+        waitFor("Activity, 1 new"); ui.onNodeWithContentDescription("Activity, 1 new").press(ui); waitFor("liked your post about Celeste"); ui.waitUntil(PATIENCE) { ui.waitForIdle(); state().fresh == 0 }
         ui.onAllNodes(hasStateDescription("New")).assertCountEquals(1)
         ui.onNodeWithText("liked your post about Celeste", substring = true).performClick(); waitFor("Add comment..."); ui.onNodeWithContentDescription("Back").performClick(); waitFor("follows you"); ui.onNodeWithContentDescription("Back").performClick(); ui.atHome()
         look(); assertEquals("Reading again makes nothing new", 0, state().fresh); ui.onNodeWithContentDescription("Activity").assertExists()
@@ -288,15 +299,15 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         val mira = net.did("Mira"); val post = app.social.state.value.feed.first { it.by == mira && it.title == "Celeste" }
         ui.onAllNodesWithText("Hard, but", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); waitFor("Same, and I would")
         ui.onAllNodesWithText("Reply").onFirst().press(ui); waitFor("Replying to Jonas"); ui.onNode(hasSetTextAction()).performTextInput("They broke me too"); ui.onNodeWithContentDescription("Send comment").performClick()
-        ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } && ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); net.records[net.me]!!.any { it.key.startsWith(net.client.reply) } && ui.onAllNodesWithText("Sending", substring = true).fetchSemanticsNodes().isEmpty() }
         val sent = net.records[net.me]!!.entries.single { it.key.startsWith(net.client.reply) }.value
         assertEquals("Older versions still see it under the post", post.uri, sent["subject"].obj()!!.text("uri")); assertEquals(replyOf(net.did("Jonas"), "strawberries"), sent["parent"].obj()!!.text("uri"))
         val lines = threads(app.social.state.value.replies(post.uri)); assertEquals(listOf(1, 0), lines.map { it.second.size }); assertEquals("They broke me too", lines[0].second.single().text)
         ui.onAllNodesWithText("Replying to", substring = true).assertCountEquals(0)
         ui.onAllNodesWithContentDescription("Like this comment").onFirst().press(ui); waitFor("Take back your like of this comment")
-        ui.waitUntil(5_000) { net.records[net.me]!!.any { it.key.startsWith(net.client.like) && "/${net.client.reply}/" in it.value.toString() } }
+        ui.waitUntil(PATIENCE) { net.records[net.me]!!.any { it.key.startsWith(net.client.like) && "/${net.client.reply}/" in it.value.toString() } }
         look(); runBlocking { app.social.open(post) }; assertEquals("Still one after reading it again", 1, app.social.state.value.hearts(replyOf(net.did("Jonas"), "strawberries")))
-        ui.onNodeWithContentDescription("Take back your like of this comment").press(ui); ui.waitUntil(5_000) { net.records[net.me]!!.none { it.key.startsWith(net.client.like) } }
+        ui.onNodeWithContentDescription("Take back your like of this comment").press(ui); ui.waitUntil(PATIENCE) { net.records[net.me]!!.none { it.key.startsWith(net.client.like) } }
         // What is said between friends stays in their room.
         val secret = app.social.state.value.feed.first { it.friends }
         val first = runBlocking { app.social.reply(secret, "Only us") }; val second = runBlocking { app.social.reply(secret, "Still only us", first).also { app.social.like(first, true) } }
@@ -320,7 +331,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         assertEquals(4, state().replies(post.uri).size); assertEquals(setOf(hers, mine.uri), state().under(first).map { it.uri }.toSet()); assertTrue(state().activity.any { it.reply?.uri == hers })
         tab("Profile"); waitFor("Statistics"); ui.onAllNodesWithText("The one with the wind", substring = true).onFirst().press(ui); waitFor("Which chapter?")
         ui.onAllNodesWithContentDescription("Delete your comment").onFirst().press(ui); waitFor("2 replies to it go too"); shoot("social-delete-thread"); ui.onNodeWithText("Delete").performClick()
-        ui.waitUntil(5_000) { ui.waitForIdle(); state().replies(post.uri).size == 1 }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); state().replies(post.uri).size == 1 }
         assertTrue("The user's own answer further down is deleted too", net.records[net.me]!!.none { it.key.startsWith(net.client.reply) })
         assertTrue("Nobody can delete what is on someone else's server", net.records[mira]!!.any { it.key.startsWith(net.client.reply) })
         look(); runBlocking { app.social.open(state().known.posts[net.me]!!.first { it.uri == post.uri }) }
@@ -349,7 +360,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         tab("Profile"); waitFor("Statistics"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Lovely", substring = true)); ui.onAllNodesWithText("Lovely", substring = true).onFirst().press(ui); waitFor("Add comment...")
         ui.onAllNodesWithContentDescription("More options").onLast().performClick(); ui.onAllNodesWithText("Send a link").assertCountEquals(if (BuildConfig.SIGN_IN_PAGE.isEmpty()) 0 else 1); ui.onNodeWithText("Edit post").performClick(); waitFor("Save changes"); ui.onNodeWithText("Save changes").assertIsNotEnabled()
         ui.onNode(hasSetTextAction() and hasText("Your words")).performTextInput("Second thoughts"); ui.onNodeWithText("Has spoilers").performClick(); shoot("social-edit"); ui.onNodeWithText("Save changes").performClick()
-        ui.waitUntil(5_000) { ui.waitForIdle(); mine("Celeste").words == "Second thoughts" }; waitFor("edited")
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); mine("Celeste").words == "Second thoughts" }; waitFor("edited")
         val kept = net.records[net.me]!!.entries.single { post.key in it.key }.value; assertEquals("true", kept["spoilers"].toString()); assertTrue("cover and the rest stay", "game" in kept && "createdAt" in kept)
         look(); val now = mine("Celeste"); assertEquals(post.uri, now.uri); assertEquals(post.at, now.at); assertTrue(now.edited && now.spoilers); assertEquals(1, app.social.state.value.hearts(now.uri)); assertEquals("Lovely", app.social.state.value.replies(now.uri).single().text)
         // Nothing left of the words takes the spoiler mark with it, and an edit that fails leaves the post alone.
@@ -382,20 +393,20 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         shares(); tab("Profile"); waitFor("Statistics"); ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Comment")); ui.onAllNodes(hasContentDescription("Comment")).onFirst().press(ui); waitFor("Add comment...")
         fun ask() { ui.onNodeWithContentDescription("More options").performClick(); ui.onNodeWithText("Delete post").performClick(); waitFor("Delete this post?") }
         ask(); shoot("social-delete-post"); ui.onNodeWithText("Cancel").performClick(); ui.waitForIdle(); assertEquals(2, net.records[net.me]!!.count { it.key.startsWith(net.client.share) })
-        ask(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!.count { it.key.startsWith(net.client.share) } == 1 }; waitFor("Statistics")
+        ask(); ui.onNodeWithText("Delete").performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); net.records[net.me]!!.count { it.key.startsWith(net.client.share) } == 1 }; waitFor("Statistics")
     }
 
     @Test fun `the comment mark opens the page ready to write, and what could not be sent comes back`() = following {
         waitFor("Hard, but"); ui.onAllNodesWithContentDescription("Comment").onFirst().press(ui); waitFor("Add comment...")
-        ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size == 1 }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size == 1 }
         net.refuse = "createRecord" to 503; ui.onNode(hasSetTextAction()).performTextInput("Not today"); ui.onNodeWithContentDescription("Send comment").performClick()
-        ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodes(hasSetTextAction() and hasText("Not today")).fetchSemanticsNodes().size == 1 }; ui.onAllNodesWithText("Sending", substring = true).assertCountEquals(0)
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasSetTextAction() and hasText("Not today")).fetchSemanticsNodes().size == 1 }; ui.onAllNodesWithText("Sending", substring = true).assertCountEquals(0)
     }
 
     @Test fun `a like fills the heart and lets sparks go`() = following {
         waitFor("Hard, but"); ui.onAllNodesWithText("Hard, but", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); waitFor("Add comment...")
         ui.mainClock.autoAdvance = false; ui.onNodeWithContentDescription("Like").performClick(); listOf(80, 100, 90, 90, 140, 200).forEachIndexed { i, ms -> ui.mainClock.advanceTimeBy(ms.toLong()); shoot("like-$i") }; ui.mainClock.autoAdvance = true; waitFor("Take back your like")
-        ui.onNodeWithContentDescription("Take back your like").performClick(); waitFor("Like"); ui.waitUntil(5_000) { net.records[net.me]!!.none { it.key.startsWith(net.client.like) } }
+        ui.onNodeWithContentDescription("Take back your like").performClick(); waitFor("Like"); ui.waitUntil(PATIENCE) { net.records[net.me]!!.none { it.key.startsWith(net.client.like) } }
     }
 
     /** Ids on Bluesky have no 0, 1, 8 or 9. */
@@ -416,15 +427,15 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     }
 
     @Test fun `one account cannot fill Everyone, and all of it stays on its profile`() = open(before = { net.neighbourhood(); val loud = net.person("Loud"); repeat(60) { net.share(loud, "Loud $it", it / 6) }; people(5, true); net.joined() }) {
-        ui.atHome(); toFeed(); kotlinx.coroutines.runBlocking { repeat(3) { app.social.more() } }; ui.waitUntil(8_000) { kotlinx.coroutines.runBlocking { app.social.more() }; ui.waitForIdle(); "Game 5" in titles() }; assertEquals(3, titles().count { it.startsWith("Loud ") })
-        kotlinx.coroutines.runBlocking { app.social.follow(Person(net.did("Loud"))) }; ui.waitUntil(8_000) { ui.waitForIdle(); titles().count { it.startsWith("Loud ") } > 10 }
+        ui.atHome(); toFeed(); kotlinx.coroutines.runBlocking { repeat(3) { app.social.more() } }; ui.waitUntil(PATIENCE) { kotlinx.coroutines.runBlocking { app.social.more() }; ui.waitForIdle(); "Game 5" in titles() }; assertEquals(3, titles().count { it.startsWith("Loud ") })
+        kotlinx.coroutines.runBlocking { app.social.follow(Person(net.did("Loud"))) }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); titles().count { it.startsWith("Loud ") } > 10 }
     }
 
     @Test fun `the feed loads more by itself on the way down`() = open(before = { net.neighbourhood(); people(90, true); net.joined() }) {
         ui.atHome(); toFeed(); assertTrue("Game 60" !in titles())
-        page.performScrollToNode(hasContentDescription("Loading older posts")); ui.waitUntil(8_000) { ui.waitForIdle(); "Game 60" in titles() }
+        page.performScrollToNode(hasContentDescription("Loading older posts")); ui.waitUntil(PATIENCE) { ui.waitForIdle(); "Game 60" in titles() }
         net.refuse = "getBacklinks" to 503; page.performScrollToNode(hasContentDescription("Loading older posts") or hasText("Older posts did not load", substring = true)); waitFor("Older posts did not load. Try again"); shoot("social-feed-stuck")
-        net.refuse = null; ui.onNodeWithText("Older posts did not load. Try again").press(ui); ui.waitUntil(8_000) { ui.waitForIdle(); "Game 90" in titles() }
+        net.refuse = null; ui.onNodeWithText("Older posts did not load. Try again").press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); "Game 90" in titles() }
     }
 
     @Test fun `while the index is away, or for shares from before the mark, people are asked one by one`() {
@@ -442,16 +453,16 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
 
     @Test fun `someone blocked is gone, and can come back`() = following {
         ui.onAllNodes(hasText("Mira finished")).onFirst().performClick(); waitFor("You and Mira"); ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Report").performClick()
-        waitFor("Report Mira"); ui.onNodeWithText("Spam").performClick(); shoot("social-report"); ui.onNodeWithText("Send report").performClick(); ui.waitUntil(5_000) { net.sent.any { "reasonSpam" in it.second } }
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Report Mira").fetchSemanticsNodes().isEmpty() }
+        waitFor("Report Mira"); ui.onNodeWithText("Spam").performClick(); shoot("social-report"); ui.onNodeWithText("Send report").performClick(); ui.waitUntil(PATIENCE) { net.sent.any { "reasonSpam" in it.second } }
+        ui.waitUntil(PATIENCE) { ui.onAllNodesWithText("Report Mira").fetchSemanticsNodes().isEmpty() }
         ui.onAllNodesWithContentDescription("More options").onFirst().performClick(); ui.onNodeWithText("Block Mira").performClick(); waitFor("Mira is blocked")
-        ui.waitUntil(5_000) { net.members.isEmpty() }; ui.onAllNodesWithText("Mira finished").assertCountEquals(0)
+        ui.waitUntil(PATIENCE) { net.members.isEmpty() }; ui.onAllNodesWithText("Mira finished").assertCountEquals(0)
         assertEquals(setOf(net.did("Mira")), app.social.state.value.known.blocked)
     }
 
     @Test fun `everything shared can be taken back, and the tab goes with it`() = joined {
         net.share(net.me, "Old one", 5); ui.onAllNodesWithContentDescription("Settings").onFirst().performClick(); waitFor("@robin.bsky.social"); ui.part("@robin.bsky.social"); waitFor("Delete what I shared")
-        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("Connections")
+        ui.onNodeWithText("Delete what I shared and sign out").press(ui); ui.onNodeWithText("Delete and sign out").performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); !app.social.state.value.joined }; waitFor("Connections")
         assertTrue("${net.records[net.me]!!.keys}", net.records[net.me]!!.isEmpty()); assertFalse(app.social.state.value.joined)
         ui.onNodeWithContentDescription("Back").performScrollTo().performClick(); ui.atHome(); ui.onAllNodesWithText("Following").assertCountEquals(0)
     }
@@ -502,8 +513,8 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
         val state = { app.social.state.value }
         assertTrue(state().everyone.any { it.by == net.did("Noor") }); assertTrue("Someone Bluesky flagged is not put in front of strangers", state().everyone.none { it.by == net.did("Teo") })
         assertTrue(state().following.none { it.by == net.did("Noor") }); assertEquals(state().everyone, state().feed)
-        ui.onNodeWithText("Following").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); !state().known.everyone }; assertEquals(state().following, state().feed)
-        ui.waitUntil(5_000) { ui.waitForIdle(); "\"everyone\":false" in java.io.File(app.filesDir, "social/known.json").readText() }
+        ui.onNodeWithText("Following").press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); !state().known.everyone }; assertEquals(state().following, state().feed)
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); java.io.File(app.filesDir, "accounts").walk().any { it.isFile && "\"everyone\":false" in it.readText() } }
         kotlinx.coroutines.runBlocking { app.social.block(net.did("Noor")) }; assertTrue(state().everyone.none { it.by == net.did("Noor") })
     }
 
@@ -512,16 +523,16 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
             toFeed(); waitFor("Mira finished"); val state = app.social.state.value
             assertEquals("fox", state.person(net.did("Mira")).icon); assertNotNull(Faces.of("fox")); assertNull("One from a later version is a letter here", Faces.of("from-a-later-version"))
             tab("Profile"); ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).performClick(); waitFor("Only in Backlit"); shoot("profile-edit")
-            ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Owl")); ui.onNodeWithContentDescription("Owl").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
-            ui.waitUntil(5_000) { ui.waitForIdle(); app.social.state.value.me?.icon == "owl" }; shoot("profile-owl")
-            ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "owl" }
+            ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Owl")); ui.onNodeWithContentDescription("Owl").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); net.records[net.me]!!["${net.client.profile}/self"].toString().contains("\"icon\":\"owl\"") }
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.me?.icon == "owl" }; shoot("profile-owl")
+            ui.waitUntil(PATIENCE) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "owl" }
         }
         java.io.File(app.filesDir, "social").deleteRecursively()
     }
 
     @Test fun `someone without an account has a picture too`() = open(before = { net.neighbourhood(); app.netUrl = net.url }) {
         ui.atHome(); tab("Profile"); ui.onNode((hasText("Edit profile") or hasContentDescription("Edit profile")) and hasClickAction()).performClick(); waitFor("Only on this phone until you sign in")
-        ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Rocket")); ui.onNodeWithContentDescription("Rocket").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
+        ui.onAllNodes(hasScrollToKeyAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange) and hasAnyChild(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))).onLast().performScrollToNode(hasContentDescription("Rocket")); ui.onNodeWithContentDescription("Rocket").press(ui); ui.onNode(hasText("Save")).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); kotlinx.coroutines.runBlocking { app.settings.values.first().face } == "rocket" }; shoot("profile-rocket")
         assertTrue("${net.asked}", net.asked.isEmpty())
     }
 
@@ -539,7 +550,7 @@ class DarkSocialTest : SocialRenders(Look.DARK) {
     // Ratings
 
     private fun own() = net.records[net.me].orEmpty().filterKeys { it.startsWith(net.client.share + "/") }
-    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(9_000) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${own()} ${app.social.state.value.known.owed}", e) }
+    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(PATIENCE) { ui.waitForIdle(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200)); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${own()} ${app.social.state.value.known.owed}", e) }
     private fun idOf(title: String) = runBlocking { app.library.entries.first().first { it.game.title == title }.game.id }
     private fun JsonObject.said(name: String) = (this[name] as? JsonPrimitive)?.content
 

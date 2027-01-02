@@ -15,7 +15,7 @@ class ReturnTest : SocialRenders(Look.DARK) {
     private val known get() = state.known
     private fun own() = net.records[net.me].orEmpty().filterKeys { it.startsWith(net.client.share + "/") }
     private fun friends() = net.records["${net.room(net.me)}/${net.me}"].orEmpty()
-    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(9_000) { ui.waitForIdle(); renew(); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${own().keys} owed ${known.owed} due ${known.due} ${state.trouble}", e) }
+    private fun until(what: String, ok: () -> Boolean) = try { ui.waitUntil(PATIENCE) { ui.waitForIdle(); renew(); ok() } } catch (e: Throwable) { throw AssertionError("$what: ${own().keys} owed ${known.owed} due ${known.due} ${state.trouble}", e) }
     private fun quiet() = repeat(12) { Thread.sleep(50); ui.waitForIdle(); renew() }
     private fun all() = meanwhile { app.library.all() }
     private fun game(title: String) = all().single { it.game.title == title }

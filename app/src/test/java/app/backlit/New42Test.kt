@@ -69,7 +69,7 @@ class New42Test {
         app.social.setEveryone(false); app.social.looked(); delay(3_000)
         assertFalse(app.social.state.value.known.everyone); assertFalse("\"everyone\":false" in known.readText())
         block.deleteRecursively(); app.social.left()
-        withTimeout(5_000) { while ("\"everyone\":false" !in known.readText()) delay(20) }
+        withTimeout(PATIENCE) { while ("\"everyone\":false" !in known.readText()) delay(20) }
         net.stop()
     }
 
@@ -80,7 +80,7 @@ class New42Test {
         // The phone ends the app before that. What the user chose stands in a file of its own already.
         val again = Social(app, Hosts(net.url, net.url, listOf(net.url), net.url, net.url, local = true), net.client, CoroutineScope(SupervisorJob()))
         assertEquals(2, again.state.value.known.mutedGames.size)
-        withTimeout(20_000) { while ("Hades" !in known.readText()) delay(20) }
+        withTimeout(PATIENCE) { while ("Hades" !in known.readText()) delay(20) }
         net.stop()
     }
 

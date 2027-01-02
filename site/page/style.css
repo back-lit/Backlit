@@ -178,7 +178,7 @@ button.mark:hover, a.mark:hover { background: var(--pane) }
 /* The page of a post, a person or a game: its picture across the head. */
 .page { position: relative }
 .page > * { position: relative }
-.page > .banner { position: absolute; left: calc(50% - 50vw); width: 100vw; top: -72px; height: clamp(300px, 72vw, 460px); aspect-ratio: auto; z-index: -1; pointer-events: none; -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent) }
+.page > .banner { position: absolute; left: calc(50% - 50vw - var(--aside, 0px)); width: 100vw; top: -72px; height: clamp(300px, 72vw, 460px); aspect-ratio: auto; z-index: -1; pointer-events: none; -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent) }
 .page > .banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 20%, var(--ground)); opacity: .72 }
 .page > .banner.tall img { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; top: 0; margin: 0 }
 .page > .banner.bare { display: none }
@@ -294,10 +294,10 @@ select option { background: var(--solid); color: var(--ink) }
 .mine .line { justify-content: space-between; min-height: 48px }
 .mine .numbers { margin-top: 12px }
 .mine summary { cursor: pointer; min-height: 24px }
-.slide { position: relative; margin-top: 8px; height: 48px; display: grid; align-items: center }
+.slide { position: relative; touch-action: pan-y; cursor: pointer; margin-top: 8px; height: 48px; display: grid; align-items: center }
 .slide > * { grid-area: 1 / 1 }
 .slide .blocks span { height: 24px; border-radius: 6px }
-.slide input { width: 100%; height: 48px; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y }
+.slide input { width: 100%; height: 48px; margin: 0; opacity: 0; pointer-events: none }
 .slide:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 8px }
 .entries { display: grid }
 .entry { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; text-align: left; text-decoration: none }
@@ -382,7 +382,7 @@ h1 + .chips { margin-top: 12px }
 
 /* Signing in: covers on a wall that leans back, and one button. */
 .join { position: relative; min-height: calc(100dvh - 120px); display: grid; align-items: end; justify-items: center }
-.behind { position: absolute; left: calc(50% - 50vw); width: 100vw; top: -84px; height: 66vh; z-index: -1 }
+.behind { position: absolute; left: calc(50% - 50vw - var(--aside, 0px)); width: 100vw; top: -84px; height: 66vh; z-index: -1 }
 .words-in { width: 100%; max-width: 480px; padding: 40vh 4px 16px }
 .words-in > * { width: 100% }
 .words-in ul { display: grid; gap: 8px; margin: 16px 0 24px }
@@ -450,7 +450,7 @@ body.in footer { display: none }
 .nothing { padding: 20px }
 
 #hello { position: relative; margin-bottom: 40px }
-#wall { position: absolute; left: calc(50% - 50vw); width: 100vw; top: -84px; height: 520px; z-index: -1 }
+#wall { position: absolute; left: calc(50% - 50vw - var(--aside, 0px)); width: 100vw; top: -84px; height: 520px; z-index: -1 }
 #hello .intro { padding-top: 300px; max-width: 480px }
 #hello .intro > * { text-wrap: pretty }
 #hello h1 { text-wrap: balance; font-size: 40px; line-height: 44px; font-weight: 300; letter-spacing: -.02em }
@@ -489,7 +489,7 @@ body.in footer { display: none }
   .phones img { width: 240px; box-shadow: var(--cast) }
   .phones img + img { margin-top: 56px }
 }
-@media (min-width: 820px) and (max-width: 1290px) { header, main, footer, #hello { padding-left: 144px } }
+@media (min-width: 820px) and (max-width: 1290px) { :root { --aside: 56px } header, main, footer, #hello { padding-left: 144px } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::backdrop { transition: none !important; animation: none !important } }
 .goal .button { margin-top: 16px }
 .told { min-width: 0 }

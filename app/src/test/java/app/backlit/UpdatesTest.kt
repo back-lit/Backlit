@@ -128,11 +128,11 @@ class UpdatesTest : Renders(Look.DARK) {
         val question = Intent("android.content.pm.action.CONFIRM_INSTALL")
         while (shadowOf(app).nextStartedActivity != null) Unit
         answer(PackageInstaller.STATUS_PENDING_USER_ACTION, tapped = true, question)
-        var started: Intent? = null; ui.waitUntil(5_000) { shadowOf(android.os.Looper.getMainLooper()).idle(); started = started ?: shadowOf(app).nextStartedActivity; started != null }; assertEquals(question.action, started!!.action)
+        var started: Intent? = null; ui.waitUntil(PATIENCE) { shadowOf(android.os.Looper.getMainLooper()).idle(); started = started ?: shadowOf(app).nextStartedActivity; started != null }; assertEquals(question.action, started!!.action)
         answer(PackageInstaller.STATUS_FAILURE_ABORTED, tapped = true); Thread.sleep(200); assertEquals("Cancel is no failure", "", saved().updateAsks)
         answer(PackageInstaller.STATUS_PENDING_USER_ACTION, tapped = false, question); assertNull("No question out of nowhere", shadowOf(app).nextStartedActivity)
-        ui.waitUntil(5_000) { saved().updateAsks == "3.4" }; assertFalse(app.updater.state.value.failed)
-        answer(PackageInstaller.STATUS_FAILURE_STORAGE, tapped = true); ui.waitUntil(5_000) { app.updater.state.value.failed }
+        ui.waitUntil(PATIENCE) { saved().updateAsks == "3.4" }; assertFalse(app.updater.state.value.failed)
+        answer(PackageInstaller.STATUS_FAILURE_STORAGE, tapped = true); ui.waitUntil(PATIENCE) { app.updater.state.value.failed }
     }
 
     @Test fun `the file is handed to Android, one try at a time`() {
@@ -148,13 +148,13 @@ class UpdatesTest : Renders(Look.DARK) {
         val jobs = app.getSystemService(JobScheduler::class.java)
         app.updates = { updater(Android(app)) }
         open(before = { meanwhile { app.settings.setUpdates(true); app.settings.setUpdateCheckedAt(0) } }) {
-            ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.updater.state.value.ready == "3.4" }
+            ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.updater.state.value.ready == "3.4" }
             assertEquals(86_400_000L, jobs.getPendingJob(UpdateJob.DAILY)!!.intervalMillis); assertTrue(jobs.getPendingJob(UpdateJob.DAILY)!!.isPersisted); assertNull(jobs.getPendingJob(UpdateJob.SOON)); assertEquals(1, app.shown)
             ui.onAllNodesWithText("Backlit 3.4 is ready").assertCountEquals(0)
         }
         assertEquals(0, app.shown); assertEquals(900_000L, jobs.getPendingJob(UpdateJob.SOON)!!.minLatencyMillis)
         open { ui.atHome(); assertNull("Back again", jobs.getPendingJob(UpdateJob.SOON)); ui.waitForIdle(); assertEquals("Not asked again so soon", 1, asked.count { it == "/latest" }) }
-        open(before = { meanwhile { app.settings.setUpdates(false) } }) { ui.atHome(); ui.waitUntil(5_000) { ui.waitForIdle(); jobs.getPendingJob(UpdateJob.DAILY) == null } }
+        open(before = { meanwhile { app.settings.setUpdates(false) } }) { ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); jobs.getPendingJob(UpdateJob.DAILY) == null } }
     }
 
     private fun model() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().let { androidx.lifecycle.ViewModelProvider(it as MainActivity)[BacklitViewModel::class.java] }
@@ -162,18 +162,18 @@ class UpdatesTest : Renders(Look.DARK) {
     @Test fun `pulling the feed down looks too, but not every time`() {
         val android = Android(app); app.updates = { updater(android) }; tag = "v3.3"; val net = FakeNet(app)
         fun looks() = asked.count { it == "/latest" }
-        fun pull() { val read = app.social.state.value.known.readAt; ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > read && !app.social.state.value.busy && !model().pulling.value } }
+        fun pull() { val read = app.social.state.value.known.readAt; ui.onRoot().performTouchInput { swipeDown(centerY * .6f, centerY * 1.8f, 600) }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > read && !app.social.state.value.busy && !model().pulling.value } }
         val lately = System.currentTimeMillis() - 60_000
         try {
             open(before = { net.neighbourhood(); net.joined(); meanwhile { app.settings.setUpdateCheckedAt(lately) } }) {
-                ui.atHome(); ui.waitUntil(8_000) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 && !app.social.state.value.busy }
+                ui.atHome(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); app.social.state.value.known.readAt > 0 && !app.social.state.value.busy }
                 assertEquals("Looked a minute ago", 0, looks()); pull(); assertEquals(0, looks())
-                meanwhile { app.settings.setUpdateCheckedAt(lately - 600_000) }; pull(); ui.waitUntil(5_000) { looks() == 1 && !app.updater.state.value.busy }
+                meanwhile { app.settings.setUpdateCheckedAt(lately - 600_000) }; pull(); ui.waitUntil(PATIENCE) { looks() == 1 && !app.updater.state.value.busy }
                 ui.waitForIdle(); ui.onAllNodesWithText("is now available", substring = true).assertCountEquals(0)
                 meanwhile { app.settings.setUpdateCheckedAt(lately - 600_000); app.settings.setUpdates(false) }; pull(); assertEquals("Turned off", 1, looks())
                 meanwhile { app.settings.setUpdates(true) }; tag = "v3.4"; pull(); waitFor("Backlit 3.4 is now available"); shoot("update-pulled")
                 assertTrue("Not under the user's hands", android.installed.isEmpty())
-                ui.onNodeWithText("Install now").performClick(); ui.waitUntil(5_000) { android.installed == listOf("3.4" to true) }
+                ui.onNodeWithText("Install now").performClick(); ui.waitUntil(PATIENCE) { android.installed == listOf("3.4" to true) }
             }
         } finally { net.stop() }
     }
@@ -185,8 +185,8 @@ class UpdatesTest : Renders(Look.DARK) {
         open(before = { meanwhile { app.settings.setUpdates(true); app.settings.setUpdateAsks(""); app.settings.setUpdateCheckedAt(System.currentTimeMillis()) } }) {
             ui.atHome(); settings(); waitFor("the newest version"); shoot("updates-newest")
             status = 500; ui.onNodeWithText("Check now").performClick(); waitFor("GitHub did not answer"); status = 200
-            tag = "v3.4"; ui.waitUntil(5_000) { ui.waitForIdle(); !app.updater.state.value.busy }; ui.onNodeWithText("Check now").performClick(); waitFor("Installs once you leave Backlit"); shoot("updates-ready")
-            ui.onNodeWithText("Install 3.4").performClick(); ui.waitUntil(5_000) { android.installed == listOf("3.4" to true) }
+            tag = "v3.4"; ui.waitUntil(PATIENCE) { ui.waitForIdle(); !app.updater.state.value.busy }; ui.onNodeWithText("Check now").performClick(); waitFor("Installs once you leave Backlit"); shoot("updates-ready")
+            ui.onNodeWithText("Install 3.4").performClick(); ui.waitUntil(PATIENCE) { android.installed == listOf("3.4" to true) }
             meanwhile { app.updater.refused("3.4", tapped = true) }; waitFor("Android could not install it"); shoot("updates-failed")
         }
     }
@@ -195,8 +195,8 @@ class UpdatesTest : Renders(Look.DARK) {
         val android = Android(app, quiet = false); app.updates = { updater(android) }
         open(before = { meanwhile { app.settings.setUpdates(true); app.settings.setUpdateLater(""); app.settings.setUpdateCheckedAt(0) } }) {
             ui.atHome(); waitFor("Backlit 3.4 is ready"); ui.mainClock.advanceTimeBy(2_000); shoot("update-notice")
-            ui.onNodeWithText("Install").performClick(); ui.waitUntil(5_000) { android.installed == listOf("3.4" to true) }
-            ui.onNodeWithText("Not now").performClick(); ui.waitUntil(5_000) { ui.waitForIdle(); ui.onAllNodesWithText("Backlit 3.4 is ready").fetchSemanticsNodes().isEmpty() }
+            ui.onNodeWithText("Install").performClick(); ui.waitUntil(PATIENCE) { android.installed == listOf("3.4" to true) }
+            ui.onNodeWithText("Not now").performClick(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodesWithText("Backlit 3.4 is ready").fetchSemanticsNodes().isEmpty() }
         }
         val waits = Notice.NewVersion("3.4", false)
         assertEquals(waits, noticeFor(Preferences(), 30, false, waits = waits)); assertEquals("A crash comes first", Notice.Crashed, noticeFor(Preferences(), 3, true, waits = waits))

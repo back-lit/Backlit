@@ -17,10 +17,10 @@ class New31Test : Renders(Look.DARK) {
         assertEquals(1f, wheel(100f, 100), 0f)
     }
 
-    private fun selected(name: String) = ui.waitUntil(8_000) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription(name) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+    private fun selected(name: String) = ui.waitUntil(PATIENCE) { ui.waitForIdle(); ui.onAllNodes(hasContentDescription(name) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun `the app opens on the tab used last`() {
-        open { ui.atHome(); selected("Home"); ui.toLibrary(); ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.tab() } == "LIBRARY" } }
+        open { ui.atHome(); selected("Home"); ui.toLibrary(); ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.tab() } == "LIBRARY" } }
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { waitFor("Find in your library"); selected("Library") }
         meanwhile { app.settings.setTab("SOMETHING_OLD") }
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use { ui.atHome(); selected("Home") }
@@ -32,8 +32,8 @@ class New31Test : Renders(Look.DARK) {
         meanwhile { repeat(24) { app.library.add(Game(title = "Shelf filler $it", shelf = Shelf.BACKLOG)) } }
         ui.toLibrary(); val bar = { ui.onAllNodes(hasContentDescription("Sort and filter")).fetchSemanticsNodes().size }
         assertEquals("The shelves stand above the games", 1, bar()); shoot("bar-there")
-        repeat(3) { offset().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 400) } }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 0 }; shoot("bar-away")
-        offset().performTouchInput { swipeDown(centerY * .7f, centerY * 1.3f, 400) }; ui.waitUntil(5_000) { ui.waitForIdle(); bar() == 1 }; shoot("bar-back")
+        repeat(3) { offset().performTouchInput { swipeUp(centerY * 1.5f, centerY * .5f, 400) } }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); bar() == 0 }; shoot("bar-away")
+        offset().performTouchInput { swipeDown(centerY * .7f, centerY * 1.3f, 400) }; ui.waitUntil(PATIENCE) { ui.waitForIdle(); bar() == 1 }; shoot("bar-back")
     }
 
     @Test fun `settings offer to open links here only where the browser takes them`() {

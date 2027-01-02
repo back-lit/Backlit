@@ -68,7 +68,7 @@ abstract class Renders(private val look: Look) {
 
     protected fun waitFor(text: String) {
         try {
-            ui.waitUntil(8_000) { ui.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(PATIENCE) { ui.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         } catch (e: Throwable) {
             captureScreenRoboImage("build/screens/stalled/${look.name}-$text.png")
             throw e
@@ -78,7 +78,7 @@ abstract class Renders(private val look: Look) {
 
     /** Reads what others did, after a reading that is already on its way. */
     protected fun renew() {
-        ui.waitUntil(8_000) { ui.waitForIdle(); !app.social.state.value.busy }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); !app.social.state.value.busy }
         meanwhile { kotlinx.coroutines.delay(20); app.social.refresh(true) }
     }
 
@@ -108,20 +108,85 @@ internal fun SemanticsNodeInteractionsProvider.flaws(): List<String> {
     return nameless + over
 }
 
-abstract class ScreensTest(private val look: Look) : Renders(look) {
+/** What the two halves share. They are two classes, so that two of them run at a time. */
+abstract class ScreensBase(protected val look: Look) : Renders(look) {
+    protected fun show(view: LibraryView) {
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.view == view }
+        ui.waitForIdle()
+    }
+
+    /** Scores, lengths and other players' averages for the pages that reflect on them. */
+    protected fun rated() = meanwhile {
+        val today = java.time.LocalDate.now().toEpochDay()
+        val scores = mapOf("Outer Wilds" to 95, "Balatro" to 90, "Hades" to 95, "Celeste" to 85, "Hollow Knight" to 60, "Tunic" to null)
+        val others = mapOf("Outer Wilds" to 88, "Balatro" to 87, "Hades" to 88, "Celeste" to 87, "Hollow Knight" to 88)
+        val hours = mapOf("Outer Wilds" to 16, "Balatro" to 24, "Hades" to 24, "Celeste" to 9, "Hollow Knight" to 41, "Tunic" to 13)
+        app.library.all().forEach { app.library.update(it.game.copy(tenths = scores[it.game.title], others = others[it.game.title], othersVotes = 400, typicalHours = hours[it.game.title])) }
+        listOf(Triple("Hollow Knight: Silksong", "hollow-knight", 74L), Triple("The Outer Worlds: Spacer's Choice Edition", "outer-wilds", 1L), Triple("Haunted Chocolatier", "tunic", null), Triple("Hades II", "hades", -40L))
+            .forEach { (title, art, days) -> app.library.add(Game(title = title, genres = "Action", coverFile = app.cover(art), shelf = Shelf.WISHLIST, releasedOn = days?.let { today + it }, remind = days == 74L), "") }
+        listOf("Celeste Classic" to "celeste", "Into the Breach" to "glare").forEach { (title, art) -> app.library.add(Game(title = title, genres = "Indie, Strategy", coverFile = app.cover(art), shelf = Shelf.BACKLOG), "") }
+    }
+
+    protected fun reflect(row: String) {
+        ui.atHome()
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20")
+        ui.onNode(hasText("Taste") and hasClickAction()).press(ui); waitFor("average over")
+        if (row != "Taste") ui.onNode(hasText(row) and hasClickAction()).press(ui)
+    }
+
+    protected fun aboutPages() = open {
+        meanwhile {
+            val shots = listOf("glare", "hades", "tunic", "celeste").joinToString("\n") { "file://" + app.covers.file(app.cover(it)).path }
+            app.library.all().filter { it.game.title in setOf("Tunic", "Celeste") }.forEach {
+                app.library.update(it.game.copy(
+                    about = "Explore a land filled with lost legends, ancient powers, and ferocious monsters in an isometric action game about a small fox on a big adventure. " +
+                        "Stranded in a ruined land, and armed with only your own curiosity, you will confront colossal beasts, collect strange and powerful items, and unravel long-lost secrets.",
+                    screenshots = shots, typicalHours = 9, aboutSource = Source.STEAM, aboutLink = "https://store.steampowered.com/app/553420", aboutAskedAt = 1,
+                ))
+            }
+            app.settings.setGridKey("k")
+        }
+        ui.atHome()
+        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
+        ui.cover("Celeste").performClick()
+        waitFor("More options"); shoot("about-played")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Find in your library")
+        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Tunic"))
+        ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performClick()
+        waitFor("Read more"); shoot("about")
+        // Below the words, not over them.
+        val words = ui.onNode(hasText(app.library.let { l -> meanwhile { l.all() }.single { it.game.title == "Tunic" }.game.about.take(30) }, substring = true)).fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(ui.onNodeWithText("Read more").fetchSemanticsNode().boundsInRoot.top >= words.bottom - 1)
+        ui.onNodeWithText("Read more").press(ui); waitFor("Show less"); shoot("about-whole")
+        ui.onNodeWithContentDescription("Screenshot 2 of 4").press(ui)
+        shoot("about-shots")
+        waitFor("Close")
+        shoot("screenshot")
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.onNodeWithContentDescription("More options").performClick(); waitFor("Remove description"); shoot("game-menu")
+        ui.onNodeWithText("Edit details").performClick(); waitFor("Usual length"); ui.onNodeWithText("Change cover").performScrollTo(); shoot("details-more")
+        ui.onNodeWithText("Change cover").performClick(); waitFor("SteamGridDB"); shoot("cover")
+        meanwhile { app.settings.setGridKey("") }
+    }
+
+    protected fun icon(name: String, cutOut: Boolean): Bitmap {
+        val art = BitmapFactory.decodeFile(app.covers.file(app.cover(name)).path)
+        val side = minOf(art.width, art.height)
+        val square = Bitmap.createScaledBitmap(Bitmap.createBitmap(art, 0, (art.height - side) / 2, side, side), 288, 288, true)
+        if (!cutOut) return square
+        return Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawCircle(144f, 144f, 140f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
+        }
+    }
+}
+
+abstract class ScreensTest(look: Look) : ScreensBase(look) {
     @Test fun tabs() = open {
         ui.atHome(); shoot("playing")
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("library")
         ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); shoot("diary")
-    }
-
-    /** What stands under the favorites changes in place, and a list opens in the library. */
-    @Test fun sides() = open(before = { meanwhile { app.library.all().filter { it.game.title in setOf("Hades", "Celeste", "Balatro") }.forEach { app.library.update(it.game.copy(lists = "Rainy days")) } } }) {
-        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); shoot("profile-statistics")
-        ui.onNode(hasText("Lists") and hasClickAction()).press(ui); waitFor("Rainy days"); waitFor("3 games"); ui.mainClock.advanceTimeBy(1_000); ui.waitForIdle(); Thread.sleep(500); ui.waitForIdle(); shoot("profile-lists-own")
-        ui.onNode(hasText("Rainy days") and hasClickAction()).press(ui); waitFor("Edit list"); ui.onNodeWithContentDescription("Library").assertIsSelected()
-        ui.onAllNodes(hasText("Hollow Knight") and hasClickAction()).assertCountEquals(0)
     }
 
     @Test fun game() = open {
@@ -135,15 +200,183 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         waitFor("Save changes"); shoot("playthrough")
     }
 
+    @Test fun finishing() = open {
+        ui.toPlaying(); waitFor("Log")
+        ui.onNode((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).press(ui); waitFor("moved to Finished"); shoot("finished")
+    }
+
+    @Test fun settings() = open {
+        ui.atHome()
+        ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Connections"); shoot("settings")
+        fun only(words: String, shows: String, name: String) {
+            ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(words); waitFor(shows); shoot(name)
+        }
+        ui.seek("key"); waitFor("Box art"); shoot("settings-find")
+        only("no such thing", "No setting matches", "settings-none")
+        only("steamgriddb", "Save", "settings-covers"); only("twitch", "Client secret", "settings-times"); only("privacy", "Visit rawg.io", "settings-about"); only("alerts", "Ask how it was", "settings-alerts")
+        ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Connections")
+    }
+
+    @Test fun welcome() = open(full = false, welcomed = false) {
+        fun pick(vararg titles: String) = titles.forEach {
+            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(it))
+            ui.onNode(hasContentDescription(it) and hasClickAction()).performClick()
+        }
+        waitFor("Bring your games in"); shoot("tour-1")
+        ui.onNodeWithText("Next").performClick(); waitFor("Which have you finished")
+        pick("The Witcher 3: Wild Hunt", "Portal 2", "Hades")
+        ui.onNode(hasScrollToNodeAction()).performScrollToIndex(0); shoot("tour-2")
+        ui.onNodeWithText("Next").performClick(); waitFor("What are you playing now")
+        pick("Balatro"); ui.onNode(hasScrollToNodeAction()).performScrollToIndex(0); shoot("tour-3")
+        ui.onNode(hasSetTextAction()).performTextInput("chrono"); waitFor("No connection"); shoot("tour-3-search")
+        ui.onNodeWithText("Next").performClick(); waitFor("1 of 3")
+        ui.onNodeWithText("Next game").performClick(); waitFor("2 of 3")
+        ui.onNode(hasContentDescription("Your rating") and hasStateDescription("Not rated")).performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .92f, centerY)) }
+        shoot("tour-4")
+    }
+
+    /** A month with enough in it to show which weeks were busy. */
+    @Test fun busyMonth() = open {
+        meanwhile {
+            val today = java.time.LocalDate.now()
+            val ids = app.library.all().filter { it.current != null }.map { it.game.id }
+            listOf(40, 95, 0, 130, 260, 310, 190, 0, 0, 45, 0, 70, 0, 30, 150, 245, 280, 90, 0, 35).forEachIndexed { i, minutes ->
+                if (minutes > 0 && i < today.dayOfMonth) app.library.logSession(ids[i / 3 % ids.size], today.toEpochDay() - i, minutes, "", emptyList())
+            }
+        }
+        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); shoot("diary-busy")
+    }
+
+    /** The hardest art to put text over: a glaring yellow and near-white cover. */
+    @Test fun glare() {
+        app.cover("glare")
+        open {
+            meanwhile {
+                val entry = app.library.all().first()
+                app.library.update(entry.game.copy(title = "Return of the Obra Dinn: The Collected Voyages", coverFile = "glare.png"))
+            }
+            ui.atHome(); ui.toLibrary(); waitFor("Collected Voyages"); shoot("glare-playing")
+            ui.onAllNodes(hasText("Collected Voyages", substring = true) and hasClickAction()).onFirst().performClick()
+            waitFor("More options"); shoot("glare-game")
+        }
+    }
+
+    @Test fun year() = open {
+        meanwhile { app.settings.setGoal(12) }
+        ui.atHome()
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
+        waitFor("Goals"); shoot("year")
+        // The month of the last evening, whatever day this runs on.
+        val month = java.time.LocalDate.ofEpochDay(meanwhile { app.library.all() }.flatMap { e -> e.playthroughs.flatMap { it.sessions } }.maxOf { it.playedOn }).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        ui.onNode(hasContentDescription("$month, ", substring = true)).press(ui); waitFor("in $month"); shoot("year-month"); ui.onNode(hasText("All of 20", substring = true) and hasClickAction()).press(ui)
+        ui.onNode(hasText("Goals", substring = true)).performScrollTo(); shoot("year-end")
+        ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
+        meanwhile { app.settings.setGoal(0) }
+    }
+
+    @Test fun ranking() = open {
+        rated(); reflect("Your ranking")
+        waitFor("Find in your library"); waitFor("Hollow Knight"); shoot("ranking")
+    }
+
+    @Test fun picking() = open {
+        rated()
+        ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
+        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("What to play next"); shoot("library-backlog")
+        ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
+        ui.onNodeWithText("Any length").press(ui); waitFor("10 to 40 hours"); shoot("pick-length"); ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("Play this"); ui.onAllNodesWithText("Another").assertCountEquals(0); shoot("pick-one")
+    }
+
+    @Test fun moments() = open {
+        meanwhile {
+            val photos = listOf("glare", "tunic", "hades").joinToString("\n") { app.cover(it) }
+            app.library.all().first { it.game.title == "Outer Wilds" }.current!!.sessions.single().let { app.library.updateSession(it.copy(photos = photos)) }
+        }
+        ui.atHome()
+        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); ui.diary(); waitFor("Your picture 1 of 3"); shoot("diary-moments")
+        ui.onNodeWithContentDescription("Your picture 1 of 3").press(ui); waitFor("Close"); shoot("moment")
+        ui.onNodeWithContentDescription("Close").performClick(); ui.waitForIdle()
+        ui.cover("Outer Wilds").performClick(); waitFor("Edit session"); shoot("session-moments")
+        androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
+        ui.onNodeWithContentDescription("Home").performClick(); ui.atHome(); ui.toLibrary()
+        ui.cover("Outer Wilds").performClick(); waitFor("More options")
+        ui.onNode(hasText("Your log")).press(ui); waitFor("Story")
+        ui.onNodeWithText("Story").press(ui); waitFor("Your picture 1 of 3"); ui.onNodeWithContentDescription("Your picture 1 of 3").performScrollTo(); shoot("game-moments")
+    }
+
+    @Test fun sorting() = open(full = false) {
+        meanwhile {
+            app.library.addFromSteam(listOf(SteamGame(1, "Hollow Knight", 2460, 0, 1_700_000_000), SteamGame(2, "Braid", 300, 0, 1_500_000_000)))
+            app.library.all().first().game.let { app.library.update(it.copy(coverFile = app.cover("hollow-knight"))) }
+        }
+        ui.atHome()
+        ui.onNodeWithContentDescription("Library").performClick(); waitFor("to sort"); shoot("library-sort")
+        ui.onNodeWithText("2 played games to sort").performClick(); waitFor("Dropped"); shoot("sort")
+    }
+
+    @Test fun deleting() = open {
+        ui.atHome()
+        ui.onNodeWithContentDescription("Settings").performClick(); ui.part("About"); waitFor("Take the tour again"); shoot("settings-more"); ui.onNodeWithContentDescription("Back").press(ui)
+        ui.part("Delete games"); waitFor("Delete entire library"); shoot("settings-data")
+        ui.onNodeWithText("Delete entire library").press(ui); waitFor("all 6 games"); shoot("delete-all")
+    }
+
+    @Test fun reviewEmpty() {
+        app.cover("glare")
+        open {
+            meanwhile { app.library.all().first().let { app.library.update(it.game.copy(coverFile = "glare.png")) } }
+            ui.atHome(); ui.toLibrary()
+            ui.cover("Outer Wilds").performClick(); waitFor("More options")
+            ui.onNode(hasText("Write a review") and hasClickAction()).press(ui)
+            waitFor("What stayed"); shoot("review-empty")
+        }
+    }
+
+    /** Local pictures stand in for the stores' own. */
+    @Test fun about() {
+        val server = FakeRawg()
+        app.storesUrl = server.url
+        val art = listOf("outer-wilds", "celeste", "hollow-knight", "balatro", "hades").map { "file://" + app.covers.file(app.cover(it)).path }
+        server.routes["/autocomplete/"] = """{"success":true,"data":[{"id":7,"name":"Tunic"}]}"""
+        server.routes["/grids/"] = art.joinToString(",", """{"success":true,"data":[""", "]}") { """{"url":"$it"}""" }
+        aboutPages()
+        server.stop()
+    }
+
+    /** Icons and nothing at all: what mobile and hand-entered games look like before they have a cover. */
+    @Test fun iconsOnly() = open {
+        meanwhile {
+            val all = app.library.all()
+            fun keep(entry: GameEntry, icon: Bitmap?, change: (Game) -> Game = { it }) = meanwhile {
+                app.library.update(change(entry.game).copy(coverFile = null, iconFile = icon?.let(app.covers::saveIcon)))
+            }
+            keep(all[0], icon("celeste", false))
+            keep(all[1], icon("balatro", true))
+            keep(all[2], null)
+            // Out of focus, a screenshot gives the icon a room of its own.
+            keep(all[3], icon("tunic", false)) { it.copy(screenshots = "file://" + app.covers.file(app.cover("outer-wilds")).path, aboutSource = Source.APPLE) }
+        }
+        ui.atHome(); shoot("icon-playing")
+        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("icon-library")
+        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("icon-game")
+        ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Save"); shoot("icon-review")
+    }
+}
+
+abstract class MoreScreensTest(look: Look) : ScreensBase(look) {
+    /** What stands under the favorites changes in place, and a list opens in the library. */
+    @Test fun sides() = open(before = { meanwhile { app.library.all().filter { it.game.title in setOf("Hades", "Celeste", "Balatro") }.forEach { app.library.update(it.game.copy(lists = "Rainy days")) } } }) {
+        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
+        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20"); shoot("profile-statistics")
+        ui.onNode(hasText("Lists") and hasClickAction()).press(ui); waitFor("Rainy days"); waitFor("3 games"); ui.mainClock.advanceTimeBy(1_000); ui.waitForIdle(); Thread.sleep(500); ui.waitForIdle(); shoot("profile-lists-own")
+        ui.onNode(hasText("Rainy days") and hasClickAction()).press(ui); waitFor("Edit list"); ui.onNodeWithContentDescription("Library").assertIsSelected()
+        ui.onAllNodes(hasText("Hollow Knight") and hasClickAction()).assertCountEquals(0)
+    }
+
     @Test fun logging() = open {
         ui.toPlaying(); waitFor("Log")
         ui.onAllNodes(hasText("Log") and hasClickAction()).onFirst().press(ui); waitFor("Where did you leave off?"); shoot("log")
-    }
-
-    @Test fun finishing() = open {
-        ui.toPlaying(); waitFor("Log")
-        ui.onNode((hasText("Finish") or hasContentDescription("Finish")) and hasClickAction()).press(ui); waitFor("Move to Finished"); shoot("finish")
-        ui.onNodeWithText("Move to Finished").press(ui); waitFor("moved to Finished"); shoot("finished")
     }
 
     @Test fun adding() {
@@ -164,23 +397,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         server.stop()
     }
 
-    @Test fun settings() = open {
-        ui.atHome()
-        ui.onNodeWithContentDescription("Settings").performClick(); waitFor("Connections"); shoot("settings")
-        fun only(words: String, shows: String, name: String) {
-            ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(words); waitFor(shows); shoot(name)
-        }
-        ui.seek("key"); waitFor("Box art"); shoot("settings-find")
-        only("no such thing", "No setting matches", "settings-none")
-        only("steamgriddb", "Save", "settings-covers"); only("twitch", "Client secret", "settings-times"); only("privacy", "Visit rawg.io", "settings-about"); only("alerts", "Ask how it was", "settings-alerts")
-        ui.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(""); waitFor("Connections")
-    }
-
-    private fun show(view: LibraryView) {
-        ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.view == view }
-        ui.waitForIdle()
-    }
-
     @Test fun views() = open {
         rated()
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
@@ -190,24 +406,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNode(hasText("List") and hasClickAction()).press(ui); show(LibraryView.LIST); shoot("library-list")
         ui.cover("Hollow Knight").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
         waitFor("Shelf"); shoot("quick")
-    }
-
-    @Test fun welcome() = open(full = false, welcomed = false) {
-        fun pick(vararg titles: String) = titles.forEach {
-            ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(it))
-            ui.onNode(hasContentDescription(it) and hasClickAction()).performClick()
-        }
-        waitFor("Bring your games in"); shoot("tour-1")
-        ui.onNodeWithText("Next").performClick(); waitFor("Which have you finished")
-        pick("The Witcher 3: Wild Hunt", "Portal 2", "Hades")
-        ui.onNode(hasScrollToNodeAction()).performScrollToIndex(0); shoot("tour-2")
-        ui.onNodeWithText("Next").performClick(); waitFor("What are you playing now")
-        pick("Balatro"); ui.onNode(hasScrollToNodeAction()).performScrollToIndex(0); shoot("tour-3")
-        ui.onNode(hasSetTextAction()).performTextInput("chrono"); waitFor("could not be reached"); shoot("tour-3-search")
-        ui.onNodeWithText("Next").performClick(); waitFor("1 of 3")
-        ui.onNodeWithText("Next game").performClick(); waitFor("2 of 3")
-        ui.onNode(hasContentDescription("Your rating") and hasStateDescription("Not rated")).performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .92f, centerY)) }
-        shoot("tour-4")
     }
 
     /** Everything the page can hold. */
@@ -245,36 +443,10 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         server.stop()
     }
 
-    /** A month with enough in it to show which weeks were busy. */
-    @Test fun busyMonth() = open {
-        meanwhile {
-            val today = java.time.LocalDate.now()
-            val ids = app.library.all().filter { it.current != null }.map { it.game.id }
-            listOf(40, 95, 0, 130, 260, 310, 190, 0, 0, 45, 0, 70, 0, 30, 150, 245, 280, 90, 0, 35).forEachIndexed { i, minutes ->
-                if (minutes > 0 && i < today.dayOfMonth) app.library.logSession(ids[i / 3 % ids.size], today.toEpochDay() - i, minutes, "", emptyList())
-            }
-        }
-        ui.atHome(); ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); shoot("diary-busy")
-    }
-
     @Test fun empty() = open(full = false) {
         ui.atHome(); shoot("empty-playing")
         ui.onNodeWithText("Add a game").performClick(); waitFor("Search any game"); shoot("empty-add")
         ui.onNode(hasSetTextAction()).performTextInput("Outer Wilds"); waitFor("Add manually"); shoot("search-failed"); ui.onNodeWithText("Add manually").performClick(); waitFor("Enter a game"); shoot("by-hand")
-    }
-
-    /** The hardest art to put text over: a glaring yellow and near-white cover. */
-    @Test fun glare() {
-        app.cover("glare")
-        open {
-            meanwhile {
-                val entry = app.library.all().first()
-                app.library.update(entry.game.copy(title = "Return of the Obra Dinn: The Collected Voyages", coverFile = "glare.png"))
-            }
-            ui.atHome(); ui.toLibrary(); waitFor("Collected Voyages"); shoot("glare-playing")
-            ui.onAllNodes(hasText("Collected Voyages", substring = true) and hasClickAction()).onFirst().performClick()
-            waitFor("More options"); shoot("glare-game")
-        }
     }
 
     @Test fun steam() {
@@ -298,49 +470,10 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         meanwhile { app.settings.disconnectSteam() }
     }
 
-    @Test fun year() = open {
-        meanwhile { app.settings.setGoal(12) }
-        ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui)
-        waitFor("Goals"); shoot("year")
-        // The month of the last evening, whatever day this runs on.
-        val month = java.time.LocalDate.ofEpochDay(meanwhile { app.library.all() }.flatMap { e -> e.playthroughs.flatMap { it.sessions } }.maxOf { it.playedOn }).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
-        ui.onNode(hasContentDescription("$month, ", substring = true)).press(ui); waitFor("in $month"); shoot("year-month"); ui.onNode(hasText("All of 20", substring = true) and hasClickAction()).press(ui)
-        ui.onNode(hasText("Goals", substring = true)).performScrollTo(); shoot("year-end")
-        ui.onNode(hasText("Finish 12 games", substring = true) and hasClickAction()).press(ui); waitFor("Save goal"); shoot("goal")
-        meanwhile { app.settings.setGoal(0) }
-    }
-
-    /** Scores, lengths and other players' averages for the pages that reflect on them. */
-    private fun rated() = meanwhile {
-        val today = java.time.LocalDate.now().toEpochDay()
-        val scores = mapOf("Outer Wilds" to 95, "Balatro" to 90, "Hades" to 95, "Celeste" to 85, "Hollow Knight" to 60, "Tunic" to null)
-        val others = mapOf("Outer Wilds" to 88, "Balatro" to 87, "Hades" to 88, "Celeste" to 87, "Hollow Knight" to 88)
-        val hours = mapOf("Outer Wilds" to 16, "Balatro" to 24, "Hades" to 24, "Celeste" to 9, "Hollow Knight" to 41, "Tunic" to 13)
-        app.library.all().forEach { app.library.update(it.game.copy(tenths = scores[it.game.title], others = others[it.game.title], othersVotes = 400, typicalHours = hours[it.game.title])) }
-        listOf(Triple("Hollow Knight: Silksong", "hollow-knight", 74L), Triple("The Outer Worlds: Spacer's Choice Edition", "outer-wilds", 1L), Triple("Haunted Chocolatier", "tunic", null), Triple("Hades II", "hades", -40L))
-            .forEach { (title, art, days) -> app.library.add(Game(title = title, genres = "Action", coverFile = app.cover(art), shelf = Shelf.WISHLIST, releasedOn = days?.let { today + it }, remind = days == 74L), "") }
-        listOf("Celeste Classic" to "celeste", "Into the Breach" to "glare").forEach { (title, art) -> app.library.add(Game(title = title, genres = "Indie, Strategy", coverFile = app.cover(art), shelf = Shelf.BACKLOG), "") }
-    }
-
-    private fun reflect(row: String) {
-        ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics")
-        ui.onNode(hasText("Statistics") and hasClickAction()).press(ui); waitFor("All of 20")
-        ui.onNode(hasText("Taste") and hasClickAction()).press(ui); waitFor("average over")
-        if (row != "Taste") ui.onNode(hasText(row) and hasClickAction()).press(ui)
-    }
-
     @Test fun taste() = open {
         rated(); reflect("Taste")
         waitFor("average over"); shoot("taste")
         ui.onNodeWithText("By platform").performScrollTo(); shoot("taste-end")
-    }
-
-    @Test fun ranking() = open {
-        rated(); reflect("Your ranking")
-        waitFor("Find in your library"); waitFor("Hollow Knight"); shoot("ranking")
     }
 
     @Test fun wishlist() = open {
@@ -354,14 +487,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNode(hasText("Hollow Knight: Silksong") and hasClickAction()).performClick(); waitFor("More options"); shoot("wishlist-game")
     }
 
-    @Test fun picking() = open {
-        rated()
-        ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.bar("Backlog 3"); ui.onNodeWithText("Backlog 3").performClick(); waitFor("What to play next"); shoot("library-backlog")
-        ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); shoot("pick")
-        ui.onNodeWithText("Any length").press(ui); waitFor("10 to 40 hours"); shoot("pick-length"); ui.onNodeWithText("10 to 40 hours").performClick(); waitFor("Play this"); ui.onAllNodesWithText("Another").assertCountEquals(0); shoot("pick-one")
-    }
-
     @Test fun sharing() = open {
         ui.atHome(); ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.cover("Celeste").performClick(); waitFor("More options")
@@ -372,23 +497,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithText("Share").performClick(); waitFor("Share image"); shoot("share")
     }
 
-    @Test fun moments() = open {
-        meanwhile {
-            val photos = listOf("glare", "tunic", "hades").joinToString("\n") { app.cover(it) }
-            app.library.all().first { it.game.title == "Outer Wilds" }.current!!.sessions.single().let { app.library.updateSession(it.copy(photos = photos)) }
-        }
-        ui.atHome()
-        ui.onNodeWithContentDescription("Profile").performClick(); waitFor("Statistics"); ui.diary(); waitFor("Your picture 1 of 3"); shoot("diary-moments")
-        ui.onNodeWithContentDescription("Your picture 1 of 3").press(ui); waitFor("Close"); shoot("moment")
-        ui.onNodeWithContentDescription("Close").performClick(); ui.waitForIdle()
-        ui.cover("Outer Wilds").performClick(); waitFor("Edit session"); shoot("session-moments")
-        androidx.test.espresso.Espresso.pressBack(); ui.waitForIdle()
-        ui.onNodeWithContentDescription("Home").performClick(); ui.atHome(); ui.toLibrary()
-        ui.cover("Outer Wilds").performClick(); waitFor("More options")
-        ui.onNode(hasText("Your log")).press(ui); waitFor("Story")
-        ui.onNodeWithText("Story").press(ui); waitFor("Your picture 1 of 3"); ui.onNodeWithContentDescription("Your picture 1 of 3").performScrollTo(); shoot("game-moments")
-    }
-
     @Test fun lists() = open {
         meanwhile { app.library.all().forEachIndexed { i, e -> app.library.setLists(e.game.id, listOf("Co-op", "Cozy").take(i % 3)) } }
         ui.atHome()
@@ -397,16 +505,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         waitFor("More options")
         ui.shelves(); waitFor("Lists"); shoot("game-lists")
         ui.onNode(hasText("Lists", substring = true)).performClick(); waitFor("New list"); shoot("lists")
-    }
-
-    @Test fun sorting() = open(full = false) {
-        meanwhile {
-            app.library.addFromSteam(listOf(SteamGame(1, "Hollow Knight", 2460, 0, 1_700_000_000), SteamGame(2, "Braid", 300, 0, 1_500_000_000)))
-            app.library.all().first().game.let { app.library.update(it.copy(coverFile = app.cover("hollow-knight"))) }
-        }
-        ui.atHome()
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("to sort"); shoot("library-sort")
-        ui.onNodeWithText("2 played games to sort").performClick(); waitFor("Dropped"); shoot("sort")
     }
 
     @Test fun phone() {
@@ -430,30 +528,12 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         }
     }
 
-    @Test fun deleting() = open {
-        ui.atHome()
-        ui.onNodeWithContentDescription("Settings").performClick(); ui.part("About"); waitFor("Take the tour again"); shoot("settings-more"); ui.onNodeWithContentDescription("Back").press(ui)
-        ui.part("Delete games"); waitFor("Delete entire library"); shoot("settings-data")
-        ui.onNodeWithText("Delete entire library").press(ui); waitFor("all 6 games"); shoot("delete-all")
-    }
-
     @Test fun review() = open {
         ui.atHome()
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
         ui.cover("Celeste").performClick(); waitFor("More options")
         ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui)
         waitFor("Save"); shoot("review")
-    }
-
-    @Test fun reviewEmpty() {
-        app.cover("glare")
-        open {
-            meanwhile { app.library.all().first().let { app.library.update(it.game.copy(coverFile = "glare.png")) } }
-            ui.atHome(); ui.toLibrary()
-            ui.cover("Outer Wilds").performClick(); waitFor("More options")
-            ui.onNode(hasText("Write a review") and hasClickAction()).press(ui)
-            waitFor("What stayed"); shoot("review-empty")
-        }
     }
 
     @Test fun automatic() = open {
@@ -464,53 +544,6 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
         ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("library")
         ui.onNodeWithContentDescription("Sort and filter").performClick(); waitFor("Usual length"); shoot("automatic")
         ui.onAllNodes(hasText("Indie 4")).onLast().press(ui); waitFor("Hades"); shoot("library-genre")
-    }
-
-    /** Local pictures stand in for the stores' own. */
-    @Test fun about() {
-        val server = FakeRawg()
-        app.storesUrl = server.url
-        val art = listOf("outer-wilds", "celeste", "hollow-knight", "balatro", "hades").map { "file://" + app.covers.file(app.cover(it)).path }
-        server.routes["/autocomplete/"] = """{"success":true,"data":[{"id":7,"name":"Tunic"}]}"""
-        server.routes["/grids/"] = art.joinToString(",", """{"success":true,"data":[""", "]}") { """{"url":"$it"}""" }
-        aboutPages()
-        server.stop()
-    }
-
-    private fun aboutPages() = open {
-        meanwhile {
-            val shots = listOf("glare", "hades", "tunic", "celeste").joinToString("\n") { "file://" + app.covers.file(app.cover(it)).path }
-            app.library.all().filter { it.game.title in setOf("Tunic", "Celeste") }.forEach {
-                app.library.update(it.game.copy(
-                    about = "Explore a land filled with lost legends, ancient powers, and ferocious monsters in an isometric action game about a small fox on a big adventure. " +
-                        "Stranded in a ruined land, and armed with only your own curiosity, you will confront colossal beasts, collect strange and powerful items, and unravel long-lost secrets.",
-                    screenshots = shots, typicalHours = 9, aboutSource = Source.STEAM, aboutLink = "https://store.steampowered.com/app/553420", aboutAskedAt = 1,
-                ))
-            }
-            app.settings.setGridKey("k")
-        }
-        ui.atHome()
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library")
-        ui.cover("Celeste").performClick()
-        waitFor("More options"); shoot("about-played")
-        ui.onNodeWithContentDescription("Back").performClick()
-        waitFor("Find in your library")
-        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Tunic"))
-        ui.onAllNodes(hasText("Tunic") and hasClickAction()).onFirst().performClick()
-        waitFor("Read more"); shoot("about")
-        // Below the words, not over them.
-        val words = ui.onNode(hasText(app.library.let { l -> meanwhile { l.all() }.single { it.game.title == "Tunic" }.game.about.take(30) }, substring = true)).fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(ui.onNodeWithText("Read more").fetchSemanticsNode().boundsInRoot.top >= words.bottom - 1)
-        ui.onNodeWithText("Read more").press(ui); waitFor("Show less"); shoot("about-whole")
-        ui.onNodeWithContentDescription("Screenshot 2 of 4").press(ui)
-        shoot("about-shots")
-        waitFor("Close")
-        shoot("screenshot")
-        ui.onNodeWithContentDescription("Close").performClick()
-        ui.onNodeWithContentDescription("More options").performClick(); waitFor("Remove description"); shoot("game-menu")
-        ui.onNodeWithText("Edit details").performClick(); waitFor("Usual length"); ui.onNodeWithText("Change cover").performScrollTo(); shoot("details-more")
-        ui.onNodeWithText("Change cover").performClick(); waitFor("SteamGridDB"); shoot("cover")
-        meanwhile { app.settings.setGridKey("") }
     }
 
     @Test fun widget() = meanwhile {
@@ -527,42 +560,20 @@ abstract class ScreensTest(private val look: Look) : Renders(look) {
             File("build/screens/${look.name.lowercase()}/$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
-
-    /** Icons and nothing at all: what mobile and hand-entered games look like before they have a cover. */
-    @Test fun iconsOnly() = open {
-        meanwhile {
-            val all = app.library.all()
-            fun keep(entry: GameEntry, icon: Bitmap?, change: (Game) -> Game = { it }) = meanwhile {
-                app.library.update(change(entry.game).copy(coverFile = null, iconFile = icon?.let(app.covers::saveIcon)))
-            }
-            keep(all[0], icon("celeste", false))
-            keep(all[1], icon("balatro", true))
-            keep(all[2], null)
-            // Out of focus, a screenshot gives the icon a room of its own.
-            keep(all[3], icon("tunic", false)) { it.copy(screenshots = "file://" + app.covers.file(app.cover("outer-wilds")).path, aboutSource = Source.APPLE) }
-        }
-        ui.atHome(); shoot("icon-playing")
-        ui.onNodeWithContentDescription("Library").performClick(); waitFor("Find in your library"); shoot("icon-library")
-        ui.cover("Celeste").performClick(); waitFor("More options"); shoot("icon-game")
-        ui.onNode(hasText("Chapter 7", substring = true) and hasClickAction()).press(ui); waitFor("Save"); shoot("icon-review")
-    }
-
-    private fun icon(name: String, cutOut: Boolean): Bitmap {
-        val art = BitmapFactory.decodeFile(app.covers.file(app.cover(name)).path)
-        val side = minOf(art.width, art.height)
-        val square = Bitmap.createScaledBitmap(Bitmap.createBitmap(art, 0, (art.height - side) / 2, side, side), 288, 288, true)
-        if (!cutOut) return square
-        return Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888).also {
-            Canvas(it).drawCircle(144f, 144f, 140f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
-        }
-    }
 }
 
 // One class for each look, so that they can run side by side.
 class DarkScreensTest : ScreensTest(Look.DARK)
+class DarkMoreScreensTest : MoreScreensTest(Look.DARK)
 class LightScreensTest : ScreensTest(Look.LIGHT)
+class LightMoreScreensTest : MoreScreensTest(Look.LIGHT)
 class LargeTextScreensTest : ScreensTest(Look.LARGE_TEXT)
+class LargeTextMoreScreensTest : MoreScreensTest(Look.LARGE_TEXT)
 class DarkExtrasTest : ExtrasTest(Look.DARK)
+class DarkMoreExtrasTest : MoreExtrasTest(Look.DARK)
 class LightExtrasTest : ExtrasTest(Look.LIGHT)
+class LightMoreExtrasTest : MoreExtrasTest(Look.LIGHT)
 class LargeTextExtrasTest : ExtrasTest(Look.LARGE_TEXT)
+class LargeTextMoreExtrasTest : MoreExtrasTest(Look.LARGE_TEXT)
 class TabletTest : ExtrasTest(Look.TABLET)
+class MoreTabletTest : MoreExtrasTest(Look.TABLET)

@@ -15,7 +15,7 @@ import org.robolectric.Shadows.shadowOf
 /** What came with 4.5: votes, taste, news of replies, fewer extras for someone new. */
 class New45Test : SocialScreens(Look.DARK) {
     private fun people() = app.social.state.value
-    private fun read() = ui.waitUntil(8_000) { ui.waitForIdle(); people().known.readAt > 0 }
+    private fun read() = ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().known.readAt > 0 }
     private fun stored(kind: String) = net.records[net.me].orEmpty().filterKeys { it.startsWith("$kind/") }.values.toList()
 
     @Test fun `a vote is read from its record, and what is no vote is not one`() {
@@ -35,11 +35,11 @@ class New45Test : SocialScreens(Look.DARK) {
             val post = people().known.posts.values.flatten().first { it.kind == Kind.VOTE }
             assertEquals(listOf(0, 2, 0), people().votes(post)); ui.onAllNodesWithText("2 votes").assertCountEquals(0)
             ui.onNode(hasText("Hades") and isSelectable()).press(ui); waitFor("3 votes"); ui.waitForIdle(); shoot("vote-given")
-            assertEquals(listOf(0, 2, 1), people().votes(post)); ui.waitUntil(5_000) { stored(net.client.like).any { "backlit:choice/2" in it.toString() } }
-            ui.onNode(hasText("Tunic") and isSelectable()).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); people().votes(post) == listOf(1, 2, 0) }
-            ui.waitUntil(5_000) { stored(net.client.like).count { "choice" in it.toString() } == 1 && stored(net.client.like).any { "backlit:choice/0" in it.toString() } }
-            ui.onNode(hasText("Tunic") and isSelectable()).press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); people().votes(post) == listOf(0, 2, 0) }
-            ui.waitUntil(5_000) { stored(net.client.like).none { "choice" in it.toString() } }
+            assertEquals(listOf(0, 2, 1), people().votes(post)); ui.waitUntil(PATIENCE) { stored(net.client.like).any { "backlit:choice/2" in it.toString() } }
+            ui.onNode(hasText("Tunic") and isSelectable()).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().votes(post) == listOf(1, 2, 0) }
+            ui.waitUntil(PATIENCE) { stored(net.client.like).count { "choice" in it.toString() } == 1 && stored(net.client.like).any { "backlit:choice/0" in it.toString() } }
+            ui.onNode(hasText("Tunic") and isSelectable()).press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().votes(post) == listOf(0, 2, 0) }
+            ui.waitUntil(PATIENCE) { stored(net.client.like).none { "choice" in it.toString() } }
             ui.onNodeWithText("What should I play next?").press(ui); waitFor("Add comment..."); ui.waitForIdle(); shoot("vote-page")
         }
     }
@@ -49,8 +49,8 @@ class New45Test : SocialScreens(Look.DARK) {
         val count = meanwhile { app.library.all() }.count { it.game.shelf == Shelf.BACKLOG && it.game.parentId == null }; ui.atHome(); tab("Library"); waitFor("Find in your library"); ui.bar("Backlog $count"); ui.onNodeWithText("Backlog $count").performClick()
         waitFor("What to play next"); ui.onNode(hasText("What to play next") and hasClickAction()).press(ui); waitFor("Play this"); waitFor("Ask others"); ui.onNodeWithText("Ask others").press(ui)
         waitFor("What should I play next?"); ui.waitForIdle(); shoot("ask-others"); ui.onNode(hasText("Share") and hasClickAction()).performScrollTo().press(ui)
-        ui.waitUntil(8_000) { ui.waitForIdle(); stored(net.client.share).any { "\"vote\"" in it.toString() } }
-        ui.waitUntil(8_000) { ui.waitForIdle(); people().known.posts[net.me].orEmpty().any { it.kind == Kind.VOTE } }; val post = people().known.posts[net.me]!!.first { it.kind == Kind.VOTE }; assertTrue(post.games.size in 2..4); assertTrue("Its author sees the count", people().votes(post).all { it == 0 })
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); stored(net.client.share).any { "\"vote\"" in it.toString() } }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().known.posts[net.me].orEmpty().any { it.kind == Kind.VOTE } }; val post = people().known.posts[net.me]!!.first { it.kind == Kind.VOTE }; assertTrue(post.games.size in 2..4); assertTrue("Its author sees the count", people().votes(post).all { it == 0 })
     }
 
     @Test fun `reviews by people with the same taste come first`() = open(before = {
@@ -60,7 +60,7 @@ class New45Test : SocialScreens(Look.DARK) {
         net.rate(far, "Celeste", 20, 3, text = "Not for me at all."); net.rate(near, "Celeste", 95, 40, text = "The climb of a lifetime.")
     }) {
         read(); tab("Library"); waitFor("Find in your library"); ui.cover("Celeste").performClick(); waitFor("More options")
-        ui.waitUntil(10_000) { ui.waitForIdle(); people().tastes.isNotEmpty() }
+        ui.waitUntil(PATIENCE) { ui.waitForIdle(); people().tastes.isNotEmpty() }
         ui.onNode(hasText("Reviews", substring = true) and isSelectable()).performScrollTo().press(ui); waitFor("% alike")
         ui.onAllNodesWithText("% alike", substring = true).onFirst().performScrollTo(); ui.waitForIdle(); shoot("reviews-alike")
     }
@@ -81,7 +81,7 @@ class New45Test : SocialScreens(Look.DARK) {
         app.getSystemService(NotificationManager::class.java).cancelAll(); meanwhile { Reminder.replies(app) }; assertEquals("Once", 0, notes.size())
         meanwhile { app.settings.setReplies(false); app.settings.setRepliesTold(0); Reminder.replies(app) }; assertEquals("Turned off", 0, notes.size())
         tab("Home"); ui.onNode(hasContentDescription("Activity", substring = true)).press(ui); waitFor("Tell me about replies and likes"); shoot("activity-offer")
-        ui.onNodeWithText("Tell me about replies and likes").press(ui); ui.waitUntil(5_000) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.replies }
+        ui.onNodeWithText("Tell me about replies and likes").press(ui); ui.waitUntil(PATIENCE) { ui.waitForIdle(); meanwhile { app.settings.values.first() }.replies }
     }
 
     @Test fun `only someone new starts with fewer extras`() {
