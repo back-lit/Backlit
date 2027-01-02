@@ -24,6 +24,13 @@ import app.backlit.data.Shelf
 import app.backlit.ui.BacklitTheme
 import app.backlit.ui.PhotoForm
 import app.backlit.ui.SheetFrame
+import android.media.ExifInterface
+import android.provider.OpenableColumns
+import app.backlit.data.Game
+import java.io.IOException
+import java.time.DateTimeException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,19 +44,37 @@ class PhotoViewModel(app: Application, uris: List<Uri>) : AndroidViewModel(app) 
     private val graph = app as BacklitApp
     val covers = graph.covers
     val state = combine(graph.library.entries, graph.settings.values, ::Pair).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    private val filesNow = MutableStateFlow<List<String>?>(null)
+    private val filesNow = MutableStateFlow<List<Shot>?>(null)
     /** Null while they are being copied. */
     val files = filesNow.asStateFlow()
 
-    init { viewModelScope.launch(careful()) { filesNow.value = uris.mapNotNull { covers.importPhoto(it) } } }
+    init { viewModelScope.launch(careful()) { filesNow.value = uris.mapNotNull { uri -> val on = taken(uri); covers.importPhoto(uri)?.let { Shot(it, on) } } } }
 
-    fun keep(entry: GameEntry, done: () -> Unit) {
+    /** On the log of a game, or of one that is not in the library yet. Each picture goes to the day it was taken. */
+    fun keep(entry: GameEntry?, title: String, note: String, done: () -> Unit) {
         viewModelScope.launch(careful()) {
-            val source = state.value?.second?.countedBy(entry).orEmpty()
-            graph.library.keepPhotos(entry.game.id, LocalDate.now().toEpochDay(), files.value.orEmpty(), source)
+            val saved = state.value?.second
+            graph.library.history.doing(entry?.game?.title ?: title, null, about = entry?.game?.id, say = { tr("Picture added") }) {
+                val id = entry?.game?.id ?: graph.library.add(Game(title = title, shelf = Shelf.PLAYING), saved?.lastPlatform.orEmpty(), 0)
+                files.value.orEmpty().groupBy { it.on }.toSortedMap().entries.forEachIndexed { i, (on, some) -> graph.library.keepPhotos(id, on, some.map { it.file }, entry?.let { saved?.countedBy(it) }.orEmpty(), if (i == 0) note else "") }
+            }
             done()
         }
     }
+
+    /** The day a picture is from: what it says itself, or its name, as in "Screenshot_20270101-233012.png". Otherwise today. */
+    private suspend fun taken(uri: Uri): Long = withContext(Dispatchers.IO) {
+        val today = LocalDate.now()
+        fun day(text: String?) = text?.let(DAY_IN::find)?.destructured?.let { (y, m, d) -> try { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) } catch (e: DateTimeException) { null } }?.takeIf { it <= today }
+        val resolver = getApplication<Application>().contentResolver
+        fun quietly(read: () -> String?): LocalDate? = try { day(read()) } catch (e: IOException) { null } catch (e: RuntimeException) { null }
+        (quietly { resolver.openInputStream(uri)?.use { ExifInterface(it).run { getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: getAttribute(ExifInterface.TAG_DATETIME) } } }
+            ?: quietly { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } } ?: today).toEpochDay()
+    }
+
+    /** One picture that came in, and the day it was taken. */
+    data class Shot(val file: String, val on: Long)
+    private companion object { val DAY_IN = Regex("(?<!\\d)(20\\d{2})[-_.: ]?(0[1-9]|1[0-2])[-_.: ]?(0[1-9]|[12]\\d|3[01])") }
 }
 
 /** A sheet over whatever showed the screenshot, that asks which game it is from. */
@@ -71,9 +96,9 @@ class PhotoActivity : ComponentActivity() {
             state?.let { (entries, saved) ->
                 BacklitTheme(saved.theme) {
                     SheetFrame(::finish) { leave ->
-                        PhotoForm(model.covers, files, entries, entries.filter { it.game.shelf == Shelf.PLAYING }.maxByOrNull { if (it.game.id == saved.timer?.gameId) Long.MAX_VALUE else it.game.touchedAt }?.game?.id) { entry ->
-                            model.keep(entry) {
-                                Toast.makeText(this@PhotoActivity, tr("Added to your log of {1}", entry.game.title), Toast.LENGTH_SHORT).show()
+                        PhotoForm(model.covers, files?.map { it.file }, files?.map { it.on }?.distinct()?.singleOrNull(), entries, entries.filter { it.game.shelf == Shelf.PLAYING }.maxByOrNull { if (it.game.id == saved.timer?.gameId) Long.MAX_VALUE else it.game.touchedAt }?.game?.id) { entry, title, note ->
+                            model.keep(entry, title, note) {
+                                Toast.makeText(this@PhotoActivity, tr("Added to your log of {1}", entry?.game?.title ?: title), Toast.LENGTH_SHORT).show()
                                 leave()
                             }
                         }

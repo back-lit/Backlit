@@ -60,7 +60,7 @@ open class HomeWidget : AppWidgetProvider() {
             val today = LocalDate.now()
             if (soon.isNotEmpty()) Releases(entries, today.toEpochDay()).next.let { manager.updateAppWidget(soon, release(app, it, it?.let { game -> cover(app, game) }, today)) }
             if (queue.isNotEmpty()) entries.upNext().firstOrNull().let { manager.updateAppWidget(queue, upNext(app, it, it?.let { game -> cover(app, game) })) }
-            if (goal.isNotEmpty()) manager.updateAppWidget(goal, goal(app, YearReview(entries, today.year).finished.size, saved.goal, today.year))
+            if (goal.isNotEmpty()) manager.updateAppWidget(goal, goal(app, YearReview(entries, today.year).finishes, saved.goal, today.year))
             // Null follows the current game, also once the chosen one was deleted.
             fun chosen(widget: Int) = saved.widgets[widget]?.let { id -> entries.find { it.game.id == id } }
             for ((entry, some) in (wide + small).groupBy { chosen(it) ?: lead }) {

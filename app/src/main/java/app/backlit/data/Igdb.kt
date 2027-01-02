@@ -75,8 +75,8 @@ class Igdb(private val baseUrl: String = "https://api.igdb.com/v4", private val 
         // 1 is Steam in IGDB's list of stores.
         val byStore = if (byNumber != null) null else (if (game.matched) game.priceId ?: game.steamAppId else game.steamAppId)?.let { ask<Entry>("games", "$fields where external_games.uid = \"$it\" & external_games.external_game_source = 1; limit 1;", id, secret).firstOrNull() }
         val match = byNumber ?: byStore ?: run {
-            val name = game.title.replace(Regex("\\s*\\((19|20)\\d{2}\\)$"), "").replace(Regex("[\"\\\\;™®©]"), " ").trim()
-            val found = ask<Entry>("games", "search \"$name\"; $fields limit 20;", id, secret).filter { plain(it.name) == plain(name) && (!game.matched || it.year == game.year) }
+            val name = bare(game.title).replace(Regex("[\"\\\\;™®©]"), " ").trim()
+            val found = ask<Entry>("games", "search \"$name\"; $fields limit 20;", id, secret).called(name) { it.name }.filter { !game.matched || it.year == game.year }
             // Remakes often share a title. The nearest year is the one meant.
             if (game.year == null) found.maxByOrNull { it.ratings } else found.minByOrNull { abs((it.day?.let { day -> java.time.LocalDate.ofEpochDay(day).year } ?: 0) - game.year) }
         } ?: return null
@@ -160,9 +160,8 @@ class Igdb(private val baseUrl: String = "https://api.igdb.com/v4", private val 
         return parse(body)
     }
 
-    private suspend fun post(what: String, question: String, id: String, token: String) = withContext(Dispatchers.IO) {
-        http("$baseUrl/$what", mapOf("Client-ID" to id, "Authorization" to "Bearer $token", "Content-Type" to "text/plain"), question)
-    }
+    private suspend fun post(what: String, question: String, id: String, token: String) =
+        fetch("$baseUrl/$what", mapOf("Client-ID" to id, "Authorization" to "Bearer $token", "Content-Type" to "text/plain"), question)
 
     /** Twitch swaps the key for a pass that lasts about two months. */
     private suspend fun token(id: String, secret: String): String = turn.withLock {

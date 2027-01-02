@@ -4,27 +4,29 @@ import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One line of a search. [picture] is what the list shows, which can be an app icon that is no cover. */
 data class Hit(val key: String, val game: Game, val detail: String, val picture: String? = game.coverUrl)
 
 /**
  * What a search found. [onlyStores] says that only shops answered, so games that never came to PC or a phone are missing.
- * [refused] is why the user's own RAWG key did not help.
+ * [refused] is why the user's own RAWG key did not help. [partly] says that a shop did not answer.
  */
-data class Hits(val all: List<Hit>, val onlyStores: Boolean = false, val refused: RawgProblem? = null)
+data class Hits(val all: List<Hit>, val onlyStores: Boolean = false, val refused: RawgProblem? = null, val partly: Boolean = false) {
+    val complete get() = !onlyStores && refused == null && !partly
+}
 
 /** Looks for a game to add. Works without any key, through the shops, and better with one. */
-class Search(private val settings: Settings, private val rawg: Rawg, private val igdb: Igdb, private val steam: SteamStore, private val apps: AppStore, private val wikidata: Wikidata, private val wikipedia: Wikipedia) {
+class Search(private val settings: Settings, private val rawg: Rawg, private val igdb: Igdb, private val steam: SteamStore, private val apps: AppStore, private val wikidata: Wikidata, private val wikipedia: Wikipedia, private val steamWeb: Steam) {
     /** Throws a [RawgException] when nobody could be reached. */
     suspend fun games(title: String): Hits {
         val saved = settings.values.first()
         var refused: RawgProblem? = null
         if (saved.rawgKey.isNotBlank()) try {
-            return Hits(rawg.search(title, saved.rawgKey).map { Hit("rawg${it.id}", it.toGame(), it.platformNames.take(3).joinToString(", ")) })
+            val found = rawg.search(title, saved.rawgKey)
+            if (found.isNotEmpty()) return Hits(found.map { Hit("rawg${it.id}", it.toGame(), it.platformNames.take(3).joinToString(", ")) })
         } catch (e: RawgException) {
-            // A phone without a connection reaches nobody else either.
-            if (e.problem == RawgProblem.OFFLINE) throw e
             refused = e.problem
         }
         return coroutineScope {
@@ -37,8 +39,15 @@ class Search(private val settings: Settings, private val rawg: Rawg, private val
             val mobile = async { quietly { apps.search(title) } }
             val found = found(title, together(known.await(), emptyList(), sold.await()), mobile.await())
             if (found.isEmpty() && failures.size == asked) throw RawgException(if (failures.any { it is LookupException }) RawgProblem.SERVER else RawgProblem.OFFLINE)
-            Hits(found, onlyStores = !all, refused = refused)
+            Hits(pictured(found), onlyStores = !all, refused = refused, partly = failures.size > if (all) 0 else 1)
         }
+    }
+
+    /** Steam keeps the boxes of newer games at addresses only it knows. Without an answer the list stays as it is. */
+    private suspend fun pictured(hits: List<Hit>): List<Hit> {
+        val ids = hits.mapNotNull { it.game.priceId }.distinct().take(50).ifEmpty { return hits }
+        val art = withTimeoutOrNull(3_000) { try { steamWeb.art(ids) } catch (e: IOException) { null } } ?: return hits
+        return hits.map { hit -> art[hit.game.priceId]?.box?.let { hit.copy(game = hit.game.copy(coverUrl = it), picture = it) } ?: hit }
     }
 
     /** With the boxes of those that Steam has none of. Without an answer they stay as they are. */

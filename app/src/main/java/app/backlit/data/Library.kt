@@ -163,14 +163,14 @@ class Library(
      * Pictures that came from another app, on the log of the game they are from. They join what was played that day. For a game that is not being
      * played they go to the last time it was, as a picture alone does not start a game again.
      */
-    suspend fun keepPhotos(gameId: Long, on: Long, photos: List<String>, source: String) = db.withTransaction {
+    suspend fun keepPhotos(gameId: Long, on: Long, photos: List<String>, source: String, note: String = "") = db.withTransaction {
         val entry = dao.entry(gameId) ?: return@withTransaction
         val last = entry.playthroughs.maxByOrNull { it.playthrough.id }
         val open = entry.current ?: last
         val session = noted(open?.sessions?.filter { it.playedOn == on }.orEmpty(), source) ?: if (entry.current == null) open?.sessions?.maxWithOrNull(compareBy({ it.playedOn }, { it.id })) else null
-        if (session != null) dao.update(session.copy(photos = (session.photoFiles + photos).distinct().joinToString("\n")))
-        else if (entry.current == null && last != null) dao.insert(Session(playthroughId = last.playthrough.id, playedOn = last.playthrough.endedOn ?: on, minutes = 0, photos = photos.joinToString("\n")))
-        else logSession(gameId, on, 0, "", photos, source)
+        if (session != null) dao.update(session.copy(photos = (session.photoFiles + photos).distinct().joinToString("\n"), note = listOf(session.note, note.trim()).filter { it.isNotBlank() }.joinToString("\n")))
+        else if (entry.current == null && last != null) dao.insert(Session(playthroughId = last.playthrough.id, playedOn = last.playthrough.endDay ?: on, minutes = 0, note = note.trim(), photos = photos.joinToString("\n")))
+        else logSession(gameId, on, 0, note, photos, source)
     }
 
     /** An answer to "How was it?". Words join what the entry says already, and a feeling takes the place of the one before. */
@@ -218,19 +218,19 @@ class Library(
     }
 
     /** Closes the playthrough in progress and shelves the game to match. */
-    suspend fun endCurrent(gameId: Long, state: PlayState, endedOn: Long?) = db.withTransaction {
+    suspend fun endCurrent(gameId: Long, state: PlayState, endedOn: Long?, rough: Rough? = null) = db.withTransaction {
         val entry = dao.entry(gameId) ?: return@withTransaction
         val playthrough = entry.current?.playthrough
         if (playthrough != null) {
-            dao.update(playthrough.copy(state = state, endedOn = endedOn))
+            dao.update(playthrough.copy(state = state, endedOn = endedOn, rough = rough))
             // Two games made one can be under way on two systems. It was over on the other one without an end there.
-            entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.IN_PROGRESS && it.id != playthrough.id }.forEach { dao.update(it.copy(state = PlayState.DROPPED, endedOn = endedOn)) }
+            entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.IN_PROGRESS && it.id != playthrough.id }.forEach { dao.update(it.copy(state = PlayState.DROPPED, endedOn = endedOn, rough = rough)) }
         } else {
             val before = entry.playthroughs.map { it.playthrough }.filter { it.state == state }
             val open = before.filter { it.endedOn == null }.maxByOrNull { it.id }
             // A day that is new is another time through, or the one that was missing.
-            if (before.isEmpty() || endedOn != null && open == null && before.none { it.endedOn == endedOn }) dao.insert(Playthrough(gameId = gameId, state = state, endedOn = endedOn))
-            else if (endedOn != null && open != null) dao.update(open.copy(endedOn = endedOn))
+            if (before.isEmpty() || endedOn != null && open == null && before.none { it.endedOn == endedOn }) dao.insert(Playthrough(gameId = gameId, state = state, endedOn = endedOn, rough = rough))
+            else if (endedOn != null && open != null) dao.update(open.copy(endedOn = endedOn, rough = rough))
         }
         val over = entry.game.copy(mode = null, upNext = null)
         dao.update(if (state == PlayState.DROPPED) over.copy(shelf = Shelf.DROPPED) else over.copy(shelf = Shelf.FINISHED, progress = 100, dropReason = null))
@@ -501,20 +501,29 @@ class Library(
     suspend fun addRows(rows: List<Row>): Int = db.withTransaction {
         val known = dao.games().groupByTo(HashMap(), { plain(it.title) }, { it.year })
         // Two games can share a title, years apart. Trackers do not always agree on the year, so one year off is the same game.
-        val fresh = rows.filter { row ->
-            val years = known.getOrPut(plain(row.game.title)) { mutableListOf() }
-            val year = row.game.year
-            (years.isEmpty() || year != null && years.all { it != null && kotlin.math.abs(it - year) > 1 }).also { if (it) years += year }
+        fun same(a: Int?, b: Int?) = a == null || b == null || kotlin.math.abs(a - b) <= 1
+        // Trackers give a game that was played twice, or on two systems, a row for each.
+        val fresh = mutableListOf<MutableList<Row>>(); val here = HashMap<String, MutableList<MutableList<Row>>>()
+        rows.distinct().forEach { row ->
+            val title = plain(row.game.title); val year = row.game.year
+            if (known[title].orEmpty().any { same(it, year) }) return@forEach
+            val all = here.getOrPut(title) { mutableListOf() }
+            all.find { some -> some.all { same(it.game.year, year) } }?.add(row) ?: mutableListOf(row).let { all += it; fresh += it }
         }
-        fresh.forEach { row ->
-            val id = dao.insert(row.game.copy(id = 0, touchedAt = 0, sorted = true))
-            val state = when (row.game.shelf) {
-                Shelf.PLAYING -> PlayState.IN_PROGRESS
-                Shelf.FINISHED -> PlayState.FINISHED
-                Shelf.DROPPED -> PlayState.DROPPED
-                Shelf.BACKLOG, Shelf.WISHLIST -> PlayState.IN_PROGRESS.takeIf { row.minutes > 0 }
+        fresh.forEach { some ->
+            val id = dao.insert(some.map { it.game }.reduce { one, other -> combined(one, other, 0) }.copy(id = 0, touchedAt = 0, sorted = true))
+            some.forEach { row ->
+                val state = when (row.game.shelf) {
+                    Shelf.PLAYING -> PlayState.IN_PROGRESS
+                    Shelf.FINISHED -> PlayState.FINISHED
+                    Shelf.DROPPED -> PlayState.DROPPED
+                    Shelf.BACKLOG, Shelf.WISHLIST -> PlayState.IN_PROGRESS.takeIf { row.minutes > 0 }
+                }
+                if (state != null) dao.insert(Playthrough(
+                    gameId = id, platform = row.game.ownedOn, state = state, startedOn = row.startedOn, endedOn = row.endedOn.takeIf { state != PlayState.IN_PROGRESS }, startingMinutes = row.minutes,
+                    rough = row.rough.takeIf { state != PlayState.IN_PROGRESS && row.endedOn != null },
+                ))
             }
-            if (state != null) dao.insert(Playthrough(gameId = id, platform = row.game.ownedOn, state = state, startedOn = row.startedOn, endedOn = row.endedOn.takeIf { state != PlayState.IN_PROGRESS }, startingMinutes = row.minutes))
         }
         fresh.size
     }
@@ -522,11 +531,11 @@ class Library(
     // Sorting, lists and details
 
     /** Files an imported game that sat in the backlog. [shelf] Backlog means the user wants it there. */
-    suspend fun sort(gameId: Long, shelf: Shelf, endedOn: Long?, tenths: Int?): suspend () -> Unit = db.withTransaction {
+    suspend fun sort(gameId: Long, shelf: Shelf, endedOn: Long?, tenths: Int?, rough: Rough? = null): suspend () -> Unit = db.withTransaction {
         val before = dao.entry(gameId) ?: return@withTransaction {}
         when (shelf) {
-            Shelf.FINISHED -> endCurrent(gameId, PlayState.FINISHED, endedOn)
-            Shelf.DROPPED -> endCurrent(gameId, PlayState.DROPPED, endedOn)
+            Shelf.FINISHED -> endCurrent(gameId, PlayState.FINISHED, endedOn, rough)
+            Shelf.DROPPED -> endCurrent(gameId, PlayState.DROPPED, endedOn, rough)
             Shelf.PLAYING -> startPlaythrough(gameId, lastPlatform(before))
             Shelf.BACKLOG -> Unit
             Shelf.WISHLIST -> moveTo(gameId, shelf)
@@ -854,15 +863,18 @@ class Library(
         } }
     }
 
-    suspend fun wantingCovers(): List<Game> = dao.games().filter { !it.coverSettled && it.coverFile == null && it.steamAppId == null && !isToldBySteam(it.coverUrl) }
+    suspend fun wantingCovers(): List<Game> = dao.games().filter { it.open && it.coverFile == null && it.iconFile == null && it.steamAppId == null && !isToldBySteam(it.coverUrl) }
 
     suspend fun fillCover(gameId: Long, url: String?) = edit(gameId) {
-        if (it.coverSettled || it.coverFile != null) it else it.copy(coverUrl = url ?: it.coverUrl, wideUrl = it.wideUrl ?: rawgPicture(it), coverSettled = true)
+        if (!it.open || it.coverFile != null) it else it.copy(coverUrl = url ?: it.coverUrl, wideUrl = it.wideUrl ?: rawgPicture(it), coverSettled = url != null)
     }
+
+    /** A game without any picture is never settled: one may turn up. */
+    private val Game.open get() = !coverSettled || coverUrl == null && coverFile == null && iconFile == null
 
     /** Games that no shop has a box for, and nobody chose one. */
     suspend fun wantingWiki(): List<Game> = dao.games().filter { it.wantsWiki }
-    private val Game.wantsWiki get() = !coverSettled && coverFile == null && iconFile == null && phonePackage == null && (steamAppId ?: storeId ?: priceId) == null && (coverUrl == null || "rawg.io" in coverUrl)
+    private val Game.wantsWiki get() = open && coverFile == null && iconFile == null && phonePackage == null && (steamAppId ?: storeId ?: priceId) == null && (coverUrl == null || "rawg.io" in coverUrl)
 
     /** A better one can still take its place, so it is not settled. */
     suspend fun fillWiki(gameId: Long, url: String) = edit(gameId) { if (it.wantsWiki) it.copy(coverUrl = url, wideUrl = it.wideUrl ?: rawgPicture(it)) else it }
@@ -1003,10 +1015,15 @@ class Library(
     }
 
     /** Dates of games that are not out yet move, so they are read again. No date is no news: another source may have given the one here. */
-    suspend fun moveRelease(gameId: Long, on: Long?) = edit(gameId) { if (it.releaseSet || on == null) it else it.copy(releasedOn = on) }
+    suspend fun moveRelease(gameId: Long, on: Long?) = edit(gameId) { 
+        // A day earlier or later is the same date, told in another part of the world.
+        val before = it.releasedOn
+        if (it.releaseSet || on == null || before != null && kotlin.math.abs(before - on) <= 1) it
+        else it.copy(releasedOn = on, year = LocalDate.ofEpochDay(on).year, releaseWas = before ?: it.releaseWas)
+    }
 
     suspend fun unreleased(): List<Game> = dao.games().filter {
-        it.shelf == Shelf.WISHLIST && it.rawgId != null && !it.releaseSet && (it.releasedOn == null || it.releasedOn > today())
+        !it.releaseSet && if (it.releasedOn == null) it.shelf == Shelf.WISHLIST && (it.year == null || it.year >= LocalDate.now().year) else it.releasedOn > today()
     }
 
     suspend fun reminded(gameId: Long) = edit(gameId) { it.copy(remind = false) }
@@ -1209,7 +1226,7 @@ data class Returned(
 )
 
 /** One row of a spreadsheet, read. */
-data class Row(val game: Game, val minutes: Int = 0, val startedOn: Long? = null, val endedOn: Long? = null)
+data class Row(val game: Game, val minutes: Int = 0, val startedOn: Long? = null, val endedOn: Long? = null, val rough: Rough? = null)
 
 private fun joined(game: Game, more: Collection<String>) = (game.traitNames + more).distinct().sorted().joinToString("|")
 
@@ -1219,7 +1236,7 @@ internal fun Game.told(about: About?, now: Long): Game = when {
     about == null || about.isEmpty -> copy(aboutAskedAt = now)
     else -> copy(
         traits = joined(this, about.traits),
-        about = about.text, screenshots = about.screenshots.joinToString("\n"), aboutSource = about.source, aboutLink = about.link,
+        about = about.text, screenshots = about.screenshots.joinToString("\n"), aboutSource = about.source, aboutLink = about.link.ifEmpty { null },
         aboutAskedAt = now, year = year ?: about.year, genres = genres.ifEmpty { about.genres },
         developer = about.developer.ifEmpty { developer }, publisher = about.publisher.ifEmpty { publisher },
         players = about.players.ifEmpty { players }, metacritic = about.metacritic ?: metacritic,

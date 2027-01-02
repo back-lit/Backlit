@@ -6,11 +6,11 @@ import java.time.LocalDate
 class YearReview(entries: List<GameEntry>, val year: Int, today: LocalDate = LocalDate.now()) {
     private val days = LocalDate.of(year, 1, 1).toEpochDay()..LocalDate.of(year, 12, 31).toEpochDay()
     // Everything below asks for these, so each game is gone through once.
-    private val ended = java.util.IdentityHashMap<GameEntry, List<Long>>()
+    private val ended = java.util.IdentityHashMap<GameEntry, List<Playthrough>>()
     private val logged = java.util.IdentityHashMap<GameEntry, List<Session>>()
 
     /** Newest first. A game finished twice this year appears once here and counts twice in [finishes]. */
-    val finished: List<GameEntry> = entries.mapNotNull { e -> endings(e).maxOrNull()?.let { e to it } }.sortedByDescending { it.second }.map { it.first }
+    val finished: List<GameEntry> = entries.mapNotNull { e -> endings(e).maxOfOrNull { it.endedOn!! }?.let { e to it } }.sortedByDescending { it.second }.map { it.first }
     val finishes: Int = entries.sumOf { endings(it).size }
     val played: List<GameEntry> = entries.filter { endings(it).isNotEmpty() || sessions(it).isNotEmpty() }
     val minutes: Int = entries.sumOf { e -> sessions(e).sumOf { it.minutes } }
@@ -24,7 +24,7 @@ class YearReview(entries: List<GameEntry>, val year: Int, today: LocalDate = Loc
 
     /** Games finished in each month, January first. */
     val finishedIn: List<Int> = IntArray(12).also { sums ->
-        entries.forEach { e -> endings(e).forEach { sums[LocalDate.ofEpochDay(it).monthValue - 1]++ } }
+        entries.forEach { e -> endings(e).forEach { if (it.rough != Rough.YEAR) sums[LocalDate.ofEpochDay(it.endedOn!!).monthValue - 1]++ } }
     }.toList()
     val daysPlayed: Int = entries.flatMap { e -> sessions(e).map { it.playedOn } }.distinct().size
 
@@ -43,13 +43,14 @@ class YearReview(entries: List<GameEntry>, val year: Int, today: LocalDate = Loc
     /** The best rated, then whatever was played most, so an unrated year still has something to show. */
     val top: List<GameEntry> = (best + played.sortedByDescending { e -> sessions(e).sumOf { it.minutes } }).distinctBy { it.game.id }.take(6)
 
-    private fun endings(e: GameEntry): List<Long> = ended.getOrPut(e) { e.playthroughs.map { it.playthrough }.filter { it.state == PlayState.FINISHED }.mapNotNull { it.endedOn }.filter { it in days } }
+    private fun endings(e: GameEntry): List<Playthrough> = ended.getOrPut(e) { e.playthroughs.map { it.playthrough }.filter { it.state == PlayState.FINISHED && (it.span ?: return@filter false) in days } }
     private fun sessions(e: GameEntry): List<Session> = logged.getOrPut(e) { e.playthroughs.flatMap { p -> p.sessions.filter { it.playedOn in days } } }
 
     companion object {
         /** This year, or the last one with something in it while this one is still empty. */
         fun latest(entries: List<GameEntry>, today: LocalDate = LocalDate.now()): Int =
-            entries.flatMap { e -> e.playthroughs.flatMap { p -> p.sessions.map { it.playedOn } + listOfNotNull(p.playthrough.endedOn) } }.maxOrNull()?.let { LocalDate.ofEpochDay(it).year }?.coerceAtMost(today.year) ?: today.year
+            // A picture or a note alone does not turn the page to a new year.
+            entries.flatMap { e -> e.playthroughs.flatMap { p -> p.sessions.filter { it.minutes > 0 }.map { it.playedOn } + listOfNotNull(p.playthrough.endedOn) } }.maxOrNull()?.let { LocalDate.ofEpochDay(it).year }?.coerceAtMost(today.year) ?: today.year
 
         /** Years with anything in them, newest first. This year is always there. */
         fun years(entries: List<GameEntry>): List<Int> = (

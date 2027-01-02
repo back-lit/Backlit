@@ -50,12 +50,12 @@ fun List<GameEntry>.memories(today: LocalDate, most: Int = 3): List<Memory> {
     val back = (1..maxOf(0, today.year - LocalDate.ofEpochDay(first).year)).map { it to today.minusYears(it.toLong()).toEpochDay() }
     // Only the games that have anything around one of these days are looked at closely.
     val near = back.flatMap { (_, day) -> day - 3..day + 3 }.toHashSet()
-    val some = filter { e -> e.playthroughs.any { p -> p.playthrough.endedOn in near || p.sessions.any { it.playedOn in near } } }
+    val some = filter { e -> e.playthroughs.any { p -> p.playthrough.endDay in near || p.sessions.any { it.playedOn in near } } }
     fun on(off: Int) = back.flatMap { (years, day) ->
         some.mapNotNull { entry ->
             val on = day + off
             val sessions = entry.playthroughs.flatMap { it.sessions }.filter { it.playedOn == on }
-            val ended = entry.playthroughs.firstOrNull { it.playthrough.endedOn == on && it.playthrough.state != PlayState.IN_PROGRESS }?.playthrough?.state
+            val ended = entry.playthroughs.firstOrNull { it.playthrough.endDay == on && it.playthrough.state != PlayState.IN_PROGRESS }?.playthrough?.state
             if (sessions.isEmpty() && ended == null) null else Memory(entry, on, years, off == 0, sessions.sumOf { it.minutes }, sessions, ended)
         }
     }

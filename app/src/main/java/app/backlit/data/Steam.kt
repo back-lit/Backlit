@@ -120,7 +120,7 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
     }
 
     @Serializable private data class Items(@SerialName("store_items") val items: List<Item> = emptyList()) {
-        @Serializable data class Item(val appid: Long = 0, val name: String = "", val assets: Assets? = null)
+        @Serializable data class Item(val appid: Long = 0, val name: String = "", val assets: Assets? = null, val release: Out? = null)
         @Serializable data class Assets(
             @SerialName("asset_url_format") val format: String = "",
             @SerialName("library_capsule") val box: String = "", @SerialName("library_hero") val hero: String = "",
@@ -135,6 +135,16 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
         return parse<Reply<Items>>(lookup("$baseUrl/IStoreBrowseService/GetItems/v1/?input_json=${ask.encoded()}")).response.items
             .mapNotNull { item -> item.assets?.let { item.appid to SteamArt(it.address(it.box), it.address(it.hero)) } }.toMap()
     }
+
+    /** The day each of these comes out, where Steam names one. Needs no key. One that only says "2027" or "coming soon" is left out. */
+    suspend fun releases(appIds: Collection<Long>): Map<Long, Long> = appIds.distinct().chunked(25).flatMap { some ->
+        val ask = """{"ids":[${some.joinToString(",") { "{\"appid\":$it}" }}],"context":{"language":"english","country_code":"US"},"data_request":{"include_release":true}}"""
+        parse<Reply<Items>>(lookup("$baseUrl/IStoreBrowseService/GetItems/v1/?input_json=${ask.encoded()}")).response.items.mapNotNull { item ->
+            item.release?.takeIf { it.at > 0 && (!it.soon || it.shown == "date_full") }?.let { item.appid to Instant.ofEpochSecond(it.at).atZone(STORE).toLocalDate().toEpochDay() }
+        }
+    }.toMap()
+
+    @Serializable private data class Out(@SerialName("steam_release_date") val at: Long = 0, @SerialName("is_coming_soon") val soon: Boolean = false, @SerialName("coming_soon_display") val shown: String = "")
 
     @Serializable private data class Wishes(val items: List<Wish> = emptyList()) {
         @Serializable data class Wish(@SerialName("appid") val appId: Long = 0, val priority: Int = 0, @SerialName("date_added") val at: Long = 0)
@@ -236,3 +246,6 @@ class Steam(private val baseUrl: String = "https://api.steampowered.com", privat
 
 /** What Steam writes where the name of the file goes. */
 private const val NAME = "\${FILENAME}"
+
+/** Steam names its days as they are where it is. */
+private val STORE = ZoneId.of("America/Los_Angeles")

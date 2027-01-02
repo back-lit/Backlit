@@ -1,5 +1,8 @@
 package app.backlit.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import app.backlit.data.Rough
+import app.backlit.data.span
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -366,8 +369,9 @@ private fun PlaythroughForm(
     var stage by rememberSaveable { mutableStateOf(p.state) }
     var started by rememberSaveable { mutableStateOf(p.startedOn) }
     var ended by rememberSaveable { mutableStateOf(p.endedOn) }
+    var rough by rememberSaveable { mutableStateOf(p.rough) }
     var before by rememberSaveable { mutableIntStateOf(p.startingMinutes) }
-    val backwards = started?.let { s -> ended?.let { stage != PlayState.IN_PROGRESS && it < s } } ?: false
+    val backwards = started?.let { s -> p.copy(endedOn = ended, rough = rough).span?.let { stage != PlayState.IN_PROGRESS && it.last < s } } ?: false
 
     SheetTitle(if (entry.playthroughs.size > 1) playthroughName(entry.ordinalOf(id)) else tr("Playthrough"), entry.game.title)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -380,7 +384,7 @@ private fun PlaythroughForm(
     }
     PlatformField(platform, { platform = it }, entry.game)
     DateField(tr("Started"), started, { started = it }, clearable = true)
-    if (stage != PlayState.IN_PROGRESS) DateField(stage.label, ended, { ended = it }, clearable = true)
+    if (stage != PlayState.IN_PROGRESS) DateField(stage.label, ended, { ended = it; rough = null }, clearable = true, rough = rough) { on, much -> ended = on; rough = much }
     if (backwards) Text(tr("The end date is before the start date"), style = Backlit.secondary)
     TimeField(tr("Time played before logging"), before, { before = it })
     if (item.sessions.isNotEmpty()) Column {
@@ -391,7 +395,7 @@ private fun PlaythroughForm(
         save(
             p.copy(
                 platform = platform.trim(), state = stage, startedOn = started,
-                endedOn = ended.takeIf { stage != PlayState.IN_PROGRESS }, startingMinutes = before,
+                endedOn = ended.takeIf { stage != PlayState.IN_PROGRESS }, rough = rough.takeIf { stage != PlayState.IN_PROGRESS && ended != null }, startingMinutes = before,
             ),
         )
     }, Modifier.fillMaxWidth(), enabled = !backwards)
@@ -588,21 +592,21 @@ internal fun NumberField(label: String, value: Int, digits: Int, modifier: Modif
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DateField(label: String, value: Long?, onChange: (Long?) -> Unit, clearable: Boolean = false, future: Boolean = false) {
+internal fun DateField(label: String, value: Long?, onChange: (Long?) -> Unit, clearable: Boolean = false, future: Boolean = false, rough: Rough? = null, /** Also takes only a month or a year. */ about: ((Long, Rough) -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = tr("Change date")) { open = true }.heightIn(min = 48.dp),
         Arrangement.SpaceBetween, Alignment.CenterVertically,
     ) {
         Text(label, style = Backlit.secondary)
-        Text(value?.let { day(it) } ?: tr("Not set"), style = Backlit.item)
+        Text(value?.let { dated(it, rough) } ?: tr("Not set"), style = Backlit.item)
     }
-    if (open) DayPicker(value, { open = false }, clearable, future, onChange)
+    if (open) DayPicker(value, { open = false }, clearable, future, about, onChange)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DayPicker(value: Long?, close: () -> Unit, clearable: Boolean = false, future: Boolean = false, onChange: (Long?) -> Unit) {
+internal fun DayPicker(value: Long?, close: () -> Unit, clearable: Boolean = false, future: Boolean = false, about: ((Long, Rough) -> Unit)? = null, onChange: (Long?) -> Unit) {
     val picker = rememberDatePickerState(
         initialSelectedDateMillis = (value ?: today()) * DAY,
         selectableDates = object : SelectableDates {
@@ -614,8 +618,14 @@ internal fun DayPicker(value: Long?, close: () -> Unit, clearable: Boolean = fal
         close,
         confirmButton = { TextButton({ onChange(picker.selectedDateMillis?.div(DAY) ?: value); close() }) { Text(tr("Set date"), color = Backlit.colors.ink) } },
         dismissButton = {
+            if (about != null) {
+                // Whoever finished it years ago may know no more than what the calendar shows.
+                val first = LocalDate.ofEpochDay(picker.displayedMonthMillis / DAY)
+                if (first.year < LocalDate.now().year || first.monthValue < LocalDate.now().monthValue) TextButton({ about(first.toEpochDay(), Rough.MONTH); close() }) { Text(first.format(dates("LLLL")), color = Backlit.colors.ink, modifier = Modifier.semantics { contentDescription = tr("Only the month, {1}", first.format(dates("LLLL yyyy"))) }) }
+                TextButton({ about(first.withDayOfYear(1).toEpochDay(), Rough.YEAR); close() }) { Text("${first.year}", color = Backlit.colors.ink, modifier = Modifier.semantics { contentDescription = tr("Only the year, {1}", first.year) }) }
+            }
             if (clearable && value != null) TextButton({ onChange(null); close() }) { Text(tr("Clear"), color = Backlit.colors.ink) }
-            TextButton(close) { Text(tr("Cancel"), color = Backlit.colors.ink) }
+            if (about == null) TextButton(close) { Text(tr("Cancel"), color = Backlit.colors.ink) }
         },
         colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet),
     ) { DatePicker(picker, colors = DatePickerDefaults.colors(containerColor = Backlit.colors.sheet)) }

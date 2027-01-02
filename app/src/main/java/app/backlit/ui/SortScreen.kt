@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.backlit.AppState
 import app.backlit.BacklitViewModel
 import app.backlit.data.GameEntry
+import app.backlit.data.Rough
 import app.backlit.data.Shelf
 import java.time.Instant
 import java.time.ZoneId
@@ -73,11 +74,12 @@ private fun SortCard(model: BacklitViewModel, entry: GameEntry) {
     var score by rememberSaveable { mutableStateOf(game.tenths) }
     // The day it was last played is the best guess for when it ended. It is shown, and can be changed or cleared.
     var on by rememberSaveable { mutableStateOf(last) }
+    var rough by rememberSaveable { mutableStateOf<Rough?>(null) }
     var tapped by remember { mutableStateOf(false) }
     val file = { shelf: Shelf ->
         if (!tapped) {
             tapped = true
-            model.sort(game.id, shelf, on, score)
+            model.sort(game.id, shelf, on, score, rough.takeIf { on != null })
         }
     }
     Row(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
@@ -91,7 +93,7 @@ private fun SortCard(model: BacklitViewModel, entry: GameEntry) {
         RatingField(score, { score = it }, entry.game.id)
     }
     Slab(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-        DateField(tr("Finished or stopped"), on, { on = it }, clearable = true)
+        DateField(tr("Finished or stopped"), on, { on = it; rough = null }, clearable = true, rough = rough) { first, much -> on = first; rough = much }
     }
     Buttons(Modifier.padding(top = 4.dp)) {
         MainButton(tr("Finished"), { file(Shelf.FINISHED) }, Modifier.weight(1f))

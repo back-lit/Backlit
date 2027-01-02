@@ -57,7 +57,9 @@ internal fun combined(keep: Game, other: Game, now: Long): Game {
     val shelf = order.first { it == keep.shelf || it == other.shelf }
     val told = if (keep.about.isEmpty() && keep.screenshots.isEmpty() && !keep.matched) other else keep
     val timed = if (keep.igdbId == null && !keep.matched) other else keep
-    val pictured = if (keep.coverUrl == null && keep.coverFile == null) other else keep
+    // A picture of their own goes before one from a store.
+    val pictured = if (keep.coverFile == null && (other.coverFile != null || keep.coverUrl == null)) other else keep
+    val copies = (keep.copies + other.copies).fold(emptyList<GameCopy>()) { all, one -> all.find { it.platform.equals(one.platform, true) && (it.ownership == one.ownership || it.ownership == null || one.ownership == null) }?.let { same -> all.map { if (it === same) it.copy(ownership = it.ownership ?: one.ownership) else it } } ?: (all + one) }
     val played = if (keep.steamAppId != null) keep else other
     val boxed = if (keep.xboxId != null) keep else other
     return keep.copy(
@@ -75,7 +77,7 @@ internal fun combined(keep: Game, other: Game, now: Long): Game {
         releasedOn = keep.releasedOn ?: other.releasedOn, releaseSet = keep.releaseSet || keep.releasedOn == null && other.releaseSet, remind = keep.remind || other.remind,
         others = keep.others ?: other.others, othersVotes = if (keep.others != null) keep.othersVotes else other.othersVotes,
         progress = if (shelf == Shelf.FINISHED) 100 else listOfNotNull(keep.progress, other.progress).maxOrNull(),
-        ownership = keep.ownership ?: other.ownership, ownedOn = keep.ownedOn.ifEmpty { other.ownedOn },
+        ownership = copies.firstOrNull()?.ownership, ownedOn = copies.firstOrNull()?.platform.orEmpty(), moreCopies = copies.drop(1).joinToString("\n") { it.line },
         developer = keep.developer.ifEmpty { other.developer }, publisher = keep.publisher.ifEmpty { other.publisher }, players = keep.players.ifEmpty { other.players },
         metacritic = keep.metacritic ?: other.metacritic, liked = keep.liked ?: other.liked,
         igdbId = timed.igdbId, igdbScore = timed.igdbScore, igdbPlayers = timed.igdbPlayers, igdbVotes = timed.igdbVotes, igdbAskedAt = timed.igdbAskedAt,

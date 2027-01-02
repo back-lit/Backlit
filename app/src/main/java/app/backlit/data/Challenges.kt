@@ -8,10 +8,16 @@ import java.time.LocalDate
 data class Finish(val entry: GameEntry, val playthrough: PlaythroughWithSessions, val on: Long)
 
 fun List<GameEntry>.finishes(days: LongRange): List<Finish> = flatMap { e ->
-    e.playthroughs.filter { it.playthrough.state == PlayState.FINISHED }.mapNotNull { p -> p.playthrough.endedOn?.takeIf { it in days }?.let { Finish(e, p, it) } }
+    e.playthroughs.filter { it.playthrough.state == PlayState.FINISHED }.mapNotNull { p -> p.playthrough.span?.takeIf { it in days }?.let { Finish(e, p, it.first) } }
 }.sortedBy { it.on }
 
 fun List<GameEntry>.sessions(days: LongRange): List<Pair<GameEntry, Session>> = flatMap { e -> e.playthroughs.flatMap { it.sessions }.filter { it.playedOn in days }.map { e to it } }
+
+/** What a year comes to when it goes on as it has so far. Null while a month is not over yet or nothing happened, as that says nothing. */
+fun forecast(done: Int, today: LocalDate): Int? = if (today.dayOfYear <= 31 || done == 0) null else done * today.lengthOfYear() / today.dayOfYear
+
+/** On which day of the year, from 0, [target] is reached at the same pace. */
+fun daysFor(done: Int, target: Int, today: LocalDate): Long = (target.toLong() * today.dayOfYear / done).coerceAtMost(today.lengthOfYear() - 1L)
 
 fun yearDays(year: Int): LongRange = LocalDate.of(year, 1, 1).toEpochDay()..LocalDate.of(year, 12, 31).toEpochDay()
 

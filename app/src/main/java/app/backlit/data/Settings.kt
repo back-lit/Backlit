@@ -1,5 +1,6 @@
 package app.backlit.data
 
+import java.time.LocalDate
 import app.backlit.mark
 import app.backlit.tr
 import android.content.Context
@@ -84,6 +85,8 @@ data class Preferences(
     val backupFailed: Boolean = false,
     /** Games to finish in a year, or 0 for no goal. */
     val goal: Int = 0,
+    /** What it was in each year that has had one. */
+    val goals: Map<Int, Int> = emptyMap(),
     val gridKey: String = "",
     /** The name of the profile picture chosen from the app's own, or empty. */
     val face: String = "",
@@ -220,6 +223,7 @@ class Settings(private val context: Context) {
     private val igdbId = stringPreferencesKey("igdb_id")
     private val igdbSecret = stringPreferencesKey("igdb_secret")
     private val goal = intPreferencesKey("goal")
+    private val goals = stringPreferencesKey("goals")
     private val timerGame = longPreferencesKey("timer_game")
     private val timerAt = longPreferencesKey("timer_at")
     private val timerSpent = longPreferencesKey("timer_spent")
@@ -271,6 +275,7 @@ class Settings(private val context: Context) {
             backedUpAt = p[backedUpAt] ?: 0,
             backupFailed = p[backupFailed] ?: false,
             goal = p[goal] ?: 0,
+            goals = goalsIn(p[goals]),
             gridKey = p[gridKey].orEmpty(),
             face = p[face].orEmpty(),
             banner = BannerArt.of(p[banner]),
@@ -310,7 +315,7 @@ class Settings(private val context: Context) {
     }
 
     /** How the app looks, what it shows and the goal of the year: what another phone of the user should know too. Never a key. */
-    private val looks: List<androidx.datastore.preferences.core.Preferences.Key<*>> = listOf(goal, theme, face, banner, moves, view, hidden, monthly)
+    private val looks: List<androidx.datastore.preferences.core.Preferences.Key<*>> = listOf(goal, goals, theme, face, banner, moves, view, hidden, monthly)
     val look: Flow<JsonObject> = context.store.data.map { p ->
         JsonObject(looks.mapNotNull { key -> when (val value = p[key]) {
             is String -> JsonPrimitive(value); is Boolean -> JsonPrimitive(value); is Int -> JsonPrimitive(value); is Set<*> -> JsonArray(value.map { "$it" }.sorted().map(::JsonPrimitive)); else -> null
@@ -321,6 +326,7 @@ class Settings(private val context: Context) {
         fun word(key: androidx.datastore.preferences.core.Preferences.Key<*>) = look[key.name] as? JsonPrimitive
         context.store.edit { p ->
             word(goal)?.intOrNull?.let { p[goal] = it.coerceIn(0, 9_999) }
+            word(goals)?.contentOrNull?.let { p[goals] = goalText(goalsIn(it)) }
             listOf(theme, face, view).forEach { key -> word(key)?.contentOrNull?.let { p[key] = it.take(60) } }
             // An empty one is news too: the banner is the best game's again.
             word(banner)?.contentOrNull?.let { p[banner] = it.take(2_000) }
@@ -498,9 +504,23 @@ class Settings(private val context: Context) {
         context.store.edit { p -> p[widgets] = p[widgets].orEmpty().filterNot { it.startsWith("$widget:") }.toSet() + listOfNotNull(gameId?.let { "$widget:$it" }) }
     }
 
-    suspend fun setGoal(value: Int) {
-        context.store.edit { it[goal] = value }
+    /** The goal for one year. That of this year goes on into the next. */
+    suspend fun setGoal(value: Int, year: Int = LocalDate.now().year) {
+        context.store.edit { p ->
+            p[goals] = goalText(goalsIn(p[goals]) - year + if (value > 0) mapOf(year to value) else emptyMap())
+            if (year == LocalDate.now().year) p[goal] = value
+        }
     }
+
+    /** Writes down what the goal is this year, so that it can still be seen once it has changed. Until 5.0 one number stood for every year. */
+    suspend fun keepGoal(year: Int = LocalDate.now().year) {
+        val now = context.store.data.first()
+        if ((now[goal] ?: 0) <= 0 || year in goalsIn(now[goals])) return
+        context.store.edit { p -> goalsIn(p[goals]).let { all -> p[goals] = goalText(all + (year to (p[goal] ?: 0)) + if (all.isEmpty()) mapOf(year - 1 to (p[goal] ?: 0)) else emptyMap()) } }
+    }
+
+    private fun goalsIn(text: String?): Map<Int, Int> = text.orEmpty().split(" ").mapNotNull { one -> one.split(":").let { (it[0].toIntOrNull()?.takeIf { y -> y in 1951..2200 } ?: return@mapNotNull null) to (it.getOrNull(1)?.toIntOrNull()?.takeIf { n -> n in 1..9_999 } ?: return@mapNotNull null) } }.toMap()
+    private fun goalText(all: Map<Int, Int>) = all.toSortedMap().entries.joinToString(" ") { (year, value) -> "$year:$value" }
 
     private suspend fun set(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) {
         context.store.edit { it[key] = value }

@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.endDay
 import app.backlit.within
 import app.backlit.dates
 import app.backlit.Language
@@ -121,7 +122,7 @@ private fun dayOf(post: Post): Long = Instant.ofEpochMilli(post.at).atZone(ZoneI
 internal fun diary(entries: List<GameEntry>, shared: List<Post>): Map<Long, DiaryDay> {
     val lines = entries.flatMap { entry ->
     entry.playthroughs.flatMap { p ->
-        val ended = p.playthrough.endedOn?.takeIf { p.playthrough.state != PlayState.IN_PROGRESS }
+        val ended = p.playthrough.endDay?.takeIf { p.playthrough.state != PlayState.IN_PROGRESS }
         listOfNotNull(ended?.let { DiaryLine.Ended(it, entry, p.playthrough.state, p.playthrough.id) }) +
             p.sessions.sortedByDescending { it.id }.map { DiaryLine.Played(it.playedOn, entry, it) }
     }

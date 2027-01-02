@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.Rough
 import app.backlit.dates
 import app.backlit.Language
 import app.backlit.mark
@@ -60,8 +61,15 @@ private val ordinals = listOf(
 fun playthroughName(ordinal: Int): String =
     ordinals.getOrNull(ordinal - 1)?.let { tr(it) } ?: tr("Playthrough {1}", ordinal)
 
+/** A day, or as much of it as is known. */
+fun dated(on: Long, rough: Rough?): String = when (rough) {
+    null -> day(on)
+    Rough.MONTH -> LocalDate.ofEpochDay(on).format(dates("LLLL yyyy"))
+    Rough.YEAR -> "${LocalDate.ofEpochDay(on).year}"
+}
+
 fun status(p: Playthrough): String {
-    val ended = p.endedOn?.let { day(it).midway() }
+    val ended = p.endedOn?.let { dated(it, p.rough).midway() }
     return when (p.state) {
         PlayState.IN_PROGRESS -> p.startedOn?.let { tr("Since {1}", day(it).midway()) } ?: tr("In progress")
         else -> listOfNotNull(p.state.label, ended).joinToString(" ")

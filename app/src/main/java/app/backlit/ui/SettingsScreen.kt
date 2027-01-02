@@ -370,18 +370,17 @@ internal val TABLES = arrayOf("text/csv", "text/comma-separated-values", "applic
 
 @Composable
 private fun Files(model: BacklitViewModel, state: AppState) {
-    var askImport by rememberSaveable { mutableStateOf(false) }
+    val offered by model.offered.collectAsStateWithLifecycle()
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(model::export) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::import) }
     val tableOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let(model::exportTable) }
     val tableIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> model.importTable(uri) } }
-    val pickImport = { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
     Slab(Modifier.fillMaxWidth()) {
         SectionTitle(tr("Your whole library"))
         Muted(tr("Export a copy before changing phones. Your keys are not included."), Modifier.padding(top = 2.dp, bottom = 12.dp))
         Buttons {
             QuietButton(tr("Export"), { exporter.launch("backlit-${LocalDate.now()}.json") }, Modifier.weight(1f), state.entries.isNotEmpty())
-            QuietButton(tr("Import"), { if (state.entries.isEmpty()) pickImport() else askImport = true }, Modifier.weight(1f))
+            QuietButton(tr("Import"), { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, Modifier.weight(1f))
         }
     }
     Slab(Modifier.fillMaxWidth()) {
@@ -392,13 +391,16 @@ private fun Files(model: BacklitViewModel, state: AppState) {
             QuietButton(tr("Import"), { tableIn.launch(TABLES) }, Modifier.weight(1f))
         }
     }
-    if (askImport) AlertDialog(
-        { askImport = false },
+    offered?.let { file -> AlertDialog(
+        { model.offered.value = null },
         title = { Text(tr("Replace your library?")) },
-        text = { Text(tr("The file replaces the {1} here now. Export first to keep {2}.", if (state.entries.size == 1) "game" else tr("{1} games", state.entries.size), if (state.entries.size == 1) "it" else "them")) },
-        confirmButton = { TextButton({ askImport = false; pickImport() }) { Text(tr("Choose a file"), color = Backlit.colors.ink) } },
-        dismissButton = { TextButton({ askImport = false }) { Text(tr("Cancel"), color = Backlit.colors.ink) } },
-    )
+        text = { Text(listOfNotNull(
+            file.lastPlayed.let { on -> if (on == null) trn(file.entries.size, "The file has 1 game.", "The file has {n} games.") else trn(file.entries.size, "The file has 1 game, last played {1}.", "The file has {n} games, last played {1}.", fullDay(on)) },
+            trn(state.entries.size, "It replaces the game here now.", "It replaces the {n} games here now."),
+        ).joinToString(" ")) },
+        confirmButton = { TextButton({ model.takeIn(file) }) { Text(tr("Replace"), color = Backlit.colors.ink) } },
+        dismissButton = { TextButton({ model.offered.value = null }) { Text(tr("Cancel"), color = Backlit.colors.ink) } },
+    ) }
 }
 
 /** Only while the library is not in the account. Once it is, there is nothing to do here. */

@@ -17,7 +17,7 @@ class XboxRead(val games: List<XboxGame>, val updated: Int, val touched: Set<Lon
 class SteamRead(val owned: List<SteamGame>, val updated: Int, val playing: Long? = null, val growing: Set<Long> = emptySet())
 
 /** Everything that brings play time in by itself. The screen and the daily job share it, so reads never overlap. */
-class Sync(/** This phone, among the phones of one user. */ private val device: () -> String, private val library: Library, private val settings: Settings, private val steam: Steam, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val store: SteamStore) {
+class Sync(/** This phone, among the phones of one user. */ private val device: () -> String, private val library: Library, private val settings: Settings, private val steam: Steam, private val wikidata: Wikidata, private val phone: Phone, private val rawg: Rawg, private val xbox: Xbox, private val store: SteamStore) {
     private val turn = Mutex()
     private val asking = Mutex()
 
@@ -137,15 +137,24 @@ class Sync(/** This phone, among the phones of one user. */ private val device: 
     /** Reads the dates of wished-for games once a day, as they often move. */
     suspend fun releases(now: Long = System.currentTimeMillis()) = asking.withLock {
         val saved = settings.values.first()
-        if (saved.rawgKey.isBlank() || now - saved.datesReadAt < 20 * 3_600_000L) return@withLock
+        if (now - saved.datesReadAt < 20 * 3_600_000L) return@withLock
         try {
             val games = library.unreleased()
-            var read = games.isEmpty()
-            for (game in games) {
-                try { library.moveRelease(game.id, rawg.released(game.rawgId ?: continue, saved.rawgKey)); read = true } catch (e: LookupException) { if (!e.onlyThis) throw e }
+            val numbers = games.mapNotNull { game -> (game.storeId ?: game.priceId)?.let { game.id to it } }.toMap()
+            // Steam tells about many at once. Only what it has no day for is asked about one by one.
+            val told = if (numbers.isEmpty()) emptyMap() else steam.releases(numbers.values)
+            val left = games.filter { game -> numbers[game.id]?.let(told::get)?.let { library.moveRelease(game.id, it) } == null }
+            val (rated, others) = left.partition { it.rawgId != null && saved.rawgKey.isNotBlank() }
+            for (game in rated) {
+                try { library.moveRelease(game.id, rawg.released(game.rawgId!!, saved.rawgKey)) } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(250)
             }
-            if (read) settings.setDatesReadAt(now)
+            // Wikidata wants few questions, so each of these has its turn once a week.
+            for (game in others.filter { it.id % 7 == now / 86_400_000L % 7 }.take(10)) {
+                wikidata.search(bare(game.title)).called(bare(game.title)) { it.title }.firstNotNullOfOrNull { it.releasedOn }?.let { library.moveRelease(game.id, it) }
+                delay(2_000)
+            }
+            settings.setDatesReadAt(now)
         } catch (e: IOException) {
             // Another day.
         }

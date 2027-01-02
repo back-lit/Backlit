@@ -1,5 +1,6 @@
 package app.backlit.data
 
+import java.time.LocalDate
 import app.backlit.mark
 import app.backlit.tr
 import androidx.room.ColumnInfo
@@ -338,6 +339,24 @@ data class Playthrough(
 
 /** What someone still knows about when they finished a game years ago. */
 enum class Rough { MONTH, YEAR }
+
+/** One copy of a game: what it is for, and how it is owned. */
+data class GameCopy(val platform: String, val ownership: Ownership?) { val line get() = "$platform|${ownership?.name.orEmpty()}" }
+
+/** Every copy the user has, the one the game page names first. */
+val Game.copies: List<GameCopy> get() = listOf(GameCopy(ownedOn, ownership)).filter { it.platform.isNotBlank() || it.ownership != null } +
+    moreCopies.lines().filter { it.isNotBlank() }.map { line -> GameCopy(line.substringBeforeLast("|"), Ownership.entries.find { it.name == line.substringAfterLast("|") }) }
+
+/** Every day this may have ended on. One, unless only the month or the year is known. */
+val Playthrough.span: LongRange? get() = endedOn?.let { on ->
+    val day = LocalDate.ofEpochDay(on)
+    on..when (rough) { null -> on; Rough.MONTH -> day.withDayOfMonth(day.lengthOfMonth()).toEpochDay(); Rough.YEAR -> day.withDayOfYear(day.lengthOfYear()).toEpochDay() }
+}
+
+/** The day it ended, when that is known to the day. */
+val Playthrough.endDay: Long? get() = endedOn.takeIf { rough == null }
+
+internal operator fun LongRange.contains(other: LongRange) = other.first >= first && other.last <= last
 
 @Serializable
 @Entity(

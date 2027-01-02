@@ -2,6 +2,7 @@ package app.backlit.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -30,6 +31,11 @@ class Entries(private val db: BacklitDatabase) {
 
     /** The games as they are at this moment. Never from inside a change that could still be taken back. */
     suspend fun now(): List<GameEntry> = one.withLock {
+        // Reading takes the notes away. Whoever asked may leave halfway, and then nobody would hear of those changes.
+        withContext(NonCancellable) { read() }
+    }
+
+    private suspend fun read(): List<GameEntry> {
         val before = held
         val after = db.withTransaction {
             if (!noting) note()
@@ -49,7 +55,7 @@ class Entries(private val db: BacklitDatabase) {
             val order = withContext(Dispatchers.Default) { after.values.sortedWith(LATEST) }
             if (order.size != sorted.size || order.indices.any { order[it] !== sorted[it] }) sorted = order
         }
-        sorted
+        return sorted
     }
 
     /** Room keeps its own notes about tables the same way: in a table of this connection that no file ever sees. */

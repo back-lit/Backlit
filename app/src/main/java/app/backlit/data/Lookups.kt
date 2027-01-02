@@ -120,7 +120,7 @@ class Lookups(
 
     /**
      * Asks about games nobody has opened yet, so genres and automatic lists fill in by themselves.
-     * Slow on purpose: Steam and Apple both limit how fast they may be asked. Stops at the first failure.
+     * Slow on purpose: Steam and Apple both limit how fast they may be asked. Stops without a connection and when a store has had enough.
      */
     suspend fun fillAll(pause: Long = 4_000) {
         boxes()
@@ -256,7 +256,7 @@ class Lookups(
         return Live(playing, achievements, closed, service ?: "Steam").also { if (playing != null || service == "Xbox" && achievements != null) lives[game.id] = System.currentTimeMillis() to it }
     }
 
-    /** True when a store answered, false when one failed, null when there was nothing to ask. */
+    /** False when the next game would fare no better, null when there was nothing to ask. */
     private suspend fun look(entry: GameEntry): Boolean? {
         val game = entry.game
         val told = game.about.isNotEmpty() || game.screenshots.isNotEmpty()
@@ -331,13 +331,13 @@ class Lookups(
         }
         // Only a real "not found" is remembered.
         if (!answer.failed) library.fillAbout(game.id, null)
-        return !answer.failed
+        return !answer.stalled
     }
 
     /** The user's own key for the game search. A store that turns the phone away is another matter. */
     private class KeyRefused : LookupException(refused = true)
 
-    private class Answer(val about: About?, val failed: Boolean, val trouble: Trouble? = null)
+    private class Answer(val about: About?, val failed: Boolean, val trouble: Trouble? = null, /** Nobody can be asked about another game either. */ val stalled: Boolean = false)
 
     private suspend fun describe(entry: GameEntry): Answer {
         val game = entry.game
@@ -352,7 +352,7 @@ class Lookups(
                         saveIcon(app.icon)?.let { library.setIcon(game.id, it) }
                 }?.about()
             }
-            val number = if (game.matched) game.storeId else game.steamAppId
+            val number = if (game.matched) game.storeId else game.steamAppId ?: game.priceId
             if (number != null) add { steam.about(number) }
             else if (!game.matched) add {
                 val found = steam.find(game.title)?.let { steam.about(it) }
@@ -361,16 +361,19 @@ class Lookups(
             }
             if (key.isNotBlank() && (game.rawgId != null || !game.matched)) add {
                 val id = game.rawgId ?: try {
-                    rawg.search(game.title, key, pageSize = 5).find { plain(it.name) == plain(game.title) }?.id
+                    rawg.search(game.title, key, pageSize = 5).called(game.title) { it.name }.firstOrNull()?.id
                 } catch (e: RawgException) {
                     throw if (e.problem == RawgProblem.KEY_REFUSED) KeyRefused() else if (e.problem == RawgProblem.OFFLINE) IOException(e) else LookupException(refused = false)
                 }
                 id?.let { try { rawg.about(it, key) } catch (e: LookupException) { throw if (e.refused) KeyRefused() else e } }
             }
             if (saved.igdbReady && game.igdbId != null) add { igdb.about(game.igdbId, saved.igdbId, saved.igdbSecret) }
-            add { doubtful }
+            add { wikipedia.about(game.wanted, wikidata) }
+            // Without its number, as the pictures and prices there may be those of another game.
+            add { doubtful?.copy(link = "") }
         }
         var trouble: Trouble? = null
+        var stalled = false
         for (store in stores) {
             try {
                 val found = store()
@@ -379,16 +382,17 @@ class Lookups(
                 // A key that was refused is the one the user can do something about.
                 val why = if (e !is LookupException) Trouble.OFFLINE else if (e is KeyRefused) Trouble.REFUSED else Trouble.SILENT
                 if (trouble == null || why == Trouble.REFUSED) trouble = why
+                if (e !is LookupException || e.busy) stalled = true
             }
         }
-        return Answer(null, trouble != null, trouble ?: Trouble.UNKNOWN)
+        return Answer(null, trouble != null, trouble ?: Trouble.UNKNOWN, stalled)
     }
 
     /** Steam and Apple do not say whether a game is cozy or a roguelike. RAWG's players do. */
     private suspend fun addTraits(game: Game, key: String) {
         if (game.matched && game.rawgId == null) return
         try {
-            val match = rawg.search(game.title, key, pageSize = 5).find { if (game.rawgId != null) it.id == game.rawgId else plain(it.name) == plain(game.title) }
+            val match = rawg.search(game.title, key, pageSize = 5).let { found -> if (game.rawgId != null) found.find { it.id == game.rawgId } else found.called(game.title) { it.name }.firstOrNull() }
             if (match != null) library.fillTraits(game.id, match.toGame().traitNames)
         } catch (e: RawgException) {
             // The description is saved already, and these are only an extra.
@@ -465,7 +469,14 @@ class Lookups(
         if (key.isNotBlank()) try {
             for (game in library.wantingCovers()) {
                 if (!may()) return@withLock
-                try { library.fillCover(game.id, grids.covers(game, key).firstOrNull()?.url ?: wikiBoxes(listOf(game.wanted))[game.wanted].takeIf { game.coverUrl == null }) } catch (e: LookupException) { if (!e.onlyThis) throw e }
+                val mark = "grid|${game.title}|${game.year}"
+                if (wiking.withLock { readWiki(); wikiArt[mark].holds() }) continue
+                try {
+                    val found = grids.covers(game, key).firstOrNull()?.url ?: wikiBoxes(listOf(game.wanted))[game.wanted].takeIf { game.coverUrl == null }
+                    library.fillCover(game.id, found)
+                    // New covers are drawn every day, so a game without one is asked about again in a week.
+                    if (found == null) wiking.withLock { wikiArt[mark] = Box("", System.currentTimeMillis()); keepWiki() }
+                } catch (e: LookupException) { if (!e.onlyThis) throw e }
                 delay(250)
             }
         } catch (e: IOException) {
@@ -487,18 +498,30 @@ class Lookups(
     suspend fun wikiBoxes(games: List<Wanted>): Map<Wanted, String> = wiking.withLock {
         val now = System.currentTimeMillis()
         fun Wanted.key() = "$title|$year"
-        if (!wikiRead) {
-            wikiRead = true
-            withContext(Dispatchers.IO) { try { wikiFile?.takeIf { it.exists() }?.let { wikiArt += lenient.decodeFromString<Map<String, Box>>(it.readText()) } } catch (e: IOException) { } catch (e: IllegalArgumentException) { /* Cut off. It fills again. */ } }
-        }
-        val ask = games.filter { game -> wikiArt[game.key()]?.let { now - it.at in 0..(if (it.url.isEmpty()) 7 else 30) * 86_400_000L } != true }
-        if (ask.isNotEmpty()) try {
-            val found = wikipedia.boxes(ask)
-            ask.forEach { wikiArt[it.key()] = Box(found[it].orEmpty(), now) }
-            val all = wikiArt.entries.sortedByDescending { it.value.at }.take(1_000).associate { it.key to it.value }
-            withContext(Dispatchers.IO) { try { wikiFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ } }
+        readWiki()
+        try {
+            // A few at a time, and written down each time: what came before a refusal is not asked again.
+            games.filter { !wikiArt[it.key()].holds() }.distinct().chunked(Wikipedia.AT_ONCE).forEachIndexed { i, ask ->
+                if (i > 0) delay(1_000)
+                val found = wikipedia.boxes(ask)
+                ask.forEach { wikiArt[it.key()] = Box(found[it].orEmpty(), now) }
+                keepWiki()
+            }
         } catch (e: IOException) { /* What was found before is still good. */ }
         games.mapNotNull { game -> wikiArt[game.key()]?.url?.ifEmpty { null }?.let { game to it } }.toMap()
+    }
+
+    private fun Box?.holds() = this != null && System.currentTimeMillis() - at in 0..(if (url.isEmpty()) 7 else 30) * 86_400_000L
+
+    private suspend fun readWiki() {
+        if (wikiRead) return
+        wikiRead = true
+        withContext(Dispatchers.IO) { try { wikiFile?.takeIf { it.exists() }?.let { wikiArt += lenient.decodeFromString<Map<String, Box>>(it.readText()) } } catch (e: IOException) { } catch (e: IllegalArgumentException) { /* Cut off. It fills again. */ } }
+    }
+
+    private suspend fun keepWiki() {
+        val all = wikiArt.entries.sortedByDescending { it.value.at }.take(3_000).associate { it.key to it.value }
+        withContext(Dispatchers.IO) { try { wikiFile?.writeText(lenient.encodeToString(all)) } catch (e: IOException) { /* A full phone asks again next time. */ } }
     }
 
     @Serializable private class Alike(val games: List<Volume>, val at: Long)

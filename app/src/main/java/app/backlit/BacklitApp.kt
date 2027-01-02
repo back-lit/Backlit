@@ -1,5 +1,6 @@
 package app.backlit
 
+import kotlinx.coroutines.flow.first
 import app.backlit.social.Client
 import app.backlit.social.Hosts
 import app.backlit.social.Social
@@ -15,6 +16,7 @@ import android.os.SystemClock
 import android.content.Context
 import android.content.res.Configuration
 import androidx.room.Room
+import app.backlit.data.AGENT
 import app.backlit.data.AppStore
 import app.backlit.data.AutoBackup
 import app.backlit.data.BacklitDatabase
@@ -59,10 +61,15 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
 
     /** Wikipedia turns away whoever gives only the name of a library, and asks for a moment when many pictures are wanted at once. */
     private fun named(chain: Interceptor.Chain): Response {
-        val asked = chain.request().newBuilder().header("User-Agent", "Backlit").build()
+        val asked = chain.request().newBuilder().header("User-Agent", AGENT).build()
         var answer = chain.proceed(asked)
         var tries = 0
-        while (answer.code == 429 && tries++ < 2 && !chain.call().isCanceled()) { answer.close(); Thread.sleep(1_500); answer = chain.proceed(asked) }
+        while (answer.code == 429 && tries++ < 2 && !chain.call().isCanceled()) {
+            val wait = answer.header("Retry-After")?.toLongOrNull()?.times(1_000) ?: 1_500
+            // Nobody looks at a page for that long. It is asked for again when it is next shown.
+            if (wait > 10_000) break
+            answer.close(); Thread.sleep(maxOf(wait, 500)); answer = chain.proceed(asked)
+        }
         return answer
     }
 
@@ -70,7 +77,7 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library(database) }
     val covers by lazy { Covers(this) }
     val settings by lazy { Settings(this) }
-    val backup by lazy { Backup(library, covers, { social.kept() }, { social.remember(it) }, { vault.apart(it) }) }
+    val backup by lazy { Backup(library, covers, { social.kept() }, { social.remember(it) }, { settings.values.first().goals }, { all -> all.forEach { (year, goal) -> settings.setGoal(goal, year) } }, { vault.apart(it) }) }
     val autoBackup by lazy { AutoBackup(this, backup, library, settings) }
     open val rawg by lazy { Rawg() }
     open val steam by lazy { Steam() }
@@ -144,11 +151,11 @@ open class BacklitApp : Application(), SingletonImageLoader.Factory {
     /** One change to the timer at a time, whether from the app, the lock screen or a widget. */
     val timing = Mutex()
     val lookups by lazy { Lookups(library, settings, rawg, steamStore, appStore, gridDb, steam, igdb, xbox, covers::iconFrom, ::mayLook, java.io.File(cacheDir, "boxes.json"), wikipedia, wikidata) }
-    val search by lazy { Search(settings, rawg, igdb, steamStore, appStore, wikidata, wikipedia) }
+    val search by lazy { Search(settings, rawg, igdb, steamStore, appStore, wikidata, wikipedia, steam) }
     val finder by lazy { Finder(settings, rawg, steamStore, appStore, wikidata) }
     /** A number for this phone, made once. It stays here when Android copies the rest to another one. */
     private val device by lazy { java.io.File(noBackupFilesDir, "device").let { file -> file.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString().take(8).also { file.writeText(it) } } }
-    val sync by lazy { Sync({ device }, library, settings, steam, phone, rawg, xbox, steamStore) }
+    val sync by lazy { Sync({ device }, library, settings, steam, wikidata, phone, rawg, xbox, steamStore) }
 
     private companion object { /** How many games are asked about at a time on a connection that is paid for by use. */ const val COUNTED = 40 }
 }

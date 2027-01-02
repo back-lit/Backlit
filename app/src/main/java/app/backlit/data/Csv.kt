@@ -13,7 +13,7 @@ object Csv {
         "Title" to { it.game.title }, "Shelf" to { it.game.shelf.english }, "Status" to { it.game.status?.english },
         "Score" to { it.game.tenths?.let(::tenth) }, "Hours" to { it.minutes.takeIf { m -> m > 0 }?.let { m -> tenth((m / 6.0).roundToInt()) } },
         "Platform" to { it.platform }, "Copy" to { it.game.ownership?.english }, "Started" to { e -> e.playthroughs.mapNotNull { it.playthrough.startedOn }.minOrNull()?.let(LocalDate::ofEpochDay) },
-        "Finished" to { e -> e.playthroughs.filter { it.playthrough.state != PlayState.IN_PROGRESS }.mapNotNull { it.playthrough.endedOn }.maxOrNull()?.let(LocalDate::ofEpochDay) },
+        "Finished" to { e -> e.playthroughs.filter { it.playthrough.state != PlayState.IN_PROGRESS }.map { it.playthrough }.filter { it.endedOn != null }.maxByOrNull { it.endedOn!! }?.let { "${LocalDate.ofEpochDay(it.endedOn!!)}".take(when (it.rough) { null -> 10; Rough.MONTH -> 7; Rough.YEAR -> 4 }) } },
         "Playthroughs" to { it.playthroughs.size.takeIf { n -> n > 0 } }, "Progress" to { it.game.progress }, "Year" to { it.game.year }, "Genres" to { it.game.genres }, "Lists" to { it.game.listNames.joinToString(", ") },
         "Story" to { it.game.storyTenths?.let(::tenth) }, "Gameplay" to { it.game.playTenths?.let(::tenth) }, "Art" to { it.game.artTenths?.let(::tenth) }, "Sound" to { it.game.soundTenths?.let(::tenth) },
         "Moods" to { it.game.moodNames.joinToString(", ") }, "Pace" to { it.game.pace?.english }, "Paid" to { it.game.paid?.let { p -> "%d.%02d".format(Locale.ROOT, p / 100, p % 100) } },
@@ -93,8 +93,9 @@ object Csv {
         val dayFirst = dayFirst(rows.flatMap { listOf(it.of("started"), it.of("finished")) })
         return rows.map { row ->
             val ended = date(row.of("finished"), dayFirst)
+            val about = if (ended == null) rough(row.of("finished")) else null
             val hours = hours(row.of("hours"))
-            val shelf = shelf(row.of("shelf")) ?: if (ended != null) Shelf.FINISHED else Shelf.BACKLOG
+            val shelf = shelf(row.of("shelf")) ?: if (ended != null || about != null) Shelf.FINISHED else Shelf.BACKLOG
             fun part(name: String) = number(row.of(name))?.let { (it * 10).roundToInt().coerceIn(1, 100) }
             fun words(name: String) = row.of(name).split('|', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
             Row(
@@ -108,7 +109,7 @@ object Csv {
                     progress = number(row.of("progress"))?.roundToInt()?.coerceIn(0, 100) ?: if (shelf == Shelf.FINISHED) 100 else null, edition = row.of("edition"), condition = labelled<Condition>(row.of("condition")) { it.english },
                     lentTo = row.of("lent"), barcode = row.of("barcode"), dropReason = labelled<DropReason>(row.of("reason")) { it.english },
                 ),
-                minutes = hours, startedOn = date(row.of("started"), dayFirst), endedOn = ended,
+                minutes = hours, startedOn = date(row.of("started"), dayFirst), endedOn = ended ?: about?.first, rough = about?.second,
             )
         }
     }
@@ -125,9 +126,10 @@ object Csv {
         return when {
             word.isBlank() -> null
             has("wish", "want") -> Shelf.WISHLIST
-            has("unplayed", "not played", "backlog", "to play", "not started", "owned", "up next") -> Shelf.BACKLOG
-            has("drop", "abandon", "retired", "shelved", "gave up", "quit") -> Shelf.DROPPED
+            has("unplayed", "not played", "never played", "backlog", "to play", "not started", "owned", "up next") -> Shelf.BACKLOG
+            has("drop", "abandon", "retired", "shelved", "gave up", "quit", "not finish", "n't finish", "dnf") -> Shelf.DROPPED
             has("playing", "in progress", "started", "paused", "on hold", "replaying", "endless") -> Shelf.PLAYING
+            has("unfinish", "incomplet", "uncomplet", "not complet", "not beat", "unbeat", "never finish", "never beat", "never complet") -> Shelf.BACKLOG
             has("finish", "complet", "beat", "played", "master", "done", "100%") -> Shelf.FINISHED
             else -> null
         }
@@ -152,6 +154,19 @@ object Csv {
         val pairs = dates.mapNotNull { Regex("^(\\d{1,2})[/.-](\\d{1,2})[/.-]\\d{4}").find(it)?.destructured?.let { (a, b) -> a.toInt() to b.toInt() } }
         return if (pairs.any { it.first > 12 }) true else if (pairs.any { it.second > 12 }) false else Locale.getDefault().country !in setOf("US", "PH")
     }
+
+    /** "2019", "March 2019", "2019-03" or "3/2019": the first day of it, and how much of it is known. */
+    private fun rough(text: String): Pair<Long, Rough>? {
+        val word = text.trim().replace(Regex("\\s+"), " ")
+        fun first(year: Int, month: Int) = if (year in 1951..LocalDate.now().year && month in 1..12) LocalDate.of(year, month, 1).toEpochDay() else null
+        if (Regex("^\\d{4}$").matches(word)) return first(word.toInt(), 1)?.let { it to Rough.YEAR }
+        Regex("^(\\d{4})[-/.](\\d{1,2})$").find(word)?.destructured?.let { (y, m) -> return first(y.toInt(), m.toInt())?.let { it to Rough.MONTH } }
+        Regex("^(\\d{1,2})[-/.](\\d{4})$").find(word)?.destructured?.let { (m, y) -> return first(y.toInt(), m.toInt())?.let { it to Rough.MONTH } }
+        val (name, year) = Regex("^(\\p{L}{3,9})\\.?,? (\\d{4})$").find(word)?.destructured ?: return null
+        val month = MONTHS.indexOfFirst { it == name.lowercase() || it.take(3) == name.lowercase() }
+        return if (month < 0) null else first(year.toInt(), month + 1)?.let { it to Rough.MONTH }
+    }
+    private val MONTHS = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
 
     private fun date(text: String, dayFirst: Boolean): Long? {
         // The time of day, if there is one, comes last.

@@ -106,7 +106,7 @@ class Rawg(private val baseUrl: String = "https://api.rawg.io/api") {
         if (key.isBlank()) throw RawgException(RawgProblem.NO_KEY)
         val url = "$baseUrl/games?key=${key.trim().encoded()}&search=${query.trim().encoded()}&page_size=$pageSize"
         val body = try {
-            val (status, text) = http(url)
+            val (status, text) = fetch(url)
             when (status) {
                 200 -> text
                 401, 403 -> throw RawgException(RawgProblem.KEY_REFUSED)

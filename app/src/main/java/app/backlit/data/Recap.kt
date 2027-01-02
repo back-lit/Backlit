@@ -32,7 +32,7 @@ class Recap(entries: List<GameEntry>, val year: Int, val month: Int? = null) {
     companion object {
         /** Months of a year with anything in them, January first. */
         fun months(entries: List<GameEntry>, year: Int): List<Int> = yearDays(year).let { days ->
-            (entries.sessions(days).map { it.second.playedOn } + entries.finishes(days).map { it.on }).map { LocalDate.ofEpochDay(it).monthValue }.distinct().sorted()
+            (entries.sessions(days).map { it.second.playedOn } + entries.finishes(days).filter { it.playthrough.playthrough.rough != Rough.YEAR }.map { it.on }).map { LocalDate.ofEpochDay(it).monthValue }.distinct().sorted()
         }
     }
 }
@@ -54,7 +54,7 @@ class Statistics(entries: List<GameEntry>, year: Int? = null) {
     val busiest: DayOfWeek? = weekdays.max().takeIf { it > 0 }?.let { DayOfWeek.entries[weekdays.indexOf(it)] }
 
     val minutes: Int = sessions.sumOf { it.second.minutes }
-    val average: Int? = sessions.takeIf { it.isNotEmpty() }?.let { minutes / it.size }
+    val average: Int? = sessions.count { it.second.minutes > 0 }.takeIf { it > 0 }?.let { minutes / it }
     val longest: Pair<GameEntry, Session>? = sessions.maxByOrNull { it.second.minutes }
 
     /** Every year with something in it, newest first. */

@@ -98,9 +98,9 @@ private fun Card(model: BacklitViewModel, entry: GameEntry, words: Boolean, modi
                 ScoreBlocks(game.tenths, Modifier.clearAndSetSemantics {})
             }
             if (words) Text(game.review, Modifier.padding(top = 16.dp), style = Backlit.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            val finished = entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.FINISHED }.mapNotNull { it.endedOn }.maxOrNull()
+            val finished = entry.playthroughs.map { it.playthrough }.filter { it.state == PlayState.FINISHED }.maxByOrNull { it.endedOn ?: Long.MIN_VALUE }?.takeIf { it.endedOn != null }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-                Muted(joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, finished?.let { tr("finished {1}", fullDay(it)) }).replaceFirstChar(Char::uppercase), Modifier.weight(1f), Backlit.meta)
+                Muted(joinDetails(entry.minutes.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) }, finished?.let { tr("finished {1}", if (it.rough == null) fullDay(it.endedOn!!) else dated(it.endedOn!!, it.rough)) }).replaceFirstChar(Char::uppercase), Modifier.weight(1f), Backlit.meta)
                 Muted("Backlit", style = Backlit.meta)
             }
         }

@@ -162,16 +162,16 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             }
             val hits = when (val s = search) { is SearchState.Results -> s.hits; is SearchState.Nothing -> s.hits; else -> null }
             // Only for those it concerns, and under what was found.
-            if (hits != null && (hits.refused != null || hits.onlyStores)) item {
+            if (hits != null && !hits.complete) item {
                 OpenRow(
                     when (hits.refused) {
                         RawgProblem.KEY_REFUSED -> tr("RAWG refused your key")
                         RawgProblem.LIMIT -> tr("Your RAWG key is used up for now")
-                        null -> tr("Console games may be missing")
+                        null -> if (hits.onlyStores) tr("Console games may be missing") else tr("Some games may be missing")
                         else -> tr("RAWG is not responding")
                     },
                     null, if (hits.refused == null) model::retrySearch else openSettings, Modifier.acrylic(),
-                    under = if (hits.refused == null) tr("The games database did not answer. Tap to try again") else tr("Results from {1}", if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")),
+                    under = if (hits.refused == null) (if (hits.onlyStores) tr("The games database did not answer. Tap to try again") else tr("A store did not answer. Tap to try again")) else tr("Results from {1}", if (hits.onlyStores) tr("Steam and the App Store") else tr("the other databases")),
                 )
             }
             if (search != SearchState.Idle && search != SearchState.Loading) item { AddManually(search is SearchState.Results) { byHand = true } }

@@ -148,6 +148,7 @@ private fun Description(game: Game) {
             Source.STEAM -> tr("View on Steam")
             Source.APPLE -> tr("View on the App Store")
             Source.IGDB -> tr("View on IGDB")
+            Source.WIKIPEDIA -> tr("From Wikipedia, CC BY-SA 4.0")
             else -> null
         }
         if (store != null && game.aboutLink != null) TextLink(store, game.aboutLink)

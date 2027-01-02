@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.dates
 import app.backlit.tr
 import app.backlit.data.title
 import androidx.compose.foundation.lazy.items
@@ -51,6 +52,8 @@ import app.backlit.data.Challenge
 import app.backlit.data.ChallengeKind
 import app.backlit.data.GameEntry
 import app.backlit.data.YearReview
+import app.backlit.data.daysFor
+import app.backlit.data.forecast
 import app.backlit.data.progress
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
@@ -65,7 +68,7 @@ internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, fini
     // 0 is a new one, and the yearly goal has a number of its own.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     val more = state.ready(Extra.CHALLENGES)
-    val goal = state.preferences.goal.takeIf { year == now } ?: 0
+    val goal = if (year == now) state.preferences.goal else state.preferences.goals[year] ?: 0
     val here = if (more) state.challenges.filter { it.year == year }.sortedBy { it.id } else emptyList()
     val any = goal > 0 || here.isNotEmpty()
     if (!any && year < now) return
@@ -74,8 +77,8 @@ internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, fini
             SectionTitle(if (named) tr("Goals for {1}", year) else tr("Goals"), Modifier.weight(1f))
             if (any && year >= now && (more || goal == 0)) IconAction(Icons.Add, tr("New goal"), { editing = 0 })
         }
-        if (goal > 0) GoalCard(trn(goal, "Finish 1 game in {1}", "Finish {n} games in {1}", year), finished, goal) { editing = YEARLY }
-        here.forEach { one -> GoalCard(one.title, one.progress(state.entries), one.target) { editing = one.id } }
+        if (goal > 0) GoalCard(trn(goal, "Finish 1 game in {1}", "Finish {n} games in {1}", year), finished, goal, year == now) { editing = YEARLY }
+        here.forEach { one -> GoalCard(one.title, one.progress(state.entries), one.target, year == now) { editing = one.id } }
         if (!any) Slab(Modifier.fillMaxWidth(), onClick = { editing = 0 }) {
             Text(tr("New goal"), style = Backlit.item)
             Muted(if (more) tr("Such as 12 games this year, or five under 10 hours") else tr("Such as 12 games this year"), Modifier.padding(top = 4.dp))
@@ -85,9 +88,9 @@ internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, fini
     if (id != null) SheetFrame({ editing = null }) { leave ->
         val old = state.challenges.find { it.id == id }
         GoalForm(
-            old ?: Challenge(kind = ChallengeKind.SHORT, target = 5, bound = 10, year = year), yearly = if (id == YEARLY || old == null && goal == 0 && year == now) goal else null, only = id == YEARLY || !more,
-            saveYearly = { model.setGoal(it); leave() }, save = { model.save(it); leave() },
-            delete = if (id == YEARLY) ({ model.setGoal(0); leave() }) else if (old == null) null else ({ model.delete(old); leave() }),
+            old ?: Challenge(kind = ChallengeKind.SHORT, target = 5, bound = 10, year = year), yearly = if (id == YEARLY || old == null && goal == 0 && year == now) goal else null, past = year.takeIf { it < now }, only = id == YEARLY || !more,
+            saveYearly = { model.setGoal(it, minOf(year, now)); leave() }, save = { model.save(it); leave() },
+            delete = if (id == YEARLY) ({ model.setGoal(0, minOf(year, now)); leave() }) else if (old == null) null else ({ model.delete(old); leave() }),
         )
     }
 }
@@ -95,7 +98,7 @@ internal fun GoalsPart(model: BacklitViewModel, state: AppState, year: Int, fini
 private const val YEARLY = -1L
 
 @Composable
-private fun GoalCard(title: String, done: Int, target: Int, edit: () -> Unit) = Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp), onClick = edit) {
+private fun GoalCard(title: String, done: Int, target: Int, going: Boolean, edit: () -> Unit) = Slab(Modifier.fillMaxWidth(), padding = PaddingValues(20.dp), onClick = edit) {
     val c = Backlit.colors
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = Backlit.section)
@@ -107,11 +110,12 @@ private fun GoalCard(title: String, done: Int, target: Int, edit: () -> Unit) = 
         }
         Text(tr("{1} of {2}", done, target), style = Backlit.nav)
     }
+    if (going && done < target) forecast(done, LocalDate.now())?.let { Muted(if (it >= target) tr("At this pace you get there by {1}", LocalDate.now().withDayOfYear(1).plusDays(daysFor(done, target, LocalDate.now())).format(dates("LLLL"))) else tr("At this pace it will be {1} by the end of the year", it), Modifier.padding(top = 8.dp), Backlit.meta) }
 }
 
 @Composable
 private fun GoalForm(
-    one: Challenge, /** The games to finish each year, where that can be set here. 0 is not set yet. */ yearly: Int?, /** Nothing else can be chosen. */ only: Boolean,
+    one: Challenge, /** The games to finish each year, where that can be set here. 0 is not set yet. */ yearly: Int?, /** Nothing else can be chosen. */ only: Boolean, /** The year of a goal that is over. */ past: Int? = null,
     saveYearly: (Int) -> Unit, save: (Challenge) -> Unit, delete: (() -> Unit)?,
 ) {
     // Without a kind it is the goal that stays from year to year.
@@ -127,7 +131,7 @@ private fun GoalForm(
         bound = when (to) { ChallengeKind.SHORT -> 10; ChallengeKind.LONG -> 40; ChallengeKind.OLD -> 2010; else -> 0 }
     }
     val chosen = kind
-    SheetTitle(if (delete == null) tr("New goal") else tr("Edit goal"), if (chosen == null) trn(target.coerceAtLeast(1), "Finish 1 game each year", "Finish {n} games each year") else one.copy(kind = chosen, target = target.coerceAtLeast(1), bound = bound).title)
+    SheetTitle(if (delete == null) tr("New goal") else tr("Edit goal"), if (chosen == null) (if (past != null) trn(target.coerceAtLeast(1), "Finish 1 game in {1}", "Finish {n} games in {1}", past) else trn(target.coerceAtLeast(1), "Finish 1 game each year", "Finish {n} games each year")) else one.copy(kind = chosen, target = target.coerceAtLeast(1), bound = bound).title)
     if (!only) FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) { (if (yearly != null) listOf(null) + ChallengeKind.entries else ChallengeKind.entries).forEach { Chip(kind == it, { if (kind != it) pick(it) }, it?.label ?: tr("Finish games"), small = true, role = Role.RadioButton) } }
     Column {
         Count(when (kind) { ChallengeKind.GENRES -> tr("Genres"); ChallengeKind.PLATFORMS -> tr("Platforms"); ChallengeKind.HOURS -> tr("Hours"); ChallengeKind.DAYS -> tr("Days"); else -> tr("Games") }, target, if (kind == ChallengeKind.DAYS) 366 else 9999) { target = it }

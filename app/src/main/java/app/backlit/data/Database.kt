@@ -227,7 +227,12 @@ class NotesApart : AutoMigrationSpec {
 @DeleteColumn(tableName = "games", columnName = "retroTotal")
 @DeleteColumn(tableName = "games", columnName = "shop")
 @DeleteColumn(tableName = "games", columnName = "shopLink")
-class Less : AutoMigrationSpec
+class Less : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        // Wikipedia may know those that no store did.
+        db.execSQL("UPDATE games SET aboutAskedAt = 0 WHERE aboutSource IS NULL AND aboutAskedAt < $NEVER_AGAIN")
+    }
+}
 
 /** What a subscription cost is no longer kept. A change that was about nothing else has nothing left to take back. */
 @DeleteTable(tableName = "subscriptions")

@@ -42,19 +42,26 @@ class AutoBackup(private val context: Context, private val backup: Backup, priva
         val file = settings.values.first().backupFile.ifEmpty { return }
         if (library.all().isEmpty()) return
         val done = withContext(Dispatchers.IO) {
-            val ready = File.createTempFile("backup", ".json", context.cacheDir)
             try {
-                ready.bufferedWriter().use { backup.write(it) }
-                context.contentResolver.openOutputStream(Uri.parse(file), "wt")?.use { to -> ready.inputStream().use { it.copyTo(to) } } != null
+                copyTo(Uri.parse(file))
             } catch (e: IOException) {
                 false
             } catch (e: RuntimeException) {
                 false
-            } finally {
-                ready.delete()
             }
         }
         settings.setFileResult(if (done) System.currentTimeMillis() else null)
+    }
+
+    /** Put together on the phone first, so that what goes wrong here never leaves half a file there. */
+    private suspend fun copyTo(file: Uri): Boolean {
+        val ready = File.createTempFile("backup", ".json", context.cacheDir)
+        try {
+            ready.bufferedWriter().use { backup.write(it) }
+            return context.contentResolver.openOutputStream(file, "wt")?.use { to -> ready.inputStream().use { it.copyTo(to) } } != null
+        } finally {
+            ready.delete()
+        }
     }
 
     private suspend fun toFolder() {
@@ -86,7 +93,7 @@ class AutoBackup(private val context: Context, private val backup: Backup, priva
         val file = files()[name]
             ?: DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, root), "application/json", name)
             ?: return false
-        resolver.openOutputStream(file, "wt")?.bufferedWriter()?.use { backup.write(it) } ?: return false
+        if (!copyTo(file)) return false
         val after = files()
         outdated(after.keys.toList()).forEach { old -> after[old]?.let { DocumentsContract.deleteDocument(resolver, it) } }
         return true

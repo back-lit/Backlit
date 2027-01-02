@@ -40,7 +40,7 @@ data class About(
     val isEmpty get() = text.isEmpty() && screenshots.isEmpty()
 }
 
-enum class Source(val english: String) { STEAM("Steam"), APPLE(mark("the App Store")), RAWG("RAWG"), IGDB("IGDB"); val label get() = tr(english) }
+enum class Source(val english: String) { STEAM("Steam"), APPLE(mark("the App Store")), RAWG("RAWG"), IGDB("IGDB"), WIKIPEDIA("Wikipedia"); val label get() = tr(english) }
 
 /** The service answered, but not with something usable. Being offline is a plain IOException. */
 /** [busy] when the service itself has had enough or is down. Otherwise it only has no usable answer to this one question. */
@@ -54,7 +54,7 @@ private const val MOST_SCREENSHOTS = 10
 
 /** Reads one JSON answer. Throws IOException for anything else, so callers can try again another time. */
 internal suspend fun lookup(url: String, headers: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
-    val (status, body) = http(url, headers)
+    val (status, body) = fetch(url, headers)
     if (status != 200) throw LookupException(refused = status == 401 || status == 403, busy = status == 429 || status >= 500)
     body
 }
@@ -134,6 +134,14 @@ private val ACCENTS = Regex("\\p{M}+")
 /** What a search goes by: "Pokemon" finds "Pokémon", and "spiderman" finds "Spider-Man". */
 internal fun loose(text: String) = plain(ACCENTS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "")).ifEmpty { text.trim().lowercase() }
 
+private val YEARED = Regex("\\s*\\((19|20)\\d{2}\\)$")
+
+/** A title without the year some databases put behind it to tell remakes apart. Stores have none there. */
+internal fun bare(title: String) = title.replace(YEARED, "").trim()
+
+/** Those with this title. Where none is written the same, those that differ only in accents, numerals, "&" or an edition. */
+internal fun <T> List<T>.called(title: String, name: (T) -> String): List<T> = filter { plain(name(it)) == plain(title) }.ifEmpty { loose(core(title)).let { wanted -> filter { loose(core(name(it))) == wanted } } }
+
 /** Whether a title has what was typed in it. */
 internal fun String.holds(typed: String) = loose(typed) in loose(this)
 
@@ -184,9 +192,9 @@ class SteamStore(private val baseUrl: String = "https://store.steampowered.com")
     /** The store number of the game with this title, or null when Steam does not sell it. */
     suspend fun find(title: String): Long? {
         // RAWG tells remakes apart by a year in brackets. Steam does not.
-        val name = title.replace(Regex("\\s*\\((19|20)\\d{2}\\)$"), "").trim()
+        val name = bare(title)
         return parse<Found>(lookup("$baseUrl/api/storesearch/?term=${name.encoded()}&l=english&cc=US")).items
-            .find { it.type == "app" && plain(it.name) == plain(name) }?.id
+            .filter { it.type == "app" }.called(name) { it.name }.firstOrNull()?.id
     }
 
     @Serializable private data class Priced(val success: Boolean = false, val data: JsonElement? = null)
@@ -276,9 +284,9 @@ class GridDb(private val baseUrl: String = "https://www.steamgriddb.com/api/v2")
 
     /** Every portrait cover, best first. Empty when the title is not known exactly. */
     suspend fun covers(game: Game, key: String): List<Grid> {
-        val number = if (game.matched) game.storeId else game.steamAppId
+        val number = if (game.matched) game.storeId else game.steamAppId ?: game.priceId
         val path = if (number != null) "steam/$number" else {
-            val found = ask<Match>("/search/autocomplete/${game.title.trim().encoded().replace("+", "%20")}", key).filter { plain(it.name) == plain(game.title) }
+            val found = ask<Match>("/search/autocomplete/${bare(game.title).encoded().replace("+", "%20")}", key).called(bare(game.title)) { it.name }
             val match = found.find { game.year != null && it.year == game.year } ?: found.firstOrNull() ?: return emptyList()
             "game/${match.id}"
         }

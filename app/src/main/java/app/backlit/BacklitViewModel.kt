@@ -1,5 +1,7 @@
 package app.backlit
 
+import app.backlit.data.Backup
+import app.backlit.data.Rough
 import android.app.Application
 import android.content.ClipData
 import android.content.Intent
@@ -176,19 +178,24 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     val query = MutableStateFlow("")
     private val attempt = MutableStateFlow(0)
 
+    /** The last complete answer, for whoever comes back from a game to the same words. */
+    private var answered: Pair<Any, SearchState>? = null
+
     val search = combine(
         query.map { it.trim() }.distinctUntilChanged(),
         settings.values.map { listOf(it.rawgKey, it.igdbId, it.igdbSecret) }.distinctUntilChanged(),
         attempt,
-    ) { text, _, _ -> text }
-        .flatMapLatest { text ->
+    ) { text, keys, again -> listOf(text, keys, again) }
+        .flatMapLatest { question ->
+            val text = question[0] as String
             flow {
                 if (text.length < 2) return@flow emit(SearchState.Idle)
+                answered?.takeIf { it.first == question }?.let { return@flow emit(it.second) }
                 emit(SearchState.Loading)
                 delay(400)
                 emit(
                     try {
-                        graph.search.games(text).let { if (it.all.isEmpty()) SearchState.Nothing(it) else SearchState.Results(it) }
+                        graph.search.games(text).let { hits -> (if (hits.all.isEmpty()) SearchState.Nothing(hits) else SearchState.Results(hits)).also { if (hits.complete) answered = question to it } }
                     } catch (e: RawgException) {
                         SearchState.Problem(e.problem)
                     },
@@ -238,6 +245,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     fun add(game: Game, platform: String, startingMinutes: Int, done: (Long) -> Unit) = run {
         remember(platform)
         done(added(game) { library.add(game, platform.trim(), startingMinutes) })
+        graph.lookups.boxes()
         graph.lookups.covers()
     }
 
@@ -467,10 +475,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(playthrough: Playthrough) = run { noted(playthrough.gameId, tr("Playthrough changed")) { library.updatePlaythrough(playthrough) } }
 
-    fun finish(gameId: Long, endedOn: Long?, tenths: Int?, review: String) = run {
+    fun finish(gameId: Long, endedOn: Long?, tenths: Int?, review: String, rough: Rough? = null) = run {
         settleTimer(gameId)
         val undo = reversible(gameId, tr("Moved to Finished"), whole = true) {
-            library.endCurrent(gameId, PlayState.FINISHED, endedOn)
+            library.endCurrent(gameId, PlayState.FINISHED, endedOn, rough)
             library.rate(gameId, tenths)
             library.review(gameId, review)
         }
@@ -710,7 +718,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
             // What the smaller widgets show. The one with the current game follows it above.
             combine(library.entries, settings.values) { all, saved ->
                 val today = LocalDate.now()
-                listOf(Releases(all, today.toEpochDay()).next?.game?.let { it.id to it.releasedOn }, all.upNext().firstOrNull()?.game?.id, YearReview(all, today.year).finished.size, saved.goal,
+                listOf(Releases(all, today.toEpochDay()).next?.game?.let { it.id to it.releasedOn }, all.upNext().firstOrNull()?.game?.id, YearReview(all, today.year).finishes, saved.goal,
                     saved.widgets.values.toSet().mapNotNull { id -> all.find { it.game.id == id } }.map { listOf(it.game.id, it.game.title, it.current?.minutes, it.game.coverUrl, it.game.coverFile) })
             }.flowOn(Dispatchers.Default).distinctUntilChanged().collect { HomeWidget.refresh(graph) }
         }
@@ -724,6 +732,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         }
         run { settings.values.map { it.updates && updates }.distinctUntilChanged().collect { UpdateJob.schedule(graph, it) } }
         run { settings.values.map { it.steamConnected || it.xboxConnected }.distinctUntilChanged().collect { TimeJob.schedule(graph, it) } }
+        run { settings.keepGoal() }
         run {
             withContext(Dispatchers.IO) {
                 library.dropLost({ covers.has(it) }) { graph.vault.pictures() }
@@ -931,8 +940,8 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     private val sortedNow = MutableStateFlow(emptyList<suspend () -> Unit>())
     val sorted = sortedNow.asStateFlow()
 
-    fun sort(gameId: Long, shelf: Shelf, endedOn: Long?, tenths: Int?) = run {
-        sortedNow.value += undoable(gameId, title(gameId), tr("Sorted into {1}", shelf.label)) { library.sort(gameId, shelf, endedOn, tenths) }
+    fun sort(gameId: Long, shelf: Shelf, endedOn: Long?, tenths: Int?, rough: Rough? = null) = run {
+        sortedNow.value += undoable(gameId, title(gameId), tr("Sorted into {1}", shelf.label)) { library.sort(gameId, shelf, endedOn, tenths, rough) }
     }
 
     fun undoSort() = run {
@@ -989,7 +998,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         if ((e as? LookupException)?.refused == true) RawgProblem.KEY_REFUSED else RawgProblem.OFFLINE
     }
 
-    fun setGoal(games: Int) = run { settings.setGoal(games) }
+    fun setGoal(games: Int, year: Int = LocalDate.now().year) = run { settings.setGoal(games, year) }
 
     fun deleteLibrary() = run {
         endSort()
@@ -1122,17 +1131,20 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** [then] runs when the library holds games afterwards. */
     fun import(from: Uri, then: () -> Unit = {}) = run {
         // With a damaged file the transaction rolls back, so the library is as it was.
-        val count = filed { graph.contentResolver.openInputStream(from)?.use { graph.backup.read(it.bufferedReader()) }?.also { settings.knownBefore() } }
-        outbox.send(
-            Message(
-                when (count) {
-                    null -> tr("That is not a Backlit export. Your library was not changed")
-                    1 -> tr("1 game imported")
-                    else -> tr("{1} games imported", count)
-                },
-            ),
-        )
-        if (count != null && count > 0) then()
+        val found = filed { graph.contentResolver.openInputStream(from)?.use { graph.backup.open(it.bufferedReader()) } }
+            ?: return@run outbox.send(Message(tr("That is not a Backlit export. Your library was not changed")))
+        // What is here now only goes once the user has seen what comes.
+        if (library.all().isEmpty()) takeIn(found, then) else offered.value = found
+    }
+
+    /** A file that waits for the user to say that it may take the place of the library. */
+    val offered = MutableStateFlow<Backup.Found?>(null)
+
+    fun takeIn(found: Backup.Found, then: () -> Unit = {}) = run {
+        offered.value = null
+        val undo = filed { graph.backup.take(found).also { settings.knownBefore() } } ?: return@run outbox.send(Message(tr("That could not be saved. Your phone may be full")))
+        outbox.send(Message(trn(found.entries.size, "1 game imported", "{n} games imported"), undo))
+        if (found.entries.isNotEmpty()) then()
     }
 
     private suspend fun remember(platform: String) {
