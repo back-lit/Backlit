@@ -248,7 +248,6 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         Part(title) { names.forEach { (name, games) -> Chip(finder.automatic == name, { finder.choose(automatic = name.takeIf { finder.automatic != it }); leave() }, tr(name), count = games, small = true) } }
     }
     val series = rememberSeries(state).size
-    val untidy = remember(state.entries) { Untidy(state.entries).count }
     Column(Modifier.fillMaxWidth().acrylic()) {
         if (series > 0) { OpenRow(tr("Series"), trn(series, "1 series", "{n} series"), { go("series") }); Line() }
         val kept = finder.automatic?.let { name -> joinDetails(tr(name), finder.shelf?.label?.within()) }
@@ -256,8 +255,6 @@ private fun ColumnScope.FinderForm(model: BacklitViewModel, state: AppState, fin
         OpenRow(tr("New list"), null, { finder.open = false; finder.shaping = "" })
         Line()
         OpenRow(tr("Select several games"), null, { leave(); model.choose(emptySet()) })
-        if (untidy > 0) { Line(); OpenRow(tr("Tidy up"), "$untidy", { go("tidy") }, under = tr("Missing covers, platforms and dates")) }
-        if (finder.shelf == Shelf.BACKLOG && here.isNotEmpty()) { Line(); OpenRow(tr("Remove all backlog games"), null, { leave(); model.emptyBacklog() }) }
     }
 }
 

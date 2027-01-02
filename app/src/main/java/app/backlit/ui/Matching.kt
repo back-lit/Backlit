@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.Twins
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,32 +105,13 @@ private fun MatchRow(match: Match, detail: String, now: Boolean, open: () -> Uni
     if (now) Icon(Icons.Check, tr("Matched now"), Modifier.size(20.dp))
 }
 
-/** Games that look like one, a pair at a time. */
+/** Two games that look like one. */
 @Composable
-fun TwinsScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) {
-    val pairs = remember(state.entries) { twins(state.entries) }
-    var joining by rememberSaveable { mutableStateOf<List<Long>?>(null) }
-    joining?.let { (a, b) ->
-        val one = state.entry(a)
-        val other = state.entry(b)
-        if (one == null || other == null) LaunchedEffect(Unit) { joining = null }
-        else SheetFrame({ joining = null }) { leave -> MergeForm(model, one, other) { keep, gone -> model.merge(keep, gone); leave() } }
-    }
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PageHeader(tr("Here twice"), back) }
-            if (pairs.isEmpty()) item { Empty(tr("Nothing is here twice"), tr("You can also combine two games from the menu on a game's page.")) { MainButton(tr("Back"), back) } }
-            else item { Muted(tr("Combining adds up the hours and keeps every note."), Modifier.padding(bottom = 4.dp), Backlit.body) }
-            items(pairs, key = { "${it.keep.game.id}-${it.other.game.id}" }) { (keep, other) ->
-                Slab(Modifier.fillMaxWidth().animateItem(tween(180), Springs.slide, tween(120)), padding = PaddingValues(16.dp)) {
-                    listOf(keep, other).forEach { Side(model, it) }
-                    Buttons(Modifier.padding(top = 12.dp)) {
-                        MainButton(tr("Combine"), { joining = listOf(keep.game.id, other.game.id) }, Modifier.weight(1f))
-                        QuietButton(tr("Two games"), { model.keepApart(keep, other) })
-                    }
-                }
-            }
-        }
+internal fun TwinRow(model: BacklitViewModel, pair: Twins, combine: () -> Unit) = Slab(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+    listOf(pair.keep, pair.other).forEach { Side(model, it) }
+    Buttons(Modifier.padding(top = 12.dp)) {
+        MainButton(tr("Combine"), combine, Modifier.weight(1f))
+        QuietButton(tr("Two games"), { model.keepApart(pair.keep, pair.other) })
     }
 }
 

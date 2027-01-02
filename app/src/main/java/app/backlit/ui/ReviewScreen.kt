@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.dates
 import app.backlit.tr
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
     val art = model.covers.art(game)
     var text by rememberSaveable { mutableStateOf(game.review) }
     val before = rememberSaveable { game.review }
+    val scored = rememberSaveable { mutableStateOf(game.tenths) }.value
     val people by model.social.state.collectAsStateWithLifecycle()
     // Without an account there is nobody to choose between, and the page is only about the words.
     val joined = people.joined && people.signedIn
@@ -71,15 +73,15 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
     val seen = picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE
     var spoilers by rememberSaveable { mutableStateOf(now?.spoilers ?: false) }
     var done by rememberSaveable { mutableStateOf(false) }
-    var choosing by remember { mutableStateOf(false) }
     // What others see waits until the page is left, so nobody watches a review being written.
     if (joined) DisposableEffect(game.id) { model.social.writing(game.id, true); onDispose { model.social.writing(game.id, false) } }
     fun finish(save: Boolean) {
-        val today = LocalDate.now().toEpochDay()
-        if (done) model.finish(game.id, today, game.tenths, text) else model.review(game.id, text, before)
+        if (done) { model.keepReview(game.id, text); model.finish(game.id) } else model.review(game.id, text, before, scored)
+        // Another score is news of its own, and other words only change what was posted.
+        val again = now != null && scored != null && game.tenths != null && game.tenths != scored
         // Going back shares nothing the user did not ask for. A choice they made by hand still counts.
-        if (joined && (save || picked != null || now != null && spoilers != now.spoilers))
-            model.social.rate(entry.copy(game = game.copy(review = text.trim(), shelf = if (done) Shelf.FINISHED else game.shelf)), seen, spoilers)
+        if (joined && (save || again || picked != null || now != null && spoilers != now.spoilers))
+            model.social.rate(entry.copy(game = game.copy(review = text.trim(), shelf = if (done) Shelf.FINISHED else game.shelf)), seen, spoilers, again)
         back()
     }
     val leave = { finish(save = false) }
@@ -111,6 +113,9 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                         }
                         RatingBlocks(game.tenths, { model.rate(game.id, it) }, onDrag = { dragged = it })
                         Nearby(game.id, given, Modifier.padding(top = 16.dp), below = true)
+                        // What it was before, once the user has changed their mind about it.
+                        val past = remember(entry.opinions, game.tenths) { entry.opinions.sortedBy { it.id }.let { all -> all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) } } }
+                        if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
                         BasicTextField(
                             text, { text = it }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 112.dp).semantics { contentDescription = tr("Review") },
                             textStyle = Backlit.writing.copy(color = c.ink), cursorBrush = SolidColor(c.edge),
@@ -132,18 +137,7 @@ fun ReviewScreen(model: BacklitViewModel, state: AppState, entry: GameEntry?, ba
                 }
                 // Who sees it and the way out stay in sight, however long the review gets.
                 Buttons(Modifier.widthIn(max = 600.dp).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
-                    if (joined) Box(Modifier.weight(1f)) {
-                        Row(
-                            Modifier.fillMaxWidth().control(28.dp).clickable(role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp)
-                                .semantics(mergeDescendants = true) { stateDescription = tr("Who sees it") },
-                            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                        ) {
-                            Icon(seen.icon, null, Modifier.size(20.dp))
-                            Text(seen.label, Modifier.weight(1f), style = Backlit.nav)
-                            Icon(Icons.Down, null, Modifier.size(20.dp))
-                        }
-                        SeenMenu(people, choosing, { choosing = false }) { picked = it }
-                    }
+                    if (joined) SeenRow(people, seen, Modifier.weight(1f)) { picked = it }
                     MainButton(tr("Save"), { finish(save = true) }, (if (joined) Modifier else Modifier.weight(1f)).heightIn(min = 56.dp))
                 }
             }

@@ -148,10 +148,12 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
         val fresh = owned.filter { it.recentMinutes > 0 }.map { it.appId }.toSet()
         candidates.filter { it.gameId in now || it.appId != null && it.appId in fresh }
     }
-    fun finish() {
+    fun finish(skip: Boolean = false) {
+        // Whoever only came to look leaves everything as it was.
+        if (skip && again && tour.finished.isEmpty() && tour.playing.map { it.key }.toSet() == tour.assumed.orEmpty().map { it.key }.toSet()) return done()
         val playing = tour.playing.filter { p -> tour.finished.none { it.key == p.key } }
         val dropped = tour.assumed.orEmpty().filter { p -> (playing + tour.finished).none { it.key == p.key } }
-        model.endTour(tour.finished, playing, dropped, tour.rest && owned.isNotEmpty())
+        model.endTour(tour.finished, playing, dropped, tour.rest && owned.isNotEmpty() && !skip)
         done()
     }
     fun next() {
@@ -174,7 +176,7 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
                 (fadeOut(tween(180, easing = TouchEasing)) + slideOutHorizontally(Springs.slide) { -it / 5 * way })
         },
     ) { step ->
-        val top = @Composable { TourTop(step, if (step > 1 || again) back else null, ::finish) }
+        val top = @Composable { TourTop(step, if (step > 1 || again) back else null) { finish(skip = true) } }
         when (step) {
             1 -> Sources(model, state, owned.size, steam.busy, tour.rest, { tour = tour.copy(rest = it) }, people.joined, open, choose, top, ::next)
             2 -> PickStep(
@@ -184,7 +186,7 @@ fun TourScreen(model: BacklitViewModel, state: AppState, again: Boolean, open: (
                 model, here + tour.finished.map { plain(it.title) }, tr("What are you playing now?"), { trn(it, "game in progress", "games in progress") }, tour.playing,
                 candidates.filter { c -> tour.finished.none { it.key == c.key } }, art, top, if (tour.finished.isEmpty()) tr("Done") else tr("Next"), ::next,
             ) { tour = tour.copy(playing = tour.playing.toggled(it)) }
-            else -> ScoreStep(tour.finished, art, top, ::finish) { key, tenths -> tour = tour.copy(finished = tour.finished.map { if (it.key == key) it.copy(tenths = tenths) else it }) }
+            else -> ScoreStep(tour.finished, art, top, { finish() }) { key, tenths -> tour = tour.copy(finished = tour.finished.map { if (it.key == key) it.copy(tenths = tenths) else it }) }
         }
     }
 }
@@ -300,8 +302,8 @@ private fun SourceRow(icon: ImageVector, label: String, about: String, state: St
     }
 }
 
-/** What the store said to a search. [games] is null while it could not be reached. */
-private data class Found(val title: String, val games: List<StoreGame>?)
+/** What a search came to. [games] is null while nothing could be reached. */
+private data class Found(val title: String, val games: List<Picked>?)
 
 @Composable
 private fun PickStep(
@@ -315,7 +317,7 @@ private fun PickStep(
     LaunchedEffect(wanted) {
         if (wanted.length < 2) { found = null; return@LaunchedEffect }
         delay(400)
-        found = Found(wanted, model.searchStore(wanted))
+        found = Found(wanted, model.find(wanted))
     }
     val shown = remember(candidates, picked, wanted, found, taken) {
         val known = candidates.map { it.key }.toSet()
@@ -324,7 +326,7 @@ private fun PickStep(
         if (wanted.isEmpty()) own else {
             val near = own.filter { it.title.holds(wanted) }
             val names = near.map { plain(it.title) }.toSet()
-            near + found?.takeIf { it.title == wanted }?.games.orEmpty().filter { plain(it.title) !in names && plain(it.title) !in taken }.distinctBy { plain(it.title) }.map { it.picked() }
+            near + found?.takeIf { it.title == wanted }?.games.orEmpty().filter { plain(it.title) !in names && plain(it.title) !in taken }.distinctBy { plain(it.title) }
         }
     }
     val chosen = picked.map { it.key }.toSet()
@@ -352,10 +354,10 @@ private fun PickStep(
                     Muted(
                         when {
                             answer == null -> tr("Searching")
-                            answer.games == null -> tr("The Steam store could not be reached")
+                            answer.games == null -> tr("No connection")
                             shown.isEmpty() && plain(wanted) in taken -> tr("Already marked, or in your library")
                             shown.isEmpty() -> tr("Nothing found under this title")
-                            else -> tr("Not here? Console games are often missing from this search")
+                            else -> tr("Not here? Add it by its title")
                         }, style = Backlit.body,
                     )
                     val typed = Picked(wanted)

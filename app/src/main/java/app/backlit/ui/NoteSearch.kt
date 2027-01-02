@@ -40,49 +40,23 @@ import app.backlit.BacklitViewModel
 import app.backlit.data.Written
 import app.backlit.data.search
 
-/** Finds words in everything the user wrote, and leads to where they wrote it. */
+/** Words the user wrote somewhere, with what stands around them. */
 @Composable
-fun NoteSearchScreen(model: BacklitViewModel, state: AppState, openDay: (Long) -> Unit, openReview: (Long) -> Unit, openGame: (Long, String) -> Unit, back: () -> Unit) {
-    var find by rememberSaveable { mutableStateOf("") }
-    val found = remember(state.seen, find) { search(state.seen, find) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (find.isEmpty()) focus.requestFocus() }
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding().imePadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { PageHeader(tr("Your notes"), back) }
-            item { SearchField(find, { find = it }, tr("A word you wrote"), Modifier.fillMaxWidth().focusRequester(focus)) }
-            item {
-                Muted(when {
-                    find.trim().length < 2 -> tr("Searches your reviews, session notes and checklists")
-                    found.isEmpty() -> tr("Nothing you wrote has \"{1}\" in it", find.trim())
-                    found.size == 1 -> tr("Found once")
-                    else -> tr("Found {1} times", found.size)
-                }, Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, Backlit.body)
-            }
-            items(found.take(200)) { hit ->
-                val game = hit.entry.game
-                Slab(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp), onClick = {
-                    when (hit.kind) {
-                        Written.Kind.NOTE -> openDay(hit.day!!)
-                        Written.Kind.REVIEW -> openReview(game.id)
-                        Written.Kind.STEP -> openGame(game.id, "notes")
-                    }
-                }) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(model.covers.art(game), game.title, 8.dp, Modifier.size(36.dp, 48.dp), small = true)
-                        Column(Modifier.weight(1f)) {
-                            Text(game.title, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Muted(joinDetails(hit.kind.label, hit.day?.let(::fullDay)), style = Backlit.meta, maxLines = 1)
-                        }
-                    }
-                    val (text, at) = remember(hit) { hit.excerpt() }
-                    val mark = SpanStyle(Backlit.colors.ink, background = Backlit.colors.quiet)
-                    Text(
-                        buildAnnotatedString { append(text.take(at.first)); withStyle(mark) { append(text.substring(at)) }; append(text.drop(at.last + 1)) },
-                        Modifier.padding(top = 12.dp), Backlit.colors.muted, style = Backlit.body,
-                    )
-                }
+internal fun WrittenRow(model: BacklitViewModel, hit: Written, open: () -> Unit) {
+    val game = hit.entry.game
+    Slab(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp), onClick = open) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(model.covers.art(game), game.title, 8.dp, Modifier.size(36.dp, 48.dp), small = true)
+            Column(Modifier.weight(1f)) {
+                Text(game.title, style = Backlit.item, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Muted(joinDetails(hit.kind.label, hit.day?.let(::fullDay)), style = Backlit.meta, maxLines = 1)
             }
         }
+        val (text, at) = remember(hit) { hit.excerpt() }
+        val mark = SpanStyle(Backlit.colors.ink, background = Backlit.colors.quiet)
+        Text(
+            buildAnnotatedString { append(text.take(at.first)); withStyle(mark) { append(text.substring(at)) }; append(text.drop(at.last + 1)) },
+            Modifier.padding(top = 12.dp), Backlit.colors.muted, style = Backlit.body,
+        )
     }
 }

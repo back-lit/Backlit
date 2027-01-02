@@ -32,6 +32,7 @@ object Icons {
     val Down = icon("Down", "M7 10l5 5 5-5")
     val Search = icon("Search", "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20")
     val Close = icon("Close", "M6 6l12 12M18 6L6 18")
+    val Flag = icon("Flag", "M6 21V4M6 4.500h11.500l-2.500 4 2.500 4H6")
     val Check = icon("Check", "M5 12.500l4.500 4.500L19 7.500")
     val Sort = icon("Sort", "M5 7h14M5 12h9M5 17h5")
     val Settings = icon(

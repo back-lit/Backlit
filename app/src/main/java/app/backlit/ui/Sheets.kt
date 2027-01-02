@@ -1,5 +1,6 @@
 package app.backlit.ui
 
+import app.backlit.data.copies
 import androidx.compose.ui.semantics.contentDescription
 import app.backlit.data.Rough
 import app.backlit.data.span
@@ -133,8 +134,8 @@ fun Sheets(model: BacklitViewModel, state: AppState, sheet: Sheet, /** Holds wha
                         { model.delete(entry.game.id, session); leave() },
                     )
                 }
-                Sheet.Kind.FINISH -> FinishForm(model, entry) { on, score, review -> model.finish(entry.game.id, on, score, review); leave() }
-                Sheet.Kind.RATE -> RateForm(model, entry) { score, review -> model.rethink(entry, score, review); leave() }
+                // These have a page of their own.
+                Sheet.Kind.FINISH, Sheet.Kind.RATE -> Unit
                 Sheet.Kind.START -> StartForm(entry, state) { model.start(entry.game.id, it); leave() }
                 Sheet.Kind.PLAYTHROUGH -> PlaythroughForm(
                     entry, sheet.id,
@@ -306,47 +307,10 @@ private fun NoteForm(model: BacklitViewModel, entry: GameEntry, source: String, 
     }
 }
 
-@Composable
-private fun FinishForm(model: BacklitViewModel, entry: GameEntry, save: (Long?, Int?, String) -> Unit) {
-    var on by rememberSaveable { mutableStateOf<Long?>(today()) }
-    var score by rememberSaveable { mutableStateOf(entry.game.tenths) }
-    var review by rememberSaveable { mutableStateOf(entry.game.review) }
-    Typed(on != today() || score != entry.game.tenths || review.trim() != entry.game.review)
-    SheetTitle(tr("Finish {1}", entry.game.title), entry.current?.minutes?.takeIf { it > 0 }?.let { tr("{1} played", hours(it)) })
-    DateField(tr("Finished"), on, { on = it }, clearable = true)
-    RatingField(score, { score = it }, entry.game.id)
-    OutlinedTextField(
-        review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
-        shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-    )
-    // A first score goes where the user sends their scores, and one that is out already follows. Nobody should find that out afterwards.
-    val people by model.social.state.collectAsStateWithLifecycle()
-    val out = people.signedIn && (people.rated(entry.game.title) != null || entry.game.tenths == null && score != null && model.social.posts(people, entry.game.title))
-    MainButton(if (out) tr("Finish and post") else tr("Move to Finished"), { save(on, score, review) }, Modifier.fillMaxWidth())
-}
-
-/** Another score, with what there is to say about it. */
-@Composable
-private fun RateForm(model: BacklitViewModel, entry: GameEntry, save: (Int?, String) -> Unit) {
-    val game = entry.game
-    val people by model.social.state.collectAsStateWithLifecycle()
-    var score by rememberSaveable { mutableStateOf(game.tenths) }
-    var review by rememberSaveable { mutableStateOf(game.review) }
-    Typed(review.trim() != game.review)
-    SheetTitle(game.title)
-    Column {
-        RatingField(score, { score = it }, game.id)
-        // What it was before, once the user has changed their mind about it.
-        val all = entry.opinions.sortedBy { it.id }
-        val past = all.filterIndexed { i, o -> o.tenths != (all.getOrNull(i + 1)?.tenths ?: game.tenths) }
-        if (past.isNotEmpty()) Muted(past.takeLast(2).reversed().joinToString(", ") { tr("{1} until {2}", score(it.tenths), LocalDate.ofEpochDay(it.changedOn).format(dates("MMMM yyyy"))) }, Modifier.padding(top = 12.dp), Backlit.meta)
-    }
-    OutlinedTextField(
-        review, { review = it }, Modifier.fillMaxWidth().heightIn(min = 104.dp), label = { Text(tr("Review (optional)")) },
-        shape = RoundedCornerShape(20.dp), textStyle = Backlit.body, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-    )
-    val seen = score != null && model.social.posts(people, game.title)
-    MainButton(if (seen) tr("Post") else tr("Save"), { save(score, review) }, Modifier.fillMaxWidth(), score != game.tenths || review.trim() != game.review)
+/** What a game is played on, when that is no question: what it was played on before, the only copy there is, or the only system it is for. */
+internal fun usualPlatform(entry: GameEntry): String? {
+    val own = entry.game.copies.map { it.platform }.filter { it.isNotBlank() }.distinct()
+    return if (own.size > 1) null else entry.playthroughs.maxByOrNull { it.playthrough.id }?.playthrough?.platform?.ifBlank { null } ?: own.singleOrNull() ?: entry.game.platforms.split("|").filter { it.isNotBlank() }.singleOrNull()
 }
 
 @Composable
@@ -506,11 +470,14 @@ private fun MoreDetails(game: Game, open: (Sheet.Kind) -> Unit) = Column(Modifie
     OpenRow(tr("Belongs to another game"), null, { open(Sheet.Kind.PARENT) }, under = tr("For an expansion or add-on"))
 }
 
+/** A game that is not out yet can only be wished for. */
+internal fun shelfFor(game: Game, usual: Shelf) = if (game.releasedOn != null && game.releasedOn > today()) Shelf.WISHLIST else usual
+
 /** Where a new game goes, and what is already known about playing it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlaceForm(model: BacklitViewModel, game: Game, state: AppState, save: (Game, String, Int) -> Unit) {
-    var shelf by rememberSaveable { mutableStateOf(if (game.releasedOn != null && game.releasedOn > today()) Shelf.WISHLIST else Shelf.PLAYING) }
+fun PlaceForm(model: BacklitViewModel, game: Game, state: AppState, /** The shelf the last game went to. */ last: Shelf? = null, save: (Game, String, Int) -> Unit) {
+    var shelf by rememberSaveable { mutableStateOf(shelfFor(game, last ?: Shelf.PLAYING)) }
     var out by rememberSaveable { mutableStateOf(game.releasedOn) }
     var remind by rememberSaveable { mutableStateOf(true) }
     val ask = rememberAskToNotify()
@@ -541,7 +508,7 @@ fun PlaceForm(model: BacklitViewModel, game: Game, state: AppState, save: (Game,
 private val commonPlatforms = listOf("PC", "Steam Deck", mark("PlayStation 5"), mark("PlayStation 4"), mark("Xbox Series X"), mark("Nintendo Switch 2"), "Nintendo Switch", "Android", "iPhone")
 
 /** The platform used last, when this game exists on it. Otherwise the only one it exists on, or nothing. */
-private fun suggestedPlatform(game: Game, state: AppState): String {
+internal fun suggestedPlatform(game: Game, state: AppState): String {
     val known = game.platforms.split("|").filter { it.isNotBlank() }
     val last = state.preferences.lastPlatform
     return when {

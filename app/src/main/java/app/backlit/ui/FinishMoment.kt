@@ -1,5 +1,10 @@
 package app.backlit.ui
 
+import androidx.compose.material3.TextButton
+import app.backlit.social.Seen
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.backlit.data.Rough
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -37,6 +42,7 @@ import java.time.LocalDate
 internal class Ending(entry: GameEntry, all: List<GameEntry>) {
     private val last = entry.playthroughs.filter { it.playthrough.state == PlayState.FINISHED }.maxByOrNull { it.playthrough.id }
     val on: Long? = last?.playthrough?.endedOn
+    val rough: Rough? = last?.playthrough?.rough
     val minutes: Int = last?.minutes ?: 0
     private val days = last?.sessions.orEmpty().filter { it.since == null }.groupBy { it.playedOn }.mapValues { (_, s) -> s.sumOf { it.minutes } }
     /** On how many days it was played. Time from before the app knew the game has no days, so then there is no number. */
@@ -66,6 +72,11 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
     DisposableEffect(id) { model.social.writing(id, true); onDispose { model.social.writing(id, false) } }
     val leave = { page: String -> over(); open(page) }
     val art = model.covers.art(game)
+    val people by model.social.state.collectAsStateWithLifecycle()
+    val now = people.rated(game.title)
+    var picked by rememberSaveable { mutableStateOf<Seen?>(null) }
+    val seen = (picked ?: if (now != null) people.seen(game.title) else people.known.rates ?: Seen.EVERYONE).takeIf { people.joined && people.signedIn && game.tenths != null }
+    var dating by rememberSaveable { mutableStateOf(false) }
     // It brings its own light, and leaves that of the page beneath as it was. What lies under it is out of reach.
     CompositionLocalProvider(LocalLastLight provides null) { OnArt {
         BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(Shade).pointerInput(Unit) {}.semantics { isTraversalGroup = true; paneTitle = "" }) {
@@ -83,6 +94,7 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
                 ) {
                     val today = LocalDate.now().toEpochDay()
                     Text(end.on.let { if (it == null) tr("Finished") else if (it == today) tr("Finished today") else tr("Finished on {1}", day(it).midway()) }, Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = listOf(game.title, tr("moved to Finished")).joinToString(", ") }, style = Backlit.section)
+                    if (dating) DayPicker(end.on, { dating = false }, clearable = true, about = { first, much -> model.finishedOn(id, first, much) }) { model.finishedOn(id, it, null) }
                     GameTitle(game.title, listOf(48, 40, 32, 26), Modifier.padding(top = 4.dp), color = OnShade)
                     Figures(
                         listOfNotNull(
@@ -93,9 +105,11 @@ fun FinishMoment(model: BacklitViewModel, state: AppState, id: Long, open: (Stri
                     Spacer(Modifier.height(16.dp))
                     RatingField(game.tenths, { model.rate(id, it) }, id)
                     Buttons(Modifier.padding(top = 20.dp)) {
-                        MainButton(tr("Done"), over, Modifier.weight(1f))
-                        QuietButton(if (game.review.isBlank()) tr("Write a review") else tr("Edit review"), { leave("review/$id") }, Modifier.weight(1f))
+                        if (seen != null) SeenRow(people, seen, Modifier.weight(1f)) { picked = it }
+                        MainButton(if (seen == null || seen == Seen.PHONE) tr("Done") else tr("Post"), { if (seen != null) model.social.rate(entry, seen); over() }, if (seen == null) Modifier.weight(1f) else Modifier.heightIn(min = 56.dp))
+                        if (seen == null) QuietButton(if (game.review.isBlank()) tr("Write a review") else tr("Edit review"), { leave("review/$id") }, Modifier.weight(1f))
                     }
+                    if (seen != null) TextButton({ leave("review/$id") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (game.review.isBlank()) tr("Write a review") else tr("Edit review"), color = OnShade, style = Backlit.nav) }
                 }
             }
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.SpaceBetween) {

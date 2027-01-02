@@ -266,7 +266,6 @@ fun ProfileScreen(
                     if (link != null) RoundAction(Icons.Share, tr("Share your profile"), { model.social.send(link) }, onArt = onArt)
                 }
             }
-            if (days.isNotEmpty()) RoundAction(Icons.Search, tr("Search your notes"), { open("notes") }, onArt = onArt)
             RoundAction(Icons.Settings, tr("Settings"), openSettings, onArt = onArt)
         }
     }

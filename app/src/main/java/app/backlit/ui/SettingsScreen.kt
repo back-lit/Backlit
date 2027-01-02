@@ -146,7 +146,7 @@ fun SettingsScreen(model: BacklitViewModel, state: AppState, open: (String) -> U
             SocialSettings(model, people, open)
         } else null
     // In the account, nothing is lost with the phone. What was set up before goes on until it is turned off.
-    val backup = if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved); Backups(model, saved) }
+    val backup = if (copy.safe && saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) null else Setting(tr("Backup"), if (saved.backupFolder.isEmpty() && saved.backupFile.isEmpty()) tr("Off") else if (saved.backupFailed || saved.fileFailed) tr("Needs a look") else tr("Weekly"), tr("google drive folder save")) { BackupFile(model, saved) }
     val files = if (copy.safe) null else Setting(tr("Export and import"), null, tr("file backup spreadsheet csv excel sheets goodreads move new phone")) { Files(model, state) }
     val alerts = Setting(tr("Alerts"), null, tr("notifications remind replies likes ask sales steam after play note monthly recap")) { Alerts(model, state) }
     val shown = Setting(tr("What to show"), if (saved.hidden.isEmpty()) tr("Everything") else tr("{1} hidden", saved.hidden.size), tr("hide turn off") + " " + Extra.entries.joinToString(" ") { it.label }) { Shown(model, state) }
@@ -280,10 +280,6 @@ private fun SettingsPage(title: String, back: () -> Unit, wide: Boolean = false,
 
 @Composable
 fun ConnectScreen(model: BacklitViewModel, state: AppState, to: Connection, open: (String) -> Unit, back: () -> Unit) = SettingsPage(to.title, back) { Connect(model, state, to, open) }
-
-/** The backup by itself, where the offer on the first screen leads. */
-@Composable
-fun BackupScreen(model: BacklitViewModel, state: AppState, back: () -> Unit) = SettingsPage(tr("Backup"), back) { BackupFile(model, state.preferences); Backups(model, state.preferences) }
 
 @Composable
 private fun Connect(model: BacklitViewModel, state: AppState, to: Connection, open: (String) -> Unit) {
@@ -457,44 +453,24 @@ private fun Credits() {
 /** One file that is written over, which is what Google Drive offers. */
 @Composable
 private fun BackupFile(model: BacklitViewModel, saved: Preferences) {
-    val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(model::backUpToFile) }
-    val on = saved.backupFile.isNotEmpty()
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> model.stopBackups(); model.backUpToFile(uri) } }
+    // Someone who chose a folder before 5.0 keeps it until they choose anew.
+    val on = saved.backupFile.isNotEmpty() || saved.backupFolder.isNotEmpty()
+    val at = maxOf(saved.fileBackedUpAt.takeIf { saved.backupFile.isNotEmpty() } ?: 0, saved.backedUpAt.takeIf { saved.backupFolder.isNotEmpty() } ?: 0)
     Slab(Modifier.fillMaxWidth()) {
-        SectionTitle(tr("Backup to Google Drive"))
+        SectionTitle(tr("Weekly backup"))
         Muted(
             when {
-                !on -> tr("Saves to one file every week. Choose Drive in the list that opens.")
-                saved.fileFailed -> tr("The file could not be written. Choose a new one.")
-                saved.fileBackedUpAt == 0L -> tr("On. Starts with your first game.")
-                else -> tr("On. Last written: {1}.", day(Instant.ofEpochMilli(saved.fileBackedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
+                !on -> tr("Saves your library to one file every week. Choose Google Drive or any other place in the list that opens.")
+                saved.fileFailed && saved.backupFile.isNotEmpty() || saved.backupFailed && saved.backupFolder.isNotEmpty() -> tr("The last backup could not be written. Choose a place again.")
+                at == 0L -> tr("On. Starts with your first game.")
+                else -> tr("On. Last backup: {1}.", day(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
             },
             Modifier.padding(top = 6.dp, bottom = 16.dp),
         )
         Buttons {
-            QuietButton(if (on) tr("Change file") else tr("Choose a place"), { file.launch("backlit-backup.json") }, Modifier.weight(1f))
-            if (on) QuietButton(tr("Turn off"), model::stopFile, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Backups(model: BacklitViewModel, saved: Preferences) {
-    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(model::backUpTo) }
-    val on = saved.backupFolder.isNotEmpty()
-    Slab(Modifier.fillMaxWidth()) {
-        SectionTitle(tr("Backup to a folder"))
-        Muted(
-            when {
-                !on -> tr("Saves a copy every week and keeps the newest five.")
-                saved.backupFailed -> tr("The last backup could not be written. Choose the folder again.")
-                saved.backedUpAt == 0L -> tr("On. Starts with your first game.")
-                else -> tr("On. Last backup: {1}.", day(Instant.ofEpochMilli(saved.backedUpAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()).midway())
-            },
-            Modifier.padding(top = 6.dp, bottom = 16.dp),
-        )
-        Buttons {
-            QuietButton(if (on) tr("Change folder") else tr("Choose a folder"), { folder.launch(null) }, Modifier.weight(1f))
-            if (on) QuietButton(tr("Turn off"), model::stopBackups, Modifier.weight(1f))
+            QuietButton(if (on) tr("Change place") else tr("Choose a place"), { file.launch("backlit-backup.json") }, Modifier.weight(1f))
+            if (on) QuietButton(tr("Turn off"), { model.stopFile(); model.stopBackups() }, Modifier.weight(1f))
         }
     }
 }

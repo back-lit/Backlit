@@ -67,6 +67,22 @@ internal fun SeenMenu(people: SocialState, open: Boolean, close: () -> Unit, cho
     }
 }
 
+/** Who sees it, as a button beside the one that posts. */
+@Composable
+internal fun SeenRow(people: SocialState, seen: Seen, modifier: Modifier = Modifier, pick: (Seen) -> Unit) = Box(modifier) {
+    var choosing by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().control(28.dp).clickable(role = Role.DropdownList) { choosing = true }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { stateDescription = tr("Who sees it") },
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Icon(seen.icon, null, Modifier.size(20.dp))
+        Text(seen.label, Modifier.weight(1f), style = Backlit.nav)
+        Icon(Icons.Down, null, Modifier.size(20.dp))
+    }
+    SeenMenu(people, choosing, { choosing = false }, pick)
+}
+
 /** How many ratings there are at each whole number. The bar that holds [own] is the bright one. */
 @Composable
 internal fun Spread(counts: List<Int>, own: Int?, modifier: Modifier = Modifier, high: Int = 72, digits: Boolean = true) {

@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import app.backlit.data.twins
 import app.backlit.tr
 import androidx.compose.material3.Icon
 import androidx.compose.animation.core.tween
@@ -48,6 +50,14 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openSheet: (Sheet) -> U
     val left = remember(state.entries) { Untidy(state.entries) }
     var whole by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var several by rememberSaveable { mutableStateOf(false) }
+    val pairs = remember(state.entries) { twins(state.entries) }
+    var joining by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    joining?.let { (a, b) ->
+        val one = state.entry(a)
+        val other = state.entry(b)
+        if (one == null || other == null) LaunchedEffect(Unit) { joining = null }
+        else SheetFrame({ joining = null }) { leave -> MergeForm(model, one, other) { keep, gone -> model.merge(keep, gone); leave() } }
+    }
 
     fun <T : Any> LazyListScope.part(title: String, about: String, all: List<T>, key: (T) -> String, end: @Composable () -> Unit = {}, row: @Composable (T) -> Unit) {
         if (all.isEmpty()) return
@@ -71,9 +81,7 @@ fun TidyScreen(model: BacklitViewModel, state: AppState, openSheet: (Sheet) -> U
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { PageHeader(tr("Tidy up"), back) }
             if (left.count == 0) item { Empty(tr("Nothing to tidy up"), "") { MainButton(tr("Back"), back) } }
-            if (left.twice > 0) item(key = "twice") {
-                Column(Modifier.fillMaxWidth().acrylic()) { OpenRow(tr("Games here twice"), "${left.twice}", { open("twins") }) }
-            }
+            part(tr("Here twice"), tr("Combining adds up the hours and keeps every note."), pairs, { "t${it.keep.game.id}-${it.other.game.id}" }) { pair -> TwinRow(model, pair) { joining = listOf(pair.keep.game.id, pair.other.game.id) } }
             part(tr("Unknown days"), tr("These could be from any of the days shown"), left.unsure, { "s${it.second.id}" }) { (entry, session) ->
                 Unsure(model, entry, session) { openSheet(Sheet(Sheet.Kind.SESSION, session.id)) }
             }

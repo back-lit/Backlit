@@ -785,7 +785,7 @@ class Library(
     suspend fun addPicked(finished: List<Picked>, playing: List<Picked>, notPlaying: Set<Long> = emptySet()) = db.withTransaction {
         for ((shelf, picks) in listOf(Shelf.FINISHED to finished.reversed(), Shelf.PLAYING to playing.reversed())) picks.forEach { pick ->
             val here = pick.gameId?.let { dao.entry(it) }
-            val id = here?.game?.id ?: add(Game(title = pick.title, year = pick.year, coverUrl = pick.coverUrl, shelf = shelf, progress = if (shelf == Shelf.FINISHED) 100 else null))
+            val id = here?.game?.id ?: add(Game(title = pick.title, year = pick.year, coverUrl = pick.coverUrl, priceId = pick.storeId, shelf = shelf, progress = if (shelf == Shelf.FINISHED) 100 else null))
             if (here != null && (here.game.shelf != shelf || shelf == Shelf.PLAYING && here.current == null)) {
                 if (shelf == Shelf.FINISHED) endCurrent(id, PlayState.FINISHED, here.lastPlayedOn) else startPlaythrough(id, lastPlatform(here))
                 edit(id) { it.copy(sorted = true) }

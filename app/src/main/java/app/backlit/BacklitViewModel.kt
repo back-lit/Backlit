@@ -164,7 +164,10 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     private val outbox = Channel<Message>(Channel.BUFFERED)
     private val full = careful { outbox.trySend(Message(tr("That could not be saved. Your phone may be full"))) }
-    val messages = outbox.receiveAsFlow()
+    /** What there is to say, in the order it happened. The first one is on the screen, and turning the phone does not lose it. */
+    val waiting = MutableStateFlow(emptyList<Message>())
+    fun said(message: Message) = waiting.update { all -> all.filter { it !== message } }
+    init { viewModelScope.launch { for (message in outbox) waiting.update { it + message } } }
     /** The game that was finished just now, until that has been shown. */
     val finished = MutableStateFlow<Long?>(null)
 
@@ -314,15 +317,6 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
         outbox.send(Message(tr("{1} now has {2}", entry.game.title, score(tenths))) { noted(entry.game.id, tr("Score put back"), "score") { library.rate(entry.game.id, entry.game.tenths) } })
     }
 
-    /** A changed score and what is written with it. The game stays where it is: thinking about it again is not playing it again. */
-    fun rethink(entry: GameEntry, tenths: Int?, review: String) = run {
-        val game = entry.game
-        if (tenths == game.tenths && review.trim() == game.review) return@run
-        if (tenths != null && tenths != game.tenths) social.again(entry)
-        val undo = reversible(game.id, tenths?.let { tr("Scored {1}", score(it)) } ?: tr("Score removed")) { library.rate(game.id, tenths); library.review(game.id, review) }
-        outbox.send(Message(if (tenths == null) tr("Score removed") else tr("{1} now has {2}", game.title, score(tenths)), undo))
-    }
-
     fun stillPlaying(entry: GameEntry) = run { outbox.send(Message(tr("Not asked again for a month"), library.stillPlaying(entry.game.id))) }
 
     fun pause(entry: GameEntry) = run {
@@ -425,11 +419,14 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     /** Saves quietly, for when the app is left in the middle of a sentence. */
     fun keepReview(gameId: Long, text: String) = run { noted(gameId, tr("Review saved"), "review") { library.review(gameId, text) } }
 
-    /** Saves on the way out. Undo goes back to [before], what it said when the page opened. */
-    fun review(gameId: Long, text: String, before: String) = run {
+    /** Saves on the way out. Undo goes back to [before] and [scored], what stood there when the page opened. */
+    fun review(gameId: Long, text: String, before: String, scored: Int?) = run {
         val said = if (text.isBlank()) tr("Review removed") else tr("Review saved")
-        noted(gameId, said, "review") { library.review(gameId, text) }
-        if (text.trim() != before) outbox.send(Message(said) { noted(gameId, tr("Review put back"), "review") { library.review(gameId, before) } })
+        if (text.trim() != before) noted(gameId, said, "review") { library.review(gameId, text) }
+        val game = library.entry(gameId)?.game ?: return@run
+        if (text.trim() != before || game.tenths != scored) outbox.send(Message(if (text.trim() != before) said else game.tenths?.let { tr("{1} now has {2}", game.title, score(it)) } ?: tr("Score removed")) {
+            noted(gameId, tr("Review put back"), "review") { library.review(gameId, before); library.rate(gameId, scored) }
+        })
     }
 
     fun start(gameId: Long, platform: String) = run {
@@ -438,8 +435,7 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun log(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
-        noted(gameId, tr("Session logged, {1}", exactly(minutes))) { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
-        outbox.send(Message(tr("Session logged")))
+        outbox.send(Message(tr("Session logged"), reversible(gameId, tr("Session logged, {1}", exactly(minutes))) { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }))
     }
 
     /** Notes by day, for time that Steam, Xbox or the phone counts. */
@@ -475,16 +471,21 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(playthrough: Playthrough) = run { noted(playthrough.gameId, tr("Playthrough changed")) { library.updatePlaythrough(playthrough) } }
 
-    fun finish(gameId: Long, endedOn: Long?, tenths: Int?, review: String, rough: Rough? = null) = run {
+    /** Finished today, until the page that follows says otherwise. */
+    fun finish(gameId: Long) = run {
         settleTimer(gameId)
-        val undo = reversible(gameId, tr("Moved to Finished"), whole = true) {
-            library.endCurrent(gameId, PlayState.FINISHED, endedOn, rough)
-            library.rate(gameId, tenths)
-            library.review(gameId, review)
-        }
+        // The score can still change on that page, so others see it once it is closed.
+        social.writing(gameId, true)
+        val undo = reversible(gameId, tr("Moved to Finished"), whole = true) { library.endCurrent(gameId, PlayState.FINISHED, LocalDate.now().toEpochDay()) }
         // Its page comes first, and the line with the way back follows it.
         finished.value = gameId; finished.first { it == null }
         outbox.send(Message(tr("Moved to Finished"), undo))
+    }
+
+    /** When the last time through ended. */
+    fun finishedOn(gameId: Long, on: Long?, rough: Rough?) = run {
+        val last = library.entry(gameId)?.playthroughs?.map { it.playthrough }?.filter { it.state == PlayState.FINISHED }?.maxByOrNull { it.id } ?: return@run
+        noted(gameId, tr("Finish date changed"), "ended") { library.updatePlaythrough(last.copy(endedOn = on, rough = rough)) }
     }
 
     fun drop(gameId: Long, endedOn: Long, reason: DropReason? = null) = run {
@@ -509,9 +510,9 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Logs what the timer says, with the note, and ends it. [minutes] is what the user made of it. */
     fun logTimer(gameId: Long, playedOn: Long, minutes: Int, note: String, photos: List<String>, feel: Feel? = null) = run {
-        noted(gameId, tr("Session logged, {1}", exactly(minutes))) { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
+        val undo = reversible(gameId, tr("Session logged, {1}", exactly(minutes))) { library.logSession(gameId, playedOn, minutes, note, photos, feel = feel) }
         PlayTimer.clear(graph)
-        outbox.send(Message(tr("Session logged")))
+        outbox.send(Message(tr("Session logged"), undo))
     }
 
     /** Throws the time away, with a way back. */
@@ -825,15 +826,20 @@ class BacklitViewModel(app: Application) : AndroidViewModel(app) {
     // The tour
 
     /** Null when Steam's store cannot be reached. */
-    suspend fun searchStore(title: String): List<StoreGame>? = try { graph.steamStore.search(title) } catch (e: IOException) { null }
+    suspend fun find(title: String): List<Picked>? = try { graph.search.games(title).all.map { it.game.let { g -> Picked(g.title, g.year, g.coverUrl, storeId = g.steamAppId ?: g.priceId) } } } catch (e: IOException) { null } catch (e: LookupException) { null }
 
     /** [notPlaying] were marked as being played and are not. With [rest], everything else on Steam comes along too. */
     fun endTour(finished: List<Picked>, playing: List<Picked>, notPlaying: List<Picked>, rest: Boolean) = run {
         val picked = (finished + playing).mapNotNull { it.appId }.toSet()
-        library.addFromSteam(steamNow.value.owned.orEmpty().filter { rest || it.appId in picked })
-        val ids = library.all().mapNotNull { e -> e.game.steamAppId?.let { it to e.game.id } }.toMap()
-        fun placed(pick: Picked) = pick.copy(gameId = pick.gameId ?: ids[pick.appId])
-        library.addPicked(finished.map(::placed), playing.map(::placed), notPlaying.mapNotNull { placed(it).gameId }.toSet())
+        val before = library.all().size
+        val (_, undo) = imported(tr("Your games"), tr("Added on the tour")) {
+            library.addFromSteam(steamNow.value.owned.orEmpty().filter { rest || it.appId in picked })
+            val ids = library.all().mapNotNull { e -> e.game.steamAppId?.let { it to e.game.id } }.toMap()
+            fun placed(pick: Picked) = pick.copy(gameId = pick.gameId ?: ids[pick.appId])
+            library.addPicked(finished.map(::placed), playing.map(::placed), notPlaying.mapNotNull { placed(it).gameId }.toSet())
+        }
+        val more = library.all().size - before
+        if (more > 0) outbox.send(Message(tr("{1} added", games(more)), undo))
         settings.greet(new = true)
         graph.lookups.boxes()
         graph.sync.details()

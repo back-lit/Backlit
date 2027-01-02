@@ -297,17 +297,17 @@ class SocialModel(private val graph: BacklitApp, scope: CoroutineScope, private 
     }
 
     /** What the user decided about one rating, which is also what happens with the next ones. */
-    fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false) = scope.launch {
+    fun rate(entry: GameEntry, to: Seen, spoilers: Boolean = state.value.rated(entry.game.title)?.spoilers ?: false, /** As a post of its own, as the user changed their mind. */ again: Boolean = false) = scope.launch {
         social.setRates(to)
         turn.withLock { try {
             // With nothing said here there is nothing to show, and what was shared before stays as it is.
-            if (to == Seen.PHONE || opinion(entry) != none) bring(entry, to, spoilers)
+            if (to == Seen.PHONE || opinion(entry) != none) bring(entry, to, spoilers, again)
             social.paid(entry.game.id)
             // Changed on this phone while it was on its way.
             if (to != Seen.PHONE && graph.library.entry(entry.game.id)?.let { said(it) != said(entry) } == true) social.owe(mapOf(entry.game.id to true))
         } catch (e: SocialException) {
             // Taking something back must not wait in silence.
-            if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true), mapOf(entry.game.id to Due(to, spoilers)))
+            if (e.trouble != Trouble.REFUSED && to != Seen.PHONE) social.owe(mapOf(entry.game.id to true), mapOf(entry.game.id to Due(to, spoilers, again)))
             else if (to == Seen.PHONE) social.paid(entry.game.id)
             say(Message(wordsFor(e.trouble)))
         } }

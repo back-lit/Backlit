@@ -9,7 +9,7 @@ data class StoreGame(val title: String, val year: Int?, val appId: Long?, privat
 
 /** What the tour was told about one game. [gameId] is set when it is in the library already, and [appId] when the user has it on Steam. */
 @Serializable
-data class Picked(val title: String, val year: Int? = null, val coverUrl: String? = null, val gameId: Long? = null, val appId: Long? = null, val tenths: Int? = null) {
+data class Picked(val title: String, val year: Int? = null, val coverUrl: String? = null, val gameId: Long? = null, val appId: Long? = null, val tenths: Int? = null, /** Its page on Steam, for its price and description. The user may play it anywhere. */ val storeId: Long? = null) {
     val key get() = appId?.let { "steam$it" } ?: gameId?.let { "game$it" } ?: "title${plain(title)}"
 }
 

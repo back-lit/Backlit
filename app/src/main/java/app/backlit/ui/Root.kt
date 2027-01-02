@@ -1,5 +1,7 @@
 package app.backlit.ui
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import app.backlit.mark
 import app.backlit.tr
 import android.os.Build
@@ -152,11 +154,16 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
     val kept = rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) {
-        model.messages.collectLatest { message ->
+        // One after the other. Nobody waits long for the next, and everybody has the time to take something back.
+        while (true) {
+            val message = model.waiting.first { it.isNotEmpty() }.first()
+            val hurry = launch { delay(if (message.undo != null) 4_000 else 1_500); model.waiting.first { it.size > 1 }; snackbar.currentSnackbarData?.dismiss() }
             val result = snackbar.showSnackbar(
                 message.text, if (message.undo != null) message.label else null,
                 duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
+            hurry.cancel()
+            model.said(message)
             if (result == SnackbarResult.ActionPerformed) model.undo(message)
         }
     }
@@ -177,6 +184,15 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
         // Only these are lists with an order of their own.
         if (from != "library" && from != "playing" && from != "home") model.around = emptyList()
         nav.navigate("game/$id?from=$from") { launchSingleTop = true }
+    }
+
+    // Some of what a button asks for needs no sheet.
+    val ask: (Sheet?) -> Unit = { next ->
+        val on = next?.takeIf { it.kind == Sheet.Kind.START }?.let { state.entry(it.id) }?.let(::usualPlatform)
+        sheet = next?.takeIf { it.kind != Sheet.Kind.FINISH && it.kind != Sheet.Kind.RATE && on == null }
+        if (on != null) model.start(next.id, on)
+        else if (next?.kind == Sheet.Kind.FINISH) model.finish(next.id)
+        else if (next?.kind == Sheet.Kind.RATE) open("review/${next.id}")
     }
 
     val openRequest by model.openRequest.collectAsStateWithLifecycle()
@@ -252,7 +268,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             Home(
                                 model, state,
                                 openGame = openGame,
-                                openSheet = { sheet = it },
+                                openSheet = ask,
                                 openAdd = { nav.navigate("add") { launchSingleTop = true } },
                                 openSettings = { nav.navigate("settings") { launchSingleTop = true } },
                                 open = open,
@@ -273,7 +289,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                                 val shown = ids[page]
                                 GameScreen(
                                     model, state, state.entry(shown), openGame, from, if (ids.size > 1) tr("{1} of {2}", page + 1, ids.size) else null,
-                                    openReview = { open("review/$shown") }, open = open, openShare = { open("share/$shown") }, openSeries = { open("series/${Uri.encode(it)}") }, openSheet = { sheet = it },
+                                    openReview = { open("review/$shown") }, open = open, openShare = { open("share/$shown") }, openSeries = { open("series/${Uri.encode(it)}") }, openSheet = ask,
                                     back = back,
                                 )
                             }
@@ -315,7 +331,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                     composable("lists") { ListsScreen(model, open, back) }
                     composable("reviews/{title}") { stack -> ReviewsScreen(model, state, stack.arguments?.getString("title").orEmpty(), open, back) }
                     composable("post/{uri}?write={write}", listOf(navArgument("write") { defaultValue = "false" })) { stack -> PostScreen(model, state, stack.arguments?.getString("uri").orEmpty(), stack.arguments?.getString("write") == "true", open, back) }
-                    composable("pick") { NextScreen(model, state, openGame, { sheet = it }, back) }
+                    composable("pick") { NextScreen(model, state, openGame, ask, back) }
                     composable("series") { AllSeriesScreen(model, state, { open("series/${Uri.encode(it)}") }, back) }
                     composable("series/{name}") { stack -> SeriesScreen(model, state, stack.arguments?.getString("name").orEmpty(), openGame, { open("volume/${Uri.encode(it.series)}/${Uri.encode(it.title)}") }, back) }
                     composable("volume/{series}/{title}") { stack ->
@@ -335,14 +351,9 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                             openSeries = { back() }, open = open, back = back,
                         )
                     }
-                    composable("tidy") { TidyScreen(model, state, openSheet = { sheet = it }, open = open, back = back) }
-                    composable("backup") { BackupScreen(model, state, back) }
+                    composable("tidy") { TidyScreen(model, state, openSheet = ask, open = open, back = back) }
                     composable("sharelist") { ShareListScreen(model, state, back) }
-                    composable("twins") { TwinsScreen(model, state, back) }
-                    composable("notes") {
-                        NoteSearchScreen(model, state, { model.dayRequest.value = it; nav.popBackStack("home", false) }, { open("review/$it") }, openGame, back)
-                    }
-                    composable("releases") { ReleasesScreen(model, state, openGame, { sheet = it }, back) }
+                    composable("releases") { ReleasesScreen(model, state, openGame, ask, back) }
                     composable("sort") { SortScreen(model, state, back = back) }
                     composable("cards/{year}/{month}", listOf(navArgument("year") { type = NavType.IntType }, navArgument("month") { type = NavType.IntType })) { stack ->
                         CardsScreen(model, state, stack.arguments?.getInt("year") ?: 0, stack.arguments?.getInt("month") ?: 0, back)
@@ -360,7 +371,7 @@ fun Root(model: BacklitViewModel, state: AppState, clock: RoomClock) {
                 actionColor = Backlit.colors.ground,
             )
         }
-        sheet?.let { open -> Sheets(model, state, open, kept) { sheet = it } }
+        sheet?.let { open -> Sheets(model, state, open, kept, ask) }
         val finished by model.finished.collectAsStateWithLifecycle()
         finished?.let { FinishMoment(model, state, it, open) { model.finished.value = null } }
     } } }

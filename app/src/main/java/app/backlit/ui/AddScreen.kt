@@ -73,6 +73,7 @@ import app.backlit.BacklitViewModel
 import app.backlit.SearchState
 import app.backlit.data.Game
 import app.backlit.data.RawgProblem
+import app.backlit.data.Shelf
 import app.backlit.data.artOf
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -98,6 +99,9 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
     val search by model.search.collectAsStateWithLifecycle()
     var byHand by rememberSaveable { mutableStateOf(false) }
     var placing by rememberSaveable(stateSaver = GameSaver) { mutableStateOf(null) }
+    // Whoever adds thirty finished games says so once.
+    var last by rememberSaveable { mutableStateOf<Shelf?>(null) }
+    val add = { game: Game -> shelfFor(game, last ?: Shelf.BACKLOG).let { on -> suggestedPlatform(game, state).let { model.addAndStay(game.copy(shelf = on, ownedOn = if (on == Shelf.BACKLOG) it else game.ownedOn), it, 0) { } } } }
     val table = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> model.importTable(uri, back) } }
 
     val (people, ideas) = rememberDiscover(model, state)
@@ -124,7 +128,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
             LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.widthIn(max = 900.dp).weight(1f).fillMaxWidth(), rememberSaveable(tab, saver = LazyGridState.Saver) { LazyGridState() }, PaddingValues(start = 4.dp, end = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(tiles, { it.title }) { t ->
                     val had = remember(state.entries, t) { state.entries.having(t.game)?.game?.id }
-                    WallCover(t, had != null, { if (had != null) openGame(had) else model.addAndStay(t.game, "", 0) { } }) { choose(t.game) }
+                    WallCover(t, had != null, last ?: Shelf.BACKLOG, { if (had != null) openGame(had) else add(t.game) }) { choose(t.game) }
                 }
             }
         } else LazyColumn(
@@ -152,6 +156,7 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
                                 Muted(joinDetails(game.releasedOn?.takeIf { it > java.time.LocalDate.now().toEpochDay() }?.let { release(it) } ?: game.year?.toString(), found.detail), Modifier.padding(top = 2.dp), Backlit.meta, 1)
                             }
                             if (existing != null) Muted(tr("In library"), style = Backlit.meta)
+                            else IconAction(Icons.Add, tr("Add {1} to {2}", game.title, shelfFor(game, last ?: Shelf.BACKLOG).label), { add(game) })
                         }
                     }
                 }
@@ -184,7 +189,9 @@ fun AddScreen(model: BacklitViewModel, state: AppState, openSettings: () -> Unit
 
     val picked = placing
     if (picked != null) SheetFrame({ placing = null }) {
-        PlaceForm(model, picked, state) { game, platform, minutes ->
+        PlaceForm(model, picked, state, last) { game, platform, minutes ->
+            // Something to wish for says little about the next one.
+            if (game.shelf != Shelf.WISHLIST || last != null) last = game.shelf
             model.addAndStay(game, platform, minutes) {
                 model.query.value = ""
                 placing = null
@@ -231,7 +238,7 @@ private fun Import(ways: List<Pair<String, () -> Unit>>) {
 
 /** A cover that opens its game, with a button in its corner that adds it at once. */
 @Composable
-private fun WallCover(tile: Tile, had: Boolean, add: () -> Unit, open: () -> Unit) {
+private fun WallCover(tile: Tile, had: Boolean, to: Shelf, add: () -> Unit, open: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     Box(Modifier.pressScale(touch)) {
         Cover(
@@ -241,7 +248,7 @@ private fun WallCover(tile: Tile, had: Boolean, add: () -> Unit, open: () -> Uni
         )
         // Small to look at, and as large to touch as any other button.
         Box(
-            Modifier.align(Alignment.BottomEnd).size(52.dp).clip(CircleShape).clickable(onClickLabel = if (had) tr("Open game") else tr("Add to your backlog"), role = Role.Button, onClick = add)
+            Modifier.align(Alignment.BottomEnd).size(52.dp).clip(CircleShape).clickable(onClickLabel = if (had) tr("Open game") else tr("Add to {1}", to.label), role = Role.Button, onClick = add)
                 .semantics { contentDescription = if (had) tr("{1} is in your library", tile.title) else tr("Add {1}", tile.title) },
             Alignment.Center,
         ) {
